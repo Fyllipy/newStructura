@@ -625,8 +625,16 @@ void NodeConnectionsDialog::addConnection(int type)
         }
     }
     m_connections.append(created);
+    // Se a nova ligacao ocupa a MESMA linha ja selecionada (ex.: substituir a unica ligacao), QTableWidget::selectRow nao emite
+    // itemSelectionChanged e o formulario/cabecalho da tipologia anterior ficariam na tela e seus valores seriam gravados na nova (F2).
+    // Por isso a selecao visual e feita sem sinais e selectRow() do dialogo e chamado de forma explicita, sempre.
+    const int newRow = m_connections.size() - 1;
+    m_current = -1;
     rebuildList();
-    m_list->selectRow(m_connections.size() - 1);
+    m_list->blockSignals(true);
+    m_list->selectRow(newRow);
+    m_list->blockSignals(false);
+    selectRow(newRow);
     // proposta inicial com os esforcos da analise (se houver)
     proposeCurrent(false);
 }
