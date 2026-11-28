@@ -57,7 +57,8 @@ std::string fmtNum(double v, int decimals = 0)
 /// Aproveitamento para a legenda dos desenhos: razao >= 1e8 e a marca de ligacao NAO VERIFICAVEL (dados insuficientes), nunca um numero.
 std::string etaLabel(double eta)
 {
-    return eta >= 1.0e8 ? std::string("NAO VERIFICAVEL") : fmtNum(eta, 2);
+    // >= 1e8: nao verificavel; >= 1e6 (teto da reprovacao): resistencia nula com demanda; nunca um numero enorme
+    return eta >= 1.0e8 ? std::string("NAO VERIFICAVEL") : (eta >= 1.0e6 ? std::string("SEM RESISTENCIA") : fmtNum(eta, 2));
 }
 
 double val(const NodeConnection &c, const char *key, double fallback = 0.0)

@@ -146,6 +146,11 @@ public:
     static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e
+    /// precedencia da reprovacao no aproveitamento. Para quem precisa dos esforcos exatos (verificacoes de integridade estrutural).
+    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// Bloqueios aplicados a uma avaliacao ja calculada (ver `evaluate` e `evaluateExactGated`).
+    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation);
 
     /// Situacao do ultimo resultado de RESISTENCIA guardado na ligacao (`eta`/`verified`). O aproveitamento >= kUnverifiableEtaFloor nunca e numero: e NAO VERIFICAVEL.
     enum class ResistanceState { NotRun, Unverifiable, Passes, Fails };

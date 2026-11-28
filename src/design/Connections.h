@@ -107,6 +107,12 @@ Summary summarize(const std::vector<Check> &checks);
 
 /// Marca de "nao verificavel" em aproveitamentos guardados (eta): >= este valor nunca e um numero de engenharia (os desenhos ja usam 1e8).
 constexpr double kUnverifiableEtaFloor = 1.0e8;
+/// Teto do aproveitamento guardado de uma ligacao REPROVADA: razoes ilimitadas (resistencia nula com demanda = 1e9) sao limitadas a este valor, SEMPRE abaixo de
+/// kUnverifiableEtaFloor. Assim o `eta` guardado (unico dado de resistencia no .dat) distingue "reprovada" (<= teto) de "nao verificavel" (>= piso) sem mudar o formato.
+constexpr double kFailedRatioCap = 1.0e6;
+/// Aproveitamento a guardar/exibir para um conjunto de verificacoes: REPROVACAO TEM PRECEDENCIA (como em summarize: status Failed). Com alguma verificacao reprovada
+/// devolve a maior razao calculada, limitada a kFailedRatioCap; sem reprovacao devolve summarize().worstRatio (1e9 se ha nao verificavel ou nada executado).
+double reportedRatio(const std::vector<Check> &checks);
 /// Uma verificacao calculada com resistencia de calculo NEGATIVA ou nao finita (ex.: area liquida negativa por geometria invalida) nao e reprovacao: e geometria invalida.
 /// Converte essas verificacoes em NAO VERIFICAVEL com a causa (mantendo a memoria) e devolve quantas converteu. Regras de minimo/faixa nao entram (la a "resistencia" guarda o limite).
 int normalizeInvalidResistances(std::vector<Check> &checks);

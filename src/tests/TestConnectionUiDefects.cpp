@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
 
@@ -418,12 +419,10 @@ private slots:
         QVERIFY(!e.approved());
         QVERIFY(e.summary().unverifiable >= 1);   // a alma do T: geometria invalida (reprovada por outras verificacoes ou nao, nunca aprovada)
         QVERIFY(e.problems().join(' ').contains(QStringLiteral("Geometria inválida")));
-        QVERIFY(e.maxRatio >= D::kUnverifiableEtaFloor);
-        // a lista do dialogo usa o MESMO estado (antes: "1000000000.000" / "NÃO atende")
+        // (o estado guardado deste caso, reprovada + nao verificavel, e coberto por a_failureTakesPrecedence...)
         NodeConnection stored = c;
         stored.eta = e.maxRatio;
         stored.verified = true;
-        QVERIFY(ConnectionService::resistanceState(stored) == ConnectionService::ResistanceState::Unverifiable);
         auto dlg = openDialog({stored});
         QTableWidget *list = nullptr;
         for (auto *t : dlg->findChildren<QTableWidget *>()) {
@@ -434,9 +433,123 @@ private slots:
         QVERIFY(list && list->rowCount() == 1);
         QVERIFY(!anyLabelContains(dlg.get(), QStringLiteral("razão máxima 1000000000")));   // veredito sem o marcador interno
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO VERIFICÁVEL")));
-        QVERIFY2(!list->item(0, 4)->text().contains(QStringLiteral("NÃO atende")), qPrintable(list->item(0, 4)->text()));
-        QVERIFY(list->item(0, 4)->text().contains(QStringLiteral("NÃO VERIFICÁVEL")));
         QVERIFY(!list->item(0, 3)->text().contains(QStringLiteral("1000000000")));
+    }
+
+    // ------------------------------------------------------------------------------------------------------- A (regressao do F3)
+    // summarize() grava o sentinela 1e9 em worstRatio sempre que ha verificacao nao verificavel, mesmo com reprovacao. O estado guardado (so eta) lia
+    // isso como "NAO VERIFICAVEL": veredito "NÃO atende", lista "NÃO VERIFICÁVEL", glifo sem vermelho, copia sem contar a falha. Reprovacao tem precedencia.
+    static NodeConnection failedAndUnverifiableConnection()
+    {
+        NodeConnection c = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        c.values["stW"] = 60.0;   // alma do T com secao liquida negativa (nao verificavel) e outras verificacoes reprovadas
+        c.values["db"] = 40.0;
+        return c;
+    }
+
+    void a_failureTakesPrecedenceOverUnverifiableInTheStoredState()
+    {
+        NodeConnection c = failedAndUnverifiableConnection();
+        const auto e = ConnectionService::evaluate(c, someForces());
+        const auto summary = e.summary();
+        QVERIFY(summary.status == Structura::Design::Connections::Summary::Failed);
+        QVERIFY(summary.unverifiable >= 1);
+        QVERIFY2(e.maxRatio < Structura::Design::Connections::kUnverifiableEtaFloor, "reprovacao: o aproveitamento guardado nao pode ser o sentinela de nao verificavel");
+        QVERIFY(e.maxRatio > 1.0);
+        c.eta = e.maxRatio;
+        c.verified = true;
+        QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Fails);   // lista, glifo 3D e copia usam este estado
+        // lista do dialogo
+        auto dlg = openDialog({c});
+        QTableWidget *list = nullptr;
+        for (auto *t : dlg->findChildren<QTableWidget *>()) {
+            if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
+                list = t;
+            }
+        }
+        QVERIFY(list && list->rowCount() == 1);
+        QVERIFY2(list->item(0, 4)->text().contains(QStringLiteral("NÃO atende")), qPrintable(list->item(0, 4)->text()));
+        QVERIFY(!list->item(0, 4)->text().contains(QStringLiteral("VERIFICÁVEL")));
+        // o veredito do configurador diz a mesma coisa e informa as verificacoes nao verificaveis
+        QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO atende")));
+        QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO VERIFICÁVE")));
+    }
+
+    void a_reportedRatioKeepsFailureAndCapsZeroResistance()
+    {
+        namespace D = Structura::Design::Connections;
+        auto check = [](double demand, double resistance) {
+            D::Check c;
+            c.name = "v";
+            c.demand = demand;
+            c.resistance = resistance;
+            c.unit = "kN";
+            return c;
+        };
+        const D::Check unverifiable = D::unverifiableCheck("x", "y", "falta dado");
+        // reprovada + nao verificavel: a razao calculada (2,0) prevalece sobre o sentinela
+        QCOMPARE(D::reportedRatio({check(20.0, 10.0), unverifiable}), 2.0);
+        // resistencia nula com demanda: reprovada, SEM numero enorme (teto), sempre abaixo do piso de "nao verificavel"
+        const double zero = D::reportedRatio({check(10.0, 0.0)});
+        QCOMPARE(zero, D::kFailedRatioCap);
+        QVERIFY(zero < D::kUnverifiableEtaFloor);
+        NodeConnection c;
+        c.verified = true;
+        c.eta = zero;
+        QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Fails);
+        QCOMPARE(D::reportedRatio({check(10.0, 0.0), unverifiable}), D::kFailedRatioCap);
+        // so nao verificavel: sentinela; aprovada: a propria razao
+        c.eta = D::reportedRatio({check(5.0, 10.0), unverifiable});
+        QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable);
+        QCOMPARE(D::reportedRatio({check(5.0, 10.0)}), 0.5);
+    }
+
+    void a_stateSurvivesSaveAndReopen()
+    {
+        const QString path = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/inc6_t147_projeto.dat");
+        if (!QFileInfo::exists(path)) {
+            QSKIP("projeto de evidencia ausente");
+        }
+        NodeConnection c = failedAndUnverifiableConnection();
+        const auto e = ConnectionService::evaluate(c, someForces());
+        c.eta = e.maxRatio;
+        c.governing = e.governing;
+        c.verified = true;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString saved = dir.filePath(QStringLiteral("a.dat"));
+        Structura::App::Services::DatModelIoService service(true);
+        {
+            MemoryGateway gateway;
+            QVector<Structura::App::ProjectData::MaterialInfo> materials;
+            QVector<Structura::App::ProjectData::SectionInfo> sections;
+            QVector<Structura::App::ProjectData::NodeSupport> supports;
+            QVector<Structura::App::ProjectData::NodalLoad> nodal;
+            QVector<Structura::App::ProjectData::MemberLoad> member;
+            Structura::App::ProjectData::ProjectExtras extras;
+            QUuid lastMaterial, lastSection;
+            QString error;
+            QStringList warnings;
+            QVERIFY2(service.load(path, &gateway, materials, sections, supports, nodal, member, extras, lastMaterial, lastSection, &error, &warnings), qPrintable(error));
+            extras.connections = {c};
+            QVERIFY2(service.save(saved, &gateway, materials, sections, supports, nodal, member, extras, &error), qPrintable(error));
+        }
+        MemoryGateway gateway2;
+        QVector<Structura::App::ProjectData::MaterialInfo> materials2;
+        QVector<Structura::App::ProjectData::SectionInfo> sections2;
+        QVector<Structura::App::ProjectData::NodeSupport> supports2;
+        QVector<Structura::App::ProjectData::NodalLoad> nodal2;
+        QVector<Structura::App::ProjectData::MemberLoad> member2;
+        Structura::App::ProjectData::ProjectExtras extras2;
+        QUuid lastMaterial2, lastSection2;
+        QString error2;
+        QStringList warnings2;
+        QVERIFY2(service.load(saved, &gateway2, materials2, sections2, supports2, nodal2, member2, extras2, lastMaterial2, lastSection2, &error2, &warnings2), qPrintable(error2));
+        QCOMPARE(extras2.connections.size(), 1);
+        QVERIFY(ConnectionService::resistanceState(extras2.connections.first()) == ConnectionService::ResistanceState::Fails);
     }
 
     void f3_storedEtaAtOrAboveTheFloorIsNeverShownAsANumber()

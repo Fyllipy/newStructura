@@ -286,7 +286,7 @@ peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 16 24566
 ### legado tipo 5 campos 18
-descricao T/Y: banzo Ø0.0×0.0, diagonal Ø0.0×0.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000000
+descricao T/Y: banzo Ø0.0×0.0, diagonal Ø0.0×0.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000
 chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 19.05 50 - 0 010
    2 gamma = d0/t0 = 19.1 <= 50
 chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
@@ -355,7 +355,7 @@ peca Chapa de ligacao t = 4.75 mm, 120 x 50 mm 1 0.223725 0
 peca Parafuso d = 12 mm 2 0.0173123746361 0
 solidos 10 5915.16695297
 ### legado tipo 7 campos 45
-descricao Chapa 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Efeito de alavanca - mesa do pilar (NBR 8800:2024, 6.3.5.4) caso ELU1 max 1000000000
+descricao Chapa 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Apoio: flexão local da mesa caso  max 1.87512357442
 chk Seção do pilar utilizada | dados de entrada | 0 0 - 0 000
    Origem: informada manualmente e confirmada pelo projetista
    Pilar: d = 260.0 mm; bf = 146.0 mm; tf = 12.70 mm; tw = 7.60 mm; r = 10.0 mm
@@ -1045,7 +1045,7 @@ peca Filete 6 mm tala-alma (2 x 120 mm) por tala 2 0.033912 240
 peca Filete 6 mm tala-apoio (2 x 215 mm) por tala 2 0.060759 430
 solidos 14 21284
 ### Viga–pilar com chapa de extremidade flexível (mesa do pilar) tipo 107 campos 39
-descricao Chapa de extremidade flexível t = 9.5 mm, 6 parafusos d20 ASTM A325 / F1852 em duas colunas, filete 6 mm à alma governa Dados de entrada: perfil de apoio (pilar) caso  max 1000000000
+descricao Chapa de extremidade flexível t = 9.5 mm, 6 parafusos d20 ASTM A325 / F1852 em duas colunas, filete 6 mm à alma governa Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafusos) caso  max 2.27922437673
 chk Altura da chapa <= trecho reto da alma da viga | NBR 8800:2024, 6.2.6 (disposicao) | 210 270.6 mm 0 010
    hp = 210 mm; alma reta = d - 2 tf - 2 r = 271 mm
 chk Cisalhamento do parafuso - parafusos ao apoio | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
@@ -1108,7 +1108,7 @@ peca Parafuso d = 20 mm 6 0.211459094954 0
 peca Filete de solda 6 mm (chapa - alma, 2 x 210 mm) 1 0.059346 420
 solidos 25 16743.75
 ### Viga–pilar com chapa de extremidade flexível (alma do pilar) tipo 108 campos 39
-descricao Chapa de extremidade flexível t = 9.5 mm, 6 parafusos d20 ASTM A325 / F1852 em duas colunas, filete 6 mm à alma governa Dados de entrada: perfil de apoio (pilar) caso  max 1000000000
+descricao Chapa de extremidade flexível t = 9.5 mm, 6 parafusos d20 ASTM A325 / F1852 em duas colunas, filete 6 mm à alma governa Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafusos) caso  max 2.27922437673
 chk Altura da chapa <= trecho reto da alma da viga | NBR 8800:2024, 6.2.6 (disposicao) | 210 270.6 mm 0 010
    hp = 210 mm; alma reta = d - 2 tf - 2 r = 271 mm
 chk Cisalhamento do parafuso - parafusos ao apoio | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
@@ -1170,7 +1170,7 @@ peca Parafuso d = 20 mm 6 0.211459094954 0
 peca Filete de solda 6 mm (chapa - alma, 2 x 210 mm) 1 0.059346 420
 solidos 27 20869.75
 ### Ligação mista com pilar de apoio: chapa de extremidade de altura total tipo 161 campos 95
-descricao Ligação mista (chapa de extremidade de altura total): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 12.4 mrad, Si = 82170 kN·m/rad governa Dados de entrada: perfil de apoio (pilar) [alma, só cortante] caso ELU1 max 1000000000
+descricao Ligação mista (chapa de extremidade de altura total): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 12.4 mrad, Si = 82170 kN·m/rad governa Capacidade de rotacao >= rotacao necessaria caso  max 2.99167088351
 chk Altura da chapa <= trecho reto da alma da viga [alma, só cortante] | NBR 8800:2024, 6.2.6 (disposicao) | 210 270.6 mm 0 010
    hp = 210 mm; alma reta = d - 2 tf - 2 r = 271 mm
 chk Cisalhamento do parafuso - parafusos ao apoio [alma, só cortante] | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
@@ -1283,7 +1283,7 @@ peca Par de enrijecedores da alma do pilar (area 1761 mm2) 1 3.594201 0
 peca Armadura longitudinal 8 d12.5 mm (CA-50) 8 2.3120158435 2400
 solidos 47 71508.5547619
 ### Ligação mista com pilar de apoio: cantoneiras na alma e na mesa inferior tipo 162 campos 104
-descricao Ligação mista (cantoneiras na alma e na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Dados de entrada: perfil de apoio (pilar) [alma, só cortante] caso ELU1 max 1000000000
+descricao Ligação mista (cantoneiras na alma e na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Capacidade de rotacao >= rotacao necessaria caso  max 1.85597805028
 chk Cisalhamento do parafuso - lado da alma (corte duplo) [alma, só cortante] | 6.3.3.2 | 27.7051203958 86.9173967493 kN 0.318752303129 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -1401,7 +1401,7 @@ peca Par de enrijecedores da alma do pilar (area 1761 mm2) 1 3.594201 0
 peca Armadura longitudinal 8 d12.5 mm (CA-50) 8 2.3120158435 2400
 solidos 67 63267.1047619
 ### Ligação mista com viga de apoio: cantoneiras na alma e na mesa inferior tipo 163 campos 102
-descricao Ligação mista (cantoneiras na alma e na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Dados de entrada: perfil de apoio (pilar) [alma, só cortante] caso ELU1 max 1000000000
+descricao Ligação mista (cantoneiras na alma e na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Capacidade de rotacao >= rotacao necessaria caso  max 1.85597805028
 chk Cisalhamento do parafuso - lado da alma (corte duplo) [alma, só cortante] | 6.3.3.2 | 27.7051203958 86.9173967493 kN 0.318752303129 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -1512,7 +1512,7 @@ peca Parafuso d = 20 mm (aba horizontal) 4 0.225442166776 0
 peca Armadura longitudinal 8 d12.5 mm (CA-50) 8 2.3120158435 2400
 solidos 65 61657.8
 ### Ligação mista com pilar de apoio: chapa simples na alma e cantoneira na mesa inferior tipo 164 campos 111
-descricao Ligação mista (chapa simples na alma e cantoneira na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Dados de entrada: perfil de apoio (pilar) [alma, só cortante] caso ELU1 max 1000000000
+descricao Ligação mista (chapa simples na alma e cantoneira na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Capacidade de rotacao >= rotacao necessaria caso  max 1.85597805028
 chk Cisalhamento do parafuso [alma, só cortante] | 6.3.3.2 | 60.4818145116 86.9173967493 kN 0.695853957592 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -1633,7 +1633,7 @@ peca Par de enrijecedores da alma do pilar (area 1761 mm2) 1 3.594201 0
 peca Armadura longitudinal 8 d12.5 mm (CA-50) 8 2.3120158435 2400
 solidos 56 61153.9047619
 ### Ligação mista com viga de apoio: chapa simples na alma e cantoneira na mesa inferior tipo 165 campos 110
-descricao Ligação mista (chapa simples na alma e cantoneira na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Dados de entrada: perfil de apoio (pilar) [alma, só cortante] caso ELU1 max 1000000000
+descricao Ligação mista (chapa simples na alma e cantoneira na mesa inferior): 8 d12.5 CA-50 (As = 982 mm²), M−Rd = 168.6 kN·m, θu = 20.0 mrad, Si = 22844 kN·m/rad governa Capacidade de rotacao >= rotacao necessaria caso  max 1.85597805028
 chk Cisalhamento do parafuso [alma, só cortante] | 6.3.3.2 | 60.4818145116 86.9173967493 kN 0.695853957592 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte

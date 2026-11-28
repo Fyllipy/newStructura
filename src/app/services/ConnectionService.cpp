@@ -1225,10 +1225,36 @@ QString ConnectionService::resistanceStateText(ResistanceState state)
 
 ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces)
 {
-    Evaluation e = evaluateUngated(c, forces);
+    return applyGates(c, evaluateUngated(c, forces));
+}
+
+ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces)
+{
+    return applyGates(c, evaluateExact(c, forces));
+}
+
+ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e)
+{
     // resistencia negativa/nao finita = geometria invalida, nunca reprovacao com numero (F3)
-    if (D::normalizeInvalidResistances(e.checks) > 0) {
-        e.maxRatio = D::summarize(e.checks).worstRatio;
+    const int converted = D::normalizeInvalidResistances(e.checks);
+    const auto summary = D::summarize(e.checks);
+    if (summary.failed > 0 && e.maxRatio >= D::kUnverifiableEtaFloor) {
+        // REPROVACAO TEM PRECEDENCIA (como em summarize): summarize() grava o sentinela de nao verificavel em worstRatio mesmo com falhas; o eta guardado
+        // (unico dado de resistencia do .dat) precisa continuar dizendo "reprovada" (A)
+        e.maxRatio = D::reportedRatio(e.checks);
+        const QString previous = e.governing;
+        double worst = -1.0;
+        for (const auto &check : e.checks) {
+            if (check.status == D::CheckStatus::Evaluated && check.ratio() > worst) {
+                worst = check.ratio();
+                e.governing = QString::fromStdString(check.name);
+            }
+        }
+        if (e.governing != previous) {
+            e.governingCase.clear();   // a combinacao que governava era de outra verificacao
+        }
+    } else if (converted > 0) {
+        e.maxRatio = summary.worstRatio;
         for (const auto &check : e.checks) {
             if (check.status == D::CheckStatus::Unverifiable) {
                 e.governing = QString::fromStdString(check.name);

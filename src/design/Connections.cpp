@@ -139,6 +139,21 @@ Summary summarize(const std::vector<Check> &checks)
     return s;
 }
 
+double reportedRatio(const std::vector<Check> &checks)
+{
+    const Summary s = summarize(checks);
+    if (s.failed == 0) {
+        return s.worstRatio;
+    }
+    double worst = 0.0;
+    for (const Check &c : checks) {
+        if (c.status == CheckStatus::Evaluated) {
+            worst = std::max(worst, c.ratio());
+        }
+    }
+    return std::min(worst, kFailedRatioCap);
+}
+
 int normalizeInvalidResistances(std::vector<Check> &checks)
 {
     int converted = 0;
