@@ -623,6 +623,8 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/DrawingDialog.cpp
     src/app/services/ConnectionService.h
     src/app/services/ConnectionService.cpp
+    src/app/services/ConnectionCopyReport.h
+    src/app/services/ConnectionCopyReport.cpp
     src/app/services/SheetBuilder.h
     src/app/services/SheetBuilder.cpp
     src/app/services/SheetBuilderInternal.h

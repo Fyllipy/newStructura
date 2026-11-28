@@ -1,6 +1,7 @@
 // Regressao dos defeitos funcionais F1-F6 da auditoria de UI/UX do modulo de ligacoes
 // (docs/architecture/joint_engine/ux_audit/RELATORIO_AUDITORIA_UI_UX.md, secao 6). Um grupo de slots por defeito.
 #include "app/ISceneModelGateway.h"
+#include "app/services/ConnectionCopyReport.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DatModelIoService.h"
 #include "design/Connections.h"
@@ -476,6 +477,55 @@ private slots:
         // o veredito do configurador diz a mesma coisa e informa as verificacoes nao verificaveis
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO atende")));
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO VERIFICÁVE")));
+    }
+
+    // ------------------------------------------------------------------------------------------------------- B (copia de ligacoes)
+    // O alerta so abria com reprovadas ou sem analise: copias NAO VERIFICAVEIS (inclusive bloqueadas pelo dominio, F1) passavam sem aviso. Quatro grupos separados.
+    void b_copyReportSeparatesFailedNotVerifiableAndNoForces()
+    {
+        using Report = Structura::App::Services::ConnectionCopyReport;
+        Report report;
+        // 1) bloqueada pelo dominio (F1): NAO VERIFICAVEL com a causa
+        NodeConnection blocked = smallBeamEndPlate();
+        blocked.nodeId = 21;
+        report.add(blocked, true, ConnectionService::evaluate(blocked, someForces()));
+        // 2) reprovada + nao verificavel: REPROVADA (precedencia)
+        NodeConnection failed = failedAndUnverifiableConnection();
+        failed.nodeId = 22;
+        report.add(failed, true, ConnectionService::evaluate(failed, someForces()));
+        // 3) sem esforcos (barra sem resultado)
+        NodeConnection noForces = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        noForces.nodeId = 23;
+        report.add(noForces, false, ConnectionService::evaluate(noForces, {}));
+        // 4) bloqueada E sem esforcos: o bloqueio vale independente dos esforcos
+        NodeConnection blockedNoForces = smallBeamEndPlate();
+        blockedNoForces.nodeId = 24;
+        report.add(blockedNoForces, false, ConnectionService::evaluate(blockedNoForces, {}));
+
+        QCOMPARE(report.count(Report::Kind::NotVerifiable), 2);
+        QCOMPARE(report.count(Report::Kind::Fails), 1);
+        QCOMPARE(report.count(Report::Kind::NoForces), 1);
+        QCOMPARE(report.count(Report::Kind::Passes), 0);
+        QVERIFY(report.entries().at(0).cause.contains(QStringLiteral("fora do domínio")));
+        // o alerta abre para QUALQUER grupo, inclusive so nao verificaveis, com a analise rodada
+        Report onlyBlocked;
+        onlyBlocked.add(blocked, true, ConnectionService::evaluate(blocked, someForces()));
+        QVERIFY(onlyBlocked.needsAttention(true));
+        // texto: grupos separados, cada ligacao listada, a causa presente
+        const QString text = report.details(true);
+        QVERIFY2(text.contains(QStringLiteral("NÃO VERIFICÁVEL")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("nó 21")) && text.contains(QStringLiteral("nó 24")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("fora do domínio")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("não atende")) && text.contains(QStringLiteral("nó 22")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("sem esforços")) && text.contains(QStringLiteral("nó 23")), qPrintable(text));
+        // a reprovada nao aparece no grupo de nao verificaveis, nem a nao verificavel no de reprovadas
+        const int notVerifiableAt = text.indexOf(QStringLiteral("NÃO VERIFICÁVEL"));
+        const int failedAt = text.indexOf(QStringLiteral("não atende"));
+        QVERIFY(notVerifiableAt >= 0 && failedAt >= 0 && notVerifiableAt != failedAt);
+        // tudo aprovado e com analise: nenhum alerta
+        Report clean;
+        QVERIFY(!clean.needsAttention(true));
+        QVERIFY(clean.needsAttention(false));   // sem analise: sempre avisa
     }
 
     void a_reportedRatioKeepsFailureAndCapsZeroResistance()

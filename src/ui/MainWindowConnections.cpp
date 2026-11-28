@@ -7,6 +7,7 @@
 #include "ConnectionForces.h"
 #include "DesignRunData.h"
 #include "NodeConnectionsDialog.h"
+#include "app/services/ConnectionCopyReport.h"
 #include "SelectionModel.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DesignService.h"
@@ -1101,8 +1102,7 @@ void MainWindow::onCopyConnections()
 
     DesignRunData run;
     const bool haveRun = buildDesignRun(run);   // roda a analise se ainda nao houver resultados
-    int failing = 0, unverified = 0;
-    QStringList report;
+    Structura::App::Services::ConnectionCopyReport copyReport;   // reprovadas / NAO VERIFICAVEIS / sem esforcos, nunca misturadas
     for (int i = 0; i < m_extras.connections.size(); ++i) {
         auto &c = m_extras.connections[i];
         const bool isNew = i >= firstNew;
@@ -1117,15 +1117,7 @@ void MainWindow::onCopyConnections()
         if (!isNew) {
             continue;
         }
-        if (!c.verified) {
-            ++unverified;
-        } else if (ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable) {
-            ++unverified;   // geometria invalida / dados insuficientes: nao e reprovacao e nao tem numero
-            report << tr("• nó %1, viga %2: NÃO VERIFICÁVEL (%3)").arg(c.nodeId).arg(c.memberId).arg(c.governing);
-        } else if (c.eta > 1.0 + 1e-9) {
-            ++failing;
-            report << tr("• nó %1, viga %2: η = %3 (%4)").arg(c.nodeId).arg(c.memberId).arg(c.eta, 0, 'f', 2).arg(c.governing);
-        }
+        copyReport.add(c, c.verified, evaluation);
     }
     if (m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
         m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);
@@ -1133,21 +1125,22 @@ void MainWindow::onCopyConnections()
     }
     syncConnectionVisuals();   // as que nao atendem aparecem em vermelho
     syncSolidVisuals();
+    const int failing = copyReport.count(Structura::App::Services::ConnectionCopyReport::Kind::Fails);
+    const int notVerifiable = copyReport.count(Structura::App::Services::ConnectionCopyReport::Kind::NotVerifiable);
     QString summary = tr("%1 ligação(ões) copiada(s).").arg(copies.size());
-    if (!haveRun) {
-        summary += tr(" Não foi possível obter os esforços (rode a análise): as cópias ficam sem verificação.");
-    } else if (failing == 0) {
-        summary += tr(" Todas atendem para os esforços dos nós de destino.");
-    } else {
-        summary += tr(" %1 não atende(m) e fica(m) em vermelho:\n%2").arg(failing).arg(report.join(QLatin1Char('\n')));
+    const QString details = copyReport.details(haveRun);
+    if (!details.isEmpty()) {
+        summary += QStringLiteral("\n\n") + details;
     }
-    if (unverified > 0 && haveRun) {
-        summary += tr("\n%1 sem esforços no nó de destino (barra sem resultado).").arg(unverified);
+    QStringList status {tr("%1 ligação(ões) copiada(s)").arg(copies.size())};
+    if (failing > 0) {
+        status << tr("%1 não atende(m) (em vermelho)").arg(failing);
     }
-    showStatusMessage(failing > 0 ? tr("%1 ligação(ões) copiada(s); %2 não atende(m) (em vermelho).").arg(copies.size()).arg(failing)
-                                  : tr("%1 ligação(ões) copiada(s).").arg(copies.size()),
-                      8000);
-    if (failing > 0 || !haveRun) {
+    if (notVerifiable > 0) {
+        status << tr("%1 NÃO VERIFICÁVEL(is)").arg(notVerifiable);
+    }
+    showStatusMessage(status.join(QStringLiteral("; ")) + QLatin1Char('.'), 8000);
+    if (copyReport.needsAttention(haveRun)) {
         QMessageBox::warning(this, tr("Copiar ligações"), summary);
     }
 }
