@@ -495,8 +495,10 @@ v[QStringLiteral("supR")] = g.value(QStringLiteral("r"), g.value(QStringLiteral(
 v[QStringLiteral("supEnd")] = continues ? 0.0 : 1.0;
 v[QStringLiteral("supFy")] = info.fy;
 v[QStringLiteral("supFu")] = info.fu;
-// as verificacoes locais (mesa/alma) so existem para perfis I/H
-if (g.contains(QStringLiteral("tf")) && g.contains(QStringLiteral("tw"))) {
+// as verificacoes locais (mesa/alma) so existem para perfis I/H; a FAMILIA decide (F6), nunca a presenca das chaves tf/tw (U, caixao, T e duplo U tambem as tem).
+// Apoio que nao e I/H nao recebe supType: com barra vinculada a verificacao fica NAO VERIFICAVEL (ConnectionService::contextViolations).
+const auto supportClass = ConnectionService::sectionClass(section.family, g);
+if (supportClass == ConnectionService::SectionClass::IHSymmetric || supportClass == ConnectionService::SectionClass::IRolled) {
     v[QStringLiteral("supType")] = onFlange ? 1.0 : 2.0;
     v[QStringLiteral("supOffset")] = onFlange ? d / 2.0 : tw / 2.0;
     v[QStringLiteral("supT")] = onFlange ? tf : tw;
@@ -1110,7 +1112,7 @@ void MainWindow::onCopyConnections()
             continue;   // as existentes so sao reverificadas se dividem o no (a barra de apoio soma a demanda das ligacoes do no)
         }
         const auto forces = haveRun ? Structura::UI::connectionForces(run, c, m_extras.connections) : std::nullopt;
-        const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}));
+        const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), [this](int memberId) { return connectionModelMember(memberId); });
         c.eta = evaluation.maxRatio;
         c.governing = evaluation.governing;
         c.verified = forces.has_value();

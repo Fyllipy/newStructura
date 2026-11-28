@@ -50,6 +50,9 @@ public:
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).
+    /// Secao ATUAL de uma barra do modelo (por id externo); vazio se a barra nao existe. Contexto do modelo para os bloqueios da avaliacao.
+    using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+
     struct BraceInfo {
         int memberId {0};
         bool atEnd {false};
@@ -143,14 +146,15 @@ public:
     /// dimensionadas, no minimo, para 45 kN em qualquer direcao (6.1.5.2): esforcos menores sao elevados proporcionalmente a 45 kN.
     /// BLOQUEIA (sem numeros) quando algum campo numerico gravado esta fora do dominio [min, max] do formulario da tipologia (`domainViolations`): o resultado e
     /// NAO VERIFICAVEL com a causa, e o valor gravado e preservado. Os limites dos campos sao do formulario, nao da norma.
-    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// `lookup` (opcional) da o contexto do modelo: sem ele os bloqueios por familia de perfil e por divergencia com a secao nao se aplicam; os chamadores de producao o informam.
+    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup = {});
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e
     /// precedencia da reprovacao no aproveitamento. Para quem precisa dos esforcos exatos (verificacoes de integridade estrutural).
-    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup = {});
     /// Bloqueios aplicados a uma avaliacao ja calculada (ver `evaluate` e `evaluateExactGated`).
-    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation);
+    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation, const MemberLookup &lookup = {});
 
     /// Situacao do ultimo resultado de RESISTENCIA guardado na ligacao (`eta`/`verified`). O aproveitamento >= kUnverifiableEtaFloor nunca e numero: e NAO VERIFICAVEL.
     enum class ResistanceState { NotRun, Unverifiable, Passes, Fails };
@@ -180,7 +184,21 @@ public:
         double model {0.0};     ///< mm, secao da barra no modelo
         [[nodiscard]] QString message() const;
     };
-    using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+    /// Classe da seccao para as ligacoes. I/H aceitos: W Laminado e I Soldado SIMETRICO (bfi/tfi iguais a bf/tf ou 0). I Laminado so em ligacoes que usam a alma.
+    /// I Alma Variavel e I Soldado monossimetrico sao recusados. A familia vem de `BeamInfo::family` (nunca da presenca de chaves tf/tw).
+    enum class SectionClass { IHSymmetric, IRolled, IVariableWeb, IMonosymmetric, Channel, Other, Unknown };
+    static SectionClass sectionClass(const QString &family, const QMap<QString, double> &geometry);
+    static QString sectionClassName(SectionClass sectionClass);
+    /// Como a tipologia usa o perfil da VIGA: Any = nao depende de I/H (treliça, tubular, cobrejuntas, pino, gusset, formado a frio); WebOnly = so a alma
+    /// (chapas/cantoneiras de alma); Flanged = depende das mesas e da alma (chapa de extremidade, momento, emendas de viga, base de pilar, mistas).
+    enum class ProfileUse { Any, WebOnly, Flanged };
+    static ProfileUse beamProfileUse(int type);
+    /// Causas pelas quais o contexto do modelo bloqueia a verificacao: familia da viga e do apoio vinculado incompativel com a tipologia (F6).
+    /// Vazio sem `lookup`, para tipologias que nao dependem de I/H e para barras inexistentes (nada e presumido).
+    static QStringList contextViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// Excentricidade do centro de cisalhamento de um perfil U (mm, a partir do plano da alma, fora da alma); 0 se a geometria nao permite calcular.
+    static double channelShearCenterOffset(const QMap<QString, double> &geometry);
+
     /// Dimensao de uma barra do MODELO que a ligacao grava sob a chave `key` (ex.: beamD, supTw); vazio se a chave nao e uma dimensao do modelo.
     struct ModelDimension {
         int memberId {0};

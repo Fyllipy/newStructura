@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionService.h"
 
 #include <QString>
 #include <QVector>
@@ -53,6 +54,7 @@ public:
         QVector<ColumnLoad> columnLoads;
         QVector<EndForce> endForces;
         QVector<Structura::App::ProjectData::NodeConnection> connections;
+        ConnectionService::MemberLookup memberLookup;   ///< secao atual das barras (familia do perfil, divergencia com a ligacao); sem ele os bloqueios de contexto nao se aplicam
         Options options;
     };
 

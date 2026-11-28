@@ -1254,17 +1254,17 @@ QString ConnectionService::resistanceStateText(ResistanceState state)
     return {};
 }
 
-ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces)
+ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
 {
-    return applyGates(c, evaluateUngated(c, forces));
+    return applyGates(c, evaluateUngated(c, forces), lookup);
 }
 
-ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces)
+ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
 {
-    return applyGates(c, evaluateExact(c, forces));
+    return applyGates(c, evaluateExact(c, forces), lookup);
 }
 
-ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e)
+ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e, const MemberLookup &lookup)
 {
     // resistencia negativa/nao finita = geometria invalida, nunca reprovacao com numero (F3)
     const int converted = D::normalizeInvalidResistances(e.checks);
@@ -1295,18 +1295,144 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
         e.governingCase.clear();
     }
     const auto violations = domainViolations(c);
-    if (violations.isEmpty()) {
+    const QStringList context = contextViolations(c, lookup);
+    if (violations.isEmpty() && context.isEmpty()) {
         return e;
     }
-    // BLOQUEIO: nenhuma razao, resistencia ou aprovacao parcial sai de uma geometria fora do dominio. `parts` (desenho) e `description` sao mantidos.
+    // BLOQUEIO: nenhuma razao, resistencia ou aprovacao parcial sai de uma geometria fora do dominio nem de um perfil incompativel com a tipologia (F6).
+    // `parts` (desenho) e `description` sao mantidos.
     e.checks.clear();
     for (const DomainViolation &v : violations) {
         e.checks.push_back(D::unverifiableCheck("Geometria fora do domínio da tipologia", "dominio dos campos do modulo de ligacoes (nao e limite normativo)", v.message().toStdString()));
     }
+    for (const QString &cause : context) {
+        e.checks.push_back(D::unverifiableCheck("Perfil incompatível com a tipologia", "familia da secao no modelo x uso do perfil pela tipologia", cause.toStdString()));
+    }
     e.maxRatio = D::kUnverifiableRatio;
-    e.governing = QStringLiteral("Geometria fora do domínio da tipologia");
+    e.governing = violations.isEmpty() ? QStringLiteral("Perfil incompatível com a tipologia") : QStringLiteral("Geometria fora do domínio da tipologia");
     e.governingCase.clear();
     return e;
+}
+
+ConnectionService::SectionClass ConnectionService::sectionClass(const QString &family, const QMap<QString, double> &geometry)
+{
+    if (family == QLatin1String("W Laminado")) {
+        return SectionClass::IHSymmetric;
+    }
+    if (family == QLatin1String("I Laminado")) {
+        return SectionClass::IRolled;
+    }
+    if (family == QLatin1String("I Alma Variavel")) {
+        return SectionClass::IVariableWeb;
+    }
+    if (family == QLatin1String("I Soldado")) {
+        auto same = [&](const char *second, const char *first) {
+            const double v2 = geometry.value(QLatin1String(second), 0.0), v1 = geometry.value(QLatin1String(first), 0.0);
+            return v2 <= 0.0 || std::abs(v2 - v1) <= 1e-6 * std::max(1.0, std::abs(v1));
+        };
+        return same("bfi", "bf") && same("tfi", "tf") ? SectionClass::IHSymmetric : SectionClass::IMonosymmetric;
+    }
+    if (family == QLatin1String("U Laminado") || family == QLatin1String("U Inclinado Laminado")) {
+        return SectionClass::Channel;
+    }
+    return family.isEmpty() ? SectionClass::Unknown : SectionClass::Other;
+}
+
+QString ConnectionService::sectionClassName(SectionClass sectionClass)
+{
+    switch (sectionClass) {
+    case SectionClass::IHSymmetric: return QObject::tr("perfil I/H simétrico");
+    case SectionClass::IRolled: return QObject::tr("perfil I laminado");
+    case SectionClass::IVariableWeb: return QObject::tr("perfil I de alma variável");
+    case SectionClass::IMonosymmetric: return QObject::tr("perfil I soldado monossimétrico");
+    case SectionClass::Channel: return QObject::tr("perfil U");
+    case SectionClass::Other: return QObject::tr("perfil que não é I/H");
+    case SectionClass::Unknown: return QObject::tr("perfil sem família definida");
+    }
+    return {};
+}
+
+ConnectionService::ProfileUse ConnectionService::beamProfileUse(int type)
+{
+    const auto *entry = ConnectionCatalog::find(type);
+    if (entry && entry->legacyType < 0) {
+        switch (entry->family) {
+        case ConnectionCatalog::Family::WebShear:
+        case ConnectionCatalog::Family::FlexEndPlate: return ProfileUse::WebOnly;
+        case ConnectionCatalog::Family::Moment:
+        case ConnectionCatalog::Family::EndPlateSplice:
+        case ConnectionCatalog::Family::Composite: return ProfileUse::Flanged;
+        default: return ProfileUse::Any;   // cobrejuntas, tubo, no de trelica, pino: nao dependem de I/H (comportamento inalterado)
+        }
+    }
+    switch (ConnectionCatalog::baseType(type)) {
+    case NodeConnection::kShearTab:
+    case NodeConnection::kDoubleAngle: return ProfileUse::WebOnly;
+    case NodeConnection::kEndPlate:
+    case NodeConnection::kSplice:
+    case NodeConnection::kBasePlate: return ProfileUse::Flanged;
+    default: return ProfileUse::Any;   // gusset, tubular, formado a frio
+    }
+}
+
+double ConnectionService::channelShearCenterOffset(const QMap<QString, double> &g)
+{
+    // perfil U de paredes finas (linha de centro): e0 = 3 b^2 tf / (h tw + 6 b tf), medida do plano da alma, para fora da alma
+    const double d = g.value(QStringLiteral("d"), 0.0), bf = g.value(QStringLiteral("bf"), 0.0), tf = g.value(QStringLiteral("tf"), 0.0), tw = g.value(QStringLiteral("tw"), 0.0);
+    const double h = d - tf, b = bf - tw / 2.0;
+    const double den = h * tw + 6.0 * b * tf;
+    return d > 0.0 && bf > 0.0 && tf > 0.0 && tw > 0.0 && den > 0.0 ? 3.0 * b * b * tf / den : 0.0;
+}
+
+QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList out;
+    if (!lookup) {
+        return out;
+    }
+    const ProfileUse use = beamProfileUse(c.type);
+    if (use == ProfileUse::Any) {
+        return out;   // a tipologia nao depende de I/H
+    }
+    auto num = [](double v) { return QString::number(v, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    // ---- viga ligada
+    if (const auto beam = c.memberId > 0 ? lookup(c.memberId) : std::nullopt) {
+        const SectionClass cls = sectionClass(beam->family, beam->geometry);
+        const QString who = QObject::tr("Viga %1 (%2, %3)").arg(c.memberId).arg(beam->family.isEmpty() ? QObject::tr("sem família") : beam->family, sectionClassName(cls));
+        const bool channelAllowed = c.type == 131;   // "Emenda entre perfis U"
+        if (cls == SectionClass::IHSymmetric || (cls == SectionClass::Channel && channelAllowed)) {
+            // aceita
+        } else if (cls == SectionClass::IRolled && use == ProfileUse::WebOnly) {
+            // I laminado: so a alma e usada
+        } else if (cls == SectionClass::Channel && use == ProfileUse::WebOnly) {
+            const double e0 = channelShearCenterOffset(beam->geometry);
+            out << QObject::tr("%1 em ligação de alma: a carga atua no centro de cisalhamento, a e0 = %2 mm do plano da alma, e a ligação deve transmitir a torção T = V·e0 ao apoio. "
+                               "O modelo de verificação ainda não cobre essa torção (regra de verificação pendente de definição): não verificável.")
+                       .arg(who, num(e0));
+        } else if (cls == SectionClass::IRolled) {
+            out << QObject::tr("%1: esta tipologia depende das mesas da viga e o perfil I laminado ainda não é verificável por ela (somente ligações de alma o aceitam).").arg(who);
+        } else {
+            out << QObject::tr("%1: esta tipologia é exclusiva de perfil I/H (usa mesas e alma); este perfil não é aceito.").arg(who);
+        }
+    }
+    // ---- barra de apoio VINCULADA: geometria manual so vale sem barra vinculada
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0) {
+        if (const auto support = lookup(supportMember)) {
+            const SectionClass cls = sectionClass(support->family, support->geometry);
+            const bool onWeb = static_cast<int>(value(c, "supType", 0.0) + 0.5) == 2;
+            const QString who = QObject::tr("Apoio, barra %1 (%2, %3)").arg(supportMember).arg(support->family.isEmpty() ? QObject::tr("sem família") : support->family, sectionClassName(cls));
+            if (cls == SectionClass::IHSymmetric || (cls == SectionClass::IRolled && onWeb)) {
+                // aceita (I laminado so na face da alma)
+            } else if (cls == SectionClass::IRolled) {
+                out << QObject::tr("%1: a verificação local da mesa do apoio ainda não é verificável para perfil I laminado (somente na face da alma).").arg(who);
+            } else {
+                out << QObject::tr("%1: a barra de apoio vinculada não é perfil I/H; as verificações locais de mesa e alma do apoio não se aplicam e a geometria manual não vale com barra vinculada. "
+                                   "Desvincule a barra e informe a geometria do apoio, ou use outra tipologia.").arg(who);
+            }
+        }
+    }
+    return out;
 }
 
 ConnectionService::Evaluation ConnectionService::evaluateUngated(const NodeConnection &c, const Forces &forces)

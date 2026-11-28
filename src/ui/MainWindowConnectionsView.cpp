@@ -85,6 +85,10 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
 
     for (int index = 0; index < m_extras.connections.size(); ++index) {
         const auto &connection = m_extras.connections.at(index);
+        // Perfil incompatível com a tipologia (F6): sem solido da ligacao e sem recuo das barras (o solido desenharia um perfil I que nao existe no modelo)
+        if (!Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()) {
+            continue;
+        }
         const SceneController::BarInfo *bar = nullptr;
         for (const auto &candidate : allBars) {
             if (candidate.externalId == connection.memberId) {
@@ -208,7 +212,10 @@ void MainWindow::syncConnectionVisuals()
         frame.t = info.t;
         frame.u = info.u;
         frame.scale = 1.0 / lengthFactor;
-        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified ? 0.0 : std::max(connection.eta, 1e-6));
+        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified
+                                           || !Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()
+                                       ? 0.0
+                                       : std::max(connection.eta, 1e-6));
     }
     Structura::Visualization::ConnectionRenderer::Mesh out;
     out.points = std::move(mesh.points);

@@ -483,7 +483,7 @@ void NodeConnectionsDialog::verifyCurrent()
     if (m_forces) {
         forces = *m_forces;
     }
-    m_evaluation = ConnectionService::evaluate(c, forces);
+    m_evaluation = ConnectionService::evaluate(c, forces, m_callbacks.modelMember);
     c.eta = m_evaluation.maxRatio;
     c.governing = m_evaluation.governing;
     c.verified = m_forces.has_value();
@@ -768,7 +768,7 @@ void NodeConnectionsDialog::verifyAll()
         m_current = i;
         const auto forces = m_callbacks.forces ? m_callbacks.forces(m_connections.at(i), m_connections) : std::nullopt;
         auto &c = m_connections[i];
-        const auto e = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}));
+        const auto e = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), m_callbacks.modelMember);
         c.eta = e.maxRatio;
         c.governing = e.governing;
         c.verified = forces.has_value();

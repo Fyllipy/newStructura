@@ -271,7 +271,7 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
                 ConnectionService::Forces forces;
                 forces.tension = required;
                 forces.axial = required;
-                const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces);
+                const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces, in.memberLookup);
                 Row link;
                 link.clause = QStringLiteral("NBR 8800:2024, 4.13.7");
                 link.description = QObject::tr("Ligação da contenção %1: resistência à força de tração exigida").arg(b.id);
@@ -331,7 +331,7 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
                     ConnectionService::Forces forces;
                     forces.tension = reaction;
                     forces.axial = reaction;
-                    const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces);
+                    const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces, in.memberLookup);
                     Row link;
                     link.clause = QStringLiteral("NBR 8800:2024, 4.13.8");
                     link.description = QObject::tr("Ligação da viga %1 ao pilar: tração igual à reação vertical").arg(b.id);
@@ -376,7 +376,7 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
             ConnectionService::Forces forces;
             forces.tension = maxReaction;
             forces.axial = maxReaction;
-            const auto evaluation = ConnectionService::evaluateExactGated(connection, forces);
+            const auto evaluation = ConnectionService::evaluateExactGated(connection, forces, in.memberLookup);
             Row row;
             row.clause = QStringLiteral("NBR 8800:2024, 4.13.8");
             row.description = QObject::tr("Emenda do pilar %1: tração igual à maior reação de cálculo aplicada por um pavimento entre a emenda e a emenda abaixo").arg(connection.memberId);

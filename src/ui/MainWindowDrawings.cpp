@@ -138,7 +138,7 @@ Structura::App::Services::SheetBuilder::Input MainWindow::buildSheetInput()
                     detail.hasForces = true;
                     detail.shearKN = forces->shear / 1000.0;
                     detail.axialKN = forces->axial / 1000.0;
-                    detail.eta = Structura::App::Services::ConnectionService::evaluate(connection, *forces).maxRatio;
+                    detail.eta = Structura::App::Services::ConnectionService::evaluate(connection, *forces, [this](int memberId) { return connectionModelMember(memberId); }).maxRatio;
                 }
             }
             input.connections.append(detail);

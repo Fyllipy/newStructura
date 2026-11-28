@@ -206,8 +206,9 @@ void MainWindow::onJointMomentRotation()
                     continue;
                 }
                 const auto section = connectionSectionInfo(b.sectionId);
-                if (!section.geometry.contains(QStringLiteral("tf")) || !section.geometry.contains(QStringLiteral("tw"))) {
-                    return false;   // nao e perfil I/H
+                // F6: a familia decide (nunca a presenca das chaves tf/tw, que U, caixao, T e duplo U tambem tem). O modelo preliminar usa mesas e alma: so I/H simetrico.
+                if (Structura::App::Services::ConnectionService::sectionClass(section.family, section.geometry) != Structura::App::Services::ConnectionService::SectionClass::IHSymmetric) {
+                    return false;   // nao e perfil I/H (simetrico)
                 }
                 const auto info = connectionBeamInfo(section, memberId);
                 const double radius = section.geometry.value(QStringLiteral("r"), section.geometry.value(QStringLiteral("r1"), 0.0));

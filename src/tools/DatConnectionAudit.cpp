@@ -1,6 +1,6 @@
 // StructuraDatAudit: utilitario SOMENTE LEITURA que audita as ligacoes gravadas em arquivos .dat.
 //
-//   StructuraDatAudit [--shear-kn V] [--moment-knm M] [--tension-kn T] arquivo.dat [arquivo2.dat ...]
+//   StructuraDatAudit [--all] [--shear-kn V] [--moment-knm M] [--tension-kn T] arquivo.dat [arquivo2.dat ...]
 //
 // Para cada ligacao grava (nada e escrito nem corrigido):
 //   1. dimensoes gravadas que DIVERGEM da secao atual da barra no modelo (viga e apoio vinculado);
@@ -90,6 +90,7 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     QTextStream out(stdout);
     double shearKn = 20.0, momentKnm = 20.0, tensionKn = 0.0;
+    bool listAll = false;
     QStringList files;
     const QStringList args = app.arguments().mid(1);
     for (int i = 0; i < args.size(); ++i) {
@@ -97,6 +98,8 @@ int main(int argc, char **argv)
             shearKn = args[++i].toDouble();
         } else if (args[i] == QLatin1String("--moment-knm") && i + 1 < args.size()) {
             momentKnm = args[++i].toDouble();
+        } else if (args[i] == QLatin1String("--all")) {
+            listAll = true;
         } else if (args[i] == QLatin1String("--tension-kn") && i + 1 < args.size()) {
             tensionKn = args[++i].toDouble();
         } else {
@@ -104,7 +107,7 @@ int main(int argc, char **argv)
         }
     }
     if (files.isEmpty()) {
-        out << "uso: StructuraDatAudit [--shear-kn V] [--moment-knm M] [--tension-kn T] arquivo.dat [...]\n";
+        out << "uso: StructuraDatAudit [--all] [--shear-kn V] [--moment-knm M] [--tension-kn T] arquivo.dat [...]\n";
         return 2;
     }
     int exitCode = 0;
@@ -161,6 +164,10 @@ int main(int argc, char **argv)
             // esforcos exatos (sem o minimo de 45 kN) e SEM os bloqueios, para enxergar cada verificacao; depois o estado com os bloqueios
             const auto raw = ConnectionService::evaluateExact(c, forces);
             for (const auto &check : raw.checks) {
+                if (listAll) {
+                    out << "   . " << QString::fromStdString(check.name) << " | " << QString::fromStdString(check.statusLabel()) << " | demanda " << check.demand << " resistencia "
+                        << check.resistance << " " << QString::fromStdString(check.unit) << " razao " << QString::number(check.ratio(), 'g', 5) << "\n";
+                }
                 const bool invalid = check.status == D::CheckStatus::Evaluated && !check.minimumRule && !check.rangeRule && (!std::isfinite(check.resistance) || check.resistance <= 0.0);
                 if (invalid) {
                     out << "   RESISTENCIA " << (check.resistance < 0.0 ? "NEGATIVA" : "NULA/NAO FINITA") << ": \"" << QString::fromStdString(check.name) << "\" ("
@@ -168,7 +175,7 @@ int main(int argc, char **argv)
                     exitCode = std::max(exitCode, 1);
                 }
             }
-            const auto gated = ConnectionService::evaluateExactGated(c, forces);
+            const auto gated = ConnectionService::evaluateExactGated(c, forces, lookup);
             const auto summary = gated.summary();
             out << "   estado (V=" << shearKn << " kN, M=" << momentKnm << " kN.m): " << QString::fromStdString(summary.label()) << " | reprovadas " << summary.failed << ", nao verificaveis "
                 << summary.unverifiable << ", razao reportada " << QString::number(gated.maxRatio, 'g', 6) << "\n";
