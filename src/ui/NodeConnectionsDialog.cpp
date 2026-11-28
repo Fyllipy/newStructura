@@ -360,10 +360,25 @@ void NodeConnectionsDialog::buildForm()
                 box->setStyleSheet(QStringLiteral("QDoubleSpinBox { border: 2px solid #c0392b; }"));
                 tip = violation.message() + (tip.isEmpty() ? QString() : QStringLiteral("\n\n") + tip);
             }
+            // Dimensao que vem da secao de uma barra do MODELO: igual ao modelo = TRAVADA e identificada ("do modelo"); diferente = editavel, mas sinalizada com o valor do modelo.
+            QString label = def.label;
+            if (const auto fromModel = ConnectionService::modelDimension(c, def.key, m_callbacks.modelMember)) {
+                const bool same = std::abs(stored - fromModel->model) <= std::max(0.05, 0.005 * std::abs(fromModel->model));
+                const QString where = tr("barra %1 (%2)").arg(fromModel->memberId).arg(fromModel->support ? tr("apoio") : tr("viga"));
+                const QString modelText = QString::number(fromModel->model, 'f', std::abs(fromModel->model - std::round(fromModel->model)) < 1e-9 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(','));
+                if (same) {
+                    box->setEnabled(false);
+                    label += tr(" — do modelo");
+                    tip = tr("Valor da seção da %1 no modelo: travado. Para alterá-lo, altere a seção da barra.").arg(where) + (tip.isEmpty() ? QString() : QStringLiteral("\n\n") + tip);
+                } else {
+                    label += tr(" — modelo: %1 mm").arg(modelText);
+                    tip = tr("Difere da seção da %1 no modelo (%2 mm). O valor gravado foi mantido; nada foi corrigido.").arg(where, modelText) + (tip.isEmpty() ? QString() : QStringLiteral("\n\n") + tip);
+                }
+            }
             if (!tip.isEmpty()) {
                 box->setToolTip(tip);
             }
-            m_form->addRow(def.label, box);
+            m_form->addRow(label, box);
             m_fields.insert(def.key, box);
             connect(box, &QDoubleSpinBox::valueChanged, this, [this]() { readForm(); verifyCurrent(); });
         }
@@ -463,6 +478,7 @@ void NodeConnectionsDialog::verifyCurrent()
         return;
     }
     auto &c = m_connections[m_current];
+    updateDivergenceNotice(c);   // o aviso acompanha cada edicao (antes so atualizava ao trocar de ligacao)
     ConnectionService::Forces forces;
     if (m_forces) {
         forces = *m_forces;

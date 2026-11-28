@@ -671,6 +671,95 @@ private slots:
         QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable);
     }
 
+    // ------------------------------------------------------------------------------------------------------- pendencias do F1: campos do modelo e aviso
+    static std::unique_ptr<NodeConnectionsDialog> openDialogWithModel(const NodeConnection &c, double modelDepth)
+    {
+        NodeConnectionsDialog::Callbacks cb;
+        cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+        cb.modelMember = [modelDepth](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            ConnectionService::BeamInfo b = ipe300();
+            b.geometry["d"] = modelDepth;
+            return b;
+        };
+        auto dlg = std::make_unique<NodeConnectionsDialog>(QVector<NodeConnection> {c}, cb);
+        dlg->resize(1400, 900);
+        dlg->show();
+        QApplication::processEvents();
+        return dlg;
+    }
+
+    static QLabel *labelStartingWith(QWidget *w, const QString &text)
+    {
+        for (auto *l : w->findChildren<QLabel *>()) {
+            if (l->text().startsWith(text)) {
+                return l;
+            }
+        }
+        return nullptr;
+    }
+
+    void p_fieldsEqualToTheModelAreLockedAndLabeledFromModel()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;   // beamD = 300 (ipe300); o modelo tem 300 => igual
+        auto dlg = openDialogWithModel(c, 300.0);
+        QDoubleSpinBox *locked = nullptr;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            if (!box->isEnabled() && box->toolTip().contains(QStringLiteral("travado")) && qFuzzyCompare(box->value(), 300.0)) {
+                locked = box;
+            }
+        }
+        QVERIFY2(locked, "a altura da viga igual a do modelo deve ficar travada");
+        QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("Altura da viga — do modelo")));
+        QVERIFY(!anyLabelContains(dlg.get(), QStringLiteral("diferem da seção atual")) || !labelStartingWith(dlg.get(), QStringLiteral("<b>Dimensões gravadas"))->isVisible());
+        // o valor travado continua gravado quando outro campo e editado
+        QDoubleSpinBox *other = nullptr;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            if (box->isEnabled() && box->styleSheet().isEmpty() && box->value() + 1.0 <= box->maximum()) {
+                other = box;
+                break;
+            }
+        }
+        QVERIFY(other);
+        other->setValue(other->value() + 1.0);
+        QApplication::processEvents();
+        QCOMPARE(dlg->connections().first().values.value("beamD"), 300.0);
+    }
+
+    void p_divergentFieldStaysEditableAndTheNoticeTracksEdits()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;   // grava 300; o modelo agora tem 310
+        auto dlg = openDialogWithModel(c, 310.0);
+        QLabel *notice = labelStartingWith(dlg.get(), QStringLiteral("<b>Dimensões gravadas"));
+        QVERIFY(notice);
+        QVERIFY(notice->isVisible());
+        QDoubleSpinBox *depth = nullptr;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            if (box->isEnabled() && box->toolTip().contains(QStringLiteral("Difere da seção")) && qFuzzyCompare(box->value(), 300.0)) {
+                depth = box;
+            }
+        }
+        QVERIFY2(depth, "o campo divergente deve continuar editavel e sinalizado");
+        QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("Altura da viga — modelo: 310 mm")));
+        QCOMPARE(dlg->connections().first().values.value("beamD"), 300.0);   // nada corrigido em silencio
+        // o aviso acompanha a edicao: ao igualar ao modelo ele some SEM trocar de ligacao
+        depth->setValue(310.0);
+        QApplication::processEvents();
+        QVERIFY(!notice->isVisible());
+        // e volta ao divergir de novo
+        depth->setValue(305.0);
+        QApplication::processEvents();
+        QVERIFY(notice->isVisible());
+    }
+
     // sinalizacao (sem correcao) de dimensoes gravadas que divergem da secao do modelo
     void f1_modelDivergencesAreReportedNotFixed()
     {

@@ -1125,62 +1125,93 @@ QString ConnectionService::ModelDivergence::message() const
     return QObject::tr("%1 da barra %2%3: ligação grava %4 mm, o modelo tem %5 mm").arg(label).arg(memberId).arg(support ? QObject::tr(" (apoio)") : QObject::tr(" (viga)"), num(stored), num(model));
 }
 
+namespace {
+
+/// Dimensao da secao de uma barra que a ligacao grava: chaves de gravacao (variam entre familias) e chaves da secao no modelo.
+struct ModelDim {
+    int memberId {0};
+    bool support {false};
+    QStringList keys;
+    QStringList sectionKeys;
+    QString label;
+};
+
+QList<ModelDim> modelDims(const NodeConnection &c)
+{
+    const QString d = QStringLiteral("d"), D = QStringLiteral("D"), bf = QStringLiteral("bf"), b = QStringLiteral("b"), tf = QStringLiteral("tf"), tw = QStringLiteral("tw");
+    QList<ModelDim> out;
+    if (c.memberId > 0) {
+        out.append({c.memberId, false, {QStringLiteral("beamD"), QStringLiteral("beamDepth")}, {d, D}, QObject::tr("Altura")});
+        out.append({c.memberId, false, {QStringLiteral("bfl"), QStringLiteral("beamBf")}, {bf, b}, QObject::tr("Largura da mesa")});
+        out.append({c.memberId, false, {QStringLiteral("tfl"), QStringLiteral("beamTf")}, {tf}, QObject::tr("Espessura da mesa")});
+        out.append({c.memberId, false, {QStringLiteral("tw"), QStringLiteral("webT")}, {tw}, QObject::tr("Espessura da alma")});
+    }
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0) {
+        out.append({supportMember, true, {QStringLiteral("supD")}, {d, D}, QObject::tr("Altura")});
+        out.append({supportMember, true, {QStringLiteral("supBf")}, {bf, b}, QObject::tr("Largura da mesa")});
+        out.append({supportMember, true, {QStringLiteral("supTf")}, {tf}, QObject::tr("Espessura da mesa")});
+        out.append({supportMember, true, {QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")});
+    }
+    return out;
+}
+
+/// Valor da dimensao na secao do modelo (a primeira chave presente); vazio se a secao nao a informa (nenhum valor e presumido).
+std::optional<double> sectionValue(const ConnectionService::BeamInfo &info, const ModelDim &dim)
+{
+    for (const QString &sk : dim.sectionKeys) {
+        if (info.geometry.contains(sk)) {
+            return info.geometry.value(sk);
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<ConnectionService::ModelDimension> ConnectionService::modelDimension(const NodeConnection &c, const QString &key, const MemberLookup &lookup)
+{
+    if (!lookup) {
+        return std::nullopt;
+    }
+    for (const ModelDim &dim : modelDims(c)) {
+        if (!dim.keys.contains(key)) {
+            continue;
+        }
+        const auto info = lookup(dim.memberId);
+        if (!info) {
+            return std::nullopt;
+        }
+        if (const auto v = sectionValue(*info, dim)) {
+            return ModelDimension {dim.memberId, dim.support, dim.label, *v};
+        }
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
 QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(const NodeConnection &c, const MemberLookup &lookup)
 {
     QVector<ModelDivergence> out;
     if (!lookup) {
         return out;
     }
-    struct Dim {
-        QStringList keys;          // chaves de gravacao (varia entre familias)
-        QStringList sectionKeys;   // chaves da secao no modelo (a primeira presente vale)
-        QString label;
-    };
-    auto compare = [&](int memberId, bool support, const QList<Dim> &dims) {
-        const auto info = lookup(memberId);
-        if (!info) {
-            return;
+    for (const ModelDim &dim : modelDims(c)) {
+        const auto info = lookup(dim.memberId);
+        const auto modelValue = info ? sectionValue(*info, dim) : std::nullopt;
+        if (!modelValue) {
+            continue;
         }
-        for (const Dim &dim : dims) {
-            double modelValue = 0.0;
-            bool have = false;
-            for (const QString &sk : dim.sectionKeys) {
-                if (info->geometry.contains(sk)) {
-                    modelValue = info->geometry.value(sk);
-                    have = true;
-                    break;
-                }
-            }
-            if (!have) {
+        for (const QString &key : dim.keys) {
+            if (!c.values.contains(key)) {
                 continue;
             }
-            for (const QString &key : dim.keys) {
-                if (!c.values.contains(key)) {
-                    continue;
-                }
-                const double stored = c.values.value(key);
-                if (std::abs(stored - modelValue) > std::max(0.05, 0.005 * std::abs(modelValue))) {
-                    out.append({c.id, memberId, support, key, dim.label, stored, modelValue});
-                }
-                break;   // uma chave de gravacao por grandeza
+            const double stored = c.values.value(key);
+            if (std::abs(stored - *modelValue) > std::max(0.05, 0.005 * std::abs(*modelValue))) {
+                out.append({c.id, dim.memberId, dim.support, key, dim.label, stored, *modelValue});
             }
+            break;   // uma chave de gravacao por grandeza
         }
-    };
-    const QString d = QStringLiteral("d"), D = QStringLiteral("D"), bf = QStringLiteral("bf"), b = QStringLiteral("b"), tf = QStringLiteral("tf"), tw = QStringLiteral("tw");
-    if (c.memberId > 0) {
-        compare(c.memberId, false,
-                {{{QStringLiteral("beamD"), QStringLiteral("beamDepth")}, {d, D}, QObject::tr("Altura")},
-                 {{QStringLiteral("bfl"), QStringLiteral("beamBf")}, {bf, b}, QObject::tr("Largura da mesa")},
-                 {{QStringLiteral("tfl"), QStringLiteral("beamTf")}, {tf}, QObject::tr("Espessura da mesa")},
-                 {{QStringLiteral("tw"), QStringLiteral("webT")}, {tw}, QObject::tr("Espessura da alma")}});
-    }
-    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
-    if (supportMember > 0) {
-        compare(supportMember, true,
-                {{{QStringLiteral("supD")}, {d, D}, QObject::tr("Altura")},
-                 {{QStringLiteral("supBf")}, {bf, b}, QObject::tr("Largura da mesa")},
-                 {{QStringLiteral("supTf")}, {tf}, QObject::tr("Espessura da mesa")},
-                 {{QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")}});
     }
     return out;
 }

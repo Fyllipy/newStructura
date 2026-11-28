@@ -181,6 +181,14 @@ public:
         [[nodiscard]] QString message() const;
     };
     using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+    /// Dimensao de uma barra do MODELO que a ligacao grava sob a chave `key` (ex.: beamD, supTw); vazio se a chave nao e uma dimensao do modelo.
+    struct ModelDimension {
+        int memberId {0};
+        bool support {false};
+        QString label;
+        double model {0.0};   ///< mm, secao atual da barra
+    };
+    static std::optional<ModelDimension> modelDimension(const Structura::App::ProjectData::NodeConnection &connection, const QString &key, const MemberLookup &lookup);
     /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.
     /// Tolerancia: 0,05 mm ou 0,5 %. Dimensao ausente na secao do modelo nao e comparada (nenhum valor e presumido).
     static QVector<ModelDivergence> modelDivergences(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
