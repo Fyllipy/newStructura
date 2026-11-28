@@ -55,6 +55,10 @@ BlockShear blockShear(double t, const SteelProps &s, double shearLengthGross, do
     const double a = (0.6 * s.fu * r.anv + 1.0 * s.fu * r.ant) / ga2;
     const double b = (0.6 * s.fy * r.agv + 1.0 * s.fu * r.ant) / ga2;
     r.rd = std::min(a, b);
+    // comprimento liquido <= 0 (geometria impossivel): resistencia indefinida => NAO VERIFICAVEL (ver kInvalidResistance)
+    if (shearLengthGross - shearHoles * holeWidth <= 0.0 || (tensionHoles > 0.0 && tensionLength - tensionHoles * holeWidth <= 0.0)) {
+        r.rd = kInvalidResistance;
+    }
     return r;
 }
 

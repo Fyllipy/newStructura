@@ -120,6 +120,10 @@ inline BlockShearResult blockShearRd(double t, double fy, double fu, double shea
     const double a = (0.6 * fu * r.anv + fu * r.ant) / ga2;
     const double b = (0.6 * fy * r.agv + fu * r.ant) / ga2;
     r.rd = std::min(a, b);
+    // comprimento LIQUIDO <= 0 (os furos consomem o plano): geometria impossivel => resistencia indefinida (NAO VERIFICAVEL). Comprimento de tracao 0 SEM furos e legitimo.
+    if (shearLength - shearHoles * holeWidth <= 0.0 || (tensionHoles > 0.0 && tensionLength - tensionHoles * holeWidth <= 0.0)) {
+        r.rd = kInvalidResistance;
+    }
     return r;
 }
 

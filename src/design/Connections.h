@@ -22,6 +22,10 @@ double minimumEdgeDistance(double boltDiameter);
 
 /// Razao atribuida a uma verificacao NAO VERIFICAVEL e a uma avaliacao sem nenhuma verificacao executada: nunca e aprovacao.
 constexpr double kUnverifiableRatio = 1.0e9;
+/// Resistencia de calculo INDEFINIDA por geometria impossivel (distancia livre <= 0, comprimento liquido <= 0, fator de pega zerado): as funcoes de resistencia a
+/// devolvem em vez de 0, e `normalizeInvalidResistances` a converte em NAO VERIFICAVEL com a causa. Zero fisico legitimo (atrito com Ft,Sd >= 1,13 FTb; Qf = 0 do
+/// banzo tubular sobrecarregado) NAO usa este valor e continua sendo reprovacao.
+constexpr double kInvalidResistance = -1.0;
 
 /// Estado de uma verificacao. Uma verificacao obrigatoria nunca desaparece da relacao: ou foi avaliada, ou e declarada nao verificavel
 /// (dados insuficientes/invalidos), ou e declarada nao aplicavel COM justificativa. `Information` so registra um dado usado (ex.: secao do pilar).

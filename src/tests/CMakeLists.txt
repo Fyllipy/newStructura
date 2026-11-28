@@ -157,6 +157,8 @@ add_structura_test(TestConnectionUiDefects TestConnectionUiDefects.cpp)
 vtk_module_autoinit(TARGETS TestConnectionUiDefects MODULES ${VTK_LIBRARIES})
 add_structura_test(TestConnectionFamilyGate TestConnectionFamilyGate.cpp)
 vtk_module_autoinit(TARGETS TestConnectionFamilyGate MODULES ${VTK_LIBRARIES})
+add_structura_test(TestConnectionRelationalChecks TestConnectionRelationalChecks.cpp)
+vtk_module_autoinit(TARGETS TestConnectionRelationalChecks MODULES ${VTK_LIBRARIES})
 
 # Utilitario somente leitura: audita as ligacoes gravadas em .dat (divergencia com o modelo, dominio dos campos, resistencia invalida). Nao e teste.
 add_executable(StructuraDatAudit ${CMAKE_SOURCE_DIR}/src/tools/DatConnectionAudit.cpp)

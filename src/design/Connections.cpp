@@ -165,8 +165,9 @@ int normalizeInvalidResistances(std::vector<Check> &checks)
         if (finite && c.resistance >= -1e-9) {
             continue;
         }
-        c.reason = "Geometria inválida: a resistência de cálculo resultou " + (finite ? detail::fmtn("%.2f", c.resistance) + " " + c.unit + " (negativa)" : std::string("não finita")) +
-                   " (por exemplo, seção líquida ou comprimento negativo com estas dimensões). Isto NÃO é reprovação da ligação: corrija a geometria indicada na memória desta verificação.";
+        const bool shown = finite && std::abs(c.resistance) >= 0.05;   // o marcador kInvalidResistance (em N, convertido) nao e um valor a exibir
+        c.reason = std::string("Geometria inválida: a resistência de cálculo ") + (shown ? "resultou " + detail::fmtn("%.2f", c.resistance) + " " + c.unit + " (negativa)" : std::string("não pôde ser definida")) +
+                   " (seção líquida, comprimento líquido ou distância livre menor ou igual a zero; ou fator de pega zerado). Isto NÃO é reprovação da ligação: corrija a geometria indicada na memória desta verificação.";
         c.status = CheckStatus::Unverifiable;
         ++converted;
     }
@@ -226,6 +227,9 @@ double boltShearResistance(const BoltedInput &in)
     const double coef = protectedThread ? 0.56 : 0.45;
     const double excessGrip = in.pretensioned ? 0.0 : std::max(0.0, in.grip - 5.0 * in.db);
     const double gripFactor = std::max(0.0, 1.0 - 0.01 * excessGrip / 1.5);
+    if (gripFactor <= 0.0) {
+        return kInvalidResistance;   // pega - 5 db >= 150 mm: o fator zera; parafuso inadequado a esta pega, nao "resistencia nula"
+    }
     return coef * ab * in.grade.fub / in.gammaA2 * gripFactor;
 }
 
@@ -238,6 +242,9 @@ double boltBearingResistance(const BoltedInput &in)
     const double lfEdge = in.endDistance - dh / 2.0;
     const double lfPitch = pitch < 1e17 ? pitch - dh : 1e18;
     const double lf = std::min(lfEdge, lfPitch);
+    if (lf <= 0.0) {
+        return kInvalidResistance;   // distancia livre <= 0: o furo rompe a borda ou o furo vizinho (geometria impossivel)
+    }
     const double k1 = in.deformationLimit ? 1.2 : 1.5;
     const double k2 = in.deformationLimit ? 2.4 : 3.0;
     return std::max(0.0, std::min(k1 * lf * in.plateThickness * in.plateFu, k2 * in.db * in.plateThickness * in.plateFu) / in.gammaA2);
@@ -319,7 +326,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
     const double k2 = in.deformationLimit ? 2.4 : 3.0;
     const double fcRd = boltBearingResistance(in);
     {
-        Check c = ratioCheck("Pressao de contato / rasgamento", "6.3.3.3", fvSd / 1000.0, std::max(0.0, fcRd) / 1000.0);
+        Check c = ratioCheck("Pressao de contato / rasgamento", "6.3.3.3", fvSd / 1000.0, fcRd / 1000.0);
         c.lines.push_back(fmt("dh = %.1f mm; lf = min(%.1f, %.1f) mm (conservador: aplicado a todos os parafusos)", dh, lfEdge, lfPitch > 1e17 ? 0.0 : lfPitch));
         c.lines.push_back(fmt("Fc,Rd = min(%.1f lf t fu ; %.1f db t fu) / ga2 = %.2f kN", k1, k2, fcRd / 1000.0));
         checks.push_back(c);
