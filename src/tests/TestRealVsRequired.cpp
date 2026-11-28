@@ -420,6 +420,35 @@ private slots:
         }
     }
 
+    // F5 (auditoria de UI/UX): o seletor da aba Resposta mecanica rotulava como "requerido:" o RESULTADO da comparacao ("requerido: NAO ATENDE").
+    void mechanicalSelectorSeparatesRequiredFromResult()
+    {
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 4;
+        assessment.status = JE::ValidityStatus::ValidWithCaveats;
+        assessment.items = {itemOf(RequiredKind::Rigid)};
+        const auto response = responseWith(5000.0);   // semirrigida (< 25000): nao atende ao requerido Rigida
+        Structura::UI::NodeBehaviorDialog::Context context;
+        Structura::UI::NodeBehaviorDialog::MechanicalEntry entry;
+        entry.connectionId = 1;
+        entry.memberId = 5;
+        entry.typeName = QStringLiteral("Chapa de extremidade");
+        entry.result.available = true;
+        entry.result.status = JE::ValidityStatus::Valid;
+        entry.result.response = response;
+        entry.result.initialStiffnessKnm = 5000.0;
+        entry.comparison = JE::compareRealWithRequired(assessment.items.front(), &response, {});
+        QCOMPARE(entry.comparison.outcome, ComparisonOutcome::DoesNotMeet);
+        context.mechanical.push_back(entry);
+        Structura::UI::NodeBehaviorDialog dialog(assessment, context);
+        const QString text = dialog.mechanicalItemText(0);
+        QVERIFY2(!text.contains(QStringLiteral("requerido: NÃO ATENDE")), qPrintable(text));
+        QVERIFY2(!text.contains(QStringLiteral("requerido: ATENDE")), qPrintable(text));
+        const QString required = QString::fromStdString(JE::requiredKindName(RequiredKind::Rigid));
+        QVERIFY2(text.contains(QStringLiteral("requerido: %1").arg(required)), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("resultado: NÃO ATENDE")), qPrintable(text));
+    }
+
     void dialogDistinguishesMeetingFromIndeterminateAndWithoutConnection()
     {
         JE::RequiredBehaviorAssessment assessment;

@@ -444,7 +444,9 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
         auto dirState = [](const AS::ConnectionMechanicalResult &x) { return x.available ? QObject::tr("calculado") : (x.resistanceOnly ? QObject::tr("só resistência") : QObject::tr("indisponível")); };
         const QString state = both ? tr("+ %1 / − %2").arg(dirState(e.result), dirState(e.negative))
                                    : (e.result.available ? tr("curva M–θ disponível") : (e.result.partial ? tr("parcial (só rigidez)") : tr("indisponível")));
-        m_mechCombo->addItem(tr("%1 — viga %2 — %3 — requerido: %4").arg(e.typeName).arg(e.memberId).arg(state, entryOutcomeText(e)));
+        // "requerido" e o comportamento exigido pelo no (Rigida, Rotulada...); "resultado" e a comparacao da ligacao real com ele. Nunca misturar os dois.
+        m_mechCombo->addItem(tr("%1 — viga %2 — %3 — requerido: %4 — resultado: %5")
+                                 .arg(e.typeName).arg(e.memberId).arg(state, txt(JE::requiredKindName(e.comparison.required)), entryOutcomeText(e)));
     }
     l3->addWidget(m_mechCombo);
     m_directional = new QLabel(third);
@@ -843,6 +845,7 @@ QString NodeBehaviorDialog::typologyCell(int row, int column) const
     const auto *item = m_typologies->item(row, column);
     return item ? item->text() : QString();
 }
+QString NodeBehaviorDialog::mechanicalItemText(int index) const { return m_mechCombo->itemText(index); }
 int NodeBehaviorDialog::definedRowCount() const { return m_defined->rowCount(); }
 QString NodeBehaviorDialog::definedCell(int row, int column) const
 {
