@@ -1201,9 +1201,42 @@ QVector<ConnectionService::DomainViolation> ConnectionService::domainViolations(
     return out;
 }
 
+ConnectionService::ResistanceState ConnectionService::resistanceState(const NodeConnection &c)
+{
+    if (!c.verified) {
+        return ResistanceState::NotRun;
+    }
+    if (c.eta >= D::kUnverifiableEtaFloor) {
+        return ResistanceState::Unverifiable;
+    }
+    return c.eta <= 1.0 + 1e-9 ? ResistanceState::Passes : ResistanceState::Fails;
+}
+
+QString ConnectionService::resistanceStateText(ResistanceState state)
+{
+    switch (state) {
+    case ResistanceState::NotRun: return QObject::tr("não verificada");
+    case ResistanceState::Unverifiable: return QObject::tr("NÃO VERIFICÁVEL — dados insuficientes ou geometria inválida");
+    case ResistanceState::Passes: return QObject::tr("atende");
+    case ResistanceState::Fails: return QObject::tr("NÃO atende");
+    }
+    return {};
+}
+
 ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces)
 {
     Evaluation e = evaluateUngated(c, forces);
+    // resistencia negativa/nao finita = geometria invalida, nunca reprovacao com numero (F3)
+    if (D::normalizeInvalidResistances(e.checks) > 0) {
+        e.maxRatio = D::summarize(e.checks).worstRatio;
+        for (const auto &check : e.checks) {
+            if (check.status == D::CheckStatus::Unverifiable) {
+                e.governing = QString::fromStdString(check.name);
+                break;
+            }
+        }
+        e.governingCase.clear();
+    }
     const auto violations = domainViolations(c);
     if (violations.isEmpty()) {
         return e;

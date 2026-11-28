@@ -363,6 +363,103 @@ private slots:
         QVERIFY(found);
     }
 
+    // ------------------------------------------------------------------------------------------------------- F3
+    // Geometria invalida aparecia como reprovacao: resistencia NEGATIVA (-7,11 kN), razao "1000000000.000" e "NAO atende".
+    void f3_negativeResistanceIsInvalidGeometryNotAFailure()
+    {
+        namespace D = Structura::Design::Connections;
+        D::Check negative;
+        negative.name = "T: alma tracionada";
+        negative.demand = 25.0;
+        negative.resistance = -7.11;
+        negative.unit = "kN";
+        D::Check zeroCapacity;   // resistencia nula COM demanda e uma reprovacao legitima (sem capacidade), nao geometria invalida
+        zeroCapacity.name = "sem capacidade";
+        zeroCapacity.demand = 10.0;
+        zeroCapacity.resistance = 0.0;
+        D::Check minimum;   // regra de minimo: a "resistencia" guarda o limite
+        minimum.name = "minimo";
+        minimum.minimumRule = true;
+        minimum.demand = 5.0;
+        minimum.resistance = 4.0;
+        D::Check fine;
+        fine.name = "ok";
+        fine.demand = 1.0;
+        fine.resistance = 10.0;
+        std::vector<D::Check> checks {negative, zeroCapacity, minimum, fine};
+        QCOMPARE(D::normalizeInvalidResistances(checks), 1);
+        QVERIFY(checks[0].status == D::CheckStatus::Unverifiable);
+        QVERIFY(checks[0].reason.find("Geometria inválida") != std::string::npos);
+        QVERIFY(checks[1].status == D::CheckStatus::Evaluated);
+        QVERIFY(checks[2].status == D::CheckStatus::Evaluated);
+        QVERIFY(checks[3].status == D::CheckStatus::Evaluated);
+        const auto summary = D::summarize(checks);
+        QVERIFY(summary.status != D::Summary::Approved);
+        QVERIFY(summary.unverifiable == 1);
+    }
+
+    void f3_tStubWithTooLargeBoltsIsNotVerifiableAndShowsNoNumber()
+    {
+        // perfis T (tipologia 143): parafusos de 40 mm em um T de 60 mm de largura => secao liquida (b - 2 df) t NEGATIVA na alma do T
+        NodeConnection c = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        c.values["stW"] = 60.0;
+        c.values["db"] = 40.0;
+        if (!ConnectionService::domainViolations(c).isEmpty()) {
+            QSKIP("o caso de teste ficou fora do dominio dos campos (outro bloqueio)");
+        }
+        const auto e = ConnectionService::evaluate(c, someForces());
+        namespace D = Structura::Design::Connections;
+        for (const auto &check : e.checks) {
+            QVERIFY2(!(check.status == D::CheckStatus::Evaluated && (check.resistance < 0.0 || check.ratio() >= D::kUnverifiableEtaFloor && check.resistance < 0.0)), check.name.c_str());
+        }
+        QVERIFY(!e.approved());
+        QVERIFY(e.summary().unverifiable >= 1);   // a alma do T: geometria invalida (reprovada por outras verificacoes ou nao, nunca aprovada)
+        QVERIFY(e.problems().join(' ').contains(QStringLiteral("Geometria inválida")));
+        QVERIFY(e.maxRatio >= D::kUnverifiableEtaFloor);
+        // a lista do dialogo usa o MESMO estado (antes: "1000000000.000" / "NÃO atende")
+        NodeConnection stored = c;
+        stored.eta = e.maxRatio;
+        stored.verified = true;
+        QVERIFY(ConnectionService::resistanceState(stored) == ConnectionService::ResistanceState::Unverifiable);
+        auto dlg = openDialog({stored});
+        QTableWidget *list = nullptr;
+        for (auto *t : dlg->findChildren<QTableWidget *>()) {
+            if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
+                list = t;
+            }
+        }
+        QVERIFY(list && list->rowCount() == 1);
+        QVERIFY(!anyLabelContains(dlg.get(), QStringLiteral("razão máxima 1000000000")));   // veredito sem o marcador interno
+        QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO VERIFICÁVEL")));
+        QVERIFY2(!list->item(0, 4)->text().contains(QStringLiteral("NÃO atende")), qPrintable(list->item(0, 4)->text()));
+        QVERIFY(list->item(0, 4)->text().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+        QVERIFY(!list->item(0, 3)->text().contains(QStringLiteral("1000000000")));
+    }
+
+    void f3_storedEtaAtOrAboveTheFloorIsNeverShownAsANumber()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        c.verified = true;
+        c.eta = 1.0e9;   // exatamente o que o .dat do Incremento 6 grava (eta=1e+09 verificada=1)
+        auto dlg = openDialog({c});
+        for (auto *t : dlg->findChildren<QTableWidget *>()) {
+            for (int r = 0; r < t->rowCount(); ++r) {
+                for (int col = 0; col < t->columnCount(); ++col) {
+                    if (const auto *item = t->item(r, col)) {
+                        QVERIFY2(!item->text().contains(QStringLiteral("1000000000")), qPrintable(item->text()));
+                    }
+                }
+            }
+        }
+        QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable);
+    }
+
     // sinalizacao (sem correcao) de dimensoes gravadas que divergem da secao do modelo
     void f1_modelDivergencesAreReportedNotFixed()
     {

@@ -208,7 +208,7 @@ void MainWindow::syncConnectionVisuals()
         frame.t = info.t;
         frame.u = info.u;
         frame.scale = 1.0 / lengthFactor;
-        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, connection.verified ? std::max(connection.eta, 1e-6) : 0.0);
+        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified ? 0.0 : std::max(connection.eta, 1e-6));
     }
     Structura::Visualization::ConnectionRenderer::Mesh out;
     out.points = std::move(mesh.points);

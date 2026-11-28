@@ -105,6 +105,12 @@ struct Summary {
 };
 Summary summarize(const std::vector<Check> &checks);
 
+/// Marca de "nao verificavel" em aproveitamentos guardados (eta): >= este valor nunca e um numero de engenharia (os desenhos ja usam 1e8).
+constexpr double kUnverifiableEtaFloor = 1.0e8;
+/// Uma verificacao calculada com resistencia de calculo NEGATIVA ou nao finita (ex.: area liquida negativa por geometria invalida) nao e reprovacao: e geometria invalida.
+/// Converte essas verificacoes em NAO VERIFICAVEL com a causa (mantendo a memoria) e devolve quantas converteu. Regras de minimo/faixa nao entram (la a "resistencia" guarda o limite).
+int normalizeInvalidResistances(std::vector<Check> &checks);
+
 struct BoltedInput {
     BoltGrade grade;
     double db {20.0};               ///< mm

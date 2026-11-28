@@ -212,13 +212,17 @@ void NodeConnectionsDialog::rebuildList()
     m_list->setRowCount(m_connections.size());
     for (int i = 0; i < m_connections.size(); ++i) {
         const auto &c = m_connections[i];
-        const QString status = !c.verified ? tr("não verificada") : (c.eta <= 1.0 + 1e-9 ? tr("atende") : tr("NÃO atende"));
+        // o aproveitamento guardado so e numero quando a verificacao foi concluida: >= 1e8 e NAO VERIFICAVEL (nunca "1000000000" nem "NÃO atende")
+        const auto state = ConnectionService::resistanceState(c);
+        const bool numeric = state == ConnectionService::ResistanceState::Passes || state == ConnectionService::ResistanceState::Fails;
         const QStringList cells {QString::number(c.nodeId), QStringLiteral("%1 (%2)").arg(c.memberId).arg(c.atEnd ? tr("fim") : tr("início")),
-                                 ConnectionService::typeName(c.type), c.verified ? QString::number(c.eta, 'f', 2) : QStringLiteral("-"), status};
+                                 ConnectionService::typeName(c.type), numeric ? QString::number(c.eta, 'f', 2) : QStringLiteral("-"), ConnectionService::resistanceStateText(state)};
         for (int col = 0; col < cells.size(); ++col) {
             auto *item = new QTableWidgetItem(cells[col]);
-            if (col >= 3 && c.verified) {
-                item->setForeground(c.eta <= 1.0 + 1e-9 ? QColor(QStringLiteral("#1e8449")) : QColor(QStringLiteral("#c0392b")));
+            if (col >= 3 && state != ConnectionService::ResistanceState::NotRun) {
+                item->setForeground(state == ConnectionService::ResistanceState::Passes ? QColor(QStringLiteral("#1e8449"))
+                                    : state == ConnectionService::ResistanceState::Unverifiable ? QColor(QStringLiteral("#b9770e"))
+                                                                                                 : QColor(QStringLiteral("#c0392b")));
             }
             m_list->setItem(i, col, item);
         }
@@ -471,11 +475,11 @@ void NodeConnectionsDialog::verifyCurrent()
     // atualiza a linha da lista sem perder a selecao
     const int row = m_current;
     m_list->blockSignals(true);
-    const bool incomplete = m_evaluation.incomplete();
-    m_list->setItem(row, 3, new QTableWidgetItem(c.verified && !incomplete ? QString::number(c.eta, 'f', 2) : QStringLiteral("-")));
-    m_list->setItem(row, 4, new QTableWidgetItem(!c.verified ? tr("não verificada")
-                                                 : incomplete ? tr("NÃO VERIFICÁVEL — dados insuficientes")
-                                                              : (m_evaluation.approved() ? tr("atende") : tr("NÃO atende"))));
+    // mesmo estado da lista reconstruida (rebuildList): o aproveitamento >= 1e8 (nao verificavel) nunca vira numero nem "NÃO atende"
+    const auto state = ConnectionService::resistanceState(c);
+    const bool numeric = state == ConnectionService::ResistanceState::Passes || state == ConnectionService::ResistanceState::Fails;
+    m_list->setItem(row, 3, new QTableWidgetItem(numeric ? QString::number(c.eta, 'f', 2) : QStringLiteral("-")));
+    m_list->setItem(row, 4, new QTableWidgetItem(ConnectionService::resistanceStateText(state)));
     m_list->blockSignals(false);
 }
 
@@ -493,7 +497,8 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         const QString demandText = evaluated || complementary ? QStringLiteral("%1 %2").arg(c.demand, 0, 'f', 2).arg(unit) : QStringLiteral("-");
         const QString resistanceText = evaluated || complementary ? QStringLiteral("%1 %2").arg(c.resistance, 0, 'f', 2).arg(unit) : QStringLiteral("-");
         // verificacoes nao calculadas mostram o ESTADO (NAO VERIFICAVEL / NAO APLICAVEL / INFORMACAO / METODO COMPLEMENTAR) no lugar da razao
-        const QString ratioText = evaluated ? QString::number(c.ratio(), 'f', 3)
+        // razao >= 1e8 numa verificacao calculada = resistencia nula com demanda: sem numero (nunca "1000000000.000")
+        const QString ratioText = evaluated ? (c.ratio() >= Structura::Design::Connections::kUnverifiableEtaFloor ? tr("sem resistência") : QString::number(c.ratio(), 'f', 3))
                                   : complementary ? QStringLiteral("%1 (η informativo %2)").arg(QString::fromStdString(c.statusLabel())).arg(c.demand / c.resistance, 0, 'f', 2)
                                                   : QString::fromStdString(c.statusLabel());
         const bool isComplementary = c.status == Structura::Design::Connections::CheckStatus::Complementary;
@@ -537,8 +542,18 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         const bool ok = e.approved();
         m_verdict->setToolTip(QString());
         m_verdict->setStyleSheet(ok ? QStringLiteral("color:#1e8449; font-weight:600;") : QStringLiteral("color:#c0392b; font-weight:600;"));
-        m_verdict->setText(ok ? tr("Atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing)
-                              : tr("NÃO atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing));
+        const auto summary = e.summary();
+        const bool noNumber = e.maxRatio >= Structura::Design::Connections::kUnverifiableEtaFloor;   // ha verificacao nao verificavel (ou sem resistencia): sem razao maxima
+        if (ok) {
+            m_verdict->setText(tr("Atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing));
+        } else if (noNumber) {
+            m_verdict->setText(summary.unverifiable > 0
+                                   ? tr("NÃO atende: %1 verificação(ões) reprovada(s); %2 NÃO VERIFICÁVEL(is) (geometria inválida ou dado ausente: passe o mouse ou veja a tabela). Não há razão máxima.").arg(summary.failed).arg(summary.unverifiable)
+                                   : tr("NÃO atende (sem resistência — %1).").arg(e.governing));
+            m_verdict->setToolTip(e.problems().join(QLatin1Char('\n')));
+        } else {
+            m_verdict->setText(tr("NÃO atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing));
+        }
     }
     QStringList parts;
     double mass = 0.0;

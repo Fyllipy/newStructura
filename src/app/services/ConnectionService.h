@@ -147,6 +147,11 @@ public:
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
 
+    /// Situacao do ultimo resultado de RESISTENCIA guardado na ligacao (`eta`/`verified`). O aproveitamento >= kUnverifiableEtaFloor nunca e numero: e NAO VERIFICAVEL.
+    enum class ResistanceState { NotRun, Unverifiable, Passes, Fails };
+    static ResistanceState resistanceState(const Structura::App::ProjectData::NodeConnection &connection);
+    static QString resistanceStateText(ResistanceState state);
+
     /// Campo numerico gravado fora do dominio do formulario da tipologia.
     struct DomainViolation {
         QString key;

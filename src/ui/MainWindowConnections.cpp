@@ -1119,6 +1119,9 @@ void MainWindow::onCopyConnections()
         }
         if (!c.verified) {
             ++unverified;
+        } else if (ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable) {
+            ++unverified;   // geometria invalida / dados insuficientes: nao e reprovacao e nao tem numero
+            report << tr("• nó %1, viga %2: NÃO VERIFICÁVEL (%3)").arg(c.nodeId).arg(c.memberId).arg(c.governing);
         } else if (c.eta > 1.0 + 1e-9) {
             ++failing;
             report << tr("• nó %1, viga %2: η = %3 (%4)").arg(c.nodeId).arg(c.memberId).arg(c.eta, 0, 'f', 2).arg(c.governing);

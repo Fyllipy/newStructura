@@ -139,6 +139,25 @@ Summary summarize(const std::vector<Check> &checks)
     return s;
 }
 
+int normalizeInvalidResistances(std::vector<Check> &checks)
+{
+    int converted = 0;
+    for (Check &c : checks) {
+        if (c.status != CheckStatus::Evaluated || c.minimumRule || c.rangeRule) {
+            continue;
+        }
+        const bool finite = std::isfinite(c.demand) && std::isfinite(c.resistance);
+        if (finite && c.resistance >= -1e-9) {
+            continue;
+        }
+        c.reason = "Geometria inválida: a resistência de cálculo resultou " + (finite ? detail::fmtn("%.2f", c.resistance) + " " + c.unit + " (negativa)" : std::string("não finita")) +
+                   " (por exemplo, seção líquida ou comprimento negativo com estas dimensões). Isto NÃO é reprovação da ligação: corrija a geometria indicada na memória desta verificação.";
+        c.status = CheckStatus::Unverifiable;
+        ++converted;
+    }
+    return converted;
+}
+
 std::string Summary::label() const
 {
     switch (status) {
