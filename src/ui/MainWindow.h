@@ -13,6 +13,7 @@
 #include <QPair>
 #include "app/SceneDataTypes.h"
 #include "SelectionFilterDialog.h"
+#include "PendingConnectionRequest.h"
 #include "viz/structure/ElementAppearance.h"
 #include <functional>
 #include <QMap>
@@ -618,13 +619,7 @@ private:
     QAction *m_jointMomentRotationAction {nullptr};
     QAction *m_nodeBehaviorAction {nullptr};
     /// Pedido vindo da janela "Comportamento requerido do no": o configurador de ligacoes existente o usa para nao perguntar de novo a viga, a extremidade e o apoio.
-    struct PendingConnectionRequest {
-        int nodeId {0};
-        int beamId {0};
-        int supportId {0};
-        int type {0};
-    };
-    PendingConnectionRequest m_pendingConnection;
+    Structura::UI::PendingConnectionRequest m_pendingConnection;
     QString m_nodeBehaviorShotPrefix;
     std::map<QString, Structura::Design::JointClass::JointBehavior> m_jointBehaviors;   ///< dados de ligacao informados na sessao (no:barraA:barraB)
     QAction *m_generateTrussAction {nullptr};

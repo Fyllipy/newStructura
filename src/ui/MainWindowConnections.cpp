@@ -270,7 +270,7 @@ void MainWindow::onCheckConnections()
 
     StateGuard guard(this, tr("Ligações"));
     NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
-    if (m_pendingConnection.type > 0) {
+    if (m_pendingConnection.startsNewConnection()) {   // tipo 0 (chapa de cisalhamento) e valido: nao usar "type > 0" como sentinela
         const int pendingType = m_pendingConnection.type;
         QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
     }

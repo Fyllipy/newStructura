@@ -153,3 +153,5 @@ add_structura_test(TestJointEngineRepresentability TestJointEngineRepresentabili
 vtk_module_autoinit(TARGETS TestJointEngineRepresentability MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestJointFingerprint MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestTStub MODULES ${VTK_LIBRARIES})
+add_structura_test(TestConnectionUiDefects TestConnectionUiDefects.cpp)
+vtk_module_autoinit(TARGETS TestConnectionUiDefects MODULES ${VTK_LIBRARIES})

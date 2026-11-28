@@ -395,7 +395,7 @@ void MainWindow::onNodeRequiredBehavior()
                     break;
                 }
             }
-            m_pendingConnection = {request.nodeId, request.beamId, request.otherId, request.type};
+            m_pendingConnection = Structura::UI::PendingConnectionRequest::make(request.nodeId, request.beamId, request.otherId, request.type);
             onCheckConnections();
             continue;   // volta a janela do no com as ligacoes atualizadas
         }
