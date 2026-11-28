@@ -346,13 +346,23 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         checks.push_back(ci);
     }
 
+    // VALIDACAO RELACIONAL (decisao 2): furo que NAO CABE na peca (sobrepoe o vizinho ou rompe a borda) e NAO VERIFICAVEL, com a causa; furo que cabe mas viola o
+    // minimo da norma (6.3.9, 6.3.11 / Tab. 16) e REPROVACAO, com razao.
+    auto doesNotFit = [](const Check &c, const std::string &cause) {
+        return unverifiableCheck(c.name, c.clause, "Geometria inválida: o furo não cabe na peça: " + cause + ". Corrija o gabarito/espaçamento; isto não é reprovação do mínimo normativo.", c.lines);
+    };
     // espacamentos
     if (n > 1) {
         Check c = minimumCheck("Espacamento minimo entre furos", "6.3.9", pitch, 3.0 * in.db);
         c.lines.push_back(fmt("p = %.1f mm >= 3 db = %.1f mm (recomendado 2,7 db)", pitch, 3.0 * in.db));
-        checks.push_back(c);
         Check clear = minimumCheck("Distancia livre entre bordas dos furos", "6.3.9", pitch - dh, in.db);
         clear.lines.push_back(fmt("p - dh = %.1f - %.1f = %.1f mm >= db = %.1f mm", pitch, dh, pitch - dh, in.db));
+        if (pitch - dh <= 0.0) {
+            const std::string cause = fmt("espaçamento p = %.1f mm <= dh = %.1f mm (os furos se sobrepõem)", pitch, dh);
+            c = doesNotFit(c, cause);
+            clear = doesNotFit(clear, cause);
+        }
+        checks.push_back(c);
         checks.push_back(clear);
         const double maxPitch = std::min(24.0 * in.plateThickness, 300.0);
         Check mx = minimumCheck("Espacamento maximo entre parafusos", "6.3.10", maxPitch, pitch);
@@ -363,6 +373,9 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         const double minEdge = minimumEdgeDistance(in.db);
         Check c = minimumCheck("Distancia minima furo-borda", "6.3.11 / Tab. 16", std::min(in.endDistance, in.edgeDistance), minEdge);
         c.lines.push_back(fmt("min(le = %.1f, lt = %.1f) mm >= %.1f mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)", in.endDistance, in.edgeDistance, minEdge));
+        if (std::min(in.endDistance, in.edgeDistance) <= dh / 2.0) {
+            c = doesNotFit(c, fmt("distância do centro do furo à borda = %.1f mm <= dh/2 = %.1f mm (o furo rompe a borda)", std::min(in.endDistance, in.edgeDistance), dh / 2.0));
+        }
         checks.push_back(c);
         const double maxEdge = std::min(12.0 * in.plateThickness, 150.0);
         Check m = minimumCheck("Distancia maxima furo-borda", "6.3.12", maxEdge, std::max(in.endDistance, in.edgeDistance));

@@ -45,6 +45,51 @@ class TestConnectionRelationalChecks : public QObject
 {
     Q_OBJECT
 private slots:
+    // ------------------------------------------------------------------------------------------------------------ decisao 2: validacao relacional
+    // Furo que NAO CABE na peca (rompe a borda / sobrepoe o vizinho) = NAO VERIFICAVEL; furo que cabe mas viola o minimo da norma (6.3.9 / 6.3.11, Tab. 16) = REPROVACAO.
+    void holeBreakingTheEdgeIsNotVerifiableWhileATooShortEdgeIsAFailure()
+    {
+        // dh = 22 mm (M20); a borda deve ter, no minimo, 26 mm (Tab. 16)
+        for (const char *which : {"end", "edge"}) {
+            D::BoltedInput in = boltedGroup();
+            // 1) furo sobre a borda: distancia do centro a borda <= dh/2 = 11 mm  => nao cabe
+            (which == std::string("end") ? in.endDistance : in.edgeDistance) = 0.0;   // ex.: gabarito igual a largura da peca
+            auto breaking = D::checkBolted(in);
+            const auto *c1 = find(breaking, "Distancia minima furo-borda");
+            QVERIFY(c1);
+            QVERIFY2(c1->status == D::CheckStatus::Unverifiable, which);
+            QVERIFY(c1->reason.find("não cabe") != std::string::npos);
+            QVERIFY(D::summarize(breaking).status != D::Summary::Approved);
+            // 2) furo que cabe (15 mm > 11 mm) mas menor que o minimo normativo (26 mm): REPROVACAO, com razao
+            D::BoltedInput near = boltedGroup();
+            (which == std::string("end") ? near.endDistance : near.edgeDistance) = 15.0;
+            auto fits = D::checkBolted(near);
+            const auto *c2 = find(fits, "Distancia minima furo-borda");
+            QVERIFY(c2);
+            QVERIFY2(c2->status == D::CheckStatus::Evaluated && !c2->ok(), which);
+            QVERIFY(c2->ratio() > 1.0 && c2->ratio() < 1.0e8);
+        }
+    }
+
+    void holesThatOverlapAreNotVerifiableWhileTooCloseHolesAreAFailure()
+    {
+        D::BoltedInput in = boltedGroup();
+        in.sx = 20.0;   // dh = 22: p - dh = -2 <= 0 => os furos se sobrepoem
+        auto overlap = D::checkBolted(in);
+        QVERIFY(find(overlap, "Distancia livre entre bordas dos furos")->status == D::CheckStatus::Unverifiable);
+        QVERIFY(find(overlap, "Espacamento minimo entre furos")->status == D::CheckStatus::Unverifiable);
+        in.sx = 40.0;   // p - dh = 18 > 0 (cabe) mas < db = 20 e p < 3 db = 60: violacao do minimo => reprovacao
+        auto close = D::checkBolted(in);
+        const auto *clear = find(close, "Distancia livre entre bordas dos furos");
+        const auto *minimum = find(close, "Espacamento minimo entre furos");
+        QVERIFY(clear->status == D::CheckStatus::Evaluated && !clear->ok());
+        QVERIFY(minimum->status == D::CheckStatus::Evaluated && !minimum->ok());
+        in.sx = 70.0;   // normal
+        auto ok = D::checkBolted(in);
+        QVERIFY(find(ok, "Distancia livre entre bordas dos furos")->ok());
+        QVERIFY(find(ok, "Espacamento minimo entre furos")->ok());
+    }
+
     // ------------------------------------------------------------------------------------------------------------ decisao 3: zeros
     void bearingWithNoClearDistanceIsNotVerifiable()
     {
