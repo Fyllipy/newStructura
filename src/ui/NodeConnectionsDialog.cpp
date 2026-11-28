@@ -91,6 +91,19 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_divergence->setStyleSheet(QStringLiteral("QLabel { background:#fff4e5; border:1px solid #e0a040; border-radius:4px; padding:5px; color:#7a4b00; }"));
     m_divergence->hide();
     rightLayout->addWidget(m_divergence);
+    m_modelActions = new QWidget;
+    auto *modelActionsLayout = new QHBoxLayout(m_modelActions);
+    modelActionsLayout->setContentsMargins(0, 0, 0, 0);
+    m_useModel = new QPushButton(tr("Usar as dimensões do modelo"));
+    m_useModel->setToolTip(tr("Grava nesta ligação as dimensões da viga e do apoio vindas das seções atuais do modelo. O domínio dos campos e a validação da geometria continuam valendo."));
+    m_useModelAll = new QPushButton(tr("Usar as dimensões do modelo em todas as ligações"));
+    modelActionsLayout->addWidget(m_useModel);
+    modelActionsLayout->addWidget(m_useModelAll);
+    modelActionsLayout->addStretch(1);
+    m_modelActions->hide();
+    rightLayout->addWidget(m_modelActions);
+    connect(m_useModel, &QPushButton::clicked, this, [this]() { useModelDimensions(false); });
+    connect(m_useModelAll, &QPushButton::clicked, this, [this]() { useModelDimensions(true); });
     m_forcesLabel = new QLabel;
     m_forcesLabel->setWordWrap(true);
     m_forcesLabel->setStyleSheet(QStringLiteral("color:#5a6472;"));
@@ -266,6 +279,12 @@ void NodeConnectionsDialog::selectRow(int row)
 void NodeConnectionsDialog::updateDivergenceNotice(const NodeConnection &c)
 {
     const auto divergences = ConnectionService::modelDivergences(c, m_callbacks.modelMember);
+    bool anyDivergent = !divergences.isEmpty();
+    for (const auto &other : m_connections) {
+        anyDivergent = anyDivergent || !ConnectionService::modelDivergences(other, m_callbacks.modelMember).isEmpty();
+    }
+    m_modelActions->setVisible(anyDivergent);
+    m_useModel->setEnabled(!divergences.isEmpty());
     if (divergences.isEmpty()) {
         m_divergence->hide();
         return;
@@ -274,9 +293,31 @@ void NodeConnectionsDialog::updateDivergenceNotice(const NodeConnection &c)
     for (const auto &d : divergences) {
         lines << d.message().toHtmlEscaped();
     }
-    m_divergence->setText(tr("<b>Dimensões gravadas nesta ligação diferem da seção atual do modelo.</b> Nada foi alterado: confira qual está correta antes de usar o resultado.<br>%1")
+    m_divergence->setText(tr("<b>Dimensões gravadas nesta ligação diferem da seção atual do modelo: a ligação está NÃO VERIFICÁVEL.</b> Nada foi alterado; use \"Usar as dimensões do modelo\" para aplicar as da seção.<br>%1")
                               .arg(lines.join(QStringLiteral("<br>"))));
     m_divergence->show();
+}
+
+void NodeConnectionsDialog::useModelDimensions(bool all)
+{
+    int changedConnections = 0;
+    for (int i = 0; i < m_connections.size(); ++i) {
+        if (!all && i != m_current) {
+            continue;
+        }
+        if (ConnectionService::applyModelDimensions(m_connections[i], m_callbacks.modelMember) > 0) {
+            ++changedConnections;
+        }
+    }
+    if (changedConnections == 0) {
+        return;
+    }
+    const int keep = m_current;
+    rebuildList();
+    selectRow(keep);   // reconstroi o formulario com as dimensoes do modelo (travadas) e reverifica
+    if (all) {
+        QMessageBox::information(this, tr("Ligações"), tr("%1 ligação(ões) passaram a usar as dimensões das seções do modelo. Cada uma continua sujeita ao domínio dos campos e à validação da geometria.").arg(changedConnections));
+    }
 }
 
 void NodeConnectionsDialog::buildForm()

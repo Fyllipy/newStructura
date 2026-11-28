@@ -54,6 +54,8 @@ private:
     void selectRow(int row);
     void buildForm();
     void updateDivergenceNotice(const Structura::App::ProjectData::NodeConnection &connection);
+    /// Aplica as dimensoes das secoes do modelo (decisao 5): `all` = todas as ligacoes do dialogo; senao so a atual.
+    void useModelDimensions(bool all);
     void readForm();
     void verifyCurrent();
     void verifyAll();
@@ -78,6 +80,9 @@ private:
     class ConnectionPreview *m_preview {nullptr};
     QTableWidget *m_list {nullptr};
     QLabel *m_header {nullptr};
+    QWidget *m_modelActions {nullptr};   ///< "Usar as dimensoes do modelo" (esta ligacao / todas); visivel so com divergencia
+    QPushButton *m_useModel {nullptr};
+    QPushButton *m_useModelAll {nullptr};
     QLabel *m_divergence {nullptr};   ///< aviso: dimensoes gravadas que divergem da secao do modelo (nada e corrigido em silencio)
     QLabel *m_forcesLabel {nullptr};
     QFormLayout *m_form {nullptr};

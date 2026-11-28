@@ -671,6 +671,160 @@ private slots:
         QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable);
     }
 
+    // ------------------------------------------------------------------------------------------------------- D5: divergencia com o modelo = NAO VERIFICAVEL
+    // Politica 2: dimensao gravada (dentro do dominio) que difere da secao do modelo e NAO VERIFICAVEL, com a causa, ate "Usar as dimensoes do modelo". Sem formato novo.
+    static ConnectionService::MemberLookup modelWithDepth(double depth)
+    {
+        return [depth](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            ConnectionService::BeamInfo b = ipe300();
+            b.geometry["d"] = depth;
+            return b;
+        };
+    }
+
+    static NodeConnection endPlateOnMember14()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        return c;   // grava d = 300 (dentro do dominio [100; 2000])
+    }
+
+    void d5_divergentInDomainConnectionIsNotVerifiable()
+    {
+        const NodeConnection c = endPlateOnMember14();
+        QVERIFY(ConnectionService::domainViolations(c).isEmpty());   // dentro do dominio: o bloqueio do F1 nao pega
+        const auto e = ConnectionService::evaluate(c, someForces(), modelWithDepth(310.0));
+        QVERIFY2(e.incomplete() && e.problems().join(QLatin1Char(' ')).contains(QStringLiteral("diferem do modelo")), qPrintable(e.problems().join(QLatin1Char(' '))));
+        QVERIFY(e.maxRatio >= Structura::Design::Connections::kUnverifiableEtaFloor);
+        QVERIFY(e.summary().executed == 0);   // nenhum numero
+        // sem divergencia (ou sem contexto do modelo) nada e bloqueado por este motivo
+        const auto same = ConnectionService::evaluate(c, someForces(), modelWithDepth(300.0));
+        QVERIFY(!same.problems().join(QLatin1Char(' ')).contains(QStringLiteral("diferem do modelo")));
+    }
+
+    void d5_useModelDimensionsAppliesOnlyWhatDiverges()
+    {
+        NodeConnection c = endPlateOnMember14();
+        const double bfBefore = c.values.value("bfl");
+        QCOMPARE(ConnectionService::applyModelDimensions(c, modelWithDepth(310.0)), 1);
+        QCOMPARE(c.values.value("beamD"), 310.0);
+        QCOMPARE(c.values.value("bfl"), bfBefore);   // so o que divergia
+        QVERIFY(!c.verified);
+        QVERIFY(ConnectionService::modelDivergences(c, modelWithDepth(310.0)).isEmpty());
+        QCOMPARE(ConnectionService::applyModelDimensions(c, modelWithDepth(310.0)), 0);   // idempotente
+        // depois de aplicar, o dominio continua valendo: um modelo de 60 mm leva a ligacao ao bloqueio do F1, nao a "atende"
+        NodeConnection small = endPlateOnMember14();
+        ConnectionService::applyModelDimensions(small, modelWithDepth(60.0));
+        QVERIFY(!ConnectionService::domainViolations(small).isEmpty());
+        QVERIFY(ConnectionService::evaluate(small, someForces(), modelWithDepth(60.0)).incomplete());
+        // derivados do apoio recalculados (face da mesa: offset = d/2; espessura = tf)
+        NodeConnection onSupport = endPlateOnMember14();
+        onSupport.values["supMember"] = 14;
+        onSupport.values["supType"] = 1.0;
+        onSupport.values["supD"] = 300.0;
+        onSupport.values["supOffset"] = 150.0;
+        onSupport.values["supTf"] = 10.7;
+        QVERIFY(ConnectionService::applyModelDimensions(onSupport, modelWithDepth(320.0)) >= 1);
+        QCOMPARE(onSupport.values.value("supD"), 320.0);
+        QCOMPARE(onSupport.values.value("supOffset"), 160.0);
+    }
+
+    void d5_dialogUsesModelDimensionsPerConnectionAndInBatch()
+    {
+        NodeConnectionsDialog::Callbacks cb;
+        cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+        cb.modelMember = modelWithDepth(310.0);
+        NodeConnection a = endPlateOnMember14();
+        NodeConnection b = endPlateOnMember14();
+        b.id = 2;
+        b.nodeId = 11;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a, b}, cb);
+        dlg.resize(1400, 900);
+        dlg.show();
+        QApplication::processEvents();
+        auto button = [&](const QString &text) -> QPushButton * {
+            for (auto *p : dlg.findChildren<QPushButton *>()) {
+                if (p->text() == text) {
+                    return p;
+                }
+            }
+            return nullptr;
+        };
+        QPushButton *one = button(QStringLiteral("Usar as dimensões do modelo"));
+        QPushButton *all = button(QStringLiteral("Usar as dimensões do modelo em todas as ligações"));
+        QVERIFY(one && all);
+        QVERIFY(one->isVisible() && all->isVisible());
+        // a ligacao selecionada (primeira) fica NAO VERIFICAVEL pela divergencia
+        QVERIFY(anyLabelContains(&dlg, QStringLiteral("NÃO VERIFICÁVEL")));
+        one->click();
+        QApplication::processEvents();
+        QCOMPARE(dlg.connections().at(0).values.value("beamD"), 310.0);
+        QCOMPARE(dlg.connections().at(1).values.value("beamD"), 300.0);   // so a atual
+        QVERIFY(all->isVisible());   // a segunda ainda diverge
+        // em lote: a segunda tambem (o QMessageBox informativo e fechado por um timer)
+        QTimer closer;
+        closer.setInterval(20);
+        connect(&closer, &QTimer::timeout, &closer, []() {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                box->accept();
+            }
+        });
+        closer.start();
+        all->click();
+        closer.stop();
+        QApplication::processEvents();
+        QCOMPARE(dlg.connections().at(1).values.value("beamD"), 310.0);
+        QVERIFY(!all->isVisible());   // nada mais diverge
+    }
+
+    void d5_copyIntegrityAndSavedStateFollowTheSameRule()
+    {
+        const auto lookup = modelWithDepth(310.0);
+        NodeConnection c = endPlateOnMember14();
+        // copia: NAO VERIFICAVEL com a causa
+        Structura::App::Services::ConnectionCopyReport report;
+        report.add(c, true, ConnectionService::evaluate(c, someForces(), lookup));
+        QCOMPARE(report.count(Structura::App::Services::ConnectionCopyReport::Kind::NotVerifiable), 1);
+        QVERIFY(report.entries().first().cause.contains(QStringLiteral("diferem do modelo")));
+        QVERIFY(report.needsAttention(true));
+        // integridade: terceiro estado com a causa
+        using Structura::App::Services::IntegrityService;
+        IntegrityService::Input in;
+        in.nodes = {{1, 0, 0, 0, true}, {2, 6, 0, 0, true}, {3, 6, 6, 0, true}, {4, 0, 6, 0, true}, {11, 0, 0, 4, false}, {12, 6, 0, 4, false}, {13, 6, 6, 4, false}, {14, 0, 6, 4, false}};
+        for (int i = 0; i < 4; ++i) {
+            in.bars.append({100 + i, i + 1, i + 11, "pilar", 5000.0, 3000.0});
+            in.columnLoads.append({100 + i, 8.0e6});
+        }
+        in.bars.append({14, 11, 12, "viga", 600.0, 300.0});
+        c.memberId = 14;
+        c.nodeId = 11;
+        in.connections = {c};
+        in.memberLookup = lookup;
+        const auto rows = IntegrityService::run(in);
+        const IntegrityService::Row *link = nullptr;
+        for (const auto &row : rows) {
+            if (row.description.startsWith(QStringLiteral("Ligação da contenção 14")) && row.description.contains(QStringLiteral("força de tração exigida"))) {
+                link = &row;
+            }
+        }
+        QVERIFY2(link, "linha da ligacao nao encontrada");
+        QVERIFY(!link->verifiable);
+        QVERIFY2(link->note.contains(QStringLiteral("diferem do modelo")), qPrintable(link->note));
+        // estado guardado: a lista (eta >= 1e8) mostra NAO VERIFICAVEL
+        const auto e = ConnectionService::evaluate(c, someForces(), lookup);
+        c.eta = e.maxRatio;
+        c.verified = true;
+        QVERIFY(ConnectionService::resistanceState(c) == ConnectionService::ResistanceState::Unverifiable);
+        // e 3D: o glifo usa contextViolations (nao vazio) => cor neutra; o solido so some por familia (profileViolations vazio)
+        QVERIFY(!ConnectionService::contextViolations(c, lookup).isEmpty());
+        QVERIFY(ConnectionService::profileViolations(c, lookup).isEmpty());
+    }
+
     // ------------------------------------------------------------------------------------------------------- pendencias do F1: campos do modelo e aviso
     static std::unique_ptr<NodeConnectionsDialog> openDialogWithModel(const NodeConnection &c, double modelDepth)
     {

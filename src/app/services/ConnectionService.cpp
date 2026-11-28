@@ -1216,6 +1216,43 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
     return out;
 }
 
+QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList out = profileViolations(c, lookup);
+    // DECISAO 5 (politica 2): dimensao gravada que difere da secao do modelo e NAO VERIFICAVEL ate o usuario acionar "Usar as dimensoes do modelo".
+    // Vale para qualquer tipologia que grave dimensoes da viga/apoio (chaves de `modelDims`); sem `lookup` nada e presumido.
+    for (const ModelDivergence &d : modelDivergences(c, lookup)) {
+        out << QObject::tr("Dimensões gravadas diferem do modelo: %1. Use \"Usar as dimensões do modelo\" para aplicar as da seção; até lá a ligação não é verificável.").arg(d.message());
+    }
+    return out;
+}
+
+int ConnectionService::applyModelDimensions(NodeConnection &c, const MemberLookup &lookup)
+{
+    int changed = 0;
+    bool supportChanged = false;
+    for (const ModelDivergence &d : modelDivergences(c, lookup)) {
+        c.values[d.key] = d.model;
+        ++changed;
+        supportChanged = supportChanged || d.support;
+    }
+    if (supportChanged && c.values.contains(QStringLiteral("supType"))) {
+        // derivados do apoio, como em attachConnectionToSupport: offset do plano da chapa e espessura da peca de apoio
+        const int face = static_cast<int>(value(c, "supType", 0.0) + 0.5);
+        if (face == 1) {
+            c.values[QStringLiteral("supOffset")] = value(c, "supD", 0.0) / 2.0;
+            c.values[QStringLiteral("supT")] = value(c, "supTf", 0.0);
+        } else if (face == 2) {
+            c.values[QStringLiteral("supOffset")] = value(c, "supTw", 0.0) / 2.0;
+            c.values[QStringLiteral("supT")] = value(c, "supTw", 0.0);
+        }
+    }
+    if (changed > 0) {
+        c.verified = false;   // o resultado guardado era das dimensoes antigas
+    }
+    return changed;
+}
+
 QVector<ConnectionService::DomainViolation> ConnectionService::domainViolations(const NodeConnection &c)
 {
     QVector<DomainViolation> out;
@@ -1384,7 +1421,7 @@ double ConnectionService::channelShearCenterOffset(const QMap<QString, double> &
     return d > 0.0 && bf > 0.0 && tf > 0.0 && tw > 0.0 && den > 0.0 ? 3.0 * b * b * tf / den : 0.0;
 }
 
-QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
+QStringList ConnectionService::profileViolations(const NodeConnection &c, const MemberLookup &lookup)
 {
     QStringList out;
     if (!lookup) {

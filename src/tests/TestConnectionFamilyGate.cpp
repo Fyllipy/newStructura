@@ -242,7 +242,8 @@ private slots:
         const auto lookup = lookupOf({{14, beamOf(QStringLiteral("U Laminado"), kU)}});
         for (const int type : {NodeConnection::kGusset, NodeConnection::kTubular, NodeConnection::kColdFormed, 121, 181, 132}) {
             NodeConnection c = connectionFor(type, beamOf(QStringLiteral("W Laminado"), kW));
-            QVERIFY2(ConnectionService::contextViolations(c, lookup).isEmpty(), qPrintable(QString::number(type)));
+            // F6 (familia do perfil): nada muda para estas tipologias. A divergencia de DIMENSOES com o modelo (decisao 5) e outra regra, testada em TestConnectionUiDefects.
+            QVERIFY2(ConnectionService::profileViolations(c, lookup).isEmpty(), qPrintable(QString::number(type)));
         }
     }
 

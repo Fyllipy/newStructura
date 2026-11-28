@@ -195,7 +195,12 @@ public:
     static ProfileUse beamProfileUse(int type);
     /// Causas pelas quais o contexto do modelo bloqueia a verificacao: familia da viga e do apoio vinculado incompativel com a tipologia (F6).
     /// Vazio sem `lookup`, para tipologias que nao dependem de I/H e para barras inexistentes (nada e presumido).
+    static QStringList profileViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// `profileViolations` + dimensoes gravadas que DIVERGEM da secao do modelo (decisao 5: nao verificavel ate "Usar as dimensoes do modelo").
     static QStringList contextViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// "Usar as dimensoes do modelo": grava na ligacao as dimensoes da viga e do apoio vindas das secoes atuais (so as que divergem); devolve quantas mudou.
+    /// Depois disso o dominio dos campos e a validacao relacional continuam valendo (a ligacao pode seguir nao verificavel por outro motivo).
+    static int applyModelDimensions(Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// Excentricidade do centro de cisalhamento de um perfil U (mm, a partir do plano da alma, fora da alma); 0 se a geometria nao permite calcular.
     static double channelShearCenterOffset(const QMap<QString, double> &geometry);
 

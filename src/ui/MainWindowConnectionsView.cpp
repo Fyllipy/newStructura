@@ -86,7 +86,7 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
     for (int index = 0; index < m_extras.connections.size(); ++index) {
         const auto &connection = m_extras.connections.at(index);
         // Perfil incompatível com a tipologia (F6): sem solido da ligacao e sem recuo das barras (o solido desenharia um perfil I que nao existe no modelo)
-        if (!Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()) {
+        if (!Structura::App::Services::ConnectionService::profileViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()) {
             continue;
         }
         const SceneController::BarInfo *bar = nullptr;
