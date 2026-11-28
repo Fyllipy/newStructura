@@ -1443,8 +1443,7 @@ QStringList ConnectionService::profileViolations(const NodeConnection &c, const 
             // I laminado: so a alma e usada
         } else if (cls == SectionClass::Channel && use == ProfileUse::WebOnly) {
             const double e0 = channelShearCenterOffset(beam->geometry);
-            out << QObject::tr("%1 em ligação de alma: a carga atua no centro de cisalhamento, a e0 = %2 mm do plano da alma, e a ligação deve transmitir a torção T = V·e0 ao apoio. "
-                               "O modelo de verificação ainda não cobre essa torção (regra de verificação pendente de definição): não verificável.")
+            out << QObject::tr("%1 em ligação de alma: a carga não passa pelo centro de cisalhamento (e0 ≈ %2 mm da linha média da alma); a torção na viga e na ligação não é verificada.")
                        .arg(who, num(e0));
         } else if (cls == SectionClass::IRolled) {
             out << QObject::tr("%1: esta tipologia depende das mesas da viga e o perfil I laminado ainda não é verificável por ela (somente ligações de alma o aceitam).").arg(who);

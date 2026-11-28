@@ -233,7 +233,13 @@ private slots:
             const auto beam = beamOf(QStringLiteral("U Laminado"), kU);
             const auto e = ConnectionService::evaluate(connectionFor(type, beam), {}, lookupOf({{14, beam}}));
             QVERIFY2(blockedBy(e, QStringLiteral("centro de cisalhamento")), qPrintable(QString::number(type)));
-            QVERIFY(e.problems().join(QLatin1Char(' ')).contains(QString::number(expected, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(','))));
+            const QString text = e.problems().join(QLatin1Char(' '));
+            QVERIFY(text.contains(QString::number(expected, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(','))));
+            // texto neutro: nao afirma quem resiste a torcao nem que ha regra pendente
+            QVERIFY2(text.contains(QStringLiteral("a carga não passa pelo centro de cisalhamento")), qPrintable(text));
+            QVERIFY2(text.contains(QStringLiteral("da linha média da alma")), qPrintable(text));
+            QVERIFY2(text.contains(QStringLiteral("a torção na viga e na ligação não é verificada")), qPrintable(text));
+            QVERIFY2(!text.contains(QStringLiteral("deve transmitir")) && !text.contains(QStringLiteral("ao apoio")) && !text.contains(QStringLiteral("pendente")), qPrintable(text));
         }
     }
 
