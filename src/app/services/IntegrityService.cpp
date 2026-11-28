@@ -22,6 +22,30 @@ struct Vec {
 
 double cross2(double ax, double ay, double bx, double by) { return ax * by - ay * bx; }
 
+/// Preenche eta/resistencia/ok/verifiable de uma linha de LIGACAO a partir da avaliacao com esforcos exatos (`evaluateExactGated`: sem o minimo de 45 kN, mas com o
+/// bloqueio por dominio e a precedencia da reprovacao). Tres estados: atende, reprovada (com razao) e NAO VERIFICAVEL (sem eta nem resistencia; ok = false).
+void applyConnectionEvaluation(Row &row, const ConnectionService::Evaluation &evaluation, double demandN)
+{
+    const auto summary = evaluation.summary();
+    row.verifiable = true;
+    if (summary.failed == 0 && summary.status != Structura::Design::Connections::Summary::Approved) {
+        row.verifiable = false;
+        row.ok = false;
+        row.eta = -1.0;
+        row.resistanceKn = -1.0;
+        const QString cause = summary.problems.empty() ? QObject::tr("dado ausente ou geometria inválida") : QString::fromStdString(summary.problems.front());
+        row.note = QObject::tr("NÃO VERIFICÁVEL (nem aprovação nem reprovação): %1").arg(cause);
+        return;
+    }
+    row.eta = evaluation.maxRatio;
+    row.resistanceKn = evaluation.maxRatio > 1e-9 ? demandN / 1000.0 / evaluation.maxRatio : -1.0;
+    row.ok = summary.failed == 0 && evaluation.maxRatio <= 1.0 + 1e-9;
+    row.note = QObject::tr("Verificação mais desfavorável: %1.").arg(evaluation.governing);
+    if (summary.failed > 0 && summary.unverifiable > 0) {
+        row.note += QObject::tr(" Além disso, %1 verificação(ões) NÃO VERIFICÁVEL(is).").arg(summary.unverifiable);
+    }
+}
+
 /// Pontos (indices) na fronteira do envoltorio convexo, inclusive os colineares sobre as arestas.
 QSet<int> hullBoundary(const std::vector<std::pair<double, double>> &pts)
 {
@@ -247,16 +271,13 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
                 ConnectionService::Forces forces;
                 forces.tension = required;
                 forces.axial = required;
-                const auto evaluation = ConnectionService::evaluateExact(*connection, forces);
+                const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces);
                 Row link;
                 link.clause = QStringLiteral("NBR 8800:2024, 4.13.7");
                 link.description = QObject::tr("Ligação da contenção %1: resistência à força de tração exigida").arg(b.id);
                 link.location = atLevel(level.column, level.z);
                 link.demandKn = required / 1000.0;
-                link.resistanceKn = evaluation.maxRatio > 1e-9 ? required / 1000.0 / evaluation.maxRatio : -1.0;
-                link.eta = evaluation.maxRatio;
-                link.ok = evaluation.maxRatio <= 1.0 + 1e-9;
-                link.note = QObject::tr("Verificação mais desfavorável: %1.").arg(evaluation.governing);
+                applyConnectionEvaluation(link, evaluation, required);
                 rows.append(link);
             } else {
                 Row missing;
@@ -310,16 +331,13 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
                     ConnectionService::Forces forces;
                     forces.tension = reaction;
                     forces.axial = reaction;
-                    const auto evaluation = ConnectionService::evaluateExact(*connection, forces);
+                    const auto evaluation = ConnectionService::evaluateExactGated(*connection, forces);
                     Row link;
                     link.clause = QStringLiteral("NBR 8800:2024, 4.13.8");
                     link.description = QObject::tr("Ligação da viga %1 ao pilar: tração igual à reação vertical").arg(b.id);
                     link.location = atLevel(level.column, level.z);
                     link.demandKn = reaction / 1000.0;
-                    link.resistanceKn = evaluation.maxRatio > 1e-9 ? reaction / 1000.0 / evaluation.maxRatio : -1.0;
-                    link.eta = evaluation.maxRatio;
-                    link.ok = evaluation.maxRatio <= 1.0 + 1e-9;
-                    link.note = QObject::tr("Verificação mais desfavorável: %1.").arg(evaluation.governing);
+                    applyConnectionEvaluation(link, evaluation, reaction);
                     rows.append(link);
                 }
             }
@@ -358,16 +376,13 @@ QVector<IntegrityService::Row> IntegrityService::run(const Input &in)
             ConnectionService::Forces forces;
             forces.tension = maxReaction;
             forces.axial = maxReaction;
-            const auto evaluation = ConnectionService::evaluateExact(connection, forces);
+            const auto evaluation = ConnectionService::evaluateExactGated(connection, forces);
             Row row;
             row.clause = QStringLiteral("NBR 8800:2024, 4.13.8");
             row.description = QObject::tr("Emenda do pilar %1: tração igual à maior reação de cálculo aplicada por um pavimento entre a emenda e a emenda abaixo").arg(connection.memberId);
             row.location = QObject::tr("Pilar %1, emenda em z = %2 m").arg(connection.memberId).arg(spliceNode.z, 0, 'f', 2);
             row.demandKn = maxReaction / 1000.0;
-            row.resistanceKn = evaluation.maxRatio > 1e-9 ? maxReaction / 1000.0 / evaluation.maxRatio : -1.0;
-            row.eta = evaluation.maxRatio;
-            row.ok = evaluation.maxRatio <= 1.0 + 1e-9;
-            row.note = QObject::tr("Verificação mais desfavorável: %1.").arg(evaluation.governing);
+            applyConnectionEvaluation(row, evaluation, maxReaction);
             rows.append(row);
         }
     }

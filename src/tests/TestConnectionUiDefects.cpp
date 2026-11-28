@@ -4,6 +4,7 @@
 #include "app/services/ConnectionCopyReport.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DatModelIoService.h"
+#include "app/services/IntegrityService.h"
 #include "design/Connections.h"
 #include "ui/NodeConnectionsDialog.h"
 #include "ui/PendingConnectionRequest.h"
@@ -477,6 +478,53 @@ private slots:
         // o veredito do configurador diz a mesma coisa e informa as verificacoes nao verificaveis
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO atende")));
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO VERIFICÁVE")));
+    }
+
+    // ------------------------------------------------------------------------------------------------------- C (IntegrityService)
+    // evaluateExact contornava F1 e F3: geometria fora do dominio podia sair "Atende" e verificacao nao verificavel virava "Não atende". Terceiro estado,
+    // SEM trocar por evaluate() (que aplicaria o minimo de 45 kN e mudaria os esforcos desta verificacao).
+    void c_integrityRowsBlockOutOfDomainAndKeepThreeStates()
+    {
+        using Structura::App::Services::IntegrityService;
+        IntegrityService::Input in;
+        in.nodes = {{1, 0, 0, 0, true}, {2, 6, 0, 0, true}, {3, 6, 6, 0, true}, {4, 0, 6, 0, true}, {11, 0, 0, 4, false}, {12, 6, 0, 4, false}, {13, 6, 6, 4, false}, {14, 0, 6, 4, false}};
+        for (int i = 0; i < 4; ++i) {
+            in.bars.append({100 + i, i + 1, i + 11, "pilar", 5000.0, 3000.0});
+            in.columnLoads.append({100 + i, 8.0e6});
+        }
+        in.bars.append({201, 11, 12, "viga", 600.0, 300.0});
+        in.bars.append({202, 12, 13, "viga", 600.0, 300.0});
+        in.bars.append({203, 13, 14, "viga", 600.0, 300.0});
+        NodeConnection blocked = smallBeamEndPlate();   // dimensoes fora do dominio do formulario
+        blocked.memberId = 201;
+        blocked.nodeId = 11;
+        NodeConnection failed = failedAndUnverifiableConnection();   // reprovada + nao verificavel
+        failed.memberId = 202;
+        failed.nodeId = 12;
+        in.connections = {blocked, failed};
+        const auto rows = IntegrityService::run(in);
+        const IntegrityService::Row *rowBlocked = nullptr, *rowFailed = nullptr;
+        for (const auto &row : rows) {
+            if ((row.description.startsWith(QStringLiteral("Ligação da contenção 201")) && row.description.contains(QStringLiteral("força de tração exigida")))) {
+                rowBlocked = &row;
+            }
+            if ((row.description.startsWith(QStringLiteral("Ligação da contenção 202")) && row.description.contains(QStringLiteral("força de tração exigida")))) {
+                rowFailed = &row;
+            }
+        }
+        QVERIFY2(rowBlocked && rowFailed, "linhas de ligacao da contencao (4.13.7) nao encontradas");
+        // fora do dominio: NAO VERIFICAVEL, nunca "Atende", sem eta nem resistencia
+        QVERIFY2(!rowBlocked->verifiable, qPrintable(QStringLiteral("ok=%1 eta=%2 note=%3").arg(rowBlocked->ok).arg(rowBlocked->eta).arg(rowBlocked->note)));
+        QVERIFY(!rowBlocked->ok);
+        QVERIFY(rowBlocked->eta < 0.0);
+        QVERIFY(rowBlocked->resistanceKn < 0.0);
+        QVERIFY2(rowBlocked->note.contains(QStringLiteral("domínio")), qPrintable(rowBlocked->note));
+        // reprovada (com verificacoes nao verificaveis junto): continua REPROVADA, com razao
+        QVERIFY(rowFailed->verifiable);
+        QVERIFY(!rowFailed->ok);
+        QVERIFY(rowFailed->eta > 1.0 && rowFailed->eta < Structura::Design::Connections::kUnverifiableEtaFloor);
+        // os esforcos exatos NAO foram elevados a 45 kN: a demanda da linha e a forca exigida da contencao (75 kN no minimo), nao 45 kN reaplicados
+        QVERIFY(std::abs(rowFailed->demandKn - 80.0) < 1e-9);
     }
 
     // ------------------------------------------------------------------------------------------------------- B (copia de ligacoes)

@@ -64,6 +64,7 @@ public:
         double resistanceKn {0.0};   ///< < 0 = nao determinada
         double eta {0.0};            ///< demand / resistance (< 0 = nao determinada)
         bool ok {true};
+        bool verifiable {true};      ///< false = NAO VERIFICAVEL (geometria fora do dominio, dado ausente): nao e aprovacao nem reprovacao; `ok` fica false
         bool advisory {false};       ///< recomendacao ("preferencialmente"): nao aprovado gera aviso, nao reprovacao
         QString note;
     };
