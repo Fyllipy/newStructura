@@ -84,6 +84,7 @@ void MainWindow::onCheckConnections()
         }
     };
     callbacks.calculator = [this]() { onOpenConnectionCalculator(); };
+    callbacks.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
     // Pede ao usuario a barra de apoio entre as que chegam ao no (exceto a propria), destacando-a no modelo enquanto escolhe.
     // Retorna false se cancelado.
     auto chooseSupport = [this, barsAtNode, sectionInfoOf, attachToSupport](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool {
@@ -357,6 +358,43 @@ for (const auto &p : m_extras.placements) {
 Structura::Geometry::DefaultLocalAxisProvider provider;
 const auto lcs = Structura::Geometry::rotatedAboutX(provider.computeLCS(*a, *b, kPoint), rotation);
 return std::array<std::array<double, 3>, 3> {lcs.xPrime, lcs.yPrime, lcs.zPrime};
+}
+
+std::optional<ConnectionService::BeamInfo> MainWindow::connectionModelMember(int memberId) const
+{
+    for (const auto &bar : m_sceneController->bars()) {
+        if (bar.externalId == memberId) {
+            return connectionBeamInfo(connectionSectionInfo(bar.sectionId), memberId);
+        }
+    }
+    return std::nullopt;
+}
+
+void MainWindow::warnConnectionModelDivergences()
+{
+    QStringList lines;
+    int affected = 0;
+    for (const auto &c : m_extras.connections) {
+        const auto divergences = ConnectionService::modelDivergences(c, [this](int memberId) { return connectionModelMember(memberId); });
+        if (divergences.isEmpty()) {
+            continue;
+        }
+        ++affected;
+        if (lines.size() < 12) {
+            lines << tr("Ligação %1 (nó %2, viga %3): %4").arg(c.id).arg(c.nodeId).arg(c.memberId).arg(divergences.first().message() + (divergences.size() > 1 ? tr(" (+%1)").arg(divergences.size() - 1) : QString()));
+        }
+    }
+    if (affected == 0) {
+        return;
+    }
+    showStatusMessage(tr("%1 ligação(ões) com dimensões gravadas diferentes da seção do modelo.").arg(affected), 15000);
+    // nao modal (open): nao bloqueia a abertura nem a automacao; nada e corrigido
+    auto *box = new QMessageBox(QMessageBox::Warning, tr("Ligações"),
+                                tr("%1 ligação(ões) gravada(s) neste projeto têm dimensões da viga ou do apoio diferentes da seção atual no modelo. Os dados gravados foram mantidos, "
+                                   "sem correção; abra \"Ligações\" para ver e decidir.\n\n%2").arg(affected).arg(lines.join(QLatin1Char('\n'))),
+                                QMessageBox::Ok, this);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
 }
 
 ConnectionService::BeamInfo MainWindow::connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const

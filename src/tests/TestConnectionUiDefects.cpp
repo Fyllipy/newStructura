@@ -1,6 +1,9 @@
 // Regressao dos defeitos funcionais F1-F6 da auditoria de UI/UX do modulo de ligacoes
 // (docs/architecture/joint_engine/ux_audit/RELATORIO_AUDITORIA_UI_UX.md, secao 6). Um grupo de slots por defeito.
+#include "app/ISceneModelGateway.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/DatModelIoService.h"
+#include "design/Connections.h"
 #include "ui/NodeConnectionsDialog.h"
 #include "ui/PendingConnectionRequest.h"
 
@@ -13,6 +16,7 @@
 #include <QTimer>
 #include <QtTest>
 
+#include <deque>
 #include <memory>
 
 using namespace Structura::App::Services;
@@ -54,6 +58,77 @@ std::unique_ptr<NodeConnectionsDialog> openDialog(const QVector<NodeConnection> 
     dlg->show();
     QApplication::processEvents();
     return dlg;
+}
+
+/// Gateway minimo em memoria (mesmo padrao de TestDatPreservation) para carregar um .dat sem VTK.
+class MemoryGateway : public Structura::App::ISceneModelGateway
+{
+public:
+    std::vector<Structura::App::SceneNodeInfo> nodeInfos() const override
+    {
+        std::vector<Structura::App::SceneNodeInfo> result;
+        for (const auto &node : m_nodes) {
+            Structura::App::SceneNodeInfo info;
+            info.id = node.id();
+            info.externalId = node.externalId();
+            info.x = node.x();
+            info.y = node.y();
+            info.z = node.z();
+            result.push_back(info);
+        }
+        return result;
+    }
+    std::vector<Structura::App::SceneBarInfo> bars() const override { return m_bars; }
+    QUuid addPointWithId(double x, double y, double z, int externalId) override
+    {
+        m_nodes.emplace_back(QUuid::createUuid(), externalId, x, y, z);
+        return m_nodes.back().id();
+    }
+    Structura::Model::Node *findNode(const QUuid &id) override
+    {
+        for (auto &node : m_nodes) {
+            if (node.id() == id) {
+                return &node;
+            }
+        }
+        return nullptr;
+    }
+    QUuid addBar(const QUuid &startNodeId, const QUuid &endNodeId, const QUuid &materialId, const QUuid &sectionId) override
+    {
+        Structura::App::SceneBarInfo info;
+        info.id = QUuid::createUuid();
+        info.startNodeId = startNodeId;
+        info.endNodeId = endNodeId;
+        info.materialId = materialId;
+        info.sectionId = sectionId;
+        m_bars.push_back(info);
+        return info.id;
+    }
+    void setBarExternalId(const QUuid &barId, int externalId) override
+    {
+        for (auto &bar : m_bars) {
+            if (bar.id == barId) {
+                bar.externalId = externalId;
+            }
+        }
+    }
+
+private:
+    std::deque<Structura::Model::Node> m_nodes;
+    std::vector<Structura::App::SceneBarInfo> m_bars;
+};
+
+NodeConnection smallBeamEndPlate()
+{
+    NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+    c.id = 1;
+    c.nodeId = 10;
+    c.memberId = 14;
+    c.values["beamD"] = 60.0;
+    c.values["bfl"] = 30.0;
+    c.values["tfl"] = 3.0;
+    c.values["tw"] = 3.0;
+    return c;
 }
 
 bool anyLabelContains(QWidget *w, const QString &text)
@@ -201,6 +276,168 @@ private slots:
             }
         }
         QVERIFY(foundB);
+    }
+
+    // ------------------------------------------------------------------------------------------------------- F1
+    // Os minimos dos campos (100/50/4/3 mm na chapa de extremidade) substituiam, sem aviso, as dimensoes reais da viga (60x30x3x3): o valor era
+    // recortado pelo QDoubleSpinBox e o recortado era gravado e calculado. Agora o valor e preservado e o dominio violado BLOQUEIA o resultado (sem numero).
+    void f1_valueOutsideTheFieldDomainBlocksWithoutNumbers()
+    {
+        const NodeConnection c = smallBeamEndPlate();
+        const auto violations = ConnectionService::domainViolations(c);
+        QStringList keys;
+        for (const auto &v : violations) {
+            keys << v.key;
+        }
+        QVERIFY2(keys.contains(QStringLiteral("beamD")) && keys.contains(QStringLiteral("bfl")) && keys.contains(QStringLiteral("tfl")), qPrintable(keys.join(',')));
+        QVERIFY(!keys.contains(QStringLiteral("tw")));   // 3 mm == minimo do campo: dentro do dominio
+
+        const auto e = ConnectionService::evaluate(c, someForces());
+        QVERIFY(e.incomplete());
+        QVERIFY(!e.approved());
+        QVERIFY(e.maxRatio >= Structura::Design::Connections::kUnverifiableRatio);
+        QVERIFY(e.statusText().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+        QVERIFY(!e.checks.empty());
+        for (const auto &check : e.checks) {
+            QVERIFY(check.status == Structura::Design::Connections::CheckStatus::Unverifiable);   // nenhuma razao, resistencia ou aprovacao parcial
+        }
+        QVERIFY(e.problems().join(' ').contains(QStringLiteral("fora do domínio")));
+        QCOMPARE(c.values.value("beamD"), 60.0);   // o dado nunca e substituido
+    }
+
+    void f1_valuesInsideTheDomainAreNotBlocked()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        QVERIFY(ConnectionService::domainViolations(c).isEmpty());
+        c.values["beamD"] = 100.0;   // exatamente o minimo
+        QVERIFY(ConnectionService::domainViolations(c).isEmpty());
+    }
+
+    void f1_dialogPreservesTheModelValuesWhenAnyFieldIsEdited()
+    {
+        auto dlg = openDialog({smallBeamEndPlate()});
+        // 1) a tela mostra 60 / 30 (nao 100 / 50), destacados como fora do dominio
+        QDoubleSpinBox *sixty = nullptr, *thirty = nullptr;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            const bool flagged = box->styleSheet().contains(QStringLiteral("c0392b"));
+            if (flagged && qFuzzyCompare(box->value(), 60.0)) {
+                sixty = box;
+            }
+            if (flagged && qFuzzyCompare(box->value(), 30.0)) {
+                thirty = box;
+            }
+        }
+        QVERIFY2(sixty, "altura 60 mm deve aparecer (destacada como fora do dominio), nao o minimo 100");
+        QVERIFY2(thirty, "largura da mesa 30 mm deve aparecer, nao o minimo 50");
+        QVERIFY(sixty->toolTip().contains(QStringLiteral("fora do domínio")));
+        // 2) editar outro campo faz readForm() gravar TODOS os campos: os da viga nao podem mudar
+        QDoubleSpinBox *other = nullptr;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            if (box->styleSheet().isEmpty() && box->isEnabled() && box->value() + 1.0 <= box->maximum()) {
+                other = box;
+                break;
+            }
+        }
+        QVERIFY(other);
+        other->setValue(other->value() + 1.0);
+        QApplication::processEvents();
+        const NodeConnection got = dlg->connections().first();
+        QCOMPARE(got.values.value("beamD"), 60.0);
+        QCOMPARE(got.values.value("bfl"), 30.0);
+        QCOMPARE(got.values.value("tfl"), 3.0);
+        QCOMPARE(got.values.value("tw"), 3.0);
+    }
+
+    void f1_fractionalStoredValueIsNotRoundedByTheField()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        c.values["beamD"] = 303.45;   // o campo tem 1 casa decimal: sem preservar, o valor mudaria para 303,5 ou 303,4
+        auto dlg = openDialog({c});
+        bool found = false;
+        for (auto *box : dlg->findChildren<QDoubleSpinBox *>()) {
+            found = found || qFuzzyCompare(box->value(), 303.45);
+        }
+        QVERIFY(found);
+    }
+
+    // sinalizacao (sem correcao) de dimensoes gravadas que divergem da secao do modelo
+    void f1_modelDivergencesAreReportedNotFixed()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 5;
+        c.memberId = 14;
+        c.values["beamD"] = 100.0;
+        c.values["bfl"] = 50.0;
+        c.values["tfl"] = 4.0;
+        c.values["tw"] = 3.0;
+        auto lookup = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            ConnectionService::BeamInfo b;
+            b.geometry = {{"d", 60.0}, {"bf", 30.0}, {"tf", 3.0}, {"tw", 3.0}};
+            return b;
+        };
+        const auto divergences = ConnectionService::modelDivergences(c, lookup);
+        QCOMPARE(divergences.size(), 3);   // d, bf, tf; a alma coincide
+        QCOMPARE(divergences.first().stored, 100.0);
+        QCOMPARE(divergences.first().model, 60.0);
+        QCOMPARE(c.values.value("beamD"), 100.0);   // so sinaliza
+        // coincide: nada a sinalizar; barra inexistente: nada e comparado
+        c.values["beamD"] = 60.0;
+        c.values["bfl"] = 30.0;
+        c.values["tfl"] = 3.0;
+        QVERIFY(ConnectionService::modelDivergences(c, lookup).isEmpty());
+        c.memberId = 99;
+        QVERIFY(ConnectionService::modelDivergences(c, lookup).isEmpty());
+    }
+
+    // evidencia real: inc6_t147_projeto.dat grava beamD=100 bfl=50 tfl=4 para a barra 14, cuja secao no proprio arquivo e d=60 bf=30 tf=3
+    void f1_savedAuditProjectIsFlagged()
+    {
+        const QString path = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/inc6_t147_projeto.dat");
+        if (!QFileInfo::exists(path)) {
+            QSKIP("projeto de evidencia ausente");
+        }
+        MemoryGateway gateway;
+        QVector<Structura::App::ProjectData::MaterialInfo> materials;
+        QVector<Structura::App::ProjectData::SectionInfo> sections;
+        QVector<Structura::App::ProjectData::NodeSupport> supports;
+        QVector<Structura::App::ProjectData::NodalLoad> nodal;
+        QVector<Structura::App::ProjectData::MemberLoad> member;
+        Structura::App::ProjectData::ProjectExtras extras;
+        QUuid lastMaterial, lastSection;
+        QString error;
+        QStringList warnings;
+        Structura::App::Services::DatModelIoService service(true);
+        QVERIFY2(service.load(path, &gateway, materials, sections, supports, nodal, member, extras, lastMaterial, lastSection, &error, &warnings), qPrintable(error));
+        QVERIFY(!extras.connections.isEmpty());
+        auto lookup = [&](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            for (const auto &bar : gateway.bars()) {
+                if (bar.externalId != memberId) {
+                    continue;
+                }
+                for (const auto &section : sections) {
+                    if (section.uuid == bar.sectionId) {
+                        ConnectionService::BeamInfo info;
+                        info.geometry = section.geometry;
+                        return info;
+                    }
+                }
+            }
+            return std::nullopt;
+        };
+        const auto divergences = ConnectionService::modelDivergences(extras.connections.first(), lookup);
+        QStringList keys;
+        for (const auto &d : divergences) {
+            keys << d.key;
+        }
+        QVERIFY2(keys.contains(QStringLiteral("beamD")), qPrintable(keys.join(',')));
+        QVERIFY2(keys.contains(QStringLiteral("bfl")), qPrintable(keys.join(',')));
+        QVERIFY2(keys.contains(QStringLiteral("tfl")), qPrintable(keys.join(',')));
     }
 };
 

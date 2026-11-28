@@ -25,6 +25,9 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
+#include <cmath>
+
 namespace Structura::UI {
 
 using Structura::App::ProjectData::NodeConnection;
@@ -82,6 +85,12 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_header = new QLabel(tr("Selecione ou crie uma ligação."));
     m_header->setStyleSheet(QStringLiteral("font-weight:700; font-size:11pt;"));
     rightLayout->addWidget(m_header);
+    m_divergence = new QLabel;
+    m_divergence->setWordWrap(true);
+    m_divergence->setTextFormat(Qt::RichText);
+    m_divergence->setStyleSheet(QStringLiteral("QLabel { background:#fff4e5; border:1px solid #e0a040; border-radius:4px; padding:5px; color:#7a4b00; }"));
+    m_divergence->hide();
+    rightLayout->addWidget(m_divergence);
     m_forcesLabel = new QLabel;
     m_forcesLabel->setWordWrap(true);
     m_forcesLabel->setStyleSheet(QStringLiteral("color:#5a6472;"));
@@ -232,6 +241,7 @@ void NodeConnectionsDialog::selectRow(int row)
     if (row < 0 || row >= m_connections.size()) {
         m_current = -1;
         m_header->setText(tr("Selecione ou crie uma ligação."));
+        m_divergence->hide();
         m_forcesLabel->clear();
         m_table->setRowCount(0);
         m_verdict->clear();
@@ -244,8 +254,25 @@ void NodeConnectionsDialog::selectRow(int row)
     const auto &c = m_connections.at(row);
     m_header->setText(tr("%1 — nó %2, viga %3 (%4)").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial")));
     m_preview->setConnection(c, c.verified ? c.eta : 0.0);
+    updateDivergenceNotice(c);
     buildForm();
     refreshForces();
+}
+
+void NodeConnectionsDialog::updateDivergenceNotice(const NodeConnection &c)
+{
+    const auto divergences = ConnectionService::modelDivergences(c, m_callbacks.modelMember);
+    if (divergences.isEmpty()) {
+        m_divergence->hide();
+        return;
+    }
+    QStringList lines;
+    for (const auto &d : divergences) {
+        lines << d.message().toHtmlEscaped();
+    }
+    m_divergence->setText(tr("<b>Dimensões gravadas nesta ligação diferem da seção atual do modelo.</b> Nada foi alterado: confira qual está correta antes de usar o resultado.<br>%1")
+                              .arg(lines.join(QStringLiteral("<br>"))));
+    m_divergence->show();
 }
 
 void NodeConnectionsDialog::buildForm()
@@ -312,12 +339,25 @@ void NodeConnectionsDialog::buildForm()
                 continue;
             }
             auto *box = new QDoubleSpinBox;
-            box->setRange(def.min, def.max);
-            box->setDecimals(def.decimals);
+            // O valor GRAVADO nunca e recortado nem arredondado pelo formulario (F1): se esta fora de [min, max] o campo o exibe como esta, e o dominio
+            // violado bloqueia a verificacao (ConnectionService::domainViolations) em vez de substituir o dado por um minimo.
+            const double stored = c.values.value(def.key, def.min);
+            box->setRange(std::min(def.min, stored), std::max(def.max, stored));
+            int decimals = def.decimals;
+            while (decimals < 4 && std::abs(stored * std::pow(10.0, decimals) - std::round(stored * std::pow(10.0, decimals))) > 1e-6) {
+                ++decimals;
+            }
+            box->setDecimals(decimals);
             box->setSuffix(def.suffix);
-            box->setValue(c.values.value(def.key, def.min));
-            if (!def.tip.isEmpty()) {
-                box->setToolTip(def.tip);
+            box->setValue(stored);
+            QString tip = def.tip;
+            if (stored < def.min - 1e-9 || stored > def.max + 1e-9) {
+                const ConnectionService::DomainViolation violation {def.key, def.label, def.suffix, stored, def.min, def.max};
+                box->setStyleSheet(QStringLiteral("QDoubleSpinBox { border: 2px solid #c0392b; }"));
+                tip = violation.message() + (tip.isEmpty() ? QString() : QStringLiteral("\n\n") + tip);
+            }
+            if (!tip.isEmpty()) {
+                box->setToolTip(tip);
             }
             m_form->addRow(def.label, box);
             m_fields.insert(def.key, box);

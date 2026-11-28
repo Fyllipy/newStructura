@@ -39,6 +39,8 @@ public:
         std::function<void(const Structura::App::ProjectData::NodeConnection &)> focus;
         /// Abre a calculadora avulsa.
         std::function<void()> calculator;
+        /// Secao ATUAL de uma barra no modelo (para sinalizar dimensoes gravadas que divergem dele). Opcional.
+        Structura::App::Services::ConnectionService::MemberLookup modelMember;
     };
 
     NodeConnectionsDialog(const QVector<Structura::App::ProjectData::NodeConnection> &connections, Callbacks callbacks, QWidget *parent = nullptr);
@@ -51,6 +53,7 @@ private:
     void rebuildList();
     void selectRow(int row);
     void buildForm();
+    void updateDivergenceNotice(const Structura::App::ProjectData::NodeConnection &connection);
     void readForm();
     void verifyCurrent();
     void verifyAll();
@@ -75,6 +78,7 @@ private:
     class ConnectionPreview *m_preview {nullptr};
     QTableWidget *m_list {nullptr};
     QLabel *m_header {nullptr};
+    QLabel *m_divergence {nullptr};   ///< aviso: dimensoes gravadas que divergem da secao do modelo (nada e corrigido em silencio)
     QLabel *m_forcesLabel {nullptr};
     QFormLayout *m_form {nullptr};
     QWidget *m_formHost {nullptr};

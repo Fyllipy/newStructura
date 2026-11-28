@@ -8,6 +8,9 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
+#include <optional>
+
 namespace Structura::App::Services {
 
 /**
@@ -138,7 +141,39 @@ public:
 
     /// Verifica a ligacao com os esforcos dados. Ligacoes de NBR 8800 (exceto diagonais/contraventamentos, nos de trelica, tubulares e perfis formados a frio) sao
     /// dimensionadas, no minimo, para 45 kN em qualquer direcao (6.1.5.2): esforcos menores sao elevados proporcionalmente a 45 kN.
+    /// BLOQUEIA (sem numeros) quando algum campo numerico gravado esta fora do dominio [min, max] do formulario da tipologia (`domainViolations`): o resultado e
+    /// NAO VERIFICAVEL com a causa, e o valor gravado e preservado. Os limites dos campos sao do formulario, nao da norma.
     static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
+    static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+
+    /// Campo numerico gravado fora do dominio do formulario da tipologia.
+    struct DomainViolation {
+        QString key;
+        QString label;
+        QString suffix;
+        double value {0.0};
+        double min {0.0};
+        double max {0.0};
+        [[nodiscard]] QString message() const;
+    };
+    /// Campos de `ConnectionService::fields(connection.type)` cujo valor gravado esta fora de [min, max]. Campos ausentes e campos de escolha nao entram.
+    static QVector<DomainViolation> domainViolations(const Structura::App::ProjectData::NodeConnection &connection);
+    /// Dimensao gravada na ligacao que difere da secao da barra no modelo (viga ou apoio). So SINALIZA: o dado gravado nunca e corrigido em silencio.
+    struct ModelDivergence {
+        int connectionId {0};
+        int memberId {0};
+        bool support {false};   ///< true = barra de apoio (pilar / viga principal); false = a viga ligada
+        QString key;            ///< chave gravada na ligacao (ex.: beamD)
+        QString label;          ///< grandeza (ex.: "altura d")
+        double stored {0.0};    ///< mm, gravado na ligacao
+        double model {0.0};     ///< mm, secao da barra no modelo
+        [[nodiscard]] QString message() const;
+    };
+    using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+    /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.
+    /// Tolerancia: 0,05 mm ou 0,5 %. Dimensao ausente na secao do modelo nao e comparada (nenhum valor e presumido).
+    static QVector<ModelDivergence> modelDivergences(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// Idem, sem o minimo de 6.1.5.2 (esforcos usados como informados). Barra inclinada em relacao a face do apoio (`skew` > 0 nos valores da ligacao):
     /// cada verificacao fica com a mais desfavoravel entre os esforcos nos eixos da barra e os resolvidos no plano do apoio (`interfaceForces`).
     static Evaluation evaluateExact(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);

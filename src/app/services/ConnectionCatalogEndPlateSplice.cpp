@@ -79,7 +79,7 @@ Cat::Evaluation endPlateSpliceEvaluate(const NodeConnection &c, const Cat::Force
         legacy.values["supR"] = 10.0;
         legacy.values["supConfirmed"] = 1.0;
     }
-    Cat::Evaluation e = ConnectionService::evaluate(legacy, f);
+    Cat::Evaluation e = ConnectionService::evaluateUngated(legacy, f);
     std::vector<D::Check> kept;
     for (auto &chk : e.checks) {
         if (!columnCheck(chk)) {

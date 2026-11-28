@@ -506,6 +506,10 @@ private:
     };
     std::vector<ConnectionEndRef> connectionBarsAtNode(int nodeExternalId) const;
     Structura::App::ProjectData::SectionInfo connectionSectionInfo(const QUuid &sectionId) const;
+    /// Secao atual da barra no modelo (para comparar com as dimensoes gravadas nas ligacoes); vazio se a barra nao existe.
+    std::optional<Structura::App::Services::ConnectionService::BeamInfo> connectionModelMember(int memberId) const;
+    /// Ao abrir um projeto: avisa (sem corrigir) as ligacoes cujas dimensoes gravadas divergem da secao do modelo.
+    void warnConnectionModelDivergences();
     std::optional<std::array<std::array<double, 3>, 3>> connectionBarAxes(const Structura::App::SceneBarInfo &bar) const;
     Structura::App::Services::ConnectionService::BeamInfo connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const;
     /// Grava na ligacao a barra de apoio escolhida: face (mesa ou alma), dimensoes do perfil e o numero da barra (supMember = 0 remove o apoio).

@@ -486,7 +486,7 @@ ConnectionCatalog::Evaluation ConnectionCatalog::evaluate(const NodeConnection &
 {
     const Entry *e = find(connection.type);
     if (e && e->legacyType >= 0) {
-        Evaluation evaluation = ConnectionService::evaluate(asLegacy(connection), forces);
+        Evaluation evaluation = ConnectionService::evaluateUngated(asLegacy(connection), forces);
         cat::appendSupportWeld(connection, forces, evaluation);   // so nas ligacoes fora do no
         return evaluation;
     }

@@ -1111,7 +1111,115 @@ bool ConnectionService::minimumForceApplies(const NodeConnection &c)
     return true;
 }
 
+QString ConnectionService::DomainViolation::message() const
+{
+    auto num = [this](double v) { return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 2).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    return QObject::tr("%1 = %2%5 está fora do domínio [%3; %4]%5 do formulário desta tipologia (limite da ferramenta, não da norma). O valor gravado foi preservado e a verificação não foi executada: "
+                       "revise o dado (seção da barra no modelo) ou escolha a tipologia adequada.")
+        .arg(label, num(value), num(min), num(max), suffix);
+}
+
+QString ConnectionService::ModelDivergence::message() const
+{
+    auto num = [](double v) { return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    return QObject::tr("%1 da barra %2%3: ligação grava %4 mm, o modelo tem %5 mm").arg(label).arg(memberId).arg(support ? QObject::tr(" (apoio)") : QObject::tr(" (viga)"), num(stored), num(model));
+}
+
+QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QVector<ModelDivergence> out;
+    if (!lookup) {
+        return out;
+    }
+    struct Dim {
+        QStringList keys;          // chaves de gravacao (varia entre familias)
+        QStringList sectionKeys;   // chaves da secao no modelo (a primeira presente vale)
+        QString label;
+    };
+    auto compare = [&](int memberId, bool support, const QList<Dim> &dims) {
+        const auto info = lookup(memberId);
+        if (!info) {
+            return;
+        }
+        for (const Dim &dim : dims) {
+            double modelValue = 0.0;
+            bool have = false;
+            for (const QString &sk : dim.sectionKeys) {
+                if (info->geometry.contains(sk)) {
+                    modelValue = info->geometry.value(sk);
+                    have = true;
+                    break;
+                }
+            }
+            if (!have) {
+                continue;
+            }
+            for (const QString &key : dim.keys) {
+                if (!c.values.contains(key)) {
+                    continue;
+                }
+                const double stored = c.values.value(key);
+                if (std::abs(stored - modelValue) > std::max(0.05, 0.005 * std::abs(modelValue))) {
+                    out.append({c.id, memberId, support, key, dim.label, stored, modelValue});
+                }
+                break;   // uma chave de gravacao por grandeza
+            }
+        }
+    };
+    const QString d = QStringLiteral("d"), D = QStringLiteral("D"), bf = QStringLiteral("bf"), b = QStringLiteral("b"), tf = QStringLiteral("tf"), tw = QStringLiteral("tw");
+    if (c.memberId > 0) {
+        compare(c.memberId, false,
+                {{{QStringLiteral("beamD"), QStringLiteral("beamDepth")}, {d, D}, QObject::tr("Altura")},
+                 {{QStringLiteral("bfl"), QStringLiteral("beamBf")}, {bf, b}, QObject::tr("Largura da mesa")},
+                 {{QStringLiteral("tfl"), QStringLiteral("beamTf")}, {tf}, QObject::tr("Espessura da mesa")},
+                 {{QStringLiteral("tw"), QStringLiteral("webT")}, {tw}, QObject::tr("Espessura da alma")}});
+    }
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0) {
+        compare(supportMember, true,
+                {{{QStringLiteral("supD")}, {d, D}, QObject::tr("Altura")},
+                 {{QStringLiteral("supBf")}, {bf, b}, QObject::tr("Largura da mesa")},
+                 {{QStringLiteral("supTf")}, {tf}, QObject::tr("Espessura da mesa")},
+                 {{QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")}});
+    }
+    return out;
+}
+
+QVector<ConnectionService::DomainViolation> ConnectionService::domainViolations(const NodeConnection &c)
+{
+    QVector<DomainViolation> out;
+    for (const FieldDef &def : fields(c.type)) {
+        if (!def.options.isEmpty() || !c.values.contains(def.key)) {
+            continue;
+        }
+        const double v = c.values.value(def.key);
+        const double tol = 1e-9 * std::max(1.0, std::abs(v));
+        if (!std::isfinite(v) || v < def.min - tol || v > def.max + tol) {
+            out.append({def.key, def.label, def.suffix, v, def.min, def.max});
+        }
+    }
+    return out;
+}
+
 ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces)
+{
+    Evaluation e = evaluateUngated(c, forces);
+    const auto violations = domainViolations(c);
+    if (violations.isEmpty()) {
+        return e;
+    }
+    // BLOQUEIO: nenhuma razao, resistencia ou aprovacao parcial sai de uma geometria fora do dominio. `parts` (desenho) e `description` sao mantidos.
+    e.checks.clear();
+    for (const DomainViolation &v : violations) {
+        e.checks.push_back(D::unverifiableCheck("Geometria fora do domínio da tipologia", "dominio dos campos do modulo de ligacoes (nao e limite normativo)", v.message().toStdString()));
+    }
+    e.maxRatio = D::kUnverifiableRatio;
+    e.governing = QStringLiteral("Geometria fora do domínio da tipologia");
+    e.governingCase.clear();
+    return e;
+}
+
+ConnectionService::Evaluation ConnectionService::evaluateUngated(const NodeConnection &c, const Forces &forces)
 {
     if (!minimumForceApplies(c)) {
         return evaluateExact(c, forces);

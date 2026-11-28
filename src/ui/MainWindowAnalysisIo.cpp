@@ -918,6 +918,7 @@ bool MainWindow::loadFromDat(const QString &filePath)
     updateWindowTitle();
     updateStaleIndicator();
     updateStatus();
+    warnConnectionModelDivergences();
     return true;
 }
 
