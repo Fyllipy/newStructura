@@ -155,3 +155,14 @@ vtk_module_autoinit(TARGETS TestJointFingerprint MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestTStub MODULES ${VTK_LIBRARIES})
 add_structura_test(TestConnectionUiDefects TestConnectionUiDefects.cpp)
 vtk_module_autoinit(TARGETS TestConnectionUiDefects MODULES ${VTK_LIBRARIES})
+
+# Utilitario somente leitura: audita as ligacoes gravadas em .dat (divergencia com o modelo, dominio dos campos, resistencia invalida). Nao e teste.
+add_executable(StructuraDatAudit ${CMAKE_SOURCE_DIR}/src/tools/DatConnectionAudit.cpp)
+target_link_libraries(StructuraDatAudit PRIVATE StructuraLib Qt6::Core ${VTK_LIBRARIES})
+target_include_directories(StructuraDatAudit PRIVATE ${CMAKE_SOURCE_DIR}/src)
+vtk_module_autoinit(TARGETS StructuraDatAudit MODULES ${VTK_LIBRARIES})
+if (MSVC)
+    add_custom_command(TARGET StructuraDatAudit POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:StructuraDatAudit> $<TARGET_FILE_DIR:StructuraDatAudit>
+        COMMAND_EXPAND_LISTS)
+endif()
