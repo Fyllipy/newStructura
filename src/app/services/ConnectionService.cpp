@@ -2034,6 +2034,19 @@ QString ConnectionService::describe(const NodeConnection &c)
     }
 }
 
+bool ConnectionService::gateBlocked(const Evaluation &evaluation)
+{
+    static const QStringList names {QStringLiteral("Perfil incompatível com a tipologia"), QStringLiteral("Divergência com o modelo"), QStringLiteral("Geometria fora do domínio da tipologia"),
+                                    QStringLiteral("Dados da ligação tubular incompletos"), QStringLiteral("Dados do modelo ausentes"), QStringLiteral("Barra da ligação não encontrada no modelo"),
+                                    QStringLiteral("Modelo indisponível")};
+    for (const D::Check &check : evaluation.checks) {
+        if (check.status == D::CheckStatus::Unverifiable && names.contains(QString::fromStdString(check.name))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
 {
     int total = 0;

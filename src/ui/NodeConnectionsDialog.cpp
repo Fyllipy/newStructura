@@ -123,7 +123,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     rightLayout->addLayout(middle, 1);
 
     auto *actions = new QHBoxLayout;
-    auto *propose = new QPushButton(tr("Propor mais leve que atende"));
+    auto *propose = m_propose = new QPushButton(tr("Propor mais leve que atende"));
     propose->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; }"));
     auto *refresh = new QPushButton(tr("Atualizar esforços"));
     auto *focus = new QPushButton(tr("Ir para a viga"));
@@ -264,6 +264,9 @@ void NodeConnectionsDialog::selectRow(int row)
         m_verdict->clear();
         m_parts->clear();
         m_preview->clear();
+        if (m_propose) {
+            m_propose->setEnabled(false);
+        }
         buildForm();
         updateRowsGuidance();
         return;
@@ -554,6 +557,13 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         }
     }
     m_preview->setNotice(notice);
+    // "Propor mais leve que atende": desabilitado enquanto houver verificacao NAO VERIFICAVEL (a causa precisa ser resolvida antes)
+    if (m_propose) {
+        const bool blocked = proposalBlocked();
+        m_propose->setEnabled(!blocked);
+        m_propose->setToolTip(blocked ? tr("Indisponível: a ligação está NÃO VERIFICÁVEL (%1). Resolva a causa (veja o resumo do veredito e a tabela) antes de propor uma ligação mais leve.").arg(ConnectionService::unverifiableCategory(e))
+                                      : tr("Procura a combinação mais leve de parafusos, chapa e solda que atende aos esforços."));
+    }
     m_table->setRowCount(static_cast<int>(e.checks.size()));
     for (std::size_t i = 0; i < e.checks.size(); ++i) {
         const auto &c = e.checks[i];
@@ -776,10 +786,18 @@ void NodeConnectionsDialog::removeCurrent()
     }
 }
 
+bool NodeConnectionsDialog::proposalBlocked() const
+{
+    return ConnectionService::gateBlocked(m_evaluation);
+}
+
 void NodeConnectionsDialog::proposeCurrent(bool announce)
 {
     if (m_current < 0) {
         return;
+    }
+    if (proposalBlocked()) {
+        return;   // NAO VERIFICAVEL: a proposta nao altera o que nao pode ser verificado
     }
     readForm();
     ConnectionService::Forces forces;

@@ -63,7 +63,10 @@ private:
     void addConnection(int type);
     void removeCurrent();
     void proposeCurrent(bool announce = true);
+    /// Ligacao NAO VERIFICAVEL (bloqueio de perfil, dominio, divergencia, dados): a proposta automatica nao enxerga o bloqueio e nao pode "melhorar" o que nao e verificavel.
+    [[nodiscard]] bool proposalBlocked() const;
     void refreshForces();
+    QPushButton *m_propose {nullptr};
     void showEvaluation(const Structura::App::Services::ConnectionService::Evaluation &evaluation);
     /// Orientacao sobre o limite de 1 fileira da verificacao NBR da mesa do pilar (6.3.5.4) e acao explicita "Usar 1 fileira".
     void updateRowsGuidance();

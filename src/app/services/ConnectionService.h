@@ -134,6 +134,9 @@ public:
     /// Categoria real do NAO VERIFICAVEL para o resumo do veredito: a da primeira verificacao nao verificavel (perfil incompativel, divergencia com o modelo, fora do dominio,
     /// dados ausentes, peca que nao cabe), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
     static QString unverifiableCategory(const Evaluation &evaluation);
+    /// A ligacao foi bloqueada pelas condicoes de contexto (perfil, dominio, divergencia, dados ausentes, barra ou modelo indisponiveis): nenhuma verificacao foi executada.
+    /// NAO inclui o NAO VERIFICAVEL de um calculo comum (ex.: sem pilar padrao), onde ainda ha verificacoes executadas e a proposta faz sentido.
+    static bool gateBlocked(const Evaluation &evaluation);
     static QString typeName(int type);
     static QString typeSummary(int type);
     /// A tipologia usa parafusos (grau e plano de corte no formulario).

@@ -769,6 +769,32 @@ private slots:
         QVERIFY2(previewNotice(modelWithDepth(300.0)).isEmpty(), "perfil I compativel nao tem aviso no lugar do desenho");
     }
 
+    // conferencia das telas, item 4: ligacao NAO VERIFICAVEL nao pode ser "proposta mais leve" (a proposta nao enxerga o bloqueio); o botao fica desabilitado com a razao na dica
+    void proposeLighterIsDisabledOnAnUnverifiableConnection()
+    {
+        auto proposeButton = [](const ConnectionService::MemberLookup &lookup, QString *tip) {
+            NodeConnectionsDialog::Callbacks cb;
+            cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+            cb.modelMember = lookup;
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {endPlateOnMember14()}, cb);
+            dlg.show();
+            QApplication::processEvents();
+            for (auto *p : dlg.findChildren<QPushButton *>()) {
+                if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                    if (tip) {
+                        *tip = p->toolTip();
+                    }
+                    return p->isEnabled() ? 1 : 0;
+                }
+            }
+            return -1;
+        };
+        QString tip;
+        QCOMPARE(proposeButton(modelWithDepth(310.0), &tip), 0);   // diverge do modelo: NAO VERIFICAVEL
+        QVERIFY2(tip.contains(QStringLiteral("NÃO VERIFICÁVEL")), qPrintable(tip));
+        QCOMPARE(proposeButton(modelWithDepth(300.0), nullptr), 1);   // coincide com o modelo: habilitado
+    }
+
     void d5_dialogUsesModelDimensionsPerConnectionAndInBatch()
     {
         NodeConnectionsDialog::Callbacks cb;
