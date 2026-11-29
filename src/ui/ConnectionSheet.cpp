@@ -412,9 +412,14 @@ bool ConnectionSheet::checkModelChanged()
     return m_modelChanged;
 }
 
+bool ConnectionSheet::isModified() const
+{
+    return m_editing && (m_draft.values != m_base.values || m_draft.grade != m_base.grade);
+}
+
 bool ConnectionSheet::applyEnabled() const
 {
-    return m_editing && !m_modelChanged && !m_oldVersion;
+    return m_editing && isModified() && !m_modelChanged && !m_oldVersion;
 }
 
 bool ConnectionSheet::applyEdit()
@@ -556,6 +561,7 @@ void ConnectionSheet::rebuildEditor()
         auto *labelWidget = new QLabel(label);
         labelWidget->setWordWrap(true);
         labelWidget->setMinimumWidth(110);
+        labelWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);   // a altura acompanha a largura (heightForWidth): nomes de duas linhas nao sao cortados
         if (outOfDomain) {
             labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#c0392b; font-weight:600; }"));
         }

@@ -5,6 +5,7 @@
 #include "ui/ConnectionSheet.h"
 
 #include <QApplication>
+#include <QLabel>
 #include <QSignalSpy>
 #include <QtTest/QtTest>
 
@@ -187,7 +188,7 @@ private slots:
         const double plateT = m.stored.values.value("plateT");
         sheet.setDraftValue("plateT", plateT + 2.0);
         QVERIFY(!sheet.checkModelChanged());
-        QVERIFY(sheet.applyEnabled());
+        QVERIFY(sheet.applyEnabled());   // ha alteracao no rascunho
         m.columnSection = QStringLiteral("HE300");   // o pilar mudou de secao enquanto a ficha estava aberta
         QVERIFY(sheet.checkModelChanged());
         QVERIFY(sheet.modelChanged());
@@ -207,7 +208,7 @@ private slots:
         QVERIFY(!sheet.modelChanged());
         sheet.beginEdit();
         QCOMPARE(sheet.draft().values.value("plateT"), plateT);
-        QVERIFY(sheet.applyEnabled());
+        QVERIFY2(!sheet.applyEnabled(), "sem alteracao: nada a aplicar");
     }
 
     void anotherConnectionOfTheSameNodeCountsAsAModelChange()
@@ -241,6 +242,51 @@ private slots:
         QVERIFY2(sheet.modelChanged(), "a vigilancia deve perceber a mudanca do modelo sem interacao");
         QVERIFY(!sheet.applyEnabled());
         QCOMPARE(m.applyCount, 0);
+    }
+
+    // Item 6b: "Aplicar" so habilita com alteracao no rascunho.
+    void applyIsDisabledWithoutChanges()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.isModified());
+        QVERIFY(!sheet.applyEnabled());
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        const double plateT = m.stored.values.value("plateT");
+        sheet.setDraftValue("plateT", plateT + 1.0);
+        QVERIFY(sheet.isModified() && sheet.applyEnabled());
+        sheet.setDraftValue("plateT", plateT);   // voltou ao valor original
+        QVERIFY(!sheet.isModified() && !sheet.applyEnabled());
+        sheet.setDraftValue("plateT", plateT + 1.0);
+        sheet.revertEdit();
+        QVERIFY(!sheet.applyEnabled());
+    }
+
+    // Item 6a: nomes de campo de duas linhas nao podem ficar cortados.
+    void twoLineFieldNamesAreNotCut()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.resize(520, 700);   // estreita: forca quebra de linha nos rotulos
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        sheet.show();
+        QTest::qWait(100);
+        int wrapped = 0;
+        for (auto *label : sheet.findChildren<QLabel *>()) {
+            if (!label->isVisible() || !label->wordWrap() || label->text().isEmpty()) {
+                continue;
+            }
+            const int needed = label->heightForWidth(label->width());
+            QVERIFY2(needed <= label->height() + 1, qPrintable(QStringLiteral("rotulo \"%1\" cortado: precisa de %2 px, tem %3").arg(label->text()).arg(needed).arg(label->height())));
+            wrapped += needed > label->fontMetrics().height() * 3 / 2 ? 1 : 0;
+        }
+        Q_UNUSED(wrapped)
     }
 
     void proposeLighterIsDisabledWhenBlocked()
