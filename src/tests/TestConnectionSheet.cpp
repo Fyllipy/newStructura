@@ -1,0 +1,272 @@
+// C4 (Proposta C): ficha da ligacao. Leitura com as 5 abas, edicao com rascunho/Aplicar/Reverter/Desfazer, campos do modelo travados, validacao ao vivo e a regra
+// para mudanca do modelo durante a edicao (bloqueia Aplicar; nenhuma gravacao silenciosa).
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include "ui/ConnectionSheet.h"
+
+#include <QApplication>
+#include <QSignalSpy>
+#include <QtTest/QtTest>
+
+using namespace Structura::App::Services;
+using Structura::App::ProjectData::NodeConnection;
+using Structura::UI::ConnectionSheet;
+
+namespace {
+
+ConnectionService::BeamInfo ipe300()
+{
+    ConnectionService::BeamInfo b;
+    b.fy = 250.0;
+    b.fu = 400.0;
+    b.name = "IPE300";
+    b.family = "W Laminado";
+    b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
+    b.depth = 300.0;
+    b.bf = 150.0;
+    b.tw = 7.1;
+    b.tf = 10.7;
+    return b;
+}
+
+struct Model {
+    QString columnSection {QStringLiteral("HE260")};
+    QVector<NodeConnection> sameNode;
+    NodeConnection stored;
+    int applyCount {0};
+    NodeConnection lastApplied;
+
+    static ConnectionService::MemberLookup lookup()
+    {
+        return [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId == 14) {
+                return ipe300();
+            }
+            if (memberId != 9) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.name = "HE260";
+            b.geometry = {{"d", 260.0}, {"bf", 146.0}, {"tw", 7.6}, {"tf", 12.7}, {"r", 10.0}};
+            b.depth = 260.0;
+            b.bf = 146.0;
+            b.tw = 7.6;
+            b.tf = 12.7;
+            return b;
+        };
+    }
+
+    ConnectionSheet::Callbacks callbacks()
+    {
+        ConnectionSheet::Callbacks cb;
+        cb.forces = [](const NodeConnection &) {
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.moment = 20.0e6;
+            return std::optional<ConnectionService::Forces>(f);
+        };
+        cb.modelMember = lookup();
+        cb.stateInputs = [this](const NodeConnection &) {
+            StateInputs in;
+            in.context.lookup = lookup();
+            MemberStamp stamp;
+            stamp.memberId = 9;
+            stamp.section = columnSection;
+            in.context.members = {stamp};
+            in.context.sameNode = sameNode;
+            in.youngMPa = 200000.0;
+            return in;
+        };
+        cb.apply = [this](const NodeConnection &c) {
+            ++applyCount;
+            lastApplied = c;
+            stored = c;
+        };
+        cb.reload = [this](int) { return std::optional<NodeConnection>(stored); };
+        return cb;
+    }
+};
+
+NodeConnection endPlate()
+{
+    NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+    c.id = 7;
+    c.nodeId = 10;
+    c.memberId = 14;
+    c.values["tRows"] = 1.0;
+    for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+        c.values[kv.first] = kv.second;
+    }
+    return c;
+}
+
+} // namespace
+
+class TestConnectionSheet : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void readModeHasTheFiveTabsAndTheSharedInformation()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QCOMPARE(sheet.tabTitles(), (QStringList {QStringLiteral("Visão geral"), QStringLiteral("Geometria"), QStringLiteral("Resposta mecânica"), QStringLiteral("Verificações"), QStringLiteral("Classificação")}));
+        QVERIFY(!sheet.isEditing());
+        const QString overview = sheet.overviewText();
+        QVERIFY2(overview.contains(ConnectionService::typeName(NodeConnection::kEndPlate)) && overview.contains(QStringLiteral("nó 10")) && overview.contains(QStringLiteral("Resistência")) && overview.contains(QStringLiteral("Requerido")), qPrintable(overview));
+        const QString geometry = sheet.geometryText();
+        const auto fields = ConnectionService::fields(NodeConnection::kEndPlate);
+        QVERIFY(!fields.isEmpty());
+        QVERIFY2(geometry.contains(fields.first().label), qPrintable(geometry));
+        QVERIFY2(geometry.contains(QStringLiteral("do modelo")), "dimensoes do modelo identificadas");
+        // memorial identico ao do dialogo (servico unico)
+        const auto forces = m.callbacks().forces(m.stored);
+        const auto evaluation = ConnectionService::evaluate(m.stored, forces.value_or(ConnectionService::Forces {}), Model::lookup());
+        QCOMPARE(sheet.verificationsText(), ConnectionService::memorialText(m.stored, forces, evaluation));
+        QVERIFY(sheet.mechanicalText().contains(QStringLiteral("Resposta mecânica")));
+        QVERIFY(sheet.classificationText().contains(QStringLiteral("requerido"), Qt::CaseInsensitive));
+    }
+
+    void editWithDraftApplyRevertAndUndo()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        const double plateT = m.stored.values.value("plateT");
+        sheet.beginEdit();
+        QVERIFY(sheet.isEditing());
+        QVERIFY(!sheet.canUndo());
+        sheet.setDraftValue("plateT", plateT + 2.0);
+        sheet.setDraftValue("plateT", plateT + 4.0);
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 4.0);
+        QCOMPARE(m.stored.values.value("plateT"), plateT);   // o projeto nao muda ate Aplicar
+        QVERIFY(sheet.canUndo());
+        QVERIFY(sheet.undo());
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);
+        sheet.revertEdit();
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT);
+        QCOMPARE(m.applyCount, 0);
+        sheet.setDraftValue("plateT", plateT + 3.0);
+        QSignalSpy spy(&sheet, &ConnectionSheet::applied);
+        QVERIFY(sheet.applyEdit());
+        QCOMPARE(m.applyCount, 1);
+        QCOMPARE(m.lastApplied.id, 7);   // mesmo id: nada foi recriado
+        QCOMPARE(m.lastApplied.values.value("plateT"), plateT + 3.0);
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(!sheet.isEditing());
+    }
+
+    void modelFieldsAreLockedAndLiveValidationFlagsTheDomain()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(sheet.isFieldLocked("beamD"));
+        const double before = sheet.draft().values.value("beamD");
+        sheet.setDraftValue("beamD", before + 50.0);
+        QCOMPARE(sheet.draft().values.value("beamD"), before);   // travado: so muda alterando a secao da barra
+        sheet.setDraftValue("plateT", 5000.0);   // fora do dominio: validacao ao vivo
+        QCOMPARE(sheet.state().resistance, ResistanceStatus::Unverifiable);
+        QVERIFY2(sheet.state().category.contains(QStringLiteral("FORA DO DOMÍNIO")), qPrintable(sheet.state().category));
+        QVERIFY(sheet.verificationsText().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+    }
+
+    void modelChangeDuringEditBlocksApplyAndNeverWritesSilently()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        const double plateT = m.stored.values.value("plateT");
+        sheet.setDraftValue("plateT", plateT + 2.0);
+        QVERIFY(!sheet.checkModelChanged());
+        QVERIFY(sheet.applyEnabled());
+        m.columnSection = QStringLiteral("HE300");   // o pilar mudou de secao enquanto a ficha estava aberta
+        QVERIFY(sheet.checkModelChanged());
+        QVERIFY(sheet.modelChanged());
+        QVERIFY2(!sheet.applyEnabled(), "Aplicar bloqueado");
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);   // nenhuma gravacao silenciosa
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);   // o rascunho nao foi sobrescrito
+        // continuar sobre a versao antiga: so leitura do resultado, Aplicar continua bloqueado
+        sheet.continueOnOldVersion();
+        QVERIFY(sheet.oldVersionReadOnly());
+        QVERIFY(!sheet.applyEnabled());
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        // recarregar do modelo: descarta o rascunho
+        sheet.reloadFromModel();
+        QVERIFY(!sheet.isEditing());
+        QVERIFY(!sheet.modelChanged());
+        sheet.beginEdit();
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT);
+        QVERIFY(sheet.applyEnabled());
+    }
+
+    void anotherConnectionOfTheSameNodeCountsAsAModelChange()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.checkModelChanged());
+        NodeConnection other = endPlate();
+        other.id = 8;
+        m.sameNode = {other};   // outra ligacao chegou ao mesmo no durante a edicao
+        QVERIFY(sheet.checkModelChanged());
+        QVERIFY(!sheet.applyEnabled());
+    }
+
+    void proposeLighterIsDisabledWhenBlocked()
+    {
+        Model m;
+        m.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        m.stored.id = 7;
+        m.stored.nodeId = 10;
+        m.stored.memberId = 14;
+        QVERIFY(ConnectionService::hasProposal(m.stored.type));
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(!sheet.proposalAvailable(), "so na edicao");
+        sheet.beginEdit();
+        QVERIFY(sheet.proposalAvailable());
+        const auto fields = ConnectionService::fields(m.stored.type);
+        QString key;
+        for (const auto &def : fields) {
+            if (def.options.isEmpty() && !sheet.isFieldLocked(def.key)) {
+                key = def.key;
+                break;
+            }
+        }
+        QVERIFY(!key.isEmpty());
+        sheet.setDraftValue(key, 1.0e6);   // fora do dominio: bloqueada
+        QVERIFY(!sheet.proposalAvailable());
+        QVERIFY(!sheet.proposeLighter());
+    }
+
+    void sheetFitsCommonResolutions()
+    {
+        Model m;
+        m.stored = endPlate();
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(m.stored);
+            sheet.beginEdit();
+            sheet.resize(std::min(900, static_cast<int>(size.width() * 0.7)), std::min(700, static_cast<int>(size.height() * 0.85)));
+            sheet.show();
+            QApplication::processEvents();
+            QVERIFY2(sheet.minimumSizeHint().width() <= size.width() && sheet.minimumSizeHint().height() <= size.height(), "a ficha deve caber na tela");
+        }
+    }
+};
+
+QTEST_MAIN(TestConnectionSheet)
+#include "TestConnectionSheet.moc"

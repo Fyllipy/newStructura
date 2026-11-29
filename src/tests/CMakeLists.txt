@@ -163,6 +163,8 @@ add_structura_test(TestConnectionRelationalChecks TestConnectionRelationalChecks
 add_structura_test(TestConnectionState TestConnectionState.cpp)
 vtk_module_autoinit(TARGETS TestConnectionState MODULES ${VTK_LIBRARIES})
 add_structura_test(TestConnectionManager TestConnectionManager.cpp)
+add_structura_test(TestConnectionSheet TestConnectionSheet.cpp)
+vtk_module_autoinit(TARGETS TestConnectionSheet MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestConnectionManager MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestConnectionRelationalChecks MODULES ${VTK_LIBRARIES})
 
