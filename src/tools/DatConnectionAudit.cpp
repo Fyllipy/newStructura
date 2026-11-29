@@ -164,6 +164,24 @@ int main(int argc, char **argv)
                 out << "   FORA DO DOMINIO: " << v.key << " = " << v.value << " (dominio [" << v.min << "; " << v.max << "])\n";
                 exitCode = std::max(exitCode, 1);
             }
+            // chaves do formulario da tipologia que o .dat NAO traz: o calculo as le com o valor padrao do codigo (presumido) enquanto nao houver bloqueio por chave ausente
+            {
+                QStringList absent;
+                int total = 0;
+                for (const auto &def : ConnectionService::fields(c.type)) {
+                    if (!def.options.isEmpty() && def.key.isEmpty()) {
+                        continue;
+                    }
+                    ++total;
+                    if (!c.values.contains(def.key)) {
+                        absent << def.key;
+                    }
+                }
+                if (!absent.isEmpty()) {
+                    out << "   CHAVES AUSENTES tipo " << c.type << " (" << absent.size() << "/" << total << "): " << absent.join(", ") << "\n";
+                    exitCode = std::max(exitCode, 1);
+                }
+            }
             ConnectionService::Forces forces;
             forces.shear = shearKn * 1.0e3;
             forces.moment = momentKnm * 1.0e6;
