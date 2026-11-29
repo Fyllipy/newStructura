@@ -23,11 +23,11 @@ struct FilletCapacity {
     double baseMetal {0.0};
 };
 
-FilletCapacity filletCapacity(double leg, double fw, const SteelProps &base, double thickness, double ga1, double gw2)
+FilletCapacity filletCapacity(double leg, double fw, const SteelProps &base, double thickness, double ga1, double gw2, double baseShare = 1.0)
 {
     FilletCapacity c;
     c.weldMetal = 0.6 * 0.707 * leg * fw / gw2;
-    c.baseMetal = 0.6 * thickness * base.fy / ga1;
+    c.baseMetal = 0.6 * thickness * base.fy / ga1 / std::max(baseShare, 1.0);   // AMB (6.2.5.1): filetes em faces opostas da mesma chapa dividem a secao t x L
     c.perMm = std::min(c.weldMetal, c.baseMetal);
     return c;
 }
@@ -81,7 +81,7 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
             const double bLeg = std::max(b.legWidth, 1.0);
             const double fHeel = N * (bLeg - b.eccentricity) / bLeg;
             const double fToe = N * b.eccentricity / bLeg;
-            const FilletCapacity cap = filletCapacity(b.weldLeg, in.weldFw, b.steel, std::min(b.legThickness, in.gussetThickness), g1, gw);
+            const FilletCapacity cap = filletCapacity(b.weldLeg, in.weldFw, b.steel, std::min(b.legThickness, in.gussetThickness / std::max(1, b.bars)), g1, gw);   // cada peca tem a sua aba; o par divide a chapa de no (AMB, 6.2.5.1)
             const int pieces = std::max(1, b.bars);
             Check h = ratioN("Solda barra - chapa: filete do calcanhar" + tag, "6.2.5", fHeel / pieces, cap.perMm * b.lengthHeel);
             h.lines.push_back(fmtn("F = N (b - ec)/b = %.2f kN (b = %.0f mm, ec = %.1f mm); Rd = %.1f N/mm x %.0f mm = %.2f kN", fHeel / 1000.0, bLeg, b.eccentricity, cap.perMm, b.lengthHeel, cap.perMm * b.lengthHeel / 1000.0));
@@ -190,14 +190,34 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
             const double fv = shear / total;
             const double fn = std::abs(normal) / total + (z > 0.0 ? M / z : 0.0);
             const double fr = std::hypot(fv, fn);
-            const double cap = std::min(0.6 * te * in.weldFw / gw, 0.6 * std::min(tg, in.chordThickness) * std::min(in.gusset.fy, in.chord.fy) / g1);
+            const double cap = 0.6 * te * in.weldFw / gw;
             Check c = ratioN(in.fourSides ? "Solda gousset - banzo (filetes nos 4 lados, metodo elastico)" : "Solda gousset - banzo (filetes em 3 lados, metodo elastico)", "6.2.5", fr, cap);
             c.unit = "N/mm";
             c.demand = fr;
             c.resistance = cap;
             c.lines.push_back(fmtn("L total = %.0f mm (longos %.0f + curtos %.0f); fv = Fx/L = %.2f N/mm; fn = Fy/L + M/W = %.2f N/mm; compartilhamento dos longos = %.2f", total, longL, endL, fv, fn, centroidShare));
-            c.lines.push_back(fmtn("fr = %.2f N/mm <= min(0,6 te fw / gw2 ; 0,6 t fy / ga1) = %.2f N/mm", fr, cap));
+            c.lines.push_back(fmtn("fr = %.2f N/mm <= 0,6 te fw / gw2 = %.2f N/mm (metal da solda)", fr, cap));
             checks.push_back(c);
+            // metal-base peca por peca (6.2.5.1, Tabela 9 -> 6.5): Fx paralela aos filetes longos = cisalhamento da peca (6.5.5); Fy e M, normais = tracao da peca (6.5.3).
+            // Chapa de no: filetes nas DUAS faces -> os longos dividem a secao t x Lg (fracao dos longos no comprimento total = (Lg + endL)/L); banzo: linhas distintas, nao divide.
+            struct Piece { const char *name; double t; double fy, fu; double share; };
+            const Piece pieces[2] = {{"chapa de no", tg, in.gusset.fy, in.gusset.fu, (Lg + endL) / std::max(total, 1.0)}, {"banzo", in.chordThickness, in.chord.fy, in.chord.fu, 1.0}};
+            for (const Piece &p : pieces) {
+                const double f = std::min(p.fy / g1, p.fu / g2);   // escoamento e ruptura (sem furos: Ae = Ag, Ct = 1)
+                const double capV = 0.6 * p.t * f * p.share, capT = p.t * f * p.share;
+                Check v = ratioN(std::string("Solda gousset - banzo: metal-base cisalhamento (6.5.5) [") + p.name + "]", "6.5.5", fv, capV);
+                v.unit = "N/mm";
+                v.demand = fv;
+                v.resistance = capV;
+                v.lines.push_back(fmtn("fv = Fx/L = %.2f N/mm <= 0,6 t min(fy/ga1 ; fu/ga2) x %.2f = %.2f N/mm (t = %.1f mm)", fv, p.share, capV, p.t));
+                checks.push_back(v);
+                Check n = ratioN(std::string("Solda gousset - banzo: metal-base tracao (6.5.3) [") + p.name + "]", "6.5.3", std::abs(fn), capT);
+                n.unit = "N/mm";
+                n.demand = std::abs(fn);
+                n.resistance = capT;
+                n.lines.push_back(fmtn("|fn| = |Fy/L + M/W| = %.2f N/mm <= t min(fy/ga1 ; fu/ga2) x %.2f = %.2f N/mm (t = %.1f mm)", std::abs(fn), p.share, capT, p.t));
+                checks.push_back(n);
+            }
             checks.push_back(detail::minimumRule("Perna minima do filete gousset - banzo", "6.2.6.2.1", in.chordWeldLeg, tg > 19.0 || in.chordThickness > 19.0 ? 8.0 : (std::min(tg, in.chordThickness) > 12.5 ? 6.0 : (std::min(tg, in.chordThickness) > 6.3 ? 5.0 : 3.0))));
         } else {
             BoltedInput b;

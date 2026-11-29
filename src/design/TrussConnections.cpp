@@ -149,6 +149,7 @@ std::vector<Check> checkGusset(const GussetInput &in)
         WeldInput w;
         w.leg = in.weldLeg;
         w.length = 2.0 * std::max(0.0, in.gussetWidth > 0.0 ? in.gussetWidth : lwFull);
+        w.pieces = {{"chapa de no", in.gussetThickness, in.gusset.fy, in.gusset.fu, 2}, {"apoio", in.supportThickness, in.support.fy, in.support.fu, 1}};   // chapa: filetes nas duas faces (divide)
         w.fw = in.weldFw;
         w.angleDeg = in.weldAngleDeg;
         w.plateThickness = std::min(in.gussetThickness, in.supportThickness);

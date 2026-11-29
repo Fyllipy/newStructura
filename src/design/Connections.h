@@ -193,6 +193,17 @@ double minimumPretension(const BoltGrade &grade, double boltDiameter);
 
 std::vector<Check> checkSlip(const SlipInput &input);
 
+/// Peca ligada pelo filete, verificada no metal-base com a sua espessura e o seu aco (NBR 8800:2024, 6.2.5.1 e Tabela 9 -> 6.5).
+/// `sides` = faces da peca que recebem filete cujo comprimento entra em `WeldInput::length`: 2 quando a peca recebe filete nas DUAS faces (os dois cisalham a
+/// mesma secao t x L, que se divide); 1 quando os filetes ficam em linhas distintas de uma face so (a secao nao se divide).
+struct WeldPiece {
+    std::string name;
+    double thickness {0.0};
+    double fy {250.0};
+    double fu {400.0};
+    int sides {1};
+};
+
 struct WeldInput {
     double leg {6.0};               ///< perna do filete (mm)
     double length {200.0};          ///< comprimento efetivo total dos filetes (mm)
@@ -204,6 +215,7 @@ struct WeldInput {
     double plateFy {250.0};
     double plateFu {400.0};
     double force {0.0};             ///< resultante de calculo (N)
+    std::vector<WeldPiece> pieces;   ///< pecas ligadas; vazio = uma peca so (plateThickness/plateFy/plateFu, t x length). Com pecas, plateThickness so define as pernas minima e maxima (parte mais fina)
     double gammaW2 {1.35};
     double gammaA1 {1.10};
     double gammaA2 {1.35};

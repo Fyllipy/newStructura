@@ -39,6 +39,8 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             WeldInput w;
             w.leg = in.flangeWeldLeg;
             w.length = 2.0 * in.beamBf - in.beamTw;   // filetes dos dois lados da mesa
+            w.angleDeg = 90.0;   // forca da mesa normal aos filetes
+            w.pieces = {{"mesa da viga", in.beamTf, in.beam.fy, in.beam.fu, 2}, {"mesa do pilar", in.colTf, in.column.fy, in.column.fu, 1}};   // mesa da viga: filetes nas duas faces (divide); mesa do pilar: linhas distintas
             w.fw = in.weldFw;
             w.force = fMax;
             w.useAngleFactor = false;   // a resultante e normal ao eixo dos filetes dos dois lados: nao se aplica 6.2.5.2-a
@@ -125,6 +127,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
         WeldInput w;
         w.leg = in.webWeldLeg;
         w.length = 2.0 * hw;
+        w.pieces = {{"alma da viga", in.beamTw, in.beam.fy, in.beam.fu, 2}, {"mesa do pilar", in.colTf, in.column.fy, in.column.fu, 1}};
         w.fw = in.weldFw;
         w.force = V;
         // cortante paralelo aos filetes verticais da alma (theta = 0)

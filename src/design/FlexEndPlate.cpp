@@ -107,6 +107,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         WeldInput w;
         w.leg = in.weldLeg;
         w.length = 2.0 * hp;
+        w.pieces = {{"alma da viga", in.webThickness, in.web.fy, in.web.fu, 2}, {"chapa", in.plateThickness, in.plate.fy, in.plate.fu, 1}};   // alma: filetes nas duas faces (divide)
         w.fw = in.weldFw;
         w.force = std::hypot(V, std::max(N, 0.0));
         w.angleDeg = std::atan2(std::max(N, 0.0), std::max(V, 1e-9)) * 180.0 / kPi;   // carga axial e transversal ao eixo dos filetes

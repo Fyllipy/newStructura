@@ -484,7 +484,7 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
             checks.push_back(c);
         }
     }
-    {
+    if (in.pieces.empty()) {
         const double shearArea = in.plateThickness * in.length;
         const double rupture = 0.6 * shearArea * in.plateFu / in.gammaA2;
         const double yielding = 0.6 * shearArea * in.plateFy / in.gammaA1;
@@ -492,6 +492,31 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
         Check c = ratioCheck("Metal-base (cisalhamento)", "6.5", in.force / 1000.0, rd / 1000.0);
         c.lines.push_back(fmt("Escoamento: 0,6 Agv fy / ga1 = %.2f kN; ruptura: 0,6 Anv fu / ga2 = %.2f kN (Agv = Anv = t L)", yielding / 1000.0, rupture / 1000.0));
         checks.push_back(c);
+    } else {
+        // peca por peca (6.2.5.1: AMB = comprimento da solda x espessura da peca; Tabela 9: o metal-base deve atender a 6.5), pela direcao da forca em relacao a solda:
+        // componente paralela -> cisalhamento da peca (6.5.5); componente normal -> tracao da peca (6.5.3). Para compressao normal usa-se tambem 6.5.3 (a favor da seguranca:
+        // 6.5.4-a so tem o escoamento, para Le/r <= 25).
+        const double ang = std::abs(theta);
+        const double fPar = in.force * std::cos(ang), fNor = in.force * std::sin(ang);
+        for (const WeldPiece &p : in.pieces) {
+            const int sides = std::max(1, p.sides);
+            const double area = p.thickness * in.length / sides;   // 2 faces: os dois filetes cisalham a mesma secao t x L, que se divide
+            const std::string how = sides > 1 ? detail::fmtn("t L/%d = %.0f mm2 (filetes nas duas faces da peca)", sides, area) : detail::fmtn("t L = %.0f mm2 (filetes em linhas distintas)", area);
+            if (fPar > 1e-9 || fNor <= 1e-9) {
+                const double rupture = 0.6 * area * p.fu / in.gammaA2, yielding = 0.6 * area * p.fy / in.gammaA1;
+                Check c = ratioCheck("Metal-base (cisalhamento) [" + p.name + "]", "6.5.5", fPar / 1000.0, std::min(rupture, yielding) / 1000.0);
+                c.lines.push_back(detail::fmtn("Peca %s, t = %.1f mm, fy = %.0f, fu = %.0f MPa; Agv = Anv = %s", p.name.c_str(), p.thickness, p.fy, p.fu, how.c_str()));
+                c.lines.push_back(fmt("Escoamento: 0,6 Agv fy / ga1 = %.2f kN; ruptura: 0,6 Anv fu / ga2 = %.2f kN", yielding / 1000.0, rupture / 1000.0));
+                checks.push_back(c);
+            }
+            if (fNor > 1e-9) {
+                const double rupture = area * p.fu / in.gammaA2, yielding = area * p.fy / in.gammaA1;
+                Check c = ratioCheck("Metal-base (tracao) [" + p.name + "]", "6.5.3", fNor / 1000.0, std::min(rupture, yielding) / 1000.0);
+                c.lines.push_back(detail::fmtn("Peca %s, t = %.1f mm, fy = %.0f, fu = %.0f MPa; Ag = Ae = %s (sem furos; Ct = 1)", p.name.c_str(), p.thickness, p.fy, p.fu, how.c_str()));
+                c.lines.push_back(fmt("Escoamento: Ag fy / ga1 = %.2f kN; ruptura: Ae fu / ga2 = %.2f kN", yielding / 1000.0, rupture / 1000.0));
+                checks.push_back(c);
+            }
+        }
     }
     {
         double minLeg = 3.0;

@@ -152,8 +152,12 @@ chk Chapa: cisalhamento de bloco | 6.5.6 | 60 369.444444444 kN 0.162406015038 00
 chk Metal da solda (filete) (solda chapa-apoio) | 6.2.5 | 60 548.632 kN 0.10936292451 000
    Aw = 0,707 a L = 0,707 x 6.0 x 400.0 = 1697 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1697 x 485 x 1.500 / 1,35 = 548.63 kN
-chk Metal-base (cisalhamento) (solda chapa-apoio) | 6.5 | 60 518.181818182 kN 0.115789473684 000
-   Escoamento: 0,6 Agv fy / ga1 = 518.18 kN; ruptura: 0,6 Anv fu / ga2 = 675.56 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [chapa de no] (solda chapa-apoio) | 6.5.3 | 60 431.818181818 kN 0.138947368421 000
+   Peca chapa de no, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L/2 = 1900 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 431.82 kN; ruptura: Ae fu / ga2 = 562.96 kN
+chk Metal-base (tracao) [apoio] (solda chapa-apoio) | 6.5.3 | 60 1090.90909091 kN 0.055 000
+   Peca apoio, t = 12.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 4800 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 1090.91 kN; ruptura: Ae fu / ga2 = 1422.22 kN
 chk Perna minima do filete (solda chapa-apoio) | 6.2.6.2.1 / Tab. 11 | 6 5 mm 0.833333333333 100
    a = 6.0 mm >= 5.0 mm (parte mais fina 9.5 mm)
 chk Perna maxima ao longo de bordas (solda chapa-apoio) | 6.2.6.2.2 | 8 6 mm 0.75 100
@@ -267,13 +271,21 @@ chk Bloco de concreto: pressao em area reduzida (NBR 6118) | NBR 6118:2023, 21.2
 chk Metal da solda (filete) (mesa-placa) | 6.2.5 | 419.252582767 889.332472 kN 0.471423900472 000
    Aw = 0,707 a L = 0,707 x 6.0 x 648.4 = 2751 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2751 x 485 x 1.500 / 1,35 = 889.33 kN
-chk Metal-base (cisalhamento) (mesa-placa) | 6.5 | 419.252582767 857.656363636 kN 0.48883515653 000
-   Escoamento: 0,6 Agv fy / ga1 = 857.66 kN; ruptura: 0,6 Anv fu / ga2 = 1118.13 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [mesa do pilar] (mesa-placa) | 6.5.3 | 419.252582767 986.304818182 kN 0.425074049156 000
+   Peca mesa do pilar, t = 9.7 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 3145 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 986.30 kN; ruptura: Ae fu / ga2 = 1048.25 kN
+chk Metal-base (tracao) [placa de base] (mesa-placa) | 6.5.3 | 419.252582767 3684.09090909 kN 0.11380082444 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 16210 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 3684.09 kN; ruptura: Ae fu / ga2 = 4802.96 kN
 chk Metal da solda (filete) (alma-placa, cortante) | 6.2.5 | 80 531.441530667 kN 0.150533963538 000
    Aw = 0,707 a L = 0,707 x 6.0 x 581.2 = 2465 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2465 x 485 x 1.000 / 1,35 = 531.44 kN
-chk Metal-base (cisalhamento) (alma-placa, cortante) | 6.5 | 80 459.676363636 kN 0.174035487418 000
-   Escoamento: 0,6 Agv fy / ga1 = 459.68 kN; ruptura: 0,6 Anv fu / ga2 = 599.28 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma do pilar] (alma-placa, cortante) | 6.5.5 | 80 317.176690909 kN 0.252225344084 000
+   Peca alma do pilar, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1685 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 317.18 kN; ruptura: 0,6 Anv fu / ga2 = 337.10 kN
+chk Metal-base (cisalhamento) [placa de base] (alma-placa, cortante) | 6.5.5 | 80 1981.36363636 kN 0.040376233081 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 14530 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 1981.36 kN; ruptura: 0,6 Anv fu / ga2 = 2583.11 kN
 chk Perna minima do filete (solda pilar-placa) | 6.2.6.2.1 / Tab. 11 | 6 5 mm 0.833333333333 100
    a = 6.0 mm >= 5.0 mm (parte mais fina 9.7 mm)
 chk Perna maxima ao longo de bordas (solda pilar-placa) | 6.2.6.2.2 | 8.2 6 mm 0.731707317073 100
@@ -1070,8 +1082,18 @@ chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafuso
 chk Metal da solda (filete) - chapa / alma | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
    Aw = 0,707 a L = 0,707 x 6.0 x 420.0 = 1782 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1782 x 485 x 1.232 / 1,35 = 473.29 kN
-chk Metal-base (cisalhamento) - chapa / alma | 6.5 | 100 332.181818182 kN 0.301039956212 000
-   Escoamento: 0,6 Agv fy / ga1 = 332.18 kN; ruptura: 0,6 Anv fu / ga2 = 433.07 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma da viga] - chapa / alma | 6.5.5 | 80 229.205454545 kN 0.34903183329 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1218 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 229.21 kN; ruptura: 0,6 Anv fu / ga2 = 243.60 kN
+chk Metal-base (tracao) [alma da viga] - chapa / alma | 6.5.3 | 60 382.009090909 kN 0.15706432498 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 1218 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 382.01 kN; ruptura: Ae fu / ga2 = 406.00 kN
+chk Metal-base (cisalhamento) [chapa] - chapa / alma | 6.5.5 | 80 544.090909091 kN 0.147034252297 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 3990 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 544.09 kN; ruptura: 0,6 Anv fu / ga2 = 709.33 kN
+chk Metal-base (tracao) [chapa] - chapa / alma | 6.5.3 | 60 906.818181818 kN 0.0661654135338 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 3990 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 906.82 kN; ruptura: Ae fu / ga2 = 1182.22 kN
 chk Perna minima do filete - chapa / alma | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
    a = 6.0 mm >= 3.0 mm (parte mais fina 5.8 mm)
 chk Perna maxima ao longo de bordas - chapa / alma | 6.2.6.2.2 | 5.8 6 mm 1.03448275862 100
@@ -1133,8 +1155,18 @@ chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafuso
 chk Metal da solda (filete) - chapa / alma | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
    Aw = 0,707 a L = 0,707 x 6.0 x 420.0 = 1782 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1782 x 485 x 1.232 / 1,35 = 473.29 kN
-chk Metal-base (cisalhamento) - chapa / alma | 6.5 | 100 332.181818182 kN 0.301039956212 000
-   Escoamento: 0,6 Agv fy / ga1 = 332.18 kN; ruptura: 0,6 Anv fu / ga2 = 433.07 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma da viga] - chapa / alma | 6.5.5 | 80 229.205454545 kN 0.34903183329 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1218 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 229.21 kN; ruptura: 0,6 Anv fu / ga2 = 243.60 kN
+chk Metal-base (tracao) [alma da viga] - chapa / alma | 6.5.3 | 60 382.009090909 kN 0.15706432498 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 1218 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 382.01 kN; ruptura: Ae fu / ga2 = 406.00 kN
+chk Metal-base (cisalhamento) [chapa] - chapa / alma | 6.5.5 | 80 544.090909091 kN 0.147034252297 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 3990 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 544.09 kN; ruptura: 0,6 Anv fu / ga2 = 709.33 kN
+chk Metal-base (tracao) [chapa] - chapa / alma | 6.5.3 | 60 906.818181818 kN 0.0661654135338 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 3990 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 906.82 kN; ruptura: Ae fu / ga2 = 1182.22 kN
 chk Perna minima do filete - chapa / alma | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
    a = 6.0 mm >= 3.0 mm (parte mais fina 5.8 mm)
 chk Perna maxima ao longo de bordas - chapa / alma | 6.2.6.2.2 | 5.8 6 mm 1.03448275862 100
@@ -1195,8 +1227,18 @@ chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafuso
 chk Metal da solda (filete) - chapa / alma [alma, só cortante] | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
    Aw = 0,707 a L = 0,707 x 6.0 x 420.0 = 1782 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1782 x 485 x 1.232 / 1,35 = 473.29 kN
-chk Metal-base (cisalhamento) - chapa / alma [alma, só cortante] | 6.5 | 100 332.181818182 kN 0.301039956212 000
-   Escoamento: 0,6 Agv fy / ga1 = 332.18 kN; ruptura: 0,6 Anv fu / ga2 = 433.07 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma da viga] - chapa / alma [alma, só cortante] | 6.5.5 | 80 229.205454545 kN 0.34903183329 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1218 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 229.21 kN; ruptura: 0,6 Anv fu / ga2 = 243.60 kN
+chk Metal-base (tracao) [alma da viga] - chapa / alma [alma, só cortante] | 6.5.3 | 60 382.009090909 kN 0.15706432498 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 1218 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 382.01 kN; ruptura: Ae fu / ga2 = 406.00 kN
+chk Metal-base (cisalhamento) [chapa] - chapa / alma [alma, só cortante] | 6.5.5 | 80 544.090909091 kN 0.147034252297 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 3990 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 544.09 kN; ruptura: 0,6 Anv fu / ga2 = 709.33 kN
+chk Metal-base (tracao) [chapa] - chapa / alma [alma, só cortante] | 6.5.3 | 60 906.818181818 kN 0.0661654135338 000
+   Peca chapa, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 3990 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 906.82 kN; ruptura: Ae fu / ga2 = 1182.22 kN
 chk Perna minima do filete - chapa / alma [alma, só cortante] | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
    a = 6.0 mm >= 3.0 mm (parte mais fina 5.8 mm)
 chk Perna maxima ao longo de bordas - chapa / alma [alma, só cortante] | 6.2.6.2.2 | 5.8 6 mm 1.03448275862 100
@@ -2091,13 +2133,21 @@ chk Bloco de concreto: pressao em area reduzida (NBR 6118) | NBR 6118:2023, 21.2
 chk Metal da solda (filete) (mesa-placa) | 6.2.5 | 419.252582767 889.332472 kN 0.471423900472 000
    Aw = 0,707 a L = 0,707 x 6.0 x 648.4 = 2751 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2751 x 485 x 1.500 / 1,35 = 889.33 kN
-chk Metal-base (cisalhamento) (mesa-placa) | 6.5 | 419.252582767 857.656363636 kN 0.48883515653 000
-   Escoamento: 0,6 Agv fy / ga1 = 857.66 kN; ruptura: 0,6 Anv fu / ga2 = 1118.13 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [mesa do pilar] (mesa-placa) | 6.5.3 | 419.252582767 986.304818182 kN 0.425074049156 000
+   Peca mesa do pilar, t = 9.7 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 3145 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 986.30 kN; ruptura: Ae fu / ga2 = 1048.25 kN
+chk Metal-base (tracao) [placa de base] (mesa-placa) | 6.5.3 | 419.252582767 3684.09090909 kN 0.11380082444 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 16210 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 3684.09 kN; ruptura: Ae fu / ga2 = 4802.96 kN
 chk Metal da solda (filete) (alma-placa, cortante) | 6.2.5 | 80 531.441530667 kN 0.150533963538 000
    Aw = 0,707 a L = 0,707 x 6.0 x 581.2 = 2465 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2465 x 485 x 1.000 / 1,35 = 531.44 kN
-chk Metal-base (cisalhamento) (alma-placa, cortante) | 6.5 | 80 459.676363636 kN 0.174035487418 000
-   Escoamento: 0,6 Agv fy / ga1 = 459.68 kN; ruptura: 0,6 Anv fu / ga2 = 599.28 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma do pilar] (alma-placa, cortante) | 6.5.5 | 80 317.176690909 kN 0.252225344084 000
+   Peca alma do pilar, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1685 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 317.18 kN; ruptura: 0,6 Anv fu / ga2 = 337.10 kN
+chk Metal-base (cisalhamento) [placa de base] (alma-placa, cortante) | 6.5.5 | 80 1981.36363636 kN 0.040376233081 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 14530 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 1981.36 kN; ruptura: 0,6 Anv fu / ga2 = 2583.11 kN
 chk Perna minima do filete (solda pilar-placa) | 6.2.6.2.1 / Tab. 11 | 6 5 mm 0.833333333333 100
    a = 6.0 mm >= 5.0 mm (parte mais fina 9.7 mm)
 chk Perna maxima ao longo de bordas (solda pilar-placa) | 6.2.6.2.2 | 8.2 6 mm 0.731707317073 100
@@ -2152,13 +2202,21 @@ chk Bloco de concreto: pressao em area reduzida (NBR 6118) | NBR 6118:2023, 21.2
 chk Metal da solda (filete) (mesa-placa) | 6.2.5 | 419.252582767 889.332472 kN 0.471423900472 000
    Aw = 0,707 a L = 0,707 x 6.0 x 648.4 = 2751 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2751 x 485 x 1.500 / 1,35 = 889.33 kN
-chk Metal-base (cisalhamento) (mesa-placa) | 6.5 | 419.252582767 857.656363636 kN 0.48883515653 000
-   Escoamento: 0,6 Agv fy / ga1 = 857.66 kN; ruptura: 0,6 Anv fu / ga2 = 1118.13 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [mesa do pilar] (mesa-placa) | 6.5.3 | 419.252582767 986.304818182 kN 0.425074049156 000
+   Peca mesa do pilar, t = 9.7 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 3145 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 986.30 kN; ruptura: Ae fu / ga2 = 1048.25 kN
+chk Metal-base (tracao) [placa de base] (mesa-placa) | 6.5.3 | 419.252582767 3684.09090909 kN 0.11380082444 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 16210 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 3684.09 kN; ruptura: Ae fu / ga2 = 4802.96 kN
 chk Metal da solda (filete) (alma-placa, cortante) | 6.2.5 | 80 531.441530667 kN 0.150533963538 000
    Aw = 0,707 a L = 0,707 x 6.0 x 581.2 = 2465 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2465 x 485 x 1.000 / 1,35 = 531.44 kN
-chk Metal-base (cisalhamento) (alma-placa, cortante) | 6.5 | 80 459.676363636 kN 0.174035487418 000
-   Escoamento: 0,6 Agv fy / ga1 = 459.68 kN; ruptura: 0,6 Anv fu / ga2 = 599.28 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma do pilar] (alma-placa, cortante) | 6.5.5 | 80 317.176690909 kN 0.252225344084 000
+   Peca alma do pilar, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1685 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 317.18 kN; ruptura: 0,6 Anv fu / ga2 = 337.10 kN
+chk Metal-base (cisalhamento) [placa de base] (alma-placa, cortante) | 6.5.5 | 80 1981.36363636 kN 0.040376233081 000
+   Peca placa de base, t = 25.0 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 14530 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 1981.36 kN; ruptura: 0,6 Anv fu / ga2 = 2583.11 kN
 chk Perna minima do filete (solda pilar-placa) | 6.2.6.2.1 / Tab. 11 | 6 5 mm 0.833333333333 100
    a = 6.0 mm >= 5.0 mm (parte mais fina 9.7 mm)
 chk Perna maxima ao longo de bordas (solda pilar-placa) | 6.2.6.2.2 | 8.2 6 mm 0.731707317073 100
@@ -2283,8 +2341,12 @@ chk Solda de penetracao total das mesas: resistencia da mesa da viga | Tabela 9 
 chk Metal da solda (filete) - alma ao pilar | 6.2.5 | 80 531.441530667 kN 0.150533963538 000
    Aw = 0,707 a L = 0,707 x 6.0 x 581.2 = 2465 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 2465 x 485 x 1.000 / 1,35 = 531.44 kN
-chk Metal-base (cisalhamento) - alma ao pilar | 6.5 | 80 634.353381818 kN 0.126112672042 000
-   Escoamento: 0,6 Agv fy / ga1 = 634.35 kN; ruptura: 0,6 Anv fu / ga2 = 674.19 kN (Agv = Anv = t L)
+chk Metal-base (cisalhamento) [alma da viga] - alma ao pilar | 6.5.5 | 80 317.176690909 kN 0.252225344084 000
+   Peca alma da viga, t = 5.8 mm, fy = 345, fu = 450 MPa; Agv = Anv = t L/2 = 1685 mm2 (filetes nas duas faces da peca)
+   Escoamento: 0,6 Agv fy / ga1 = 317.18 kN; ruptura: 0,6 Anv fu / ga2 = 337.10 kN
+chk Metal-base (cisalhamento) [mesa do pilar] - alma ao pilar | 6.5.5 | 80 1006.53272727 kN 0.0794807737815 000
+   Peca mesa do pilar, t = 12.7 mm, fy = 250, fu = 400 MPa; Agv = Anv = t L = 7381 mm2 (filetes em linhas distintas)
+   Escoamento: 0,6 Agv fy / ga1 = 1006.53 kN; ruptura: 0,6 Anv fu / ga2 = 1312.22 kN
 chk Perna minima do filete - alma ao pilar | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
    a = 6.0 mm >= 3.0 mm (parte mais fina 5.8 mm)
 chk Perna maxima ao longo de bordas - alma ao pilar | 6.2.6.2.2 | 5.8 6 mm 1.03448275862 100
@@ -2312,8 +2374,12 @@ chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2
 chk Metal da solda (filete) - mesas da viga | 6.2.5 | 429.6003996 395.258876444 kN 1.08688362287 000
    Aw = 0,707 a L = 0,707 x 8.0 x 324.2 = 1834 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1834 x 485 x 1.000 / 1,35 = 395.26 kN
-chk Metal-base (cisalhamento) - mesas da viga | 6.5 | 429.6003996 591.782890909 kN 0.725942581646 000
-   Escoamento: 0,6 Agv fy / ga1 = 591.78 kN; ruptura: 0,6 Anv fu / ga2 = 628.95 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [mesa da viga] - mesas da viga | 6.5.3 | 429.6003996 493.152409091 kN 0.871131097975 000
+   Peca mesa da viga, t = 9.7 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 1572 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 493.15 kN; ruptura: Ae fu / ga2 = 524.12 kN
+chk Metal-base (tracao) [mesa do pilar] - mesas da viga | 6.5.3 | 429.6003996 935.759090909 kN 0.459092947933 000
+   Peca mesa do pilar, t = 12.7 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 4117 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 935.76 kN; ruptura: Ae fu / ga2 = 1219.95 kN
 chk Perna minima do filete - mesas da viga | 6.2.6.2.1 / Tab. 11 | 8 5 mm 0.625 100
    a = 8.0 mm >= 5.0 mm (parte mais fina 9.7 mm)
 chk Perna maxima ao longo de bordas - mesas da viga | 6.2.6.2.2 | 8.2 8 mm 0.975609756098 100
@@ -2386,8 +2452,12 @@ chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2
 chk Metal da solda (filete) - mesas da viga | 6.2.5 | 429.6003996 395.258876444 kN 1.08688362287 000
    Aw = 0,707 a L = 0,707 x 8.0 x 324.2 = 1834 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1834 x 485 x 1.000 / 1,35 = 395.26 kN
-chk Metal-base (cisalhamento) - mesas da viga | 6.5 | 429.6003996 591.782890909 kN 0.725942581646 000
-   Escoamento: 0,6 Agv fy / ga1 = 591.78 kN; ruptura: 0,6 Anv fu / ga2 = 628.95 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [mesa da viga] - mesas da viga | 6.5.3 | 429.6003996 493.152409091 kN 0.871131097975 000
+   Peca mesa da viga, t = 9.7 mm, fy = 345, fu = 450 MPa; Ag = Ae = t L/2 = 1572 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 493.15 kN; ruptura: Ae fu / ga2 = 524.12 kN
+chk Metal-base (tracao) [mesa do pilar] - mesas da viga | 6.5.3 | 429.6003996 935.759090909 kN 0.459092947933 000
+   Peca mesa do pilar, t = 12.7 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 4117 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 935.76 kN; ruptura: Ae fu / ga2 = 1219.95 kN
 chk Perna minima do filete - mesas da viga | 6.2.6.2.1 / Tab. 11 | 8 5 mm 0.625 100
    a = 8.0 mm >= 5.0 mm (parte mais fina 9.7 mm)
 chk Perna maxima ao longo de bordas - mesas da viga | 6.2.6.2.2 | 8.2 8 mm 0.975609756098 100
@@ -2833,7 +2903,15 @@ chk Chapa: compressao na secao de Whitmore - barra 0 | 5.3.3 | 60 355.716529861 
    K L / r = 19.0 (K = 0,65, L = 80 mm); chi = 0.981
 chk Solda gousset - banzo (filetes em 3 lados, metodo elastico) | 6.2.5 | 222.469410456 914.386666667 N/mm 0.243299053416 000
    L total = 450 mm (longos 440 + curtos 10); fv = Fx/L = 220.23 N/mm; fn = Fy/L + M/W = 31.46 N/mm; compartilhamento dos longos = 0.98
-   fr = 222.47 N/mm <= min(0,6 te fw / gw2 ; 0,6 t fy / ga1) = 914.39 N/mm
+   fr = 222.47 N/mm <= 0,6 te fw / gw2 = 914.39 N/mm (metal da solda)
+chk Solda gousset - banzo: metal-base cisalhamento (6.5.5) [chapa de no] | 6.5.5 | 220.233480236 661.416725655 N/mm 0.332972348134 000
+   fv = Fx/L = 220.23 N/mm <= 0,6 t min(fy/ga1 ; fu/ga2) x 0.51 = 661.42 N/mm (t = 9.5 mm)
+chk Solda gousset - banzo: metal-base tracao (6.5.3) [chapa de no] | 6.5.3 | 31.461925748 1102.36120942 N/mm 0.0285404869829 000
+   |fn| = |Fy/L + M/W| = 31.46 N/mm <= t min(fy/ga1 ; fu/ga2) x 0.51 = 1102.36 N/mm (t = 9.5 mm)
+chk Solda gousset - banzo: metal-base cisalhamento (6.5.5) [banzo] | 6.5.5 | 220.233480236 1825.36363636 N/mm 0.120651839364 000
+   fv = Fx/L = 220.23 N/mm <= 0,6 t min(fy/ga1 ; fu/ga2) x 1.00 = 1825.36 N/mm (t = 9.7 mm)
+chk Solda gousset - banzo: metal-base tracao (6.5.3) [banzo] | 6.5.3 | 31.461925748 3042.27272727 N/mm 0.0103415862312 000
+   |fn| = |Fy/L + M/W| = 31.46 N/mm <= t min(fy/ga1 ; fu/ga2) x 1.00 = 3042.27 N/mm (t = 9.7 mm)
 chk Perna minima do filete gousset - banzo | 6.2.6.2.1 | 6 5 mm 0.833333333333 100
 chk Apoio: flexão local da mesa | NBR 8800:2024, 5.7.2 | 0 184.437784091 kN 0 000
    R_d = 6,25 tf² fy/γa1 = 184.4 kN (tf = 9.7 mm, fy = 345 MPa)
@@ -2891,8 +2969,12 @@ chk Chapa: cisalhamento de bloco - barra 0 | 6.5.6 | 80 369.444444444 kN 0.21654
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 80 603.4952 kN 0.132561120619 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
-chk Metal-base (cisalhamento) (solda chapa-apoio) - barra 0 | 6.5 | 80 570 kN 0.140350877193 000
-   Escoamento: 0,6 Agv fy / ga1 = 570.00 kN; ruptura: 0,6 Anv fu / ga2 = 743.11 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [chapa de no] (solda chapa-apoio) - barra 0 | 6.5.3 | 80 475 kN 0.168421052632 000
+   Peca chapa de no, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L/2 = 2090 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 475.00 kN; ruptura: Ae fu / ga2 = 619.26 kN
+chk Metal-base (tracao) [apoio] (solda chapa-apoio) - barra 0 | 6.5.3 | 80 1200 kN 0.0666666666667 000
+   Peca apoio, t = 12.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 5280 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 1200.00 kN; ruptura: Ae fu / ga2 = 1564.44 kN
 chk Comprimento minimo efetivo (solda chapa-apoio) - barra 0 | 6.2.6.2.3 | 440 40 mm 0.0909090909091 100
    L = 440.0 mm >= max(4a ; 40) = 40.0 mm
    A solda e verificada para a forca total da diagonal (metodo da forca uniforme conservador, sem decomposicao entre o banzo e os montantes).
@@ -2928,8 +3010,12 @@ chk Chapa: compressao na secao de Whitmore - barra 0 | 5.3.3 | 60 342.445245755 
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 60 603.4952 kN 0.099420840464 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
-chk Metal-base (cisalhamento) (solda chapa-apoio) - barra 0 | 6.5 | 60 570 kN 0.105263157895 000
-   Escoamento: 0,6 Agv fy / ga1 = 570.00 kN; ruptura: 0,6 Anv fu / ga2 = 743.11 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [chapa de no] (solda chapa-apoio) - barra 0 | 6.5.3 | 60 475 kN 0.126315789474 000
+   Peca chapa de no, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L/2 = 2090 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 475.00 kN; ruptura: Ae fu / ga2 = 619.26 kN
+chk Metal-base (tracao) [apoio] (solda chapa-apoio) - barra 0 | 6.5.3 | 60 1200 kN 0.05 000
+   Peca apoio, t = 12.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 5280 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 1200.00 kN; ruptura: Ae fu / ga2 = 1564.44 kN
 chk Comprimento minimo efetivo (solda chapa-apoio) - barra 0 | 6.2.6.2.3 | 440 40 mm 0.0909090909091 100
    L = 440.0 mm >= max(4a ; 40) = 40.0 mm
    A solda e verificada para a forca total da diagonal (metodo da forca uniforme conservador, sem decomposicao entre o banzo e os montantes).
@@ -2993,8 +3079,12 @@ chk Chapa: cisalhamento de bloco - barra 0 | 6.5.6 | 80 369.444444444 kN 0.21654
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 80 603.4952 kN 0.132561120619 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
-chk Metal-base (cisalhamento) (solda chapa-apoio) - barra 0 | 6.5 | 80 570 kN 0.140350877193 000
-   Escoamento: 0,6 Agv fy / ga1 = 570.00 kN; ruptura: 0,6 Anv fu / ga2 = 743.11 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [chapa de no] (solda chapa-apoio) - barra 0 | 6.5.3 | 80 475 kN 0.168421052632 000
+   Peca chapa de no, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L/2 = 2090 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 475.00 kN; ruptura: Ae fu / ga2 = 619.26 kN
+chk Metal-base (tracao) [apoio] (solda chapa-apoio) - barra 0 | 6.5.3 | 80 1200 kN 0.0666666666667 000
+   Peca apoio, t = 12.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 5280 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 1200.00 kN; ruptura: Ae fu / ga2 = 1564.44 kN
 chk Comprimento minimo efetivo (solda chapa-apoio) - barra 0 | 6.2.6.2.3 | 440 40 mm 0.0909090909091 100
    L = 440.0 mm >= max(4a ; 40) = 40.0 mm
    A solda e verificada para a forca total da diagonal (metodo da forca uniforme conservador, sem decomposicao entre o banzo e os montantes).
@@ -3030,8 +3120,12 @@ chk Chapa: compressao na secao de Whitmore - barra 0 | 5.3.3 | 60 342.445245755 
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 60 603.4952 kN 0.099420840464 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
-chk Metal-base (cisalhamento) (solda chapa-apoio) - barra 0 | 6.5 | 60 570 kN 0.105263157895 000
-   Escoamento: 0,6 Agv fy / ga1 = 570.00 kN; ruptura: 0,6 Anv fu / ga2 = 743.11 kN (Agv = Anv = t L)
+chk Metal-base (tracao) [chapa de no] (solda chapa-apoio) - barra 0 | 6.5.3 | 60 475 kN 0.126315789474 000
+   Peca chapa de no, t = 9.5 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L/2 = 2090 mm2 (filetes nas duas faces da peca) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 475.00 kN; ruptura: Ae fu / ga2 = 619.26 kN
+chk Metal-base (tracao) [apoio] (solda chapa-apoio) - barra 0 | 6.5.3 | 60 1200 kN 0.05 000
+   Peca apoio, t = 12.0 mm, fy = 250, fu = 400 MPa; Ag = Ae = t L = 5280 mm2 (filetes em linhas distintas) (sem furos; Ct = 1)
+   Escoamento: Ag fy / ga1 = 1200.00 kN; ruptura: Ae fu / ga2 = 1564.44 kN
 chk Comprimento minimo efetivo (solda chapa-apoio) - barra 0 | 6.2.6.2.3 | 440 40 mm 0.0909090909091 100
    L = 440.0 mm >= max(4a ; 40) = 40.0 mm
    A solda e verificada para a forca total da diagonal (metodo da forca uniforme conservador, sem decomposicao entre o banzo e os montantes).
