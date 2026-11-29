@@ -77,21 +77,23 @@ ConnectionSheet::ConnectionSheet(Callbacks callbacks, QWidget *parent)
     buildUi();
 }
 
-void ConnectionSheet::setModelWatchIntervalMs(int ms)
+void ConnectionSheet::modelMayHaveChanged()
 {
-    m_watch->setInterval(std::max(10, ms));
+    if (m_editing && !m_modelChanged) {
+        m_watch->start();   // reinicia: avisos em rajada viram uma unica checagem (a montagem do contexto custa)
+    }
 }
 
 void ConnectionSheet::buildUi()
 {
-    m_watch = new QTimer(this);
-    m_watch->setInterval(3000);
+    m_watch = new QTimer(this);   // so debounce do aviso do programa: NAO ha verificacao periodica
+    m_watch->setSingleShot(true);
+    m_watch->setInterval(250);
     connect(m_watch, &QTimer::timeout, this, [this]() {
-        if (m_editing && !m_oldVersion && !m_modelChanged) {
+        if (m_editing && !m_modelChanged) {
             checkModelChanged();
         }
     });
-    m_watch->start();
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
     m_header = new QLabel;
@@ -106,7 +108,7 @@ void ConnectionSheet::buildUi()
     root->addWidget(m_banner);
     auto *bannerButtons = new QHBoxLayout;
     m_reload = new QPushButton(tr("Recarregar do modelo (descarta o rascunho)"));
-    m_keepOld = new QPushButton(tr("Continuar sobre a versão antiga"));
+    m_keepOld = new QPushButton(tr("Continuar com o rascunho sobre o modelo atual"));
     m_reload->hide();
     m_keepOld->hide();
     bannerButtons->addWidget(m_reload);
@@ -189,7 +191,11 @@ void ConnectionSheet::buildUi()
     });
     connect(m_copy, &QPushButton::clicked, this, [this]() { QApplication::clipboard()->setText(memorial()); });
     connect(m_reload, &QPushButton::clicked, this, [this]() { reloadFromModel(); });
-    connect(m_keepOld, &QPushButton::clicked, this, [this]() { continueOnOldVersion(); });
+    connect(m_keepOld, &QPushButton::clicked, this, [this]() { keepDraftOnCurrentModel(); });
+    m_review = new QPushButton(tr("Conferi o novo estado: liberar Aplicar"));
+    m_review->hide();
+    bannerButtons->addWidget(m_review);
+    connect(m_review, &QPushButton::clicked, this, [this]() { confirmReview(); });
     refresh();
 }
 
@@ -209,6 +215,7 @@ void ConnectionSheet::showConnection(const NodeConnection &connection)
     m_editing = false;
     m_modelChanged = false;
     m_oldVersion = false;
+    m_reviewPending = false;
     m_undo.clear();
     refresh();
     rebuildEditor();
@@ -248,12 +255,14 @@ void ConnectionSheet::refresh()
     m_support->setEnabled(m_editing && static_cast<bool>(m_cb.chooseSupport));
     m_propose->setEnabled(proposalAvailable());
     m_propose->setToolTip(!m_editing ? tr("Disponível na edição.") : proposalAvailable() ? tr("Procura a combinação mais leve que atende aos esforços.") : tr("Indisponível: a ligação está NÃO VERIFICÁVEL (%1).").arg(ConnectionService::unverifiableCategory(m_evaluation)));
-    m_banner->setVisible(m_modelChanged);
-    m_reload->setVisible(m_modelChanged && !m_oldVersion);
-    m_keepOld->setVisible(m_modelChanged && !m_oldVersion);
+    m_reload->setVisible(m_modelChanged);
+    m_keepOld->setVisible(m_modelChanged && canKeepDraft());
+    m_review->setVisible(m_reviewPending);
+    m_banner->setVisible(m_modelChanged || m_reviewPending);
     if (m_modelChanged) {
-        m_banner->setText(m_oldVersion ? tr("O modelo mudou. Você está vendo o resultado da versão ANTIGA (somente leitura): Aplicar está bloqueado.")
-                                       : tr("O modelo mudou durante a edição (seção, material, aço, comprimento, esforços, declarações ou outra ligação do nó). Aplicar está bloqueado; nada foi gravado."));
+        m_banner->setText(tr("O modelo mudou durante a edição (seção, material, aço, comprimento, esforços, declarações ou outra ligação do nó). Aplicar está bloqueado; nada foi gravado."));
+    } else if (m_reviewPending) {
+        m_banner->setText(reviewText());
     }
 }
 
@@ -337,6 +346,7 @@ void ConnectionSheet::beginEdit()
     m_editing = true;
     m_modelChanged = false;
     m_oldVersion = false;
+    m_reviewPending = false;
     m_undo.clear();
     m_baselineFingerprint = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
     refresh();
@@ -419,7 +429,7 @@ bool ConnectionSheet::isModified() const
 
 bool ConnectionSheet::applyEnabled() const
 {
-    return m_editing && isModified() && !m_modelChanged && !m_oldVersion;
+    return m_editing && isModified() && !m_modelChanged && !m_oldVersion && !m_reviewPending;
 }
 
 bool ConnectionSheet::applyEdit()
@@ -459,19 +469,42 @@ void ConnectionSheet::reloadFromModel()
     m_editing = false;
     m_modelChanged = false;
     m_oldVersion = false;
+    m_reviewPending = false;
     m_undo.clear();
     refresh();
     rebuildEditor();
 }
 
-void ConnectionSheet::continueOnOldVersion()
+bool ConnectionSheet::canKeepDraft() const
 {
-    if (!m_modelChanged) {
+    return m_editing && static_cast<bool>(m_cb.forces) && static_cast<bool>(m_cb.stateInputs);
+}
+
+void ConnectionSheet::keepDraftOnCurrentModel()
+{
+    if (!canKeepDraft() || !m_modelChanged) {
         return;
     }
-    m_oldVersion = true;
+    // reavalia o RASCUNHO com o modelo de agora (secoes, aco, esforcos, outras ligacoes do no) e novo ponto de referencia; Aplicar so apos a conferencia
+    m_baselineFingerprint = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
+    m_modelChanged = false;
+    m_reviewPending = true;
     refresh();
     rebuildEditor();
+}
+
+void ConnectionSheet::confirmReview()
+{
+    if (!m_reviewPending) {
+        return;
+    }
+    m_reviewPending = false;
+    refresh();
+}
+
+QString ConnectionSheet::reviewText() const
+{
+    return tr("O modelo mudou e o rascunho foi REAVALIADO com o modelo atual. Novo estado: %1 | Requerido: %2. Confira e libere Aplicar.").arg(ConnectionStateService::resistanceText(m_state), ConnectionStateService::requirementText(m_state));
 }
 
 bool ConnectionSheet::proposalAvailable() const

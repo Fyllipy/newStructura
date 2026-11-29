@@ -187,6 +187,7 @@ private slots:
         sheet.beginEdit();
         const double plateT = m.stored.values.value("plateT");
         sheet.setDraftValue("plateT", plateT + 2.0);
+        const QString fingerprintBefore = sheet.state().fingerprint;   // estado do rascunho com o modelo ANTIGO
         QVERIFY(!sheet.checkModelChanged());
         QVERIFY(sheet.applyEnabled());   // ha alteracao no rascunho
         m.columnSection = QStringLiteral("HE300");   // o pilar mudou de secao enquanto a ficha estava aberta
@@ -196,9 +197,23 @@ private slots:
         QVERIFY(!sheet.applyEdit());
         QCOMPARE(m.applyCount, 0);   // nenhuma gravacao silenciosa
         QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);   // o rascunho nao foi sobrescrito
-        // continuar sobre a versao antiga: so leitura do resultado, Aplicar continua bloqueado
-        sheet.continueOnOldVersion();
-        QVERIFY(sheet.oldVersionReadOnly());
+        // item 8: continuar com o rascunho REAVALIA-O contra o modelo atual e mostra o novo estado; Aplicar so libera depois da confirmacao desse novo estado
+        QVERIFY(sheet.canKeepDraft());
+        sheet.keepDraftOnCurrentModel();
+        QVERIFY2(!sheet.modelChanged(), "o rascunho foi reavaliado contra o modelo atual");
+        QVERIFY(sheet.reviewPending());
+        QVERIFY2(sheet.state().fingerprint != fingerprintBefore, "novo estado calculado com o modelo atual");
+        QVERIFY(sheet.reviewText().contains(QStringLiteral("modelo atual")));
+        QVERIFY2(!sheet.applyEnabled(), "Aplicar so libera apos conferir o novo estado");
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);   // o rascunho foi mantido
+        sheet.confirmReview();
+        QVERIFY(!sheet.reviewPending());
+        QVERIFY(sheet.applyEnabled());
+        // outra mudanca do modelo depois disso bloqueia de novo
+        m.columnSection = QStringLiteral("HE340");
+        QVERIFY(sheet.checkModelChanged());
         QVERIFY(!sheet.applyEnabled());
         QVERIFY(!sheet.applyEdit());
         QCOMPARE(m.applyCount, 0);
@@ -209,6 +224,19 @@ private slots:
         sheet.beginEdit();
         QCOMPARE(sheet.draft().values.value("plateT"), plateT);
         QVERIFY2(!sheet.applyEnabled(), "sem alteracao: nada a aplicar");
+    }
+
+    // item 8: sem como reavaliar (sem esforcos/contexto), a opcao nao existe
+    void keepDraftIsRemovedWhenItCannotBeReevaluated()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.forces = nullptr;
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.canKeepDraft());
     }
 
     void anotherConnectionOfTheSameNodeCountsAsAModelChange()
@@ -227,19 +255,31 @@ private slots:
     }
 
     // o modelo e vigiado sozinho enquanto a ficha esta em edicao (sem depender de clique em Aplicar)
-    void modelIsWatchedWhileEditing()
+    // item 9: aviso de mudanca do modelo (sinal do programa) no lugar da verificacao a cada 3 s: sem aviso, nada e recalculado; com aviso, a ficha reage (com atraso curto)
+    void modelChangeNoticeReplacesPolling()
     {
         Model m;
         m.stored = endPlate();
-        ConnectionSheet sheet(m.callbacks());
-        sheet.setModelWatchIntervalMs(40);
+        int contextCalls = 0;
+        auto cb = m.callbacks();
+        auto inner = cb.stateInputs;
+        cb.stateInputs = [&contextCalls, inner](const NodeConnection &c) {
+            ++contextCalls;
+            return inner(c);
+        };
+        ConnectionSheet sheet(cb);
         sheet.showConnection(m.stored);
         sheet.beginEdit();
-        QTest::qWait(120);
-        QVERIFY(!sheet.modelChanged());
+        const int afterBegin = contextCalls;
         m.columnSection = QStringLiteral("HE320");
-        QTest::qWait(200);
-        QVERIFY2(sheet.modelChanged(), "a vigilancia deve perceber a mudanca do modelo sem interacao");
+        QTest::qWait(500);
+        QCOMPARE(contextCalls, afterBegin);   // sem polling: nenhuma remontagem do contexto sem aviso
+        QVERIFY(!sheet.modelChanged());
+        sheet.modelMayHaveChanged();          // o programa avisa (edicao do modelo, desfazer, nova analise)
+        sheet.modelMayHaveChanged();          // avisos em rajada viram uma unica checagem
+        QTest::qWait(500);
+        QVERIFY2(sheet.modelChanged(), "a ficha deve reagir ao aviso");
+        QVERIFY2(contextCalls - afterBegin <= 3, qPrintable(QString::number(contextCalls - afterBegin)));
         QVERIFY(!sheet.applyEnabled());
         QCOMPARE(m.applyCount, 0);
     }

@@ -78,9 +78,14 @@ public:
     bool checkModelChanged();
     [[nodiscard]] bool modelChanged() const { return m_modelChanged; }
     void reloadFromModel();        ///< descarta o rascunho e recarrega a ligacao do modelo
-    void continueOnOldVersion();   ///< mantem o rascunho antigo, so leitura do resultado (Aplicar continua bloqueado)
-    [[nodiscard]] bool oldVersionReadOnly() const { return m_oldVersion; }
-    void setModelWatchIntervalMs(int ms);   ///< periodo da vigilancia do modelo durante a edicao (padrao 3 s)
+    /// Aviso do programa: o modelo pode ter mudado (edicao, desfazer, nova analise). Avisos em rajada viram uma checagem (atraso curto). Sem polling.
+    void modelMayHaveChanged();
+    /// Opcao `continuar com o rascunho`: reavalia o rascunho contra o modelo ATUAL (secoes, aco, esforcos, outras ligacoes do no) e exige a conferencia do novo estado.
+    [[nodiscard]] bool canKeepDraft() const;
+    void keepDraftOnCurrentModel();
+    void confirmReview();
+    [[nodiscard]] bool reviewPending() const { return m_reviewPending; }
+    [[nodiscard]] QString reviewText() const;
     bool proposeLighter();         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
     [[nodiscard]] bool proposalAvailable() const;
     [[nodiscard]] QString memorial() const { return verificationsText(); }
@@ -102,7 +107,8 @@ private:
     NodeConnection m_draft;
     bool m_editing {false};
     bool m_modelChanged {false};
-    bool m_oldVersion {false};
+    bool m_oldVersion {false};   ///< (legado, sempre false)
+    bool m_reviewPending {false};   ///< rascunho reavaliado contra o modelo atual: Aplicar so apos conferir o novo estado
     QString m_baselineFingerprint;
     std::vector<NodeConnection> m_undo;
     std::optional<Structura::App::Services::ConnectionService::Forces> m_forces;
@@ -130,6 +136,7 @@ private:
     QPushButton *m_copy {nullptr};
     QPushButton *m_reload {nullptr};
     QPushButton *m_keepOld {nullptr};
+    QPushButton *m_review {nullptr};
 };
 
 } // namespace Structura::UI

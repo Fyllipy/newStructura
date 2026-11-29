@@ -521,6 +521,7 @@ private:
     void refreshConnectionManager();
     /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.
     void onConnectionProjectReplaced();
+    void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
     QList<QPointer<QDialog>> m_connectionSheetWindows;
     void openConnectionSheet(int connectionId, bool edit);   ///< C4: ficha da ligacao (leitura ou edicao), janela nao modal
     QLabel *m_connectionLegend {nullptr};   ///< legenda do glifo 3D (cor + simbolo + palavra)

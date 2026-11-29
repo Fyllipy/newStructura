@@ -388,6 +388,17 @@ void MainWindow::onConnectionProjectReplaced()
     syncConnectionVisuals();
 }
 
+void MainWindow::notifyConnectionSheets()
+{
+    for (auto &window : m_connectionSheetWindows) {
+        if (window) {
+            if (auto *sheet = window->findChild<Structura::UI::ConnectionSheet *>()) {
+                sheet->modelMayHaveChanged();
+            }
+        }
+    }
+}
+
 void MainWindow::refreshConnectionManager()
 {
     if (m_connectionManagerPanel) {
