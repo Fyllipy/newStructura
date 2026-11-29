@@ -388,10 +388,10 @@ void MainWindow::warnConnectionModelDivergences()
     if (affected == 0) {
         return;
     }
-    showStatusMessage(tr("%1 ligação(ões) com dimensões gravadas diferentes da seção do modelo.").arg(affected), 15000);
+    showStatusMessage(tr("%1 ligação(ões) com dimensões ou aço gravados diferentes do modelo.").arg(affected), 15000);
     // nao modal (open): nao bloqueia a abertura nem a automacao; nada e corrigido
     auto *box = new QMessageBox(QMessageBox::Warning, tr("Ligações"),
-                                tr("%1 ligação(ões) gravada(s) neste projeto têm dimensões da viga ou do apoio diferentes da seção atual no modelo. Os dados gravados foram mantidos, "
+                                tr("%1 ligação(ões) gravada(s) neste projeto têm dimensões ou aço (fy/fu) da viga ou do apoio diferentes da seção e do aço atuais no modelo. Os dados gravados foram mantidos, "
                                    "sem correção; abra \"Ligações\" para ver e decidir.\n\n%2").arg(affected).arg(lines.join(QLatin1Char('\n'))),
                                 QMessageBox::Ok, this);
     box->setAttribute(Qt::WA_DeleteOnClose);

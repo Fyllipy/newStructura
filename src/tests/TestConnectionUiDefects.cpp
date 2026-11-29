@@ -795,6 +795,63 @@ private slots:
         QCOMPARE(proposeButton(modelWithDepth(300.0), nullptr), 1);   // coincide com o modelo: habilitado
     }
 
+    // conferencia das telas, item 5: fy/fu da viga que vem do modelo seguem a regra das dimensoes (travado e "do modelo" se igual; sinalizado e NAO VERIFICAVEL se diferente)
+    void beamSteelFromTheModelFollowsTheDimensionRule()
+    {
+        auto lookupWithSteel = [](double fy, double fu) {
+            return [fy, fu](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+                if (memberId != 14) {
+                    return std::nullopt;
+                }
+                ConnectionService::BeamInfo b = ipe300();
+                b.fy = fy;
+                b.fu = fu;
+                return b;
+            };
+        };
+        auto labelFor = [](QDialog *dlg, const QString &prefix) -> QLabel * {
+            for (auto *l : dlg->findChildren<QLabel *>()) {
+                if (l->text().startsWith(prefix)) {
+                    return l;
+                }
+            }
+            return nullptr;
+        };
+        auto open = [&](const ConnectionService::MemberLookup &lookup, const NodeConnection &c, std::unique_ptr<NodeConnectionsDialog> &dlg) {
+            NodeConnectionsDialog::Callbacks cb;
+            cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+            cb.modelMember = lookup;
+            dlg = std::make_unique<NodeConnectionsDialog>(QVector<NodeConnection> {c}, cb);
+            dlg->show();
+            QApplication::processEvents();
+        };
+        NodeConnection c = endPlateOnMember14();
+        const QString key = c.values.contains("beamFy") ? QStringLiteral("beamFy") : QStringLiteral("webFy");
+        QVERIFY(c.values.contains(key));
+        c.values[key] = 345.0;
+        QString fuKey = key;
+        fuKey.replace(QStringLiteral("Fy"), QStringLiteral("Fu"));
+        c.values[fuKey] = 450.0;
+        std::unique_ptr<NodeConnectionsDialog> dlg;
+        open(lookupWithSteel(345.0, 450.0), c, dlg);   // igual ao modelo: travado e rotulado
+        auto *same = labelFor(dlg.get(), QStringLiteral("fy da viga"));
+        QVERIFY(same);
+        QVERIFY2(same->text().contains(QStringLiteral("do modelo")), qPrintable(same->text()));
+        QVERIFY(same->buddy() && !same->buddy()->isEnabled());
+        QVERIFY2(!ConnectionService::modelDivergences(c, lookupWithSteel(345.0, 450.0)).size(), "igual ao modelo: sem divergencia");
+        open(lookupWithSteel(250.0, 400.0), c, dlg);   // difere: editavel, sinalizado com o valor do modelo, e a ligacao e NAO VERIFICAVEL
+        auto *diff = labelFor(dlg.get(), QStringLiteral("fy da viga"));
+        QVERIFY(diff);
+        QVERIFY2(diff->text().contains(QStringLiteral("modelo: 250")) && diff->text().contains(QStringLiteral("MPa")), qPrintable(diff->text()));
+        QVERIFY(diff->buddy() && diff->buddy()->isEnabled());
+        const auto divergences = ConnectionService::modelDivergences(c, lookupWithSteel(250.0, 400.0));
+        QCOMPARE(divergences.size(), 2);   // fy e fu
+        QVERIFY2(divergences.first().message().contains(QStringLiteral("MPa")), qPrintable(divergences.first().message()));
+        QVERIFY(ConnectionService::evaluate(c, someForces(), lookupWithSteel(250.0, 400.0)).incomplete());
+        QCOMPARE(ConnectionService::applyModelDimensions(c, lookupWithSteel(250.0, 400.0)), 2);
+        QCOMPARE(c.values.value(key), 250.0);
+    }
+
     void d5_dialogUsesModelDimensionsPerConnectionAndInBatch()
     {
         NodeConnectionsDialog::Callbacks cb;

@@ -197,6 +197,7 @@ public:
         QString label;          ///< grandeza (ex.: "altura d")
         double stored {0.0};    ///< mm, gravado na ligacao
         double model {0.0};     ///< mm, secao da barra no modelo
+        QString unit {QStringLiteral("mm")};   ///< unidade das duas grandezas ("MPa" para fy/fu)
         [[nodiscard]] QString message() const;
     };
     /// Classe da seccao para as ligacoes. I/H aceitos: W Laminado e I Soldado SIMETRICO (bfi/tfi iguais a bf/tf ou 0). I Laminado so em ligacoes que usam a alma.
@@ -226,6 +227,7 @@ public:
         bool support {false};
         QString label;
         double model {0.0};   ///< mm, secao atual da barra
+        QString unit {QStringLiteral("mm")};   ///< "MPa" para fy/fu da barra
     };
     static std::optional<ModelDimension> modelDimension(const Structura::App::ProjectData::NodeConnection &connection, const QString &key, const MemberLookup &lookup);
     /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.

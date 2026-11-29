@@ -1185,7 +1185,7 @@ QString ConnectionService::DomainViolation::message() const
 QString ConnectionService::ModelDivergence::message() const
 {
     auto num = [](double v) { return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
-    return QObject::tr("%1 da barra %2%3: ligação grava %4 mm, o modelo tem %5 mm").arg(label).arg(memberId).arg(support ? QObject::tr(" (apoio)") : QObject::tr(" (viga)"), num(stored), num(model));
+    return QObject::tr("%1 da barra %2%3: ligação grava %4 %6, o modelo tem %5 %6").arg(label).arg(memberId).arg(support ? QObject::tr(" (apoio)") : QObject::tr(" (viga)"), num(stored), num(model), unit);
 }
 
 namespace {
@@ -1197,6 +1197,7 @@ struct ModelDim {
     QStringList keys;
     QStringList sectionKeys;
     QString label;
+    int steel {0};   // 0 = dimensao da secao; 1 = fy e 2 = fu da barra (aco do modelo, MPa)
 };
 
 QList<ModelDim> modelDims(const NodeConnection &c)
@@ -1208,6 +1209,9 @@ QList<ModelDim> modelDims(const NodeConnection &c)
         out.append({c.memberId, false, {QStringLiteral("bfl"), QStringLiteral("beamBf")}, {bf, b}, QObject::tr("Largura da mesa")});
         out.append({c.memberId, false, {QStringLiteral("tfl"), QStringLiteral("beamTf")}, {tf}, QObject::tr("Espessura da mesa")});
         out.append({c.memberId, false, {QStringLiteral("tw"), QStringLiteral("webT")}, {tw}, QObject::tr("Espessura da alma")});
+        // aco da viga: o fy/fu gravado vem do aco da barra no modelo (mesma regra das dimensoes: igual = travado e "do modelo"; diferente = sinalizado e NAO VERIFICAVEL)
+        out.append({c.memberId, false, {QStringLiteral("beamFy"), QStringLiteral("webFy")}, {}, QObject::tr("fy da viga"), 1});
+        out.append({c.memberId, false, {QStringLiteral("beamFu"), QStringLiteral("webFu")}, {}, QObject::tr("fu da viga"), 2});
     }
     const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
     if (supportMember > 0) {
@@ -1215,6 +1219,8 @@ QList<ModelDim> modelDims(const NodeConnection &c)
         out.append({supportMember, true, {QStringLiteral("supBf")}, {bf, b}, QObject::tr("Largura da mesa")});
         out.append({supportMember, true, {QStringLiteral("supTf")}, {tf}, QObject::tr("Espessura da mesa")});
         out.append({supportMember, true, {QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")});
+        out.append({supportMember, true, {QStringLiteral("supFy")}, {}, QObject::tr("fy do apoio"), 1});
+        out.append({supportMember, true, {QStringLiteral("supFu")}, {}, QObject::tr("fu do apoio"), 2});
     }
     return out;
 }
@@ -1222,6 +1228,10 @@ QList<ModelDim> modelDims(const NodeConnection &c)
 /// Valor da dimensao na secao do modelo (a primeira chave presente); vazio se a secao nao a informa (nenhum valor e presumido).
 std::optional<double> sectionValue(const ConnectionService::BeamInfo &info, const ModelDim &dim)
 {
+    if (dim.steel != 0) {
+        const double v = dim.steel == 1 ? info.fy : info.fu;
+        return v > 0.0 ? std::optional<double>(v) : std::nullopt;   // aco nao informado no modelo: nada e comparado (o bloqueio proprio ja cobre)
+    }
     for (const QString &sk : dim.sectionKeys) {
         if (info.geometry.contains(sk)) {
             return info.geometry.value(sk);
@@ -1246,7 +1256,7 @@ std::optional<ConnectionService::ModelDimension> ConnectionService::modelDimensi
             return std::nullopt;
         }
         if (const auto v = sectionValue(*info, dim)) {
-            return ModelDimension {dim.memberId, dim.support, dim.label, *v};
+            return ModelDimension {dim.memberId, dim.support, dim.label, *v, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm")};
         }
         return std::nullopt;
     }
@@ -1271,7 +1281,7 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
             }
             const double stored = c.values.value(key);
             if (std::abs(stored - *modelValue) > std::max(0.05, 0.005 * std::abs(*modelValue))) {
-                out.append({c.id, dim.memberId, dim.support, key, dim.label, stored, *modelValue});
+                out.append({c.id, dim.memberId, dim.support, key, dim.label, stored, *modelValue, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm")});
             }
             break;   // uma chave de gravacao por grandeza
         }
