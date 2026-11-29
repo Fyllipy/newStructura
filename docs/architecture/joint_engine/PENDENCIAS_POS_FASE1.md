@@ -166,8 +166,19 @@ Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (co
 - **Efeito:** **informativo**.
 - **Decisão sua:** reverificar todas ao abrir (custo) ou manter o estado gravado.
 
-### Item 5 da conferência (aço da viga "do modelo"): pendente de decisão, não commitado
-- **Descrição:** regra das dimensões aplicada ao fy/fu da viga (e do apoio, quando há `supMember`): igual ao modelo = travado e "do modelo"; diferente = sinalizado e NÃO VERIFICÁVEL. A implementação existe (guardada em `git stash`, com o teste), mas **o `ref_perfis_W.dat` fica NÃO VERIFICÁVEL**: o arquivo grava 345/450 nas duas ligações, mas **não declara o aço do modelo** (não tem `[DESIGN_SETTINGS]`), então o modelo vale o padrão `MR250` = 250/400.
-- **Observação:** o aço "do modelo" vem de `extras.design` (`defaultSteel` e `paramsFor(memberId).steel`): `connectionBeamInfo` em `src/ui/MainWindowConnections.cpp:401` e o `StructuraDatAudit` usam a mesma fonte. Os 345/450 do `ref_perfis_W.dat` NÃO vêm do modelo.
-- **Efeito se aplicar a regra sem ajustar o arquivo:** a referência aprovada (0,892 e 0,857) passa a NÃO VERIFICÁVEL.
-- **Decisão sua:** (a) autorizar adicionar `DEFAULT_STEEL ASTM_A572_Gr.50` ao `ref_perfis_W.dat` (declara o aço do modelo e mantém a referência aprovada); (b) só rotular e travar na tela, sem tornar a divergência NÃO VERIFICÁVEL; (c) regerar o arquivo.
+### Item 5 da conferência (aço da viga e do apoio "do modelo"): resolvido
+
+- Decisão (a) aplicada: `ref_perfis_W.dat` passou a declarar `DEFAULT_STEEL ASTM_A572_Gr.50` (commit `8dd5017`; o material `Aco_CYPE` tem fy/fu vazios, então a declaração vai em `[DESIGN_SETTINGS]`). Razões mantidas: 0,892 e 0,857.
+- Regra implementada em `b59a8da`: fy/fu da viga e do apoio seguem a regra das dimensões; o aviso ao abrir e "Usar as dimensões do modelo" (por ligação e em lote) cobrem o aço.
+- `StructuraDatAudit` em todos os `.dat` do repositório: nenhum arquivo com aço divergente do modelo.
+
+### C2-4. Material com fy/fu vazios cai no aço padrão do projeto sem aviso
+
+- **Onde:** `connectionBeamInfo` (`src/ui/MainWindowConnections.cpp`) e `lookup` do `StructuraDatAudit`: o aço da barra vem de `extras.design` (`defaultSteel` ou `paramsFor(memberId).steel`), nunca do material da barra. Um material importado com fy/fu vazios (ex.: "Aco_CYPE") faz o modelo valer MR250 (250/400) sem nenhum aviso.
+- **Efeito:** informativo/contra a segurança se o aço real for maior ou menor que o padrão; a ligação é comparada com um aço que o usuário nunca declarou.
+- **Proposta (sem implementar):** (1) mostrar a origem do aço no rótulo e na dica ("— do modelo (padrão do projeto)" versus "— do modelo (barra)"); ou (2) tratar o aço do modelo como dado ausente ("Dados do modelo ausentes", NÃO VERIFICÁVEL) quando não houver `DEFAULT_STEEL` declarado nem aço por barra. A opção 2 é mais segura, mas torna NÃO VERIFICÁVEL todo arquivo antigo sem `[DESIGN_SETTINGS]`.
+- **Decisão sua:** escolher 1, 2 ou ambas.
+
+### C2-5. "DADOS INSUFICIENTES" continua na lista e no `statusText`
+
+- O resumo do diálogo mostra a categoria real (item 1), mas a lista de ligações e o `statusText` ainda mostram o rótulo geral "DADOS INSUFICIENTES". Entra na C2 (Fase 2).
