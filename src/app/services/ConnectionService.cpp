@@ -2057,6 +2057,22 @@ bool ConnectionService::gateBlocked(const Evaluation &evaluation)
     return false;
 }
 
+QString ConnectionService::Evaluation::statusText() const
+{
+    const auto s = summary();
+    if (s.status == D::Summary::Approved) {
+        return QObject::tr("APROVADA");
+    }
+    if (s.status == D::Summary::Failed) {
+        return s.unverifiable > 0 ? QObject::tr("REPROVADA (+%1 NÃO VERIFICÁVEL)").arg(s.unverifiable) : QObject::tr("REPROVADA");
+    }
+    const QString category = ConnectionService::unverifiableCategory(*this);
+    if (category.startsWith(QStringLiteral("DADOS AUSENTES"))) {
+        return QObject::tr("NÃO VERIFICÁVEL — DADOS INSUFICIENTES") + category.mid(QStringLiteral("DADOS AUSENTES").size());
+    }
+    return category.isEmpty() ? QString::fromStdString(s.label()) : QObject::tr("NÃO VERIFICÁVEL — %1").arg(category);
+}
+
 QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
 {
     int total = 0;
@@ -2082,6 +2098,8 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
         category = QObject::tr("FORA DO DOMÍNIO");
     } else if (reason.contains(QStringLiteral("a peça não cabe")) || reason.contains(QStringLiteral("o furo não cabe"))) {
         category = QObject::tr("PEÇA QUE NÃO CABE");
+    } else if (reason.contains(QStringLiteral("ainda nao foi validada")) || reason.contains(QStringLiteral("ainda não foi validada")) || reason.contains(QStringLiteral("metodologia aprovada"))) {
+        category = QObject::tr("LIMITE DO MÉTODO");   // metodo ainda nao liberado para esta configuracao (nao e dado ausente)
     } else {
         category = QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
     }

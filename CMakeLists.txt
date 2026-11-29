@@ -449,6 +449,7 @@ set(STRUCTURA_DESIGN_SOURCES
     src/app/services/ConnectionMechanicalResponseService.cpp
     src/app/services/ConnectionRequirementService.h
     src/app/services/ConnectionRequirementService.cpp
+    src/app/services/ConnectionStateService.cpp
     src/app/services/JointComponentService.h
     src/app/services/JointComponentService.cpp
     src/app/services/JointTopologyAdapter.h

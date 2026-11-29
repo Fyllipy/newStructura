@@ -114,7 +114,8 @@ public:
         [[nodiscard]] Structura::Design::Connections::Summary summary() const { return Structura::Design::Connections::summarize(checks); }
         [[nodiscard]] bool approved() const { return summary().status == Structura::Design::Connections::Summary::Approved; }
         [[nodiscard]] bool incomplete() const { return summary().status == Structura::Design::Connections::Summary::Incomplete; }
-        [[nodiscard]] QString statusText() const { return QString::fromStdString(summary().label()); }
+        /// Rotulo do resultado: APROVADA / REPROVADA (+N nao verificaveis) / NAO VERIFICAVEL com a categoria real. "DADOS INSUFICIENTES" so quando a causa e dado ausente.
+        [[nodiscard]] QString statusText() const;
         /// Razoes pelas quais a ligacao nao pode ser apresentada como integralmente aprovada (verificacoes nao verificaveis, nenhuma verificacao).
         [[nodiscard]] QStringList problems() const
         {
@@ -230,8 +231,8 @@ public:
         QString label;
         double model {0.0};   ///< mm, secao atual da barra
         QString unit {QStringLiteral("mm")};   ///< "MPa" para fy/fu da barra
-    };
         QString origin;   ///< so para fy/fu: origem do aco (BeamInfo::steelOrigin)
+    };
     static std::optional<ModelDimension> modelDimension(const Structura::App::ProjectData::NodeConnection &connection, const QString &key, const MemberLookup &lookup);
     /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.
     /// Tolerancia: 0,05 mm ou 0,5 %. Dimensao ausente na secao do modelo nao e comparada (nenhum valor e presumido).

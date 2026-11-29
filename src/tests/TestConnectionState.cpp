@@ -1,0 +1,310 @@
+// C0 (Proposta C): estado da ligacao em memoria. Cinco estados distintos, precedencia, vocabulario, "so resistencia" x "indisponivel",
+// resistencia e requisito separados e impressao digital das entradas (um teste por tipo de entrada).
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+
+#include <QtTest/QtTest>
+
+using namespace Structura::App::Services;
+using Structura::App::ProjectData::NodeConnection;
+namespace JE = Structura::Design::JointEngine;
+
+namespace {
+
+ConnectionService::BeamInfo beamInfo(const QString &family = QStringLiteral("W Laminado"))
+{
+    ConnectionService::BeamInfo b;
+    b.fy = 250.0;
+    b.fu = 400.0;
+    b.name = "IPE300";
+    b.family = family;
+    b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
+    b.depth = 300.0;
+    b.bf = 150.0;
+    b.tw = 7.1;
+    b.tf = 10.7;
+    return b;
+}
+
+NodeConnection make(int type)
+{
+    NodeConnection c = ConnectionService::makeDefault(type, beamInfo(), 250.0, 400.0);
+    c.id = 1;
+    c.nodeId = 4;
+    c.memberId = 5;
+    c.values["supD"] = 260.0;
+    c.values["supBf"] = 146.0;
+    c.values["supTf"] = 12.7;
+    c.values["supTw"] = 7.6;
+    c.values["supR"] = 10.0;
+    c.values["supFy"] = 250.0;
+    c.values["supFu"] = 400.0;
+    c.values["supConfirmed"] = 1.0;
+    c.values["tRows"] = 1.0;   // 2 fileiras: efeito de alavanca da mesa do pilar ainda nao liberado (NAO VERIFICAVEL)
+    return c;
+}
+
+ConnectionService::Forces smallForces()
+{
+    ConnectionService::Forces f;
+    f.shear = 20.0e3;
+    f.moment = 20.0e6;
+    return f;
+}
+
+ConnectionService::Forces hugeForces()
+{
+    ConnectionService::Forces f;
+    f.shear = 5.0e6;
+    f.moment = 5.0e9;
+    return f;
+}
+
+StateInputs inputsWith(const ConnectionService::MemberLookup &lookup, std::optional<ConnectionService::Forces> forces, double young = 200000.0)
+{
+    StateInputs in;
+    in.context.lookup = lookup;
+    in.forces = forces;
+    in.youngMPa = young;
+    return in;
+}
+
+StateContext baseContext()
+{
+    StateContext c;
+    MemberStamp beam;
+    beam.memberId = 5;
+    beam.section = QStringLiteral("IPE300 d=300");
+    beam.material = QStringLiteral("Aco");
+    beam.youngMPa = 200000.0;
+    beam.fy = 250.0;
+    beam.fu = 400.0;
+    beam.steelName = QStringLiteral("MR250");
+    beam.lengthMm = 6000.0;
+    MemberStamp col = beam;
+    col.memberId = 9;
+    col.section = QStringLiteral("HE260 d=260");
+    col.lengthMm = 3500.0;
+    c.members = {beam, col};
+    c.storeyMembers = {col};
+    c.structuralSystem = 1;
+    c.bracingCondition = 2;
+    c.defaultSteel = QStringLiteral("MR250");
+    c.defaultSteelDeclared = true;
+    c.analysisFingerprint = QStringLiteral("AAA");
+    c.lookup = ConnectionService::withoutModel();
+    return c;
+}
+
+} // namespace
+
+class TestConnectionState : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void fiveDistinctStates()
+    {
+        const auto lookup = ConnectionService::withoutModel();
+        const auto passes = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(lookup, smallForces()));
+        QVERIFY2(passes.resistance == ResistanceStatus::Passes, qPrintable(passes.category + " | " + passes.cause));
+        const auto fails = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(lookup, hugeForces()));
+        QCOMPARE(fails.resistance, ResistanceStatus::Fails);
+        // perfil U na viga: nao verificavel, com a categoria real
+        auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 5) {
+                return std::nullopt;
+            }
+            auto b = beamInfo(QStringLiteral("U"));
+            return b;
+        };
+        const auto unv = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(channel, smallForces()));
+        QCOMPARE(unv.resistance, ResistanceStatus::Unverifiable);
+        QVERIFY2(unv.category.contains(QStringLiteral("PERFIL INCOMPATÍVEL")), qPrintable(unv.category));
+        QVERIFY(!unv.cause.isEmpty());
+        QVERIFY(!unv.dataMissing);
+        // sem esforcos: nao calculada
+        const auto notRun = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(lookup, std::nullopt));
+        QCOMPARE(notRun.resistance, ResistanceStatus::NotRun);
+        // desatualizada: o aco do projeto mudou depois do calculo
+        auto ctx = baseContext();
+        auto in = inputsWith(lookup, smallForces());
+        in.context = ctx;
+        auto state = ConnectionStateService::compute(make(NodeConnection::kEndPlate), in);
+        QCOMPARE(state.freshness, Freshness::Current);
+        ctx.members[0].fy = 345.0;
+        QCOMPARE(ConnectionStateService::freshness(state, make(NodeConnection::kEndPlate), ctx), Freshness::Stale);
+        // as palavras sao diferentes entre si (nunca so cor)
+        QStringList words;
+        for (const auto &s : {passes, fails, unv, notRun}) {
+            words << ConnectionStateService::resistanceText(s);
+        }
+        QCOMPARE(words.removeDuplicates(), 0);
+        QVERIFY(ConnectionStateService::freshnessText(Freshness::Stale).contains(QStringLiteral("desatualizada")));
+    }
+
+    void methodLimitIsNotCalledMissingData()
+    {
+        NodeConnection c = make(NodeConnection::kEndPlate);
+        c.values["tRows"] = 2.0;
+        const auto state = ConnectionStateService::compute(c, inputsWith(ConnectionService::withoutModel(), smallForces()));
+        QCOMPARE(state.resistance, ResistanceStatus::Unverifiable);
+        QVERIFY2(state.category.contains(QStringLiteral("LIMITE DO MÉTODO")), qPrintable(state.category));
+        QVERIFY(!state.dataMissing);
+        QVERIFY(!ConnectionStateService::unverifiableLabel(state).contains(QStringLiteral("DADOS INSUFICIENTES")));
+    }
+
+    void failedWithUnverifiableShowsBoth()
+    {
+        // reprovada (esforco enorme) e tambem com verificacao nao verificavel (espessura da mesa ausente no modelo/valores)
+        NodeConnection c = make(NodeConnection::kEndPlate);
+        c.values["supFy"] = 0.0;   // aco do apoio nao informado: parte da ligacao nao e verificavel
+        const auto state = ConnectionStateService::compute(c, inputsWith(ConnectionService::withoutModel(), hugeForces()));
+        if (state.resistance == ResistanceStatus::Fails) {
+            QVERIFY2(state.unverifiableCount > 0, "reprovada que tambem tem nao verificaveis deve mostrar as duas coisas");
+            QVERIFY(ConnectionStateService::resistanceText(state).contains(QStringLiteral("não verificáve")));
+        } else {
+            QVERIFY2(state.resistance == ResistanceStatus::Unverifiable, "sem reprovacao, e nao verificavel");
+        }
+    }
+
+    void insufficientDataWordingOnlyForMissingData()
+    {
+        auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };
+        const auto profile = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(channel, smallForces()));
+        QVERIFY2(!ConnectionStateService::unverifiableLabel(profile).contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(ConnectionStateService::unverifiableLabel(profile)));
+        // aco do modelo ausente: dado ausente
+        auto noSteel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 5) {
+                return std::nullopt;
+            }
+            auto b = beamInfo();
+            b.fy = 0.0;
+            b.fu = 0.0;
+            return b;
+        };
+        const auto missing = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(noSteel, smallForces()));
+        if (missing.resistance == ResistanceStatus::Unverifiable && missing.dataMissing) {
+            QVERIFY(ConnectionStateService::unverifiableLabel(missing).contains(QStringLiteral("DADOS INSUFICIENTES")));
+        }
+        // o statusText do servico de ligacoes concorda com o estado
+        const auto evalProfile = ConnectionService::evaluate(make(NodeConnection::kEndPlate), smallForces(), channel);
+        QVERIFY2(!evalProfile.statusText().contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(evalProfile.statusText()));
+        QVERIFY2(evalProfile.statusText().contains(QStringLiteral("PERFIL INCOMPATÍVEL")), qPrintable(evalProfile.statusText()));
+    }
+
+    void resistanceOnlyIsNotUnavailable()
+    {
+        const auto lookup = ConnectionService::withoutModel();
+        const auto tStub = ConnectionStateService::compute(make(143), inputsWith(lookup, smallForces()));
+        QCOMPARE(tStub.mechanical, MechanicalStatus::ResistanceOnly);
+        const auto tab = ConnectionStateService::compute(make(NodeConnection::kShearTab), inputsWith(lookup, smallForces()));
+        QCOMPARE(tab.mechanical, MechanicalStatus::Unavailable);
+        QVERIFY(ConnectionStateService::mechanicalText(tStub) != ConnectionStateService::mechanicalText(tab));
+        QVERIFY(ConnectionStateService::mechanicalText(tStub).contains(QStringLiteral("só resistência")));
+        QVERIFY(ConnectionStateService::mechanicalText(tab).contains(QStringLiteral("indisponível")));
+        auto in = inputsWith(lookup, smallForces());
+        in.withMechanical = false;
+        QCOMPARE(ConnectionStateService::compute(make(143), in).mechanical, MechanicalStatus::NotComputed);
+        const auto noYoung = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(lookup, smallForces(), 0.0));
+        QCOMPARE(noYoung.mechanical, MechanicalStatus::Unavailable);   // sem E nao ha resposta (nada e presumido)
+    }
+
+    void resistanceAndRequirementAreNeverMerged()
+    {
+        const auto lookup = ConnectionService::withoutModel();
+        auto in = inputsWith(lookup, smallForces());
+        in.requirement = [](const ConnectionMechanicalBoth &) {
+            JE::DirectionalComparison d;
+            d.overall = JE::ComparisonOutcome::DoesNotMeet;
+            d.summary = "nao atende ao requerido";
+            return std::optional<JE::DirectionalComparison>(d);
+        };
+        const auto state = ConnectionStateService::compute(make(NodeConnection::kEndPlate), in);
+        QCOMPARE(state.resistance, ResistanceStatus::Passes);
+        QCOMPARE(state.requirement, RequirementStatus::DoesNotMeet);
+        QVERIFY2(!state.fullyApproved(), "atende a resistencia mas nao ao requerido: nunca aprovada");
+        const QString overall = ConnectionStateService::overallText(state);
+        QVERIFY2(!overall.contains(QStringLiteral("aprovada")) && !overall.startsWith(QStringLiteral("✔")), qPrintable(overall));
+        QVERIFY(overall.contains(QStringLiteral("requerido")));
+    }
+
+    void fingerprintChangesWithEachInput()
+    {
+        const NodeConnection c = make(NodeConnection::kEndPlate);
+        const StateContext base = baseContext();
+        const QString reference = ConnectionStateService::fingerprint(c, base);
+        QCOMPARE(ConnectionStateService::fingerprint(c, base), reference);   // determinista
+        struct Mut {
+            const char *name;
+            std::function<void(NodeConnection &, StateContext &)> apply;
+        };
+        const std::vector<Mut> mutations = {
+            {"geometria da ligacao", [](NodeConnection &n, StateContext &) { n.values["plateT"] = n.values.value("plateT") + 1.0; }},
+            {"aco da ligacao", [](NodeConnection &n, StateContext &) { n.values["plateFy"] = n.values.value("plateFy") + 10.0; }},
+            {"tipo", [](NodeConnection &n, StateContext &) { n.type = NodeConnection::kShearTab; }},
+            {"classe do parafuso", [](NodeConnection &n, StateContext &) { n.grade = n.grade + QStringLiteral("x"); }},
+            {"secao da viga", [](NodeConnection &, StateContext &x) { x.members[0].section = QStringLiteral("IPE330"); }},
+            {"material da viga", [](NodeConnection &, StateContext &x) { x.members[0].material = QStringLiteral("Outro"); }},
+            {"modulo de elasticidade", [](NodeConnection &, StateContext &x) { x.members[0].youngMPa = 210000.0; }},
+            {"fy da barra", [](NodeConnection &, StateContext &x) { x.members[0].fy = 345.0; }},
+            {"fu da barra", [](NodeConnection &, StateContext &x) { x.members[0].fu = 450.0; }},
+            {"aco da barra (nome)", [](NodeConnection &, StateContext &x) { x.members[0].steelName = QStringLiteral("ASTM A572 Gr.50"); }},
+            {"secao do apoio", [](NodeConnection &, StateContext &x) { x.members[1].section = QStringLiteral("HE280"); }},
+            {"comprimento da viga", [](NodeConnection &, StateContext &x) { x.members[0].lengthMm = 7000.0; }},
+            {"comprimento do pilar", [](NodeConnection &, StateContext &x) { x.members[1].lengthMm = 4000.0; }},
+            {"continuidade do apoio", [](NodeConnection &, StateContext &x) { x.members[1].continuousAtNode = true; }},
+            {"inclinacao", [](NodeConnection &, StateContext &x) { x.members[0].skewDeg = 15.0; }},
+            {"posicao do apoio", [](NodeConnection &n, StateContext &) { n.values["supOffset"] = 130.0; }},
+            {"barra do andar (Kv/Kp)", [](NodeConnection &, StateContext &x) { x.storeyMembers[0].section = QStringLiteral("HE300"); }},
+            {"nova barra do andar (Kv/Kp)", [](NodeConnection &, StateContext &x) { x.storeyMembers.push_back(x.storeyMembers[0]); x.storeyMembers.back().memberId = 77; }},
+            {"outra ligacao do no", [](NodeConnection &, StateContext &x) { NodeConnection o = make(NodeConnection::kShearTab); o.id = 2; x.sameNode.push_back(o); }},
+            {"sistema estrutural", [](NodeConnection &, StateContext &x) { x.structuralSystem = 2; }},
+            {"contraventamento", [](NodeConnection &, StateContext &x) { x.bracingCondition = 1; }},
+            {"aco padrao do projeto", [](NodeConnection &, StateContext &x) { x.defaultSteel = QStringLiteral("ASTM A36"); }},
+            {"aco padrao declarado", [](NodeConnection &, StateContext &x) { x.defaultSteelDeclared = false; }},
+            {"esforcos da analise", [](NodeConnection &, StateContext &x) { x.analysisFingerprint = QStringLiteral("BBB"); }},
+            {"norma", [](NodeConnection &, StateContext &x) { x.standardEdition = QStringLiteral("NBR 8800:2008"); }},
+            {"versao do motor", [](NodeConnection &, StateContext &x) { x.engineVersion = QStringLiteral("2"); }},
+            {"divergencia com o modelo", [](NodeConnection &, StateContext &x) {
+                 x.lookup = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo()) : std::nullopt; };
+             }},
+        };
+        for (const auto &m : mutations) {
+            NodeConnection n = c;
+            StateContext x = base;
+            m.apply(n, x);
+            QVERIFY2(ConnectionStateService::fingerprint(n, x) != reference, m.name);
+        }
+    }
+
+    void otherConnectionsOfTheNodeInvalidateThisOne()
+    {
+        const NodeConnection c = make(NodeConnection::kEndPlate);
+        StateContext x = baseContext();
+        NodeConnection other = make(NodeConnection::kShearTab);
+        other.id = 2;
+        x.sameNode = {other};
+        auto state = ConnectionStateService::compute(c, [&] {
+            auto in = inputsWith(ConnectionService::withoutModel(), smallForces());
+            in.context = x;
+            return in;
+        }());
+        QCOMPARE(state.freshness, Freshness::Current);
+        x.sameNode[0].values["tp"] = 99.0;   // a outra ligacao do no mudou: esta fica desatualizada
+        QCOMPARE(ConnectionStateService::freshness(state, c, x), Freshness::Stale);
+    }
+
+    void stateNeverCarriesRawUnverifiableRatio()
+    {
+        auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };
+        const auto state = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(channel, smallForces()));
+        for (const QString &text : {ConnectionStateService::resistanceText(state), ConnectionStateService::overallText(state), state.cause, state.category}) {
+            QVERIFY2(!text.contains(QStringLiteral("1e9")) && !text.contains(QStringLiteral("1000000000")), qPrintable(text));
+        }
+        QCOMPARE(state.eta, 0.0);
+    }
+};
+
+QTEST_APPLESS_MAIN(TestConnectionState)
+#include "TestConnectionState.moc"
