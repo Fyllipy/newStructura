@@ -97,19 +97,6 @@ Cat::Evaluation endPlateSpliceEvaluate(const NodeConnection &c, const Cat::Force
         e.governing = QString::fromStdString(g->name);
     }
     e.description = endPlateSpliceDescribe(c);
-    // item 6c: a juncao flangeada tem DUAS chapas (uma em cada viga), como diz a descricao; a lista de pecas da avaliacao do pilar (uma chapa) e ajustada
-    // para a mesma contagem: chapas, soldas das chapas e parafusos
-    {
-        const int boltCount = 2 * (static_cast<int>(val(c, "tRows", 0.0) + 0.5) + static_cast<int>(val(c, "sRows", 0.0) + 0.5));
-        for (auto &part : e.parts) {
-            const QString d = QString::fromStdString(part.description);
-            if (d.startsWith(QStringLiteral("Chapa de extremidade")) || d.startsWith(QStringLiteral("Filete de solda"))) {
-                part.quantity = 2;
-            } else if (d.contains(QStringLiteral("arafuso")) && boltCount > 0) {
-                part.quantity = boltCount;
-            }
-        }
-    }
     catalog::appendSupportWeld(c, f, e);
     return e;
 }

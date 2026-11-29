@@ -430,37 +430,6 @@ private slots:
         }
     }
 
-    // Item 6c: a descricao dizia "2 chapas de extremidade" e a lista de pecas "1 x Chapa". A juncao flangeada (147) tem DUAS chapas e a lista tem de dizer o mesmo.
-    void flangedJointPartsMatchTheDescription()
-    {
-        NodeConnection c = make(147);
-        const auto e = ConnectionService::evaluate(c, smallForces(), ConnectionService::withoutModel());
-        QVERIFY2(e.description.contains(QStringLiteral("2 chapas de extremidade")), qPrintable(e.description));
-        int plates = 0, bolts = 0;
-        for (const auto &p : e.parts) {
-            const QString d = QString::fromStdString(p.description);
-            if (d.startsWith(QStringLiteral("Chapa de extremidade"))) {
-                plates += p.quantity;
-            }
-            if (d.contains(QStringLiteral("arafuso"))) {
-                bolts += p.quantity;
-            }
-        }
-        QCOMPARE(plates, 2);
-        const double tRows = c.values.value("tRows"), sRows = c.values.value("sRows");
-        QCOMPARE(bolts, 2 * (static_cast<int>(tRows + 0.5) + static_cast<int>(sRows + 0.5)));   // o mesmo numero de parafusos da descricao
-        // a ligacao viga-pilar (uma chapa) continua com 1
-        NodeConnection single = make(NodeConnection::kEndPlate);
-        const auto s = ConnectionService::evaluate(single, smallForces(), ConnectionService::withoutModel());
-        int singlePlates = 0;
-        for (const auto &p : s.parts) {
-            if (QString::fromStdString(p.description).startsWith(QStringLiteral("Chapa de extremidade"))) {
-                singlePlates += p.quantity;
-            }
-        }
-        QCOMPARE(singlePlates, 1);
-    }
-
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };
