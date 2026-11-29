@@ -182,3 +182,11 @@ Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (co
 ### C2-5. "DADOS INSUFICIENTES" continua na lista e no `statusText`
 
 - O resumo do diálogo mostra a categoria real (item 1), mas a lista de ligações e o `statusText` ainda mostram o rótulo geral "DADOS INSUFICIENTES". Entra na C2 (Fase 2).
+
+### F9. Origem do aço das ligações × aço das barras: resultado da conferência (Fase 2, item 0a)
+
+- **Pergunta:** a ligação usa o aço padrão do projeto mesmo quando a barra tem material próprio com fy/fu (`[MATERIAL_PROPS]`)?
+- **Como o dimensionamento das barras escolhe o aço:** `DesignService::verifyMember` (`src/app/services/DesignService.cpp:503`): `params.steel` da barra (`[MEMBER_DESIGN]`) ou, se vazio, `settings.defaultSteel`; o aço vem de `MaterialLibrary::findSteel(nome)`. O `fy/fu` do material da barra (`MaterialInfo::fy/fu`) **não é lido** pelo dimensionamento (nem por `StructuralChecks`, `MainWindowDesign`, composta, integridade).
+- **Conclusão:** as ligações (`connectionBeamInfo`) usam a mesma fonte que o dimensionamento das barras. Não há defeito de inconsistência: nada foi mudado. Mudar só a ligação criaria dois aços para a mesma barra.
+- **Efeito:** informativo. Um material com fy/fu preenchidos é ignorado por barras **e** ligações; o aço vem de `DEFAULT_STEEL` ou do aço da barra.
+- **Decisão sua (fora desta rodada):** se o material deve passar a mandar nas barras e nas ligações juntas, é uma mudança do dimensionamento das barras (com efeito nos resultados) e precisa de decisão própria.
