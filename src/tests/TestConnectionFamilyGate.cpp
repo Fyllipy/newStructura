@@ -289,8 +289,27 @@ private slots:
     void withoutLookupNothingIsAssumed()
     {
         QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), {}).isEmpty());
-        // barra inexistente no modelo: nada e presumido
-        QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), lookupOf({})).isEmpty());
+    }
+
+    // B: com o modelo presente, viga ou apoio vinculado que nao existem nele = NAO VERIFICAVEL ("barra X nao encontrada no modelo")
+    void aMemberMissingFromThePresentModelIsNotVerifiable()
+    {
+        const auto w = beamOf(QStringLiteral("W Laminado"), kW);
+        for (const int type : {NodeConnection::kEndPlate, NodeConnection::kShearTab, NodeConnection::kGusset, NodeConnection::kTubular}) {
+            const NodeConnection c = connectionFor(type, w);
+            const QStringList missing = ConnectionService::contextViolations(c, lookupOf({}));   // modelo presente, sem a barra 14
+            QVERIFY2(missing.join(QLatin1Char(' ')).contains(QStringLiteral("barra 14 não encontrada no modelo")), qPrintable(QString::number(type)));
+            QVERIFY(blockedBy(ConnectionService::evaluate(c, {}, lookupOf({})), QStringLiteral("barra 14 não encontrada no modelo")));
+            QVERIFY(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty());   // sem modelo: nada e presumido
+        }
+        // apoio vinculado inexistente
+        NodeConnection c = connectionFor(NodeConnection::kEndPlate, w);
+        c.values[QStringLiteral("supMember")] = 18.0;
+        const QStringList support = ConnectionService::contextViolations(c, lookupOf({{14, w}}));
+        QVERIFY2(support.join(QLatin1Char(' ')).contains(QStringLiteral("barra 18 não encontrada no modelo")), qPrintable(support.join(QLatin1Char('|'))));
+        QVERIFY(!support.join(QLatin1Char(' ')).contains(QStringLiteral("barra 14")));
+        // ambas presentes: sem aviso de presenca
+        QVERIFY(!ConnectionService::contextViolations(c, lookupOf({{14, w}, {18, w}})).join(QLatin1Char(' ')).contains(QStringLiteral("não encontrada")));
     }
 
     // ------------------------------------------------------------------------------------------------------------ apoio vinculado

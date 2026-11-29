@@ -1218,7 +1218,19 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
 
 QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
 {
-    QStringList out = profileViolations(c, lookup);
+    QStringList out;
+    // Com o modelo presente, viga ou apoio vinculado que nao existem nele nao podem ser verificados contra nada (antes passavam sem aviso).
+    // Sem modelo (`withoutModel()`) nada e presumido.
+    if (lookup) {
+        if (c.memberId > 0 && !lookup(c.memberId)) {
+            out << QObject::tr("Viga: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção ligada.").arg(c.memberId);
+        }
+        const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+        if (supportMember > 0 && !lookup(supportMember)) {
+            out << QObject::tr("Apoio: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção do apoio.").arg(supportMember);
+        }
+    }
+    out << profileViolations(c, lookup);
     // DECISAO 5 (politica 2): dimensao gravada que difere da secao do modelo e NAO VERIFICAVEL ate o usuario acionar "Usar as dimensoes do modelo".
     // Vale para qualquer tipologia que grave dimensoes da viga/apoio (chaves de `modelDims`); sem `lookup` nada e presumido.
     for (const ModelDivergence &d : modelDivergences(c, lookup)) {
