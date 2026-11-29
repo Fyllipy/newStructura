@@ -3,7 +3,11 @@
 //   Decisao 2: furo que nao cabe na peca e NAO VERIFICAVEL (com a causa); furo que cabe mas viola minimo normativo e reprovacao.
 #include "design/ConnectionHelpers.h"
 #include "design/Connections.h"
+#include "design/FlexEndPlate.h"
+#include "design/PinConnection.h"
+#include "design/ShearConnections.h"
 #include "design/TubularJoints.h"
+#include "design/WebShearConnection.h"
 
 #include <QtTest>
 
@@ -22,6 +26,18 @@ const D::Check *find(const std::vector<D::Check> &checks, const std::string &pre
         }
     }
     return nullptr;
+}
+
+bool isOk(const std::vector<D::Check> &checks, const std::string &prefix)
+{
+    const auto *c = find(checks, prefix);
+    return c && c->status == D::CheckStatus::Evaluated && c->ok();
+}
+
+bool isUnverifiable(const std::vector<D::Check> &checks, const std::string &prefix)
+{
+    const auto *c = find(checks, prefix);
+    return c && c->status == D::CheckStatus::Unverifiable;
 }
 
 D::BoltedInput boltedGroup()
@@ -88,6 +104,125 @@ private slots:
         auto ok = D::checkBolted(in);
         QVERIFY(find(ok, "Distancia livre entre bordas dos furos")->ok());
         QVERIFY(find(ok, "Espacamento minimo entre furos")->ok());
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ resposta 2: "a peca nao cabe" (detalhamento)
+    // Verificacao de detalhamento que significa IMPOSSIBILIDADE FISICA (peca maior que o espaco onde deve estar) = NAO VERIFICAVEL;
+    // regra de boa pratica que a peca cumpre fisicamente (0,5 d, 0,2 d) continua reprovacao.
+    void webShearPlateThatDoesNotFitBetweenFlangesIsNotVerifiable()
+    {
+        D::WebShearInput in;
+        in.grade = D::boltGrades()[2];
+        in.beamDepth = 300.0;
+        in.beamTf = 12.0;
+        in.beamFillet = 10.0;   // alma reta = 300 - 24 - 20 = 256 mm
+        in.rows = 4;
+        in.pitch = 60.0;        // H = 3 x 60 + 70 = 250 mm: cabe
+        auto fits = D::checkWebShear(in);
+        QVERIFY(isOk(fits, "Altura da tala x alma"));
+        in.rows = 5;            // H = 310 mm > 256 mm: nao cabe
+        auto checks = D::checkWebShear(in);
+        const auto *c = find(checks, "Altura da tala x alma");
+        QVERIFY(c);
+        QVERIFY2(c->status == D::CheckStatus::Unverifiable, "tala maior que a alma reta: impossibilidade fisica");
+        QVERIFY(c->reason.find("não cabe") != std::string::npos);
+        QVERIFY(D::summarize(checks).status != D::Summary::Approved);
+    }
+
+    void webShearGoodPracticeMinimumsStayFailures()
+    {
+        D::WebShearInput in;
+        in.grade = D::boltGrades()[2];
+        in.beamDepth = 300.0;
+        in.beamTf = 12.0;
+        in.beamFillet = 10.0;
+        in.rows = 2;
+        in.pitch = 60.0;        // H = 60 + 70 = 130 mm < 0,5 d = 150 mm: a tala cabe, mas e curta
+        auto checks = D::checkWebShear(in);
+        const auto *low = find(checks, "Altura minima da tala");
+        QVERIFY(low);
+        QVERIFY(low->status == D::CheckStatus::Evaluated && !low->ok());
+    }
+
+    void webShearRemainingWebShorterThanThePlateIsNotVerifiable()
+    {
+        D::WebShearInput in;
+        in.grade = D::boltGrades()[2];
+        in.support = D::WebShearInput::BeamWeb;
+        in.supBf = 150.0;
+        in.supTw = 8.0;
+        in.copeClearance = 15.0;
+        in.beamDepth = 300.0;
+        in.beamTf = 12.0;
+        in.beamFillet = 10.0;   // alma reta 256; recorte em ambas as mesas: 27 mm de cada lado => alma remanescente = 246 mm
+        in.rows = 4;
+        in.pitch = 60.0;        // H = 250 mm > 246 mm
+        auto checks = D::checkWebShear(in);
+        const auto *c = find(checks, "Altura da alma remanescente");
+        QVERIFY(c);
+        QVERIFY2(c->status == D::CheckStatus::Unverifiable, "a tala nao cabe na alma remanescente apos o recorte");
+        in.rows = 3;            // H = 190 mm
+        auto fits = D::checkWebShear(in);
+        QVERIFY(isOk(fits, "Altura da alma remanescente"));
+        // o recorte profundo (0,2 d) e regra de boa pratica: continua reprovacao
+        const auto *cope = find(fits, "Recorte nas mesas");
+        QVERIFY(cope && cope->status == D::CheckStatus::Evaluated);
+    }
+
+    void columnWebTooNarrowForTheBeamFlangeIsNotVerifiable()
+    {
+        D::WebShearInput in;
+        in.grade = D::boltGrades()[2];
+        in.support = D::WebShearInput::ColumnWeb;
+        in.supD = 200.0;
+        in.supTf = 15.0;
+        in.supFillet = 10.0;    // largura livre = 200 - 30 - 20 = 150 mm
+        in.beamBf = 200.0;      // mesa da viga + folgas = 230 mm: nao cabe
+        auto checks = D::checkWebShear(in);
+        const auto *c = find(checks, "Alma do pilar: largura livre");
+        QVERIFY(c);
+        QVERIFY(c->status == D::CheckStatus::Unverifiable);
+        in.beamBf = 100.0;      // 130 mm <= 150 mm
+        QVERIFY(isOk(D::checkWebShear(in), "Alma do pilar: largura livre"));
+    }
+
+    void shearTabAndAngleLongerThanTheBeamAreNotVerifiable()
+    {
+        D::ShearTabInput tab;
+        tab.grade = D::boltGrades()[2];
+        tab.rows = 4;
+        tab.pitch = 70.0;       // H = 210 + 70 = 280 mm
+        tab.beamDepth = 400.0;
+        QVERIFY(isOk(D::checkShearTab(tab), "Altura da chapa x altura da viga"));
+        tab.beamDepth = 200.0;
+        QVERIFY2(isUnverifiable(D::checkShearTab(tab), "Altura da chapa x altura da viga"), "chapa mais alta que a viga");
+        D::DoubleAngleInput angle;
+        angle.grade = D::boltGrades()[2];
+        angle.rows = 5;
+        angle.pitch = 70.0;
+        angle.beamDepth = 600.0;
+        QVERIFY(isOk(D::checkDoubleAngle(angle), "Comprimento da cantoneira x altura da viga"));
+        angle.beamDepth = 200.0;
+        QVERIFY(isUnverifiable(D::checkDoubleAngle(angle), "Comprimento da cantoneira x altura da viga"));
+    }
+
+    void flexEndPlateTallerThanTheStraightWebAndPinLargerThanTheHoleAreNotVerifiable()
+    {
+        D::FlexEndPlateInput plate;
+        plate.grade = D::boltGrades()[2];
+        plate.beamDepth = 300.0;
+        plate.beamTf = 12.0;
+        plate.beamFillet = 10.0;   // alma reta = 256 mm
+        plate.rows = 3;            // hp = 140 + 70 = 210 mm
+        QVERIFY(isOk(D::checkFlexEndPlate(plate), "Altura da chapa <= trecho reto"));
+        plate.rows = 5;            // hp = 350 mm
+        QVERIFY(isUnverifiable(D::checkFlexEndPlate(plate), "Altura da chapa <= trecho reto"));
+
+        D::PinPlateInput pin;
+        pin.tension = 100.0e3;
+        QVERIFY(isOk(D::checkPinPlate(pin), "Furo maior ou igual ao pino"));
+        pin.holeDiameter = 39.0;   // o pino de 40 mm nao entra no furo
+        QVERIFY2(isUnverifiable(D::checkPinPlate(pin), "Furo maior ou igual ao pino"), "pino maior que o furo");
     }
 
     // ------------------------------------------------------------------------------------------------------------ decisao 3: zeros

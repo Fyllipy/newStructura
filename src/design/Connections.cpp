@@ -73,6 +73,15 @@ Check unverifiableCheck(const std::string &name, const std::string &clause, cons
     return c;
 }
 
+Check physicalFit(Check fit, const std::string &cause)
+{
+    if (fit.status != CheckStatus::Evaluated || fit.ok()) {
+        return fit;
+    }
+    const std::string conta = !cause.empty() ? " (" + cause + ")" : fit.lines.empty() ? std::string() : " (" + fit.lines.front() + ")";
+    return unverifiableCheck(fit.name, fit.clause, "Geometria inválida: a peça não cabe" + conta + ". Corrija as dimensões; isto não é reprovação de resistência.", fit.lines);
+}
+
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification)
 {
     Check c;

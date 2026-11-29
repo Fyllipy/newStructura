@@ -81,7 +81,10 @@ std::vector<Check> checkPinPlate(const PinPlateInput &in)
         checks.push_back(rangeMax("Folga do pino rotulado dh - dp <= 1,0 mm", "5.2.6.1", in.holeDiameter - in.pinDiameter, 1.0, "mm"));
         checks.back().lines.push_back(fmtn("dh - dp = %.2f mm <= 1,0 mm (o pino tambem permite rotacao relativa)", in.holeDiameter - in.pinDiameter));
     }
-    checks.push_back(rangeMin("Furo maior ou igual ao pino", "detalhamento", in.holeDiameter, in.pinDiameter, "mm"));
+    {
+        Check fit = rangeMin("Furo maior ou igual ao pino", "detalhamento", in.holeDiameter, in.pinDiameter, "mm");
+        checks.push_back(physicalFit(fit, fmtn("dh = %.1f mm < dp = %.1f mm", in.holeDiameter, in.pinDiameter)));   // pino maior que o furo: nao entra
+    }
 
     // pino (5.2.6.2 e 6.4)
     const double dp = in.pinDiameter;

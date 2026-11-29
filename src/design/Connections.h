@@ -86,6 +86,10 @@ struct Check {
 
 /// Verificacao que NAO pode ser realizada (dados obrigatorios ausentes ou invalidos): registra a ocorrencia e a razao e impede a aprovacao global.
 Check unverifiableCheck(const std::string &name, const std::string &clause, const std::string &reason, const std::vector<std::string> &details = {});
+/// Verificacao de DETALHAMENTO que significa impossibilidade fisica (peca maior que o espaco onde deve estar: tala x alma entre mesas, chapa x viga, pino x furo...):
+/// se `fit` nao e atendida, vira NAO VERIFICAVEL ("a peca nao cabe", com a conta); atendida, e devolvida inalterada. Regras de boa pratica que a peca cumpre
+/// fisicamente (0,5 d, 0,2 d, mesa x chapa) NAO passam por aqui e continuam reprovacao.
+Check physicalFit(Check fit, const std::string &cause = {});
 /// Verificacao nao aplicavel, SEMPRE com justificativa. Nao pode ser usada para esconder dados invalidos.
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification);
 /// Registro informativo de um dado utilizado (por exemplo, a secao efetiva do pilar).

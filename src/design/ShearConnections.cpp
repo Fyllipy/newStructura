@@ -272,7 +272,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         c.demand = in.beamDepth;
         c.resistance = H;
         c.lines.push_back(fmt("H = %.0f mm <= altura da viga = %.0f mm", H, in.beamDepth));
-        checks.push_back(c);
+        checks.push_back(physicalFit(c));   // chapa mais alta que a viga: impossibilidade fisica
     }
     return checks;
 }
@@ -408,7 +408,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         c.demand = in.beamDepth;
         c.resistance = L;
         c.lines.push_back(fmt("L = %.0f mm <= altura da viga = %.0f mm", L, in.beamDepth));
-        checks.push_back(c);
+        checks.push_back(physicalFit(c));   // cantoneira mais longa que a viga: impossibilidade fisica
     }
     return checks;
 }

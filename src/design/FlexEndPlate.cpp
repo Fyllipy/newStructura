@@ -35,7 +35,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         const double clear = in.beamDepth - 2.0 * in.beamTf - 2.0 * in.beamFillet;
         Check c = detail::rangeMax("Altura da chapa <= trecho reto da alma da viga", "NBR 8800:2024, 6.2.6 (disposicao)", hp, clear, "mm");
         c.lines.push_back(fmtn("hp = %.0f mm; alma reta = d - 2 tf - 2 r = %.0f mm", hp, clear));
-        out.push_back(c);
+        out.push_back(physicalFit(c));   // chapa mais alta que o trecho reto da alma: impossibilidade fisica
     }
 
     // parafusos no apoio: duas colunas simetricas em relacao a alma (cortante concentrico), tracao axial dividida igualmente
