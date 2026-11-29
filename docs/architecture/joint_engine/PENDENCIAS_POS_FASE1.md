@@ -190,3 +190,11 @@ Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (co
 - **Conclusão:** as ligações (`connectionBeamInfo`) usam a mesma fonte que o dimensionamento das barras. Não há defeito de inconsistência: nada foi mudado. Mudar só a ligação criaria dois aços para a mesma barra.
 - **Efeito:** informativo. Um material com fy/fu preenchidos é ignorado por barras **e** ligações; o aço vem de `DEFAULT_STEEL` ou do aço da barra.
 - **Decisão sua (fora desta rodada):** se o material deve passar a mandar nas barras e nas ligações juntas, é uma mudança do dimensionamento das barras (com efeito nos resultados) e precisa de decisão própria.
+
+### Fase 2, rodada 1: pendências abertas
+
+- **R1-1. "Verificar todas" com 1.000 ligações = 9,9 s** (50 = 0,5 s; 200 = 2,0 s). 96 % do tempo é a resposta mecânica (≈ 9,5 ms por ligação); a resistência custa 0,14 ms e a impressão digital 0,02 ms. Proposta (não implementada): (A) o lote calcula resistência + impressão digital (≈ 0,2 s para 1.000) e deixa resposta mecânica e requerido para a seleção/abertura da ligação, mostrando "○ não calculada" nessas colunas até lá; ou (B) segundo plano com cancelamento e barra de progresso. Recomendação: A, com B só se o requerido por ligação for exigido na lista inteira. A medição é do serviço com esforços sintéticos; no modelo real soma-se a montagem da análise (uma vez por operação) e a avaliação do requerido por nó.
+- **R1-2. Seleção vice-versa** (modelo → linha do gerenciador) não implementada.
+- **R1-3. Glifo 3D só por cor**; o símbolo textual está na lista e no gerenciador. Decidir se o 3D ganha rótulo/legenda.
+- **R1-4. Testes da C2 escritos junto do código** (não vermelhos antes) em parte: a categoria "LIMITE DO MÉTODO", o estado C0 e o gerenciador nasceram com testes; a lista/VE3/VE4/formulário foram testados depois da implementação. Os testes cobrem o comportamento e passam; a regressão só é demonstrada para os casos já cobertos.
+- **R1-5. Commits C2 e C3 juntos** (`acc8261`): o dialogo e o gerenciador compartilham `MainWindowConnectionStates.cpp`; separar quebraria a compilação de um dos dois.
