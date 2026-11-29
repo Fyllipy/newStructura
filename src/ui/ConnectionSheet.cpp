@@ -1,6 +1,7 @@
 #include "ConnectionSheet.h"
 
 #include "app/services/ConnectionCatalog.h"
+#include "ConnectionPreview.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -143,7 +144,13 @@ void ConnectionSheet::buildUi()
     scroll->hide();
     geometryLayout->addWidget(scroll);
     m_editor->setProperty("scroll", QVariant::fromValue<QObject *>(scroll));
-    m_tabs->addTab(m_overview, tr("Visão geral"));
+    auto *overviewPage = new QWidget;
+    auto *overviewLayout = new QHBoxLayout(overviewPage);
+    overviewLayout->setContentsMargins(0, 0, 0, 0);
+    m_preview = new ConnectionPreview;
+    overviewLayout->addWidget(m_preview, 1);
+    overviewLayout->addWidget(m_overview, 1);
+    m_tabs->addTab(overviewPage, tr("Visão geral"));
     m_tabs->addTab(m_geometryPage, tr("Geometria"));
     m_tabs->addTab(m_mechanical, tr("Resposta mecânica"));
     m_tabs->addTab(m_verifications, tr("Verificações"));
@@ -157,10 +164,11 @@ void ConnectionSheet::buildUi()
     m_undoButton = new QPushButton(tr("Desfazer"));
     m_support = new QPushButton(tr("Barra de apoio…"));
     m_propose = new QPushButton(tr("Propor mais leve que atende"));
+    m_useModel = new QPushButton(tr("Usar as dimensões do modelo"));
     m_goTo = new QPushButton(tr("Ir para a viga"));
     m_copy = new QPushButton(tr("Copiar memorial"));
     int index = 0;
-    for (auto *b : {m_edit, m_apply, m_revert, m_undoButton, m_support, m_propose, m_goTo, m_copy}) {
+    for (auto *b : {m_edit, m_apply, m_revert, m_undoButton, m_support, m_useModel, m_propose, m_goTo, m_copy}) {
         b->setStyleSheet(QStringLiteral("QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
         buttons->addWidget(b, index / 4, index % 4);
         ++index;
@@ -171,18 +179,8 @@ void ConnectionSheet::buildUi()
     connect(m_apply, &QPushButton::clicked, this, [this]() { applyEdit(); });
     connect(m_revert, &QPushButton::clicked, this, [this]() { revertEdit(); });
     connect(m_undoButton, &QPushButton::clicked, this, [this]() { undo(); });
-    connect(m_support, &QPushButton::clicked, this, [this]() {
-        if (!m_editing || !m_cb.chooseSupport) {
-            return;
-        }
-        NodeConnection edited = m_draft;
-        if (m_cb.chooseSupport(edited)) {
-            pushUndo();
-            m_draft = edited;
-            refresh();
-            rebuildEditor();
-        }
-    });
+    connect(m_support, &QPushButton::clicked, this, [this]() { chooseSupport(); });
+    connect(m_useModel, &QPushButton::clicked, this, [this]() { useModelDimensions(); });
     connect(m_propose, &QPushButton::clicked, this, [this]() { proposeLighter(); });
     connect(m_goTo, &QPushButton::clicked, this, [this]() {
         if (m_cb.focus) {
@@ -248,6 +246,17 @@ void ConnectionSheet::refresh()
     m_verifications->setPlainText(verificationsText());
     m_classification->setPlainText(classificationText());
 
+    // desenho esquematico: o mesmo do dialogo; perfil incompativel nao e desenhado como viga I (o aviso toma o lugar)
+    m_preview->setConnection(c, m_evaluation.maxRatio);
+    QString notice;
+    for (const auto &check : m_evaluation.checks) {
+        if (check.name == "Perfil incompatível com a tipologia") {
+            notice = tr("Desenho indisponível: o perfil da barra não é compatível com esta tipologia.\n\n%1").arg(QString::fromStdString(check.reason));
+            break;
+        }
+    }
+    m_preview->setNotice(notice);
+    m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());
     m_revert->setEnabled(m_editing);
@@ -505,6 +514,45 @@ void ConnectionSheet::confirmReview()
 QString ConnectionSheet::reviewText() const
 {
     return tr("O modelo mudou e o rascunho foi REAVALIADO com o modelo atual. Novo estado: %1 | Requerido: %2. Confira e libere Aplicar.").arg(ConnectionStateService::resistanceText(m_state), ConnectionStateService::requirementText(m_state));
+}
+
+bool ConnectionSheet::chooseSupport()
+{
+    if (!m_editing || !m_cb.chooseSupport) {
+        return false;
+    }
+    NodeConnection edited = m_draft;
+    if (!m_cb.chooseSupport(edited)) {
+        return false;
+    }
+    pushUndo();
+    m_draft = edited;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+bool ConnectionSheet::hasModelDivergence() const
+{
+    return !ConnectionService::modelDivergences(current(), m_cb.modelMember).isEmpty();
+}
+
+bool ConnectionSheet::useModelDimensions()
+{
+    if (!m_editing || m_oldVersion || !hasModelDivergence()) {
+        return false;
+    }
+    NodeConnection edited = m_draft;
+    if (ConnectionService::applyModelDimensions(edited, m_cb.modelMember) == 0) {
+        return false;
+    }
+    pushUndo();
+    m_draft = edited;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
 }
 
 bool ConnectionSheet::proposalAvailable() const

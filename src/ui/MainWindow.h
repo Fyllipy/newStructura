@@ -508,6 +508,8 @@ private:
         double dx {0.0}, dy {0.0}, dz {0.0};
     };
     std::vector<ConnectionEndRef> connectionBarsAtNode(int nodeExternalId) const;
+    /// Pergunta a barra de apoio entre as que chegam ao no (realce no modelo) e a grava na ligacao; false = cancelado. Usada pelo dialogo e pela ficha.
+    bool chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId);
     Structura::App::ProjectData::SectionInfo connectionSectionInfo(const QUuid &sectionId) const;
     /// Secao atual da barra no modelo (para comparar com as dimensoes gravadas nas ligacoes); vazio se a barra nao existe.
     std::optional<Structura::App::Services::ConnectionService::BeamInfo> connectionModelMember(int memberId) const;

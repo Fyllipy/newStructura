@@ -86,7 +86,10 @@ public:
     void confirmReview();
     [[nodiscard]] bool reviewPending() const { return m_reviewPending; }
     [[nodiscard]] QString reviewText() const;
-    bool proposeLighter();         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
+    bool proposeLighter();
+    bool chooseSupport();            ///< "Barra de apoio…" (edicao): escolhe e grava a barra de apoio no rascunho (desfazivel)
+    [[nodiscard]] bool hasModelDivergence() const;   ///< o rascunho diverge das secoes/aco do modelo
+    bool useModelDimensions();       ///< "Usar as dimensoes do modelo" por ligacao (edicao): grava no rascunho as dimensoes e o aco do modelo; false se nada diverge         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
     [[nodiscard]] bool proposalAvailable() const;
     [[nodiscard]] QString memorial() const { return verificationsText(); }
 
@@ -136,6 +139,8 @@ private:
     QPushButton *m_copy {nullptr};
     QPushButton *m_reload {nullptr};
     QPushButton *m_keepOld {nullptr};
+    QPushButton *m_useModel {nullptr};
+    class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
     QPushButton *m_review {nullptr};
 };
 

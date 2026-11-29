@@ -353,6 +353,15 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
             }
         }
     };
+    // "Barra de apoio..." ligado: o mesmo trecho que o dialogo usa (extraido de onCheckConnections)
+    cb.chooseSupport = [this](NodeConnection &c) -> bool {
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId) {
+                return chooseSupportOn(c, bar, c.nodeId);
+            }
+        }
+        return false;
+    };
     auto *sheet = new ConnectionSheet(cb);
     auto *window = new QDialog(this);
     window->setAttribute(Qt::WA_DeleteOnClose);

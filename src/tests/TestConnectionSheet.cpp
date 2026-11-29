@@ -2,9 +2,12 @@
 // para mudanca do modelo durante a edicao (bloqueia Aplicar; nenhuma gravacao silenciosa).
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
+#include "app/services/ConnectionCatalog.h"
 #include "ui/ConnectionSheet.h"
+#include "ui/NodeConnectionsDialog.h"
 
 #include <QApplication>
+#include <QPushButton>
 #include <QLabel>
 #include <QSignalSpy>
 #include <QtTest/QtTest>
@@ -12,6 +15,7 @@
 using namespace Structura::App::Services;
 using Structura::App::ProjectData::NodeConnection;
 using Structura::UI::ConnectionSheet;
+using Structura::UI::NodeConnectionsDialog;
 
 namespace {
 
@@ -327,6 +331,148 @@ private slots:
             wrapped += needed > label->fontMetrics().height() * 3 / 2 ? 1 : 0;
         }
         Q_UNUSED(wrapped)
+    }
+
+    // equivalencia: "Barra de apoio…" ligado e "Usar as dimensoes do modelo" por ligacao
+    void supportChoiceAndModelDimensionsPerConnection()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.chooseSupport = [](NodeConnection &c) {
+            c.values["supMember"] = 11.0;   // outra barra escolhida pelo usuario
+            return true;
+        };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        QVERIFY2(!sheet.chooseSupport(), "so na edicao");
+        sheet.beginEdit();
+        QVERIFY(sheet.chooseSupport());
+        QCOMPARE(sheet.draft().values.value("supMember"), 11.0);
+        QVERIFY(sheet.isModified() && sheet.canUndo());
+        QVERIFY(sheet.undo());
+        QCOMPARE(sheet.draft().values.value("supMember"), 9.0);
+        // dimensoes do modelo por ligacao: o rascunho diverge do modelo e o botao grava as do modelo
+        Model other;
+        other.stored = endPlate();
+        other.stored.values["beamD"] = 280.0;   // diverge da secao do modelo (300)
+        ConnectionSheet divergent(other.callbacks());
+        divergent.showConnection(other.stored);
+        divergent.beginEdit();
+        QVERIFY(divergent.hasModelDivergence());
+        QVERIFY2(divergent.state().resistance == ResistanceStatus::Unverifiable, "divergente e NAO VERIFICAVEL");
+        QVERIFY(divergent.useModelDimensions());
+        QCOMPARE(divergent.draft().values.value("beamD"), 300.0);
+        QVERIFY(!divergent.hasModelDivergence());
+        QVERIFY(divergent.isModified() && divergent.canUndo());
+        QVERIFY(!divergent.useModelDimensions());   // nada a aplicar
+    }
+
+    // equivalencia: "Propor mais leve" da ficha = proposta do dialogo antigo (mesmo servico, mesmos esforcos)
+    void proposalEqualsTheOldDialogProposal()
+    {
+        auto shear = []() {
+            NodeConnection c = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            return c;
+        };
+        Model m;
+        m.stored = shear();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(sheet.proposeLighter());
+        NodeConnectionsDialog::Callbacks dcb;
+        dcb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>([]() { ConnectionService::Forces f; f.shear = 20.0e3; f.moment = 20.0e6; return f; }()); };
+        dcb.modelMember = Model::lookup();
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {shear()}, dcb);
+        dlg.show();
+        QApplication::processEvents();
+        QPushButton *propose = nullptr;
+        for (auto *p : dlg.findChildren<QPushButton *>()) {
+            if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                propose = p;
+            }
+        }
+        QVERIFY(propose && propose->isEnabled());
+        propose->click();
+        const NodeConnection old = dlg.connections().first();
+        for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
+            if (old.values.contains(it.key()) && sheet.draft().type == old.type) {
+                QVERIFY2(std::abs(old.values.value(it.key()) - it.value()) < 1e-9, qPrintable(QStringLiteral("%1: ficha %2, dialogo %3").arg(it.key()).arg(it.value()).arg(old.values.value(it.key()))));
+            }
+        }
+        QCOMPARE(sheet.draft().grade, old.grade);
+    }
+
+    // equivalencia: formulario de cada familia abre, edita e verifica (viga-viga, base de pilar, no de trelica, tubular e todas as demais do catalogo)
+    void everyFamilyOpensEditsAndVerifies()
+    {
+        QVector<int> types;
+        for (int legacy = 0; legacy <= 7; ++legacy) {
+            types << legacy;
+        }
+        for (const auto &entry : ConnectionCatalog::entries()) {
+            if (!types.contains(entry.id)) {
+                types << entry.id;
+            }
+        }
+        QVERIFY(types.size() > 20);
+        QStringList failures;
+        int edited = 0;
+        for (const int type : types) {
+            Model m;
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            m.stored = c;
+            const auto fields = ConnectionService::fields(c.type);
+            if (fields.isEmpty()) {
+                failures << QStringLiteral("tipo %1: sem campos").arg(type);
+                continue;
+            }
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(c);
+            const QString geometry = sheet.geometryText();
+            for (const auto &def : fields) {
+                if (!geometry.contains(def.label)) {
+                    failures << QStringLiteral("tipo %1: campo \"%2\" ausente na geometria").arg(type).arg(def.label);
+                    break;
+                }
+            }
+            if (sheet.verificationsText().isEmpty() || sheet.overviewText().isEmpty()) {
+                failures << QStringLiteral("tipo %1: abas vazias").arg(type);
+            }
+            sheet.beginEdit();
+            QString key;
+            for (const auto &def : fields) {
+                if (def.options.isEmpty() && !sheet.isFieldLocked(def.key) && def.max > def.min) {
+                    key = def.key;
+                    break;
+                }
+            }
+            if (key.isEmpty()) {
+                continue;
+            }
+            const auto def = [&]() { for (const auto &d : fields) { if (d.key == key) { return d; } } return fields.first(); }();
+            const double current = sheet.draft().values.value(key, def.min);
+            const double next = current + (def.max - def.min) * 0.01 > def.max ? current - (def.max - def.min) * 0.01 : current + (def.max - def.min) * 0.01;
+            sheet.setDraftValue(key, next);
+            if (!sheet.isModified()) {
+                failures << QStringLiteral("tipo %1: edicao de \"%2\" nao alterou o rascunho").arg(type).arg(key);
+                continue;
+            }
+            if (!sheet.applyEnabled() || !sheet.applyEdit() || m.applyCount != 1 || m.lastApplied.id != 7) {
+                failures << QStringLiteral("tipo %1: Aplicar falhou").arg(type);
+                continue;
+            }
+            ++edited;
+        }
+        QVERIFY2(failures.isEmpty(), qPrintable(failures.join(QStringLiteral("; "))));
+        QVERIFY(edited > 20);
     }
 
     void proposeLighterIsDisabledWhenBlocked()

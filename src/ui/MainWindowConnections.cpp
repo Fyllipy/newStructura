@@ -90,82 +90,7 @@ void MainWindow::onCheckConnections()
     callbacks.stateChanged = [this](const Structura::App::Services::ConnectionState &state) { m_connectionStates.insert(state.connectionId, state); };
     // Pede ao usuario a barra de apoio entre as que chegam ao no (exceto a propria), destacando-a no modelo enquanto escolhe.
     // Retorna false se cancelado.
-    auto chooseSupport = [this, barsAtNode, sectionInfoOf, attachToSupport](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool {
-        // pedido da janela "Comportamento requerido do no": o apoio ja foi escolhido (o outro elemento do par viga-pilar)
-        if (m_pendingConnection.beamId > 0 && m_pendingConnection.beamId == beamBar.externalId && m_pendingConnection.nodeId == nodeId && m_pendingConnection.supportId > 0) {
-            attachToSupport(connection, beamBar, nodeId, m_pendingConnection.supportId);
-            return true;
-        }
-        const auto refs = barsAtNode(nodeId);
-        struct Candidate {
-            int memberId {0};
-            QUuid barId;
-            QString text;
-        };
-        std::vector<Candidate> candidates;
-        const auto sceneBars = m_sceneController->bars();
-        for (const auto &r : refs) {
-            if (r.memberId == beamBar.externalId) {
-                continue;
-            }
-            QString section;
-            for (const auto &bar : sceneBars) {
-                if (bar.externalId == r.memberId) {
-                    section = sectionInfoOf(bar.sectionId).name;
-                }
-            }
-            candidates.push_back({r.memberId, r.barId, tr("Barra %1 – %2").arg(r.memberId).arg(section.isEmpty() ? tr("sem seção") : section)});
-        }
-        if (candidates.empty()) {
-            QMessageBox::information(this, tr("Barra de apoio"),
-                                     tr("Nenhuma outra barra chega ao nó %1: a ligação fica sem barra de apoio (preencha o apoio à mão).").arg(nodeId));
-            attachToSupport(connection, beamBar, nodeId, 0);
-            return true;
-        }
-        QStringList items;
-        for (const auto &c : candidates) {
-            items << c.text;
-        }
-        const QString none = tr("Nenhuma (definir à mão)");
-        items << none;
-        // a escolha realca a barra no modelo; a selecao original e restaurada ao fechar
-        const QSet<QUuid> previous = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
-        auto highlight = [this, &candidates](const QString &text) {
-            if (!m_selectionModel) {
-                return;
-            }
-            for (const auto &c : candidates) {
-                if (c.text == text) {
-                    m_selectionModel->selectBars({c.barId});
-                    return;
-                }
-            }
-            m_selectionModel->clear();
-        };
-        QInputDialog chooser(this);
-        chooser.setWindowTitle(tr("Barra de apoio da ligação"));
-        chooser.setLabelText(tr("Em qual barra a ligação se apoia? (barras que chegam ao nó %1; a escolhida fica destacada no modelo)").arg(nodeId));
-        chooser.setComboBoxItems(items);
-        chooser.setComboBoxEditable(false);
-        highlight(items.value(0));
-        connect(&chooser, &QInputDialog::textValueChanged, this, highlight);
-        const bool accepted = chooser.exec() == QDialog::Accepted;
-        const QString choice = chooser.textValue();
-        if (m_selectionModel) {
-            m_selectionModel->selectBars(QVector<QUuid>(previous.begin(), previous.end()));
-        }
-        if (!accepted) {
-            return false;
-        }
-        int memberId = 0;
-        for (const auto &c : candidates) {
-            if (c.text == choice) {
-                memberId = c.memberId;
-            }
-        }
-        attachToSupport(connection, beamBar, nodeId, memberId);
-        return true;
-    };
+    auto chooseSupport = [this](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool { return chooseSupportOn(connection, beamBar, nodeId); };
     callbacks.chooseSupport = [this, chooseSupport](NodeConnection &connection) -> bool {
         for (const auto &bar : m_sceneController->bars()) {
             if (bar.externalId == connection.memberId) {
@@ -291,6 +216,85 @@ void MainWindow::onCheckConnections()
     syncConnectionVisuals();
     syncSolidVisuals();   // as barras se recuam ate a face do apoio
     showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
+}
+
+bool MainWindow::chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId)
+{
+    using Structura::App::ProjectData::NodeConnection;
+        // pedido da janela "Comportamento requerido do no": o apoio ja foi escolhido (o outro elemento do par viga-pilar)
+        if (m_pendingConnection.beamId > 0 && m_pendingConnection.beamId == beamBar.externalId && m_pendingConnection.nodeId == nodeId && m_pendingConnection.supportId > 0) {
+            attachConnectionToSupport(connection, beamBar, nodeId, m_pendingConnection.supportId);
+            return true;
+        }
+        const auto refs = connectionBarsAtNode(nodeId);
+        struct Candidate {
+            int memberId {0};
+            QUuid barId;
+            QString text;
+        };
+        std::vector<Candidate> candidates;
+        const auto sceneBars = m_sceneController->bars();
+        for (const auto &r : refs) {
+            if (r.memberId == beamBar.externalId) {
+                continue;
+            }
+            QString section;
+            for (const auto &bar : sceneBars) {
+                if (bar.externalId == r.memberId) {
+                    section = connectionSectionInfo(bar.sectionId).name;
+                }
+            }
+            candidates.push_back({r.memberId, r.barId, tr("Barra %1 – %2").arg(r.memberId).arg(section.isEmpty() ? tr("sem seção") : section)});
+        }
+        if (candidates.empty()) {
+            QMessageBox::information(this, tr("Barra de apoio"),
+                                     tr("Nenhuma outra barra chega ao nó %1: a ligação fica sem barra de apoio (preencha o apoio à mão).").arg(nodeId));
+            attachConnectionToSupport(connection, beamBar, nodeId, 0);
+            return true;
+        }
+        QStringList items;
+        for (const auto &c : candidates) {
+            items << c.text;
+        }
+        const QString none = tr("Nenhuma (definir à mão)");
+        items << none;
+        // a escolha realca a barra no modelo; a selecao original e restaurada ao fechar
+        const QSet<QUuid> previous = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
+        auto highlight = [this, &candidates](const QString &text) {
+            if (!m_selectionModel) {
+                return;
+            }
+            for (const auto &c : candidates) {
+                if (c.text == text) {
+                    m_selectionModel->selectBars({c.barId});
+                    return;
+                }
+            }
+            m_selectionModel->clear();
+        };
+        QInputDialog chooser(this);
+        chooser.setWindowTitle(tr("Barra de apoio da ligação"));
+        chooser.setLabelText(tr("Em qual barra a ligação se apoia? (barras que chegam ao nó %1; a escolhida fica destacada no modelo)").arg(nodeId));
+        chooser.setComboBoxItems(items);
+        chooser.setComboBoxEditable(false);
+        highlight(items.value(0));
+        connect(&chooser, &QInputDialog::textValueChanged, this, highlight);
+        const bool accepted = chooser.exec() == QDialog::Accepted;
+        const QString choice = chooser.textValue();
+        if (m_selectionModel) {
+            m_selectionModel->selectBars(QVector<QUuid>(previous.begin(), previous.end()));
+        }
+        if (!accepted) {
+            return false;
+        }
+        int memberId = 0;
+        for (const auto &c : candidates) {
+            if (c.text == choice) {
+                memberId = c.memberId;
+            }
+        }
+        attachConnectionToSupport(connection, beamBar, nodeId, memberId);
+        return true;
 }
 
 std::vector<MainWindow::ConnectionEndRef> MainWindow::connectionBarsAtNode(int nodeExternalId) const
