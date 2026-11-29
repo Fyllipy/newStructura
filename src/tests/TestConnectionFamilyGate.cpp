@@ -106,6 +106,19 @@ ConnectionService::BeamInfo beamOf(const QString &family, const QMap<QString, do
     return b;
 }
 
+/// Diagonal tubular circular vinda do modelo (valores explicitos).
+ConnectionService::BraceInfo tubeBrace(double d = 60.3, double t = 4.0, double angle = 45.0)
+{
+    ConnectionService::BraceInfo b;
+    b.family = QStringLiteral("Tubular Circular");
+    b.d = d;
+    b.t = t;
+    b.fy = 355.0;
+    b.fu = 490.0;
+    b.angleDeg = angle;
+    return b;
+}
+
 const QMap<QString, double> kW {{"d", 310}, {"bf", 165}, {"tw", 5.8}, {"tf", 9.7}, {"r", 10}};
 const QMap<QString, double> kU {{"d", 203}, {"bf", 57}, {"tw", 5.6}, {"tf", 9.5}};
 
@@ -237,8 +250,12 @@ private slots:
             QCOMPARE(ConnectionService::beamProfileUse(type), PU::Flanged);
         }
         // linhas ainda nao confirmadas: comportamento INALTERADO (nao dependem de I/H)
-        for (const int type : {NodeConnection::kGusset, NodeConnection::kTubular, NodeConnection::kColdFormed, 121, 125, 181, 186, 132, 133, 137}) {
+        for (const int type : {NodeConnection::kGusset, NodeConnection::kColdFormed, 121, 125, 132, 133, 137}) {
             QCOMPARE(ConnectionService::beamProfileUse(type), PU::Any);
+        }
+        // tubular (E): so banzo tubular circular
+        for (const int type : {NodeConnection::kTubular, 181, 182, 183, 184, 185, 186}) {
+            QCOMPARE(ConnectionService::beamProfileUse(type), PU::RoundTube);
         }
     }
 
@@ -309,7 +326,7 @@ private slots:
     void typologiesThatDoNotDependOnIHAreUnchanged()
     {
         const auto lookup = lookupOf({{14, beamOf(QStringLiteral("U Laminado"), kU)}});
-        for (const int type : {NodeConnection::kGusset, NodeConnection::kTubular, NodeConnection::kColdFormed, 121, 181, 132}) {
+        for (const int type : {NodeConnection::kGusset, NodeConnection::kColdFormed, 121, 132}) {
             NodeConnection c = connectionFor(type, beamOf(QStringLiteral("W Laminado"), kW));
             // F6 (familia do perfil): nada muda para estas tipologias. A divergencia de DIMENSOES com o modelo (decisao 5) e outra regra, testada em TestConnectionUiDefects.
             QVERIFY2(ConnectionService::profileViolations(c, lookup).isEmpty(), qPrintable(QString::number(type)));
@@ -342,12 +359,127 @@ private slots:
         QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), {}).isEmpty());
     }
 
+    // ------------------------------------------------------------------------------------------------------------ E: tubular
+    // So em barra de familia tubular CIRCULAR; chave geometrica ausente = NAO VERIFICAVEL; describe() mostra o que o calculo usa.
+    void tubularAcceptsOnlyACircularTubularChord()
+    {
+        const auto chs = beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}, {"t", 5.0}});
+        for (const int type : {NodeConnection::kTubular, 181, 186}) {
+            NodeConnection c = ConnectionService::makeTubular(chs, {tubeBrace()});
+            c.type = type;
+            c.id = 1;
+            c.nodeId = 10;
+            c.memberId = 14;
+            QVERIFY2(ConnectionService::contextViolations(c, lookupOf({{14, chs}})).isEmpty(), qPrintable(QString::number(type)));
+            QVERIFY2(ConnectionService::contextViolations(c, lookupOf({{14, beamOf(QStringLiteral("Tubo Soldado"), {{"D", 508}, {"t", 9.5}})}})).isEmpty(), qPrintable(QString::number(type)));
+            QVERIFY(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty());
+            for (const auto &other : {beamOf(QStringLiteral("W Laminado"), kW), beamOf(QStringLiteral("U Laminado"), kU), beamOf(QStringLiteral("Tubular Retangular"), {{"b", 100}, {"h", 100}, {"t", 5}}),
+                                      beamOf(QStringLiteral("L Laminado"), {{"b", 50}, {"t", 5}})}) {
+                const auto e = ConnectionService::evaluate(c, {}, lookupOf({{14, other}}));
+                QVERIFY2(blockedBy(e, QStringLiteral("tubular circular")), qPrintable(QStringLiteral("%1 em %2").arg(type).arg(other.family)));
+            }
+        }
+    }
+
+    void tubularWithAMissingGeometricKeyIsNotVerifiable()
+    {
+        const auto chs = beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}, {"t", 5.0}});
+        NodeConnection base = ConnectionService::makeTubular(chs, {tubeBrace()});   // sem diagonais: T/Y (1 diagonal)
+        base.memberId = 14;
+        QVERIFY(ConnectionService::contextViolations(base, lookupOf({{14, chs}})).isEmpty());
+        for (const char *key : {"d0", "t0", "fy0", "fu0", "d1", "t1", "fy1", "th1", "kindT"}) {
+            NodeConnection c = base;
+            c.values.remove(QString::fromLatin1(key));
+            const QStringList causes = ConnectionService::contextViolations(c, ConnectionService::withoutModel());   // vale mesmo sem modelo: e dado da ligacao
+            QVERIFY2(causes.join(QLatin1Char(' ')).contains(QString::fromLatin1(key)), key);
+            QVERIFY2(blockedBy(ConnectionService::evaluate(c, {}, ConnectionService::withoutModel()), QString::fromLatin1(key)), key);
+        }
+        // diagonal 2, afastamento e sobreposicao so sao exigidos pelos tipos que os usam
+        NodeConnection ty = base;
+        ty.values.remove(QStringLiteral("d2"));
+        ty.values.remove(QStringLiteral("gap"));
+        QVERIFY(ConnectionService::contextViolations(ty, ConnectionService::withoutModel()).isEmpty());   // T/Y nao usa a diagonal 2
+        NodeConnection kgap = base;
+        kgap.values[QStringLiteral("kindT")] = 2.0;
+        kgap.values.remove(QStringLiteral("gap"));
+        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("gap")));
+        kgap.values.remove(QStringLiteral("d2"));
+        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("d2")));
+        NodeConnection koverlap = base;
+        koverlap.values[QStringLiteral("kindT")] = 3.0;
+        koverlap.values.remove(QStringLiteral("overlap"));
+        QVERIFY(ConnectionService::contextViolations(koverlap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("overlap")));
+    }
+
+    // makeTubular so grava o que o modelo informa; nada e inventado nem copiado da 1a diagonal na 2a
+    void makeTubularInventsNothing()
+    {
+        const auto chs = beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}, {"t", 6.0}});
+        auto causes = [](const NodeConnection &c) { return ConnectionService::contextViolations(c, ConnectionService::withoutModel()).join(QLatin1Char(' ')); };
+        // sem diagonal no modelo: a ligacao e criada, mas NAO VERIFICAVEL (chaves da diagonal ausentes)
+        const NodeConnection none = ConnectionService::makeTubular(chs, {});
+        for (const char *key : {"d1", "t1", "fy1", "th1", "d2", "t2", "fy2", "th2", "gap"}) {
+            QVERIFY2(!none.values.contains(QString::fromLatin1(key)), key);
+        }
+        QVERIFY2(causes(none).contains(QStringLiteral("d1")), qPrintable(causes(none)));
+        // uma diagonal: T/Y; nenhuma chave da 2a
+        const NodeConnection one = ConnectionService::makeTubular(chs, {tubeBrace()});
+        QVERIFY(!one.values.contains(QStringLiteral("d2")));
+        QVERIFY2(causes(one).isEmpty(), qPrintable(causes(one)));
+        // duas diagonais diferentes: a 2a vem do modelo, nao e copia da 1a
+        const NodeConnection two = ConnectionService::makeTubular(chs, {tubeBrace(60.3, 4.0, 45.0), tubeBrace(48.3, 3.2, 60.0)});
+        QCOMPARE(two.values.value(QStringLiteral("d1")), 60.3);
+        QCOMPARE(two.values.value(QStringLiteral("d2")), 48.3);
+        QCOMPARE(two.values.value(QStringLiteral("t2")), 3.2);
+        QCOMPARE(two.values.value(QStringLiteral("th2")), 60.0);
+        // diagonal que nao e tubo circular (ou sem espessura): chaves dela ausentes; a outra nao e copiada
+        auto wBrace = tubeBrace();
+        wBrace.family = QStringLiteral("W Laminado");
+        const NodeConnection wSecond = ConnectionService::makeTubular(chs, {tubeBrace(), wBrace});
+        QVERIFY(!wSecond.values.contains(QStringLiteral("d2")));
+        QVERIFY2(causes(wSecond).contains(QStringLiteral("d2")), qPrintable(causes(wSecond)));
+        auto noT = tubeBrace();
+        noT.t = 0.0;
+        QVERIFY(!ConnectionService::makeTubular(chs, {noT}).values.contains(QStringLiteral("t1")));
+        QVERIFY(!ConnectionService::makeTubular(chs, {wBrace}).values.contains(QStringLiteral("d1")));
+        // banzo sem "t": nao ha 6 mm presumido; banzo que nao e tubo circular: o "d" de um perfil I nao vira diametro
+        const NodeConnection noT0 = ConnectionService::makeTubular(beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}}), {tubeBrace()});
+        QVERIFY(!noT0.values.contains(QStringLiteral("t0")));
+        QVERIFY2(causes(noT0).contains(QStringLiteral("t0")), qPrintable(causes(noT0)));
+        const NodeConnection onW = ConnectionService::makeTubular(beamOf(QStringLiteral("W Laminado"), kW), {tubeBrace()});
+        QVERIFY(!onW.values.contains(QStringLiteral("d0")) && !onW.values.contains(QStringLiteral("t0")));
+        // aco do banzo nao informado: sem fy0/fu0
+        auto noSteel = chs;
+        noSteel.fy = 0.0;
+        noSteel.fu = 0.0;
+        const NodeConnection steel = ConnectionService::makeTubular(noSteel, {tubeBrace()});
+        QVERIFY(!steel.values.contains(QStringLiteral("fy0")) && causes(steel).contains(QStringLiteral("fy0")));
+    }
+
+    void tubularDescriptionShowsTheValuesTheCalculationUses()
+    {
+        const auto chs = beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}, {"t", 5.0}});
+        NodeConnection c = ConnectionService::makeTubular(chs, {tubeBrace()});
+        const QString full = ConnectionService::describe(c);
+        QVERIFY2(full.contains(QStringLiteral("Ø114,3×5,0")) || full.contains(QStringLiteral("Ø114.3×5.0")), qPrintable(full));
+        c.values.remove(QStringLiteral("d0"));
+        const QString missing = ConnectionService::describe(c);
+        QVERIFY2(!missing.contains(QStringLiteral("Ø0,0")) && !missing.contains(QStringLiteral("Ø0.0")), qPrintable(missing));
+        QVERIFY2(missing.contains(QStringLiteral("d0 não informado")), qPrintable(missing));
+    }
+
     // B: com o modelo presente, viga ou apoio vinculado que nao existem nele = NAO VERIFICAVEL ("barra X nao encontrada no modelo")
     void aMemberMissingFromThePresentModelIsNotVerifiable()
     {
         const auto w = beamOf(QStringLiteral("W Laminado"), kW);
         for (const int type : {NodeConnection::kEndPlate, NodeConnection::kShearTab, NodeConnection::kGusset, NodeConnection::kTubular}) {
-            const NodeConnection c = connectionFor(type, w);
+            NodeConnection c = connectionFor(type, w);
+            if (type == NodeConnection::kTubular) {
+                c = ConnectionService::makeTubular(beamOf(QStringLiteral("Tubular Circular"), {{"D", 114.3}, {"t", 5.0}}), {tubeBrace()});   // makeDefault nao grava as chaves do tubular
+                c.id = 1;
+                c.nodeId = 10;
+                c.memberId = 14;
+            }
             const QStringList missing = ConnectionService::contextViolations(c, lookupOf({}));   // modelo presente, sem a barra 14
             QVERIFY2(missing.join(QLatin1Char(' ')).contains(QStringLiteral("barra 14 não encontrada no modelo")), qPrintable(QString::number(type)));
             QVERIFY(blockedBy(ConnectionService::evaluate(c, {}, lookupOf({})), QStringLiteral("barra 14 não encontrada no modelo")));

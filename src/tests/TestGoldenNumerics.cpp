@@ -70,9 +70,41 @@ private:
         return f;
     }
 
-    static void dumpConnection(QTextStream &out, int type, const QString &label)
+    /// Ligacao tubular criada como o programa cria a partir do modelo (MainWindowConnections): makeTubular(banzo, diagonais) + valores da variante do catalogo.
+    static Structura::App::ProjectData::NodeConnection tubularFromModel(int id)
     {
-        auto c = ConnectionService::makeDefault(type, beam(), 250.0, 400.0);
+        ConnectionService::BeamInfo chord;
+        chord.name = "CHS 219,1 x 6,3";
+        chord.family = "Tubular Circular";
+        chord.geometry = {{"D", 219.1}, {"t", 6.3}};
+        chord.fy = 355.0;
+        chord.fu = 490.0;
+        auto brace = [](double d, double t, double angle, bool sameSide) {
+            ConnectionService::BraceInfo b;
+            b.family = "Tubular Circular";
+            b.d = d;
+            b.t = t;
+            b.fy = 355.0;
+            b.fu = 490.0;
+            b.angleDeg = angle;
+            b.sameSideAsFirst = sameSide;
+            return b;
+        };
+        QVector<ConnectionService::BraceInfo> braces {brace(88.9, 5.0, 50.0, true)};
+        if (id != 186) {
+            braces.append(brace(60.3, 4.0, 60.0, id != 185));   // 185 (knee): lados opostos => X
+        }
+        auto c = ConnectionService::makeTubular(chord, braces);
+        for (auto it = ConnectionCatalog::find(id)->preset.constBegin(); it != ConnectionCatalog::find(id)->preset.constEnd(); ++it) {
+            c.values[it.key()] = it.value();
+        }
+        c.type = id;
+        return c;
+    }
+
+    static void dumpConnection(QTextStream &out, int type, const QString &label, const Structura::App::ProjectData::NodeConnection *given = nullptr)
+    {
+        auto c = given ? *given : ConnectionService::makeDefault(type, beam(), 250.0, 400.0);
         // secao do pilar explicita (mesmos numeros que antes eram o padrao embutido): o despejo continua comparavel
         const QMap<QString, double> column {{"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}, {"supConfirmed", 1.0}};
         for (auto it = column.begin(); it != column.end(); ++it) {
@@ -127,6 +159,86 @@ private:
     }
 
 private slots:
+    // Cobertura numerica do tubular depois que o caso legado (makeDefault(kTubular), sem as chaves geometricas) virou NAO VERIFICAVEL:
+    // a MESMA ligacao com todos os valores que o calculo antes presumia INFORMADOS explicitamente reproduz exatamente os numeros antigos
+    // (golden/tubular_explicit_checks.txt = linhas "chk" do despejo anterior do caso "legado tipo 5").
+    void explicitTubularReproducesTheLegacyNumbers()
+    {
+        namespace NC = Structura::App::ProjectData;
+        NC::NodeConnection c;
+        c.type = NC::NodeConnection::kTubular;
+        c.values = {{"kindT", 2.0}, {"braceKind", 0.0}, {"d0", 114.3}, {"t0", 6.0}, {"fy0", 355.0}, {"fu0", 490.0}, {"d1", 60.3}, {"t1", 4.0}, {"fy1", 355.0}, {"th1", 45.0},
+                    {"d2", 60.3}, {"t2", 4.0}, {"fy2", 355.0}, {"th2", 45.0}, {"gap", 20.0}, {"overlap", 50.0}, {"hidden", 0.0}, {"ecc", 0.0}};
+        QVERIFY(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty());   // nada ausente: o bloqueio nao se aplica
+        const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
+        QString text;
+        QTextStream out(&text);
+        for (const auto &chk : e.checks) {
+            out << "chk " << QString::fromStdString(chk.name) << " | " << QString::fromStdString(chk.clause) << " | " << num(chk.demand) << " " << num(chk.resistance) << " "
+                << QString::fromStdString(chk.unit) << " " << num(chk.ratio()) << " " << chk.minimumRule << chk.rangeRule << chk.rangeLower << "\n";
+            for (const auto &line : chk.lines) {
+                out << "   " << QString::fromStdString(line) << "\n";
+            }
+        }
+        out.flush();
+        QFile fragment(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/tubular_explicit_checks.txt"));
+        QVERIFY2(fragment.open(QIODevice::ReadOnly | QIODevice::Text), "fragmento dourado do tubular ausente");
+        const QStringList expected = QString::fromUtf8(fragment.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        const QStringList actual = text.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (int i = 0; i < std::min(expected.size(), actual.size()); ++i) {
+            if (expected.at(i).trimmed() != actual.at(i).trimmed()) {
+                QFAIL(qPrintable(QStringLiteral("linha %1 difere:\n  esperado: %2\n  obtido:   %3").arg(i + 1).arg(expected.at(i), actual.at(i))));
+            }
+        }
+        QCOMPARE(actual.size(), expected.size());
+    }
+
+    // Idem para as variantes 181-186 do catalogo (antes criadas com o banzo = perfil W de teste lido como diametro: d0 = 310, t0 = 6 presumido, diagonal 60,3 x 4
+    // inventada e copiada na 2a): a MESMA ligacao com esses valores INFORMADOS reproduz exatamente as linhas antigas (golden/tubular_catalog_explicit_checks.txt).
+    void explicitCatalogTubularsReproduceTheLegacyNumbers()
+    {
+        namespace NC = Structura::App::ProjectData;
+        QFile fragment(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/tubular_catalog_explicit_checks.txt"));
+        QVERIFY2(fragment.open(QIODevice::ReadOnly | QIODevice::Text), "fragmento dourado dos tubulares do catalogo ausente");
+        QMap<int, QStringList> expected;
+        int current = 0;
+        for (const QString &line : QString::fromUtf8(fragment.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            if (line.startsWith(QLatin1String("### "))) {
+                current = line.mid(4).trimmed().toInt();
+            } else {
+                expected[current].append(line.trimmed());
+            }
+        }
+        QCOMPARE(expected.size(), 6);
+        for (const int id : {181, 182, 183, 184, 185, 186}) {
+            NC::NodeConnection c;
+            c.type = id;
+            c.values = {{"kindT", 0.0}, {"braceKind", 0.0}, {"d0", 310.0}, {"t0", 6.0}, {"fy0", 345.0}, {"fu0", 450.0}, {"d1", 60.3}, {"t1", 4.0}, {"fy1", 355.0}, {"th1", 90.0},
+                        {"d2", 60.3}, {"t2", 4.0}, {"fy2", 355.0}, {"th2", 90.0}, {"gap", 20.0}, {"overlap", 50.0}, {"hidden", 0.0}, {"ecc", 0.0}};
+            for (auto it = ConnectionCatalog::find(id)->preset.constBegin(); it != ConnectionCatalog::find(id)->preset.constEnd(); ++it) {
+                c.values[it.key()] = it.value();   // valores da variante (tipo K/X, angulos, afastamento, sobreposicao)
+            }
+            QVERIFY2(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty(), qPrintable(QString::number(id)));
+            const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
+            QStringList actual;
+            for (const auto &chk : e.checks) {
+                actual << (QStringLiteral("chk ") + QString::fromStdString(chk.name) + QStringLiteral(" | ") + QString::fromStdString(chk.clause) + QStringLiteral(" | ") + num(chk.demand)
+                           + QLatin1Char(' ') + num(chk.resistance) + QLatin1Char(' ') + QString::fromStdString(chk.unit) + QLatin1Char(' ') + num(chk.ratio()) + QLatin1Char(' ')
+                           + QString::number(chk.minimumRule) + QString::number(chk.rangeRule) + QString::number(chk.rangeLower)).trimmed();
+                for (const auto &line : chk.lines) {
+                    actual << QString::fromStdString(line).trimmed();
+                }
+            }
+            const QStringList &want = expected.value(id);
+            for (int i = 0; i < std::min(want.size(), actual.size()); ++i) {
+                if (want.at(i) != actual.at(i)) {
+                    QFAIL(qPrintable(QStringLiteral("tipo %1, linha %2 difere:\n  esperado: %3\n  obtido:   %4").arg(id).arg(i + 1).arg(want.at(i), actual.at(i))));
+                }
+            }
+            QCOMPARE(actual.size(), want.size());
+        }
+    }
+
     void dumpAll()
     {
         QString text;
@@ -138,6 +250,11 @@ private slots:
         }
         for (const auto &entry : ConnectionCatalog::entries()) {
             dumpConnection(out, entry.id, entry.name);
+        }
+        // ---- tubular criado PELO MODELO: banzo tubular circular e diagonais tubulares (BraceInfo), como o programa cria (makeTubular + valores da variante) ----
+        for (const int id : {181, 182, 183, 184, 185, 186}) {
+            const auto c = tubularFromModel(id);
+            dumpConnection(out, id, QStringLiteral("tubular pelo modelo"), &c);
         }
 
         // ---- dimensionamento de barras ----

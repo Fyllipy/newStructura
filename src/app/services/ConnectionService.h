@@ -56,6 +56,7 @@ public:
     struct BraceInfo {
         int memberId {0};
         bool atEnd {false};
+        QString family;           ///< familia da secao da diagonal (a ligacao tubular so aceita tubular circular)
         double d {0.0};
         double t {0.0};
         double fy {355.0};
@@ -189,12 +190,13 @@ public:
     };
     /// Classe da seccao para as ligacoes. I/H aceitos: W Laminado e I Soldado SIMETRICO (bfi/tfi iguais a bf/tf ou 0). I Laminado so em ligacoes que usam a alma.
     /// I Alma Variavel e I Soldado monossimetrico sao recusados. A familia vem de `BeamInfo::family` (nunca da presenca de chaves tf/tw).
-    enum class SectionClass { IHSymmetric, IRolled, IVariableWeb, IMonosymmetric, Channel, Other, Unknown };
+    enum class SectionClass { IHSymmetric, IRolled, IVariableWeb, IMonosymmetric, Channel, RoundTube, Other, Unknown };
     static SectionClass sectionClass(const QString &family, const QMap<QString, double> &geometry);
     static QString sectionClassName(SectionClass sectionClass);
-    /// Como a tipologia usa o perfil da VIGA: Any = nao depende de I/H (treliça, tubular, cobrejuntas, pino, gusset, formado a frio); WebOnly = so a alma
-    /// (chapas/cantoneiras de alma); Flanged = depende das mesas e da alma (chapa de extremidade, momento, emendas de viga, base de pilar, mistas).
-    enum class ProfileUse { Any, WebOnly, Flanged };
+    /// Como a tipologia usa o perfil da VIGA: Any = nao depende de I/H (treliça, cobrejuntas, pino, gusset, formado a frio); WebOnly = so a alma
+    /// (chapas/cantoneiras de alma); Flanged = depende das mesas e da alma (chapa de extremidade, momento, emendas de viga, base de pilar, mistas);
+    /// RoundTube = ligacao tubular (CHS): so em barra de familia tubular circular (Tubular Circular, Tubo Soldado).
+    enum class ProfileUse { Any, WebOnly, Flanged, RoundTube };
     static ProfileUse beamProfileUse(int type);
     /// Causas pelas quais o contexto do modelo bloqueia a verificacao: familia da viga e do apoio vinculado incompativel com a tipologia (F6).
     /// Vazio sem `lookup`, para tipologias que nao dependem de I/H e para barras inexistentes (nada e presumido).

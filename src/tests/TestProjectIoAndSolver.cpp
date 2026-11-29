@@ -2768,9 +2768,10 @@ private slots:
         {
             ConnectionService::BeamInfo chord = member;
             chord.geometry = {{"D", 168.3}, {"t", 6.0}};
+            chord.family = QStringLiteral("Tubular Circular");
             QVector<ConnectionService::BraceInfo> braces(2);
-            braces[0].d = 88.9; braces[0].t = 4.0; braces[0].angleDeg = 45.0; braces[0].fy = 345.0;
-            braces[1].d = 88.9; braces[1].t = 4.0; braces[1].angleDeg = 45.0; braces[1].fy = 345.0;
+            braces[0].d = 88.9; braces[0].t = 4.0; braces[0].angleDeg = 45.0; braces[0].fy = 345.0; braces[0].family = QStringLiteral("Tubular Circular");
+            braces[1].d = 88.9; braces[1].t = 4.0; braces[1].angleDeg = 45.0; braces[1].fy = 345.0; braces[1].family = QStringLiteral("Tubular Circular");
             auto c = ConnectionService::makeTubular(chord, braces);
             QCOMPARE(c.type, static_cast<int>(NC::kTubular));
             QVERIFY(!ConnectionService::hasProposal(NC::kTubular));

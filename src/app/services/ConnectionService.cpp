@@ -347,6 +347,44 @@ D::TubularJointInput toTubular(const NodeConnection &c, const ConnectionService:
     return in;
 }
 
+/// Chaves GEOMETRICAS exigidas pela ligacao tubular e ausentes (.dat antigo/editado ou criada por outro caminho): `toTubular` presumiria 114,3x6 etc.
+/// Diagonal 2 so nos tipos K; afastamento so no K com afastamento; sobreposicao so no K com sobreposicao. Aco (fy/fu) fica de fora: nao e geometria.
+QStringList tubularMissingKeys(const NodeConnection &c)
+{
+    QStringList missing;
+    if (ConnectionCatalog::baseType(c.type) != NodeConnection::kTubular) {
+        return missing;
+    }
+    auto need = [&](const char *key) {
+        if (!c.values.contains(QString::fromLatin1(key))) {
+            missing << QString::fromLatin1(key);
+        }
+    };
+    need("kindT");
+    need("d0");
+    need("t0");
+    need("fy0");   // aco do banzo: nao e presumido (antes 355/490)
+    need("fu0");
+    need("d1");
+    need("t1");
+    need("fy1");
+    need("th1");
+    const int kind = static_cast<int>(c.values.value(QStringLiteral("kindT"), 0.0) + 0.5);
+    if (kind == D::TubularJointInput::KGap || kind == D::TubularJointInput::KOverlap) {
+        need("d2");
+        need("t2");
+        need("fy2");
+        need("th2");
+    }
+    if (kind == D::TubularJointInput::KGap) {
+        need("gap");
+    }
+    if (kind == D::TubularJointInput::KOverlap) {
+        need("overlap");
+    }
+    return missing;
+}
+
 // ---- ligacao rigida por chapa de extremidade ------------------------------------------------------------------------
 
 double signatureOf(const NodeConnection &c)
@@ -998,33 +1036,54 @@ NodeConnection ConnectionService::makeTubular(const BeamInfo &chord, const QVect
 {
     NodeConnection c;
     c.type = NodeConnection::kTubular;
-    const double d0 = chord.geometry.value(QStringLiteral("D"), chord.geometry.value(QStringLiteral("d"), chord.depth > 0 ? chord.depth : 114.3));
-    const double t0 = chord.geometry.value(QStringLiteral("t"), 6.0);
+    // NADA e inventado: so entra o que o modelo informa. Chave ausente = NAO VERIFICAVEL (`tubularMissingKeys`).
+    //  - banzo: D e t da propria secao (tubular circular); sem "t" ou sem "D" a chave nao e gravada (nao ha 6 mm nem o "d" de um perfil I como diametro);
+    //  - diagonais: so as que vem do modelo, de familia tubular circular (a leitura do modelo nunca produz diagonal-chapa: braceKind=1 e escolha manual);
+    //    sem diagonal, ou com diagonal que nao e tubo circular, as chaves dela ficam ausentes; a 1a diagonal NUNCA e copiada na 2a.
+    auto circularBrace = [](const BraceInfo &b) { return b.d > 0.0 && b.t > 0.0 && sectionClass(b.family, {}) == SectionClass::RoundTube; };
+    const bool circularChord = sectionClass(chord.family, chord.geometry) == SectionClass::RoundTube;
+    const double d0 = circularChord ? chord.geometry.value(QStringLiteral("D"), 0.0) : 0.0;
+    const double t0 = circularChord ? chord.geometry.value(QStringLiteral("t"), 0.0) : 0.0;
     int kind = D::TubularJointInput::TY;
     if (braces.size() >= 2) {
         kind = braces[1].sameSideAsFirst ? D::TubularJointInput::KGap : D::TubularJointInput::X;
     }
-    BraceInfo b1 = braces.value(0), b2 = braces.value(1);
-    if (b1.d <= 0.0) {
-        b1.d = 60.3;
-        b1.t = 4.0;
-        b1.angleDeg = 90.0;
+    const bool have1 = braces.size() >= 1 && circularBrace(braces[0]);
+    const bool have2 = braces.size() >= 2 && circularBrace(braces[1]);
+    c.values = {{"kindT", kind}, {"braceKind", 0.0}, {"overlap", 50.0}, {"hidden", 0.0}, {"ecc", 0.0}};   // opcoes do formulario (nao sao dimensoes do modelo)
+    if (d0 > 0.0) {
+        c.values["d0"] = d0;
     }
-    if (b2.d <= 0.0) {
-        b2 = b1;
+    if (t0 > 0.0) {
+        c.values["t0"] = t0;
     }
-    double gap = 20.0;
-    if (kind == D::TubularJointInput::KGap) {
+    if (circularChord && chord.fy > 0.0 && chord.fu > 0.0) {
+        c.values["fy0"] = chord.fy;
+        c.values["fu0"] = chord.fu;
+    }
+    if (have1) {
+        c.values["d1"] = braces[0].d;
+        c.values["t1"] = braces[0].t;
+        c.values["fy1"] = braces[0].fy;
+        c.values["th1"] = braces[0].angleDeg;
+    }
+    if (have2) {
+        c.values["d2"] = braces[1].d;
+        c.values["t2"] = braces[1].t;
+        c.values["fy2"] = braces[1].fy;
+        c.values["th2"] = braces[1].angleDeg;
+    }
+    if (kind == D::TubularJointInput::KGap && have1 && have2 && d0 > 0.0) {
+        const BraceInfo &b1 = braces[0], &b2 = braces[1];
         const double s1 = std::sin(b1.angleDeg * 3.14159265358979 / 180.0), s2 = std::sin(b2.angleDeg * 3.14159265358979 / 180.0);
         const double s12 = std::sin((b1.angleDeg + b2.angleDeg) * 3.14159265358979 / 180.0);
-        gap = (d0 / 2.0) * s1 * s2 / std::max(1e-6, s12) - b1.d / (2.0 * s1) - b2.d / (2.0 * s2);
+        const double gap = (d0 / 2.0) * s1 * s2 / std::max(1e-6, s12) - b1.d / (2.0 * s1) - b2.d / (2.0 * s2);
         if (gap < b1.t + b2.t) {
-            kind = D::TubularJointInput::KOverlap;
+            c.values["kindT"] = D::TubularJointInput::KOverlap;
+        } else {
+            c.values["gap"] = gap;
         }
     }
-    c.values = {{"kindT", kind}, {"braceKind", 0.0}, {"d0", d0}, {"t0", t0}, {"fy0", chord.fy}, {"fu0", chord.fu}, {"d1", b1.d}, {"t1", b1.t}, {"fy1", b1.fy},
-                {"th1", b1.angleDeg}, {"d2", b2.d}, {"t2", b2.t}, {"fy2", b2.fy}, {"th2", b2.angleDeg}, {"gap", std::max(gap, b1.t + b2.t)}, {"overlap", 50.0},
-                {"hidden", 0.0}, {"ecc", 0.0}};
     return c;
 }
 
@@ -1219,6 +1278,10 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
 QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
 {
     QStringList out;
+    // Tubular: chave geometrica ausente nao vira valor presumido; vale mesmo sem modelo (e dado da propria ligacao)
+    for (const QString &key : tubularMissingKeys(c)) {
+        out << QObject::tr("Ligação tubular: a grandeza geométrica \"%1\" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.").arg(key);
+    }
     // Com o modelo presente, viga ou apoio vinculado que nao existem nele nao podem ser verificados contra nada (antes passavam sem aviso).
     // Sem modelo (`withoutModel()`) nada e presumido.
     if (lookup) {
@@ -1355,10 +1418,15 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
         e.checks.push_back(D::unverifiableCheck("Geometria fora do domínio da tipologia", "dominio dos campos do modulo de ligacoes (nao e limite normativo)", v.message().toStdString()));
     }
     for (const QString &cause : context) {
-        e.checks.push_back(D::unverifiableCheck("Perfil incompatível com a tipologia", "familia da secao no modelo x uso do perfil pela tipologia", cause.toStdString()));
+        // o nome diz a causa real (antes todas apareciam como "Perfil incompatível")
+        const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
+        const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
+        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : "Perfil incompatível com a tipologia";
+        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : "familia da secao no modelo x uso do perfil pela tipologia";
+        e.checks.push_back(D::unverifiableCheck(name, clause, cause.toStdString()));
     }
     e.maxRatio = D::kUnverifiableRatio;
-    e.governing = violations.isEmpty() ? QStringLiteral("Perfil incompatível com a tipologia") : QStringLiteral("Geometria fora do domínio da tipologia");
+    e.governing = !violations.isEmpty() ? QStringLiteral("Geometria fora do domínio da tipologia") : QString::fromStdString(e.checks.empty() ? std::string() : e.checks.front().name);
     e.governingCase.clear();
     return e;
 }
@@ -1384,6 +1452,9 @@ ConnectionService::SectionClass ConnectionService::sectionClass(const QString &f
     if (family == QLatin1String("U Laminado") || family == QLatin1String("U Inclinado Laminado")) {
         return SectionClass::Channel;
     }
+    if (family == QLatin1String("Tubular Circular") || family == QLatin1String("Tubo Soldado")) {
+        return SectionClass::RoundTube;   // mesmas familias do SectionKind::RoundTube (DesignSection)
+    }
     return family.isEmpty() ? SectionClass::Unknown : SectionClass::Other;
 }
 
@@ -1395,6 +1466,7 @@ QString ConnectionService::sectionClassName(SectionClass sectionClass)
     case SectionClass::IVariableWeb: return QObject::tr("perfil I de alma variável");
     case SectionClass::IMonosymmetric: return QObject::tr("perfil I soldado monossimétrico");
     case SectionClass::Channel: return QObject::tr("perfil U");
+    case SectionClass::RoundTube: return QObject::tr("tubo circular");
     case SectionClass::Other: return QObject::tr("perfil que não é I/H");
     case SectionClass::Unknown: return QObject::tr("perfil sem família definida");
     }
@@ -1415,6 +1487,7 @@ ConnectionService::ProfileUse ConnectionService::beamProfileUse(int type)
         }
     }
     switch (ConnectionCatalog::baseType(type)) {
+    case NodeConnection::kTubular: return ProfileUse::RoundTube;   // inclui os aliases 181-186
     case NodeConnection::kShearTab:
     case NodeConnection::kDoubleAngle: return ProfileUse::WebOnly;
     case NodeConnection::kEndPlate:
@@ -1440,6 +1513,17 @@ QStringList ConnectionService::profileViolations(const NodeConnection &c, const 
         return out;
     }
     const ProfileUse use = beamProfileUse(c.type);
+    if (use == ProfileUse::RoundTube) {
+        // ligacao tubular: o BANZO e a barra ligada; so familia tubular circular (os valores d0/t0 da ligacao descrevem o banzo, nao um perfil I/H ou U)
+        if (const auto chord = c.memberId > 0 ? lookup(c.memberId) : std::nullopt) {
+            const SectionClass cls = sectionClass(chord->family, chord->geometry);
+            if (cls != SectionClass::RoundTube) {
+                out << QObject::tr("Banzo, barra %1 (%2, %3): a ligação tubular só se aplica a banzo de perfil tubular circular (Tubular Circular ou Tubo Soldado).")
+                           .arg(c.memberId).arg(chord->family.isEmpty() ? QObject::tr("sem família") : chord->family, sectionClassName(cls));
+            }
+        }
+        return out;
+    }
     if (use == ProfileUse::Any) {
         return out;   // a tipologia nao depende de I/H
     }
@@ -1897,8 +1981,15 @@ QString ConnectionService::describe(const NodeConnection &c)
         return QObject::tr("Perfil t = %1 mm e chapa t = %2 mm, %3 %4 d%5").arg(v("t1"), 0, 'f', 2).arg(v("t2"), 0, 'f', 2).arg(total)
             .arg(mode == 2 ? QObject::tr("parafusos autoatarraxantes") : QObject::tr("parafusos comuns")).arg(v("d"), 0, 'f', 1);
     }
-    case NodeConnection::kTubular:
-        return QObject::tr("%1: banzo Ø%2×%3, diagonal Ø%4×%5").arg(kindName(static_cast<int>(v("kindT") + 0.5))).arg(v("d0"), 0, 'f', 1).arg(v("t0"), 0, 'f', 1).arg(v("d1"), 0, 'f', 1).arg(v("t1"), 0, 'f', 1);
+    case NodeConnection::kTubular: {
+        // mostra o que o calculo USA: grandeza ausente aparece como "nao informada" (nunca como 0, nem como o valor presumido que o calculo nao usa mais)
+        auto dim = [&c](const char *key) {
+            const QString k = QString::fromLatin1(key);
+            return c.values.contains(k) ? QString::number(c.values.value(k), 'f', 1) : QObject::tr("(%1 não informado)").arg(k);
+        };
+        const QString kind = c.values.contains(QStringLiteral("kindT")) ? kindName(static_cast<int>(v("kindT") + 0.5)) : QObject::tr("tipo não informado");
+        return QObject::tr("%1: banzo Ø%2×%3, diagonal Ø%4×%5").arg(kind, dim("d0"), dim("t0"), dim("d1"), dim("t1"));
+    }
     default:
         return QObject::tr("Chapa t = %1 mm, %2, solda %3 mm").arg(v("plateT"), 0, 'f', 1).arg(bolts).arg(v("weldLeg"), 0, 'f', 0);
     }

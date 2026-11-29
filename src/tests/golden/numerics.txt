@@ -286,48 +286,34 @@ peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 16 24566
 ### legado tipo 5 campos 18
-descricao T/Y: banzo Ø0.0×0.0, diagonal Ø0.0×0.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 19.05 50 - 0 010
-   2 gamma = d0/t0 = 19.1 <= 50
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
-   fy0 = 355 MPa; fu0 = 490 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.527559055118 1 - 0 010
-   beta = d1/d0 = 0.528
-chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 45 30 graus 0 011
-   theta = 45.0 graus
-chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 355 MPa)
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.527559055118 1 - 0 010
-   beta = d2/d0 = 0.528
-chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 45 30 graus 0 011
-   theta = 45.0 graus
-chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 355 MPa)
-chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 20 8 mm 0 011
-   g = 20.0 mm >= t1 + t2 = 8.0 mm
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 28.575 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 28.6 mm
-chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
-   beta = 0.528; gamma = d0/(2 t0) = 9.53; theta = 45.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 15.87
-   n = N0/Npl,0 + M0/Mpl,0 = 4.881; Qf = (1 - |n|)^C1 = 0.000
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
-chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 80 399.517189015 kN 0.200241697228 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 399.52 kN
-chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 60 0 kN 1000000000 000
-   beta = 0.528; gamma = d0/(2 t0) = 9.53; theta = 45.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 15.87
-   n = N0/Npl,0 + M0/Mpl,0 = 4.881; Qf = (1 - |n|)^C1 = 0.000
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
-chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 60 399.517189015 kN 0.150181272921 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 399.52 kN
-chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.0515454456755 1 - 0.0515454456755 000
-   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = 0.083^2 + 0.211^2 = 0.052
-   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+descricao tipo não informado: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "kindT" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "th1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
 solidos 2 2741.76695297
@@ -3084,231 +3070,195 @@ peca Parafuso d = 20 mm barra 0 3 0.4 0
 peca Parafuso d = 20 mm barra 0 3 0.4 0
 solidos 38 82169.6410913
 ### Reticulado tubular: diagonal–diagonal tipo 181 campos 18
-descricao K com afastamento: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Banzo: esbeltez d0/t0 caso ELU2 max 1.1231884058
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 46 - 1.1231884058 010
-   2 gamma = d0/t0 = 51.7 <= 46 (compressao: classe 1 ou 2 e limite de 2 gamma)
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 60 30 graus 0 011
-   theta = 60.0 graus
-chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d2/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 60 30 graus 0 011
-   theta = 60.0 graus
-chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 20 8 mm 0 011
-   g = 20.0 mm >= t1 + t2 = 8.0 mm
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 20 110.796802109 kN 0.18051062503 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 60.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.74
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 110.80 kN
-chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 20 282.938350081 kN 0.0706867767988 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 282.94 kN
-chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 40 110.796802109 kN 0.36102125006 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 60.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.74
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 110.80 kN
-chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 40 282.938350081 kN 0.141373553598 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 282.94 kN
-chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.00631999426772 1 - 0.00631999426772 000
-   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = -0.076^2 + 0.024^2 = 0.006
-   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
-solidos 3 9664.52900416
+solidos 3 3924.07621135
 ### Reticulado tubular: diagonal–diagonal com afastamento (gap) tipo 182 campos 18
-descricao K com afastamento: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Banzo: esbeltez d0/t0 caso ELU2 max 1.1231884058
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 46 - 1.1231884058 010
-   2 gamma = d0/t0 = 51.7 <= 46 (compressao: classe 1 ou 2 e limite de 2 gamma)
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 50 30 graus 0 011
-   theta = 50.0 graus
-chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d2/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 50 30 graus 0 011
-   theta = 50.0 graus
-chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 40 8 mm 0 011
-   g = 40.0 mm >= t1 + t2 = 8.0 mm
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 20 116.49993493 kN 0.171673915629 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 50.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.13
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 116.50 kN
-chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 20 342.238783593 kN 0.0584387303801 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.153; N* = 0,58 fy0 pi d t0 ka / sin theta = 342.24 kN
-chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 40 116.49993493 kN 0.343347831257 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 50.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.13
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 116.50 kN
-chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 40 342.238783593 kN 0.11687746076 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.153; N* = 0,58 fy0 pi d t0 ka / sin theta = 342.24 kN
-chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.00619750100541 1 - 0.00619750100541 000
-   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = -0.076^2 + 0.021^2 = 0.006
-   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0137133795061 218.365915702
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0137133795061 218.365915702
-solidos 3 8920.67065681
+solidos 3 3624.13332936
 ### Reticulado tubular: diagonal–diagonal com sobreposição (overlap) tipo 183 campos 18
-descricao K com sobreposição: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Banzo: esbeltez d0/t0 caso ELU2 max 1.1231884058
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 46 - 1.1231884058 010
-   2 gamma = d0/t0 = 51.7 <= 46 (compressao: classe 1 ou 2 e limite de 2 gamma)
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 40 30 graus 0 011
-   theta = 40.0 graus
-chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d2/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 40 30 graus 0 011
-   theta = 40.0 graus
-chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Escoamento local da diagonal sobreposta (1) | CIDECT eq. 4.8 | 20 192.958728691 kN 0.103649107432 000
-   Larguras efetivas: dei = 20.4 mm; de,ov = 48.0 mm; N1* = fy1 t1 (pi/4) [2 d1 + dei + de,ov - 4 t1] = 192.96 kN
-chk Diagonal coberta (2): eficiencia limitada a da sobreposta | CIDECT Tab. 4.3 (nota geral) | 40 192.958728691 kN 0.207298214864 000
-   Eficiencia da diagonal 1 = N1*/(A1 fy1) = 0.768; N2* = eficiencia x A2 fy2 = 192.96 kN
-   Por convencao, a diagonal 1 e a que se sobrepoe (a de menor espessura/resistencia, ou a de menor diametro se iguais).
-chk Escoamento local do banzo (sobreposicao) | CIDECT eq. 4.10 | 0.326079529931 1 - 0.326079529931 000
-   (N0/Npl,0)^1,7 + M0/Mpl,0 = 0.326
-chk Sobreposicao minima Ov >= 25% | CIDECT 4.3 (validade) | 60 25 % 0 011
-   Ov = 60%
+descricao K com sobreposição: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.015202350974 242.075652452
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.015202350974 242.075652452
-solidos 3 8003.63981607
+solidos 3 3254.36282906
 ### Reticulado tubular: diagonal–montante–diagonal tipo 184 campos 18
-descricao K com afastamento: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Banzo: esbeltez d0/t0 caso ELU2 max 1.1231884058
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 46 - 1.1231884058 010
-   2 gamma = d0/t0 = 51.7 <= 46 (compressao: classe 1 ou 2 e limite de 2 gamma)
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 45 30 graus 0 011
-   theta = 45.0 graus
-chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d2/d0 = 0.195
-chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 90 30 graus 0 011
-   theta = 90.0 graus
-chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 30 8 mm 0 011
-   g = 30.0 mm >= t1 + t2 = 8.0 mm
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 20 129.838969961 kN 0.154036958288 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 45.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.36
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 129.84 kN
-chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 20 388.263183691 kN 0.0515114510984 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 388.26 kN
-chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 40 91.8100161214 kN 0.435682311036 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 90.0 graus
-   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 8.36
-   n = N0/Npl,0 + M0/Mpl,0 = 0.238; Qf = (1 - |n|)^C1 = 0.884
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 91.81 kN
-chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 40 227.439307236 kN 0.175871094958 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.000; N* = 0,58 fy0 pi d t0 ka / sin theta = 227.44 kN
-chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.00613232370189 1 - 0.00613232370189 000
-   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = -0.076^2 + 0.019^2 = 0.006
-   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy2" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0118967087243 189.438037011
-solidos 3 7818.11240867
+solidos 3 3179.55339059
 ### Reticulado tubular: diagonal–diagonal (tipo knee) tipo 185 campos 18
-descricao X: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Plastificacao da face do banzo caso ELU1 max 1.37181113656
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 40 - 1.29166666667 010
-   2 gamma = d0/t0 = 51.7 <= 40
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus | CIDECT 4.1 (validade) | 60 30 graus 0 011
-   theta = 60.0 graus
-chk Diagonal: esbeltez d/t | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Plastificacao da face do banzo | CIDECT eq. 4.1 | 80 58.3170655698 kN 1.37181113656 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 60.0 graus
-   Qu = 2,6 [(1 + beta)/(1 - 0.7 beta)] gamma^0,15 (eq. 4.4) = 5.86
-   n = N0/Npl,0 + M0/Mpl,0 = 0.658; Qf = (1 - |n|)^C1 = 0.694
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 58.32 kN
-chk Puncao da parede do banzo | CIDECT eq. 4.2 | 80 282.938350081 kN 0.282747107195 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 282.94 kN
-chk Cisalhamento do banzo (X, cos theta > beta) | CIDECT eq. 6.2 | 0.00992930437129 1 - 0.00992930437129 000
-   (N0/Npl,0)^2 + (V/Vpl,0)^2 = 0.030^2 + 0.095^2 = 0.010; Vpl,0 = 0,58 fy0 (2 A0/pi) = 730.0 kN
+descricao X: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
-solidos 5 1875.6
+solidos 5 1030
 ### Reticulado tubular: diagonal–banzo tipo 186 campos 18
-descricao T/Y: banzo Ø310.0×6.0, diagonal Ø60.3×4.0 governa Plastificacao da face do banzo caso ELU1 max 1.4807410962
-chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 51.6666666667 50 - 1.03333333333 010
-   2 gamma = d0/t0 = 51.7 <= 50
-chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 345 360 MPa 0 010
-   fy0 = 345 MPa; fu0 = 450 MPa
-chk Diagonal: 0,2 <= d/d0 <= 1,0 | CIDECT 4.1 (validade) | 0.194516129032 0.2 - 1.02819237148 011
-   beta = d1/d0 = 0.195
-chk Diagonal: angulo >= 30 graus | CIDECT 4.1 (validade) | 90 30 graus 0 011
-   theta = 90.0 graus
-chk Diagonal: esbeltez d/t | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
-   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
-chk Diagonal: t <= t0 e fy <= fy0 | CIDECT 4.1 (validade) | 1.02898550725 1 - 1.02898550725 010
-   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 345 MPa)
-chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 77.5 mm 0 010
-   |e| = 0.0 mm <= 0,25 d0 = 77.5 mm
-chk Plastificacao da face do banzo | CIDECT eq. 4.1 | 80 54.0270005375 kN 1.4807410962 000
-   beta = 0.195; gamma = d0/(2 t0) = 25.83; theta = 90.0 graus
-   Qu = 2,6 (1 + 6,8 beta^2) gamma^0,2 (eq. 4.5) = 6.26
-   n = N0/Npl,0 + M0/Mpl,0 = 0.658; Qf = (1 - |n|)^C1 = 0.694
-   N* = Qu Qf fy0 t0^2 / sin(theta) = 54.03 kN
-chk Puncao da parede do banzo | CIDECT eq. 4.2 | 80 227.439307236 kN 0.351742189915 000
-   ka = (1 + sin theta)/(2 sin theta) = 1.000; N* = 0,58 fy0 pi d t0 ka / sin theta = 227.44 kN
+descricao T/Y: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fu0" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "d1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "t1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Ligação tubular: a grandeza geométrica "fy1" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0118967087243 189.438037011
-solidos 2 6064.15
+solidos 2 2474
 ### Emenda entre perfis U tipo 131 campos 39
 descricao Talas de mesa t = 12.5 mm (6 parafusos por lado), 2 talas de alma t = 6.3 mm (3 parafusos por lado), d20 ASTM A325 / F1852 governa Mesa da viga: tracao na secao liquida caso ELU1 max 1.10811091405
 chk Distribuicao dos esforcos | 6.1 | 0 1 - 0 000
@@ -3445,6 +3395,232 @@ peca Tala de alma 6.3 x 80 x 210 mm 2 0.830844 0
 peca Parafuso d = 20 mm das mesas (+ porca e arruelas) 24 0.147203550631 0
 peca Parafuso d = 20 mm da alma (+ porca e arruelas) 6 0.134552199936 0
 solidos 100 25540.6
+### tubular pelo modelo tipo 181 campos 18
+descricao K com afastamento: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 50 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 60 30 graus 0 011
+   theta = 60.0 graus
+chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.275216795984 1 - 0 010
+   beta = d2/d0 = 0.275
+chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 60 30 graus 0 011
+   theta = 60.0 graus
+chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 20 9 mm 0 011
+   g = 20.0 mm >= t1 + t2 = 9.0 mm
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.406; gamma = d0/(2 t0) = 17.39; theta = 60.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 14.25
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 80 450.686783587 kN 0.177506869324 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 450.69 kN
+chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 60 0 kN 1000000000 000
+   beta = 0.275; gamma = d0/(2 t0) = 17.39; theta = 60.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 9.94
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 60 305.696434761 kN 0.196273142822 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 305.70 kN
+chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.0173590370289 1 - 0.0173590370289 000
+   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = 0.040^2 + 0.125^2 = 0.017
+   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.029524885899 300.890556932
+peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
+solidos 3 6883.05798326
+### tubular pelo modelo tipo 182 campos 18
+descricao K com afastamento: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 50 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 50 30 graus 0 011
+   theta = 50.0 graus
+chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.275216795984 1 - 0 010
+   beta = d2/d0 = 0.275
+chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 50 30 graus 0 011
+   theta = 50.0 graus
+chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 40 9 mm 0 011
+   g = 40.0 mm >= t1 + t2 = 9.0 mm
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.406; gamma = d0/(2 t0) = 17.39; theta = 50.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 13.24
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 80 545.14524649 kN 0.146749880908 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.153; N* = 0,58 fy0 pi d t0 ka / sin theta = 545.15 kN
+chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 60 0 kN 1000000000 000
+   beta = 0.275; gamma = d0/(2 t0) = 17.39; theta = 50.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 9.23
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 60 369.766685752 kN 0.162264482745 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.153; N* = 0,58 fy0 pi d t0 ka / sin theta = 369.77 kN
+chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.0139326297048 1 - 0.0139326297048 000
+   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = 0.040^2 + 0.111^2 = 0.014
+   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.0315899522722 321.935819334
+peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0137133795061 218.365915702
+solidos 3 6357.3180997
+### tubular pelo modelo tipo 183 campos 18
+descricao K com sobreposição: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Escoamento local do banzo (sobreposicao) caso ELU1 max 1.18874510087
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 50 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 40 30 graus 0 011
+   theta = 40.0 graus
+chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.275216795984 1 - 0 010
+   beta = d2/d0 = 0.275
+chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 40 30 graus 0 011
+   theta = 40.0 graus
+chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Escoamento local da diagonal sobreposta (1) | CIDECT eq. 4.8 | 80 352.790693357 kN 0.22676335149 000
+   Larguras efetivas: dei = 38.7 mm; de,ov = 56.6 mm; N1* = fy1 t1 (pi/4) [2 d1 + dei + de,ov - 4 t1] = 352.79 kN
+chk Diagonal coberta (2): eficiencia limitada a da sobreposta | CIDECT Tab. 4.3 (nota geral) | 60 189.388472334 kN 0.316809145038 000
+   Eficiencia da diagonal 1 = N1*/(A1 fy1) = 0.754; N2* = eficiencia x A2 fy2 = 189.39 kN
+   Por convencao, a diagonal 1 e a que se sobrepoe (a de menor espessura/resistencia, ou a de menor diametro se iguais).
+chk Escoamento local do banzo (sobreposicao) | CIDECT eq. 4.10 | 1.18874510087 1 - 1.18874510087 000
+   (N0/Npl,0)^1,7 + M0/Mpl,0 = 1.189
+chk Sobreposicao minima Ov >= 25% | CIDECT 4.3 (validade) | 60 25 % 0 011
+   Ov = 60%
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.0350199264507 356.890970199
+peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.015202350974 242.075652452
+solidos 3 5730.63436678
+### tubular pelo modelo tipo 184 campos 18
+descricao K com afastamento: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Plastificacao da face do banzo (diagonal 1) caso ELU1 max 1000000
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 50 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 45 30 graus 0 011
+   theta = 45.0 graus
+chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.275216795984 1 - 0 010
+   beta = d2/d0 = 0.275
+chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 90 30 graus 0 011
+   theta = 90.0 graus
+chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 30 9 mm 0 011
+   g = 30.0 mm >= t1 + t2 = 9.0 mm
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.406; gamma = d0/(2 t0) = 17.39; theta = 45.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 13.63
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 80 618.456583891 kN 0.129354270104 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 618.46 kN
+chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 60 0 kN 1000000000 000
+   beta = 0.275; gamma = d0/(2 t0) = 17.39; theta = 90.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 9.50
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 60 245.73333847 kN 0.244167113724 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.000; N* = 0,58 fy0 pi d t0 ka / sin theta = 245.73 kN
+chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.0121094764479 1 - 0.0121094764479 000
+   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = 0.040^2 + 0.102^2 = 0.012
+   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.0330808753677 337.129940053
+peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0118967087243 189.438037011
+solidos 3 5578.05838303
+### tubular pelo modelo tipo 185 campos 18
+descricao X: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Plastificacao da face do banzo caso ELU1 max 1000000
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 40 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 40
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus | CIDECT 4.1 (validade) | 60 30 graus 0 011
+   theta = 60.0 graus
+chk Diagonal: esbeltez d/t | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Plastificacao da face do banzo | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.406; gamma = d0/(2 t0) = 17.39; theta = 60.0 graus
+   Qu = 2,6 [(1 + beta)/(1 - 0.7 beta)] gamma^0,15 (eq. 4.4) = 7.83
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo | CIDECT eq. 4.2 | 80 450.686783587 kN 0.177506869324 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.077; N* = 0,58 fy0 pi d t0 ka / sin theta = 450.69 kN
+chk Cisalhamento do banzo (X, cos theta > beta) | CIDECT eq. 6.2 | 0.0173590370289 1 - 0.0173590370289 000
+   (N0/Npl,0)^2 + (V/Vpl,0)^2 = 0.040^2 + 0.125^2 = 0.017; Vpl,0 = 0,58 fy0 (2 A0/pi) = 552.1 kN
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.029524885899 300.890556932
+solidos 5 1495.15
+### tubular pelo modelo tipo 186 campos 18
+descricao T/Y: banzo Ø219.1×6.3, diagonal Ø88.9×5.0 governa Plastificacao da face do banzo caso ELU1 max 1000000
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 34.7777777778 50 - 0 010
+   2 gamma = d0/t0 = 34.8 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 | CIDECT 4.1 (validade) | 0.405750798722 1 - 0 010
+   beta = d1/d0 = 0.406
+chk Diagonal: angulo >= 30 graus | CIDECT 4.1 (validade) | 90 30 graus 0 011
+   theta = 90.0 graus
+chk Diagonal: esbeltez d/t | CIDECT 4.1 / 4.2 | 17.78 46 - 0 010
+   d/t = 17.8 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 5.0 mm (t0 = 6.3 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 54.775 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 54.8 mm
+chk Plastificacao da face do banzo | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.406; gamma = d0/(2 t0) = 17.39; theta = 90.0 graus
+   Qu = 2,6 (1 + 6,8 beta^2) gamma^0,2 (eq. 4.5) = 9.76
+   n = N0/Npl,0 + M0/Mpl,0 = 1.225; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo | CIDECT eq. 4.2 | 80 362.283479104 kN 0.220821551669 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.000; N* = 0,58 fy0 pi d t0 ka / sin theta = 362.28 kN
+peca Solda de composicao ao redor da diagonal 1: garganta >= t = 5.0 mm 1 0.027405094465 279.287586904
+solidos 2 4351.35
 ### barra W Laminado caso 0
 supported 1 ABNT NBR 8800:2024 max 0.822191720309 interaction ELU1 x 2000
 chk interaction | Flexo-compressao | NBR 8800:2024, 5.5.1.2 | 0.822191720309 1 0.822191720309  1

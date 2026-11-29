@@ -558,7 +558,8 @@ Structura::App::ProjectData::NodeConnection MainWindow::makeBracedConnection(int
                 if (b2.externalId == r.memberId) {
                     const auto sec = connectionSectionInfo(b2.sectionId);
                     brace.d = sec.geometry.value(QStringLiteral("D"), sec.geometry.value(QStringLiteral("d"), 0.0));
-                    brace.t = sec.geometry.value(QStringLiteral("t"), 4.0);
+                    brace.family = sec.family;
+                    brace.t = sec.geometry.value(QStringLiteral("t"), 0.0);   // sem "t" na secao nao ha espessura presumida (4 mm): a diagonal fica sem dado
                     const auto info = connectionBeamInfo(sec, r.memberId);
                     brace.fy = info.fy;
                     brace.fu = info.fu;
