@@ -127,6 +127,13 @@ inline BlockShearResult blockShearRd(double t, double fy, double fu, double shea
     return r;
 }
 
+/// Resistencia que depende de uma area LIQUIDA: area liquida <= 0 (os furos consomem a secao; inclui o zero exato, que daria resistencia 0 e passaria com demanda 0)
+/// e geometria impossivel => resistencia indefinida (NAO VERIFICAVEL), nunca zero nem reprovacao.
+inline double netAreaRd(double netArea, double rd)
+{
+    return netArea <= 0.0 ? kInvalidResistance : rd;
+}
+
 /// Coeficiente de reducao por flambagem (8800:2024, 5.3.3) para o indice de esbeltez reduzido lambda0.
 inline double chiCompression(double lambda0)
 {

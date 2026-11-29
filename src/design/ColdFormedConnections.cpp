@@ -111,7 +111,7 @@ void bolts(const ColdFormedInput &in, double force, std::vector<Check> &out)
         const double ant = std::max(0.0, lt - (in.lines - 1) * dh) * in.t1;
         const double a = (0.6 * in.fu1 * anv + in.fu1 * ant) / 1.65;
         const double b = (0.6 * in.fy1 * agv + in.fu1 * ant) / 1.65;
-        const double rd = std::min(a, b);
+        const double rd = anv <= 0.0 ? kInvalidResistance : std::min(a, b);   // comprimento liquido de cisalhamento <= 0: geometria impossivel
         Check c = ratioN("Colapso por rasgamento do perfil", "NBR 14762:2010, 10.4", force, rd);
         c.lines.push_back(fmtn("Agv = %.0f, Anv = %.0f, Ant = %.0f mm2; F_Rd = min[(0,6 fu Anv + fu Ant) ; (0,6 fy Agv + fu Ant)]/1,65 = %.1f kN", agv, anv, ant, rd / 1e3));
         if (in.lines >= 2) {

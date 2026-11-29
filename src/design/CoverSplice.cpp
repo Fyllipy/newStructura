@@ -65,7 +65,7 @@ std::vector<Check> checkCoverSplice(const CoverSpliceInput &in)
     const double ae = ct * an;
     if (tension) {
         const double yield = ag * in.bar.fy / in.gammaA1, rupture = ae * in.bar.fu / in.gammaA2;
-        Check t = ratioN("Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva)", "5.2.2 / 5.2.5", N, std::min(yield, rupture));
+        Check t = ratioN("Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva)", "5.2.2 / 5.2.5", N, detail::netAreaRd(an, std::min(yield, rupture)));
         t.lines.push_back(fmtn("Ag = %.0f mm2; An = Ag - %d dh t = %.0f mm2; Ct = %.2f; Ae = Ct An = %.0f mm2", ag, lines, an, ct, ae));
         t.lines.push_back(fmtn("Nt,Rd = min(Ag fy/ga1 = %.2f kN ; Ae fu/ga2 = %.2f kN)", yield / 1000.0, rupture / 1000.0));
         checks.push_back(t);
@@ -82,7 +82,7 @@ std::vector<Check> checkCoverSplice(const CoverSpliceInput &in)
     const double coverAn = coverAg - planes * lines * hole * in.coverThickness;
     if (tension) {
         const double yield = coverAg * in.cover.fy / in.gammaA1, rupture = std::min(coverAn, 0.85 * coverAg) * in.cover.fu / in.gammaA2;
-        Check t = ratioN("Cobrejuntas: tracao (escoamento e ruptura da secao liquida)", "5.2.2 / 6.5.2", N, std::min(yield, rupture));
+        Check t = ratioN("Cobrejuntas: tracao (escoamento e ruptura da secao liquida)", "5.2.2 / 6.5.2", N, detail::netAreaRd(coverAn, std::min(yield, rupture)));
         t.lines.push_back(fmtn("%d cobrejunta(s) %.1f x %.0f mm: Ag = %.0f mm2; An = %.0f mm2 (<= 0,85 Ag)", planes, in.coverThickness, in.coverWidth, coverAg, coverAn));
         checks.push_back(t);
     } else {

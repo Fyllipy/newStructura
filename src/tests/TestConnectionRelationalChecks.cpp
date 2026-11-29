@@ -28,6 +28,12 @@ const D::Check *find(const std::vector<D::Check> &checks, const std::string &pre
     return nullptr;
 }
 
+std::vector<D::Check> normalized(std::vector<D::Check> checks)
+{
+    D::normalizeInvalidResistances(checks);
+    return checks;
+}
+
 bool isOk(const std::vector<D::Check> &checks, const std::string &prefix)
 {
     const auto *c = find(checks, prefix);
@@ -223,6 +229,42 @@ private slots:
         QVERIFY(isOk(D::checkPinPlate(pin), "Furo maior ou igual ao pino"));
         pin.holeDiameter = 39.0;   // o pino de 40 mm nao entra no furo
         QVERIFY2(isUnverifiable(D::checkPinPlate(pin), "Furo maior ou igual ao pino"), "pino maior que o furo");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ C: secao liquida exatamente zero
+    // an <= 0 (nao so < 0) e geometria impossivel: NAO VERIFICAVEL, mesmo com demanda zero (antes: resistencia 0 com demanda 0 passava).
+    void netSectionExactlyZeroIsNotVerifiable()
+    {
+        // M20: dh = 22, furo de calculo = 24 mm; 3 furos => 72 mm
+        D::ShearTabInput tab;
+        tab.grade = D::boltGrades()[2];
+        tab.rows = 3;
+        tab.pitch = 18.0;
+        tab.edgeV = 18.0;   // H = 2 x 18 + 2 x 18 = 72 mm: Anv = t (H - 3 x 24) = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkShearTab(tab)), "Chapa - ruptura ao cisalhamento"), "chapa de cisalhamento, Anv = 0");
+        tab.pitch = 70.0;
+        tab.edgeV = 35.0;
+        QVERIFY(isOk(D::checkShearTab(tab), "Chapa - ruptura ao cisalhamento"));
+
+        D::DoubleAngleInput angle;
+        angle.grade = D::boltGrades()[2];
+        angle.rows = 3;
+        angle.pitch = 18.0;
+        angle.edgeV = 18.0;
+        QVERIFY2(isUnverifiable(normalized(D::checkDoubleAngle(angle)), "Cantoneira - ruptura ao cisalhamento"), "cantoneira dupla, Anv = 0");
+        angle.pitch = 70.0;
+        angle.edgeV = 35.0;
+        QVERIFY(isOk(D::checkDoubleAngle(angle), "Cantoneira - ruptura ao cisalhamento"));
+
+        D::FlexEndPlateInput plate;
+        plate.grade = D::boltGrades()[2];
+        plate.rows = 3;
+        plate.pitch = 11.0;
+        plate.edgeV = 11.0;   // hp = 66 mm = 3 x dh (22 mm)
+        QVERIFY2(isUnverifiable(normalized(D::checkFlexEndPlate(plate)), "Chapa: ruptura por cisalhamento"), "chapa flexivel, Anv = 0");
+        plate.pitch = 70.0;
+        plate.edgeV = 35.0;
+        QVERIFY(isOk(D::checkFlexEndPlate(plate), "Chapa: ruptura por cisalhamento"));
     }
 
     // ------------------------------------------------------------------------------------------------------------ decisao 3: zeros

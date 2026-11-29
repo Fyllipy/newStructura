@@ -80,7 +80,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         c.lines.push_back(fmtn("Rd = 0,6 fy Agv/ga1 = 0,6 x %.0f x %.0f x %.1f /%.2f = %.1f kN", in.plate.fy, hp, in.plateThickness, in.gammaA1, vyield / 1000.0));
         out.push_back(c);
         const double anv = (hp - rows * dh) * in.plateThickness;
-        const double vrupt = 0.6 * in.plate.fu * anv / in.gammaA2;
+        const double vrupt = detail::netAreaRd(anv, 0.6 * in.plate.fu * anv / in.gammaA2);
         Check r = ratioN("Chapa: ruptura por cisalhamento na linha de furos (cada metade, V/2)", "NBR 8800:2024, 6.5.5", halfShear, vrupt);
         r.lines.push_back(fmtn("Anv = (hp - n dh) t = (%.0f - %d x %.1f) x %.1f = %.0f mm2; Rd = 0,6 fu Anv/ga2 = %.1f kN", hp, rows, dh, in.plateThickness, anv, vrupt / 1000.0));
         out.push_back(r);

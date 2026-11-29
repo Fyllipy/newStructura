@@ -183,7 +183,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         Check y = ratio("Chapa - escoamento ao cisalhamento", "6.5.5-a", V, 0.6 * ag * in.plate.fy / in.gammaA1);
         y.lines.push_back(fmt("Ag = t H = %.1f x %.1f = %.0f mm2; VRd = 0,6 Ag fy / ga1 = %.2f kN", in.plateThickness, H, ag, 0.6 * ag * in.plate.fy / in.gammaA1 / 1000.0));
         checks.push_back(y);
-        Check r = ratio("Chapa - ruptura ao cisalhamento", "6.5.5-b", V, 0.6 * an * in.plate.fu / in.gammaA2);
+        Check r = ratio("Chapa - ruptura ao cisalhamento", "6.5.5-b", V, an <= 0.0 ? kInvalidResistance : 0.6 * an * in.plate.fu / in.gammaA2);   // area liquida <= 0: geometria impossivel
         r.lines.push_back(fmt("Anv = t (H - n (dh + 2)) = %.0f mm2; VRd = 0,6 Anv fu / ga2 = %.2f kN", an, 0.6 * an * in.plate.fu / in.gammaA2 / 1000.0));
         checks.push_back(r);
         const BlockShear bs = blockShear(in.plateThickness, in.plate, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, 0.5, hole, in.gammaA2);
@@ -380,7 +380,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         Check y = ratio("Cantoneira - escoamento ao cisalhamento", "6.5.5-a", Vc, 0.6 * ag * in.angle.fy / in.gammaA1);
         y.lines.push_back(fmt("Ag = t L = %.1f x %.1f mm; VRd = %.2f kN (por cantoneira, V/2 = %.2f kN)", in.angleThickness, L, 0.6 * ag * in.angle.fy / in.gammaA1 / 1000.0, Vc / 1000.0));
         checks.push_back(y);
-        Check r = ratio("Cantoneira - ruptura ao cisalhamento", "6.5.5-b", Vc, 0.6 * an * in.angle.fu / in.gammaA2);
+        Check r = ratio("Cantoneira - ruptura ao cisalhamento", "6.5.5-b", Vc, an <= 0.0 ? kInvalidResistance : 0.6 * an * in.angle.fu / in.gammaA2);   // area liquida <= 0: geometria impossivel
         r.lines.push_back(fmt("Anv = %.0f mm2; VRd = 0,6 Anv fu / ga2 = %.2f kN", an, 0.6 * an * in.angle.fu / in.gammaA2 / 1000.0));
         checks.push_back(r);
         const BlockShear bs = blockShear(in.angleThickness, in.angle, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.gaugeWeb, 0.5, hole, in.gammaA2);
