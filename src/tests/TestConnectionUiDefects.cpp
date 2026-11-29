@@ -820,7 +820,7 @@ private slots:
         QApplication::processEvents();
         QLabel *cause = nullptr;
         for (auto *l : dlg.findChildren<QLabel *>()) {
-            if (l->isVisible() && l->text().contains(QStringLiteral("Perfil incompatível com a tipologia")) && l->text().contains(QStringLiteral("▲"))) {
+            if (l->isVisible() && l->text().contains(QStringLiteral("Perfil incompatível com a tipologia")) && l->text().contains(QStringLiteral("⊘"))) {
                 cause = l;
             }
         }

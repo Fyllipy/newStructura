@@ -318,12 +318,12 @@ private slots:
         QVERIFY(ConnectionStateService::glyphValue(fails) > 1.0);   // vermelho so para reprovada
         QCOMPARE(ConnectionStateService::glyphSymbol(fails), QStringLiteral("✖"));
         const auto unv = make1(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current, 0.0);
-        QCOMPARE(ConnectionStateService::glyphValue(unv), 0.0);   // cinza, nunca vermelho
-        QCOMPARE(ConnectionStateService::glyphSymbol(unv), QStringLiteral("▲"));
+        QVERIFY(ConnectionStateService::glyphValue(unv) < 0.0);   // cor propria (roxo), nunca vermelho
+        QCOMPARE(ConnectionStateService::glyphSymbol(unv), QStringLiteral("⊘"));
         const auto stale = make1(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Stale, 0.5);
-        QCOMPARE(ConnectionStateService::glyphValue(stale), 0.0);
+        QCOMPARE(ConnectionStateService::glyphValue(stale), 0.0);   // azul = desatualizada
         QCOMPARE(ConnectionStateService::glyphSymbol(stale), QStringLiteral("⟳"));
-        QCOMPARE(ConnectionStateService::glyphValue(make1(ResistanceStatus::NotRun, RequirementStatus::NotAssessed, Freshness::Current, 0.0)), 0.0);
+        QVERIFY(ConnectionStateService::glyphValue(make1(ResistanceStatus::NotRun, RequirementStatus::NotAssessed, Freshness::Current, 0.0)) < 0.0);
         // lista e glifo: texto "atende" na resistencia com glifo verde so se o requerido tambem atende
         for (const auto &s : {good, onlyResistance, fails, unv, stale}) {
             const bool green = ConnectionStateService::glyphValue(s) > 0.0 && ConnectionStateService::glyphValue(s) <= 0.7;
@@ -341,8 +341,8 @@ private slots:
         s.freshness = Freshness::Current;
         s.fingerprint = QStringLiteral("x");
         s.eta = 0.4;
-        QVERIFY2(ConnectionStateService::glyphValue(s) > 0.7 && ConnectionStateService::glyphValue(s) <= 1.0, "ambar, nunca verde");
-        QVERIFY(ConnectionStateService::glyphSymbol(s) != QStringLiteral("✔"));
+        QVERIFY2(ConnectionStateService::glyphValue(s) < 0.0, "requerido nao calculado: cor propria (cinza), nunca verde");
+        QCOMPARE(ConnectionStateService::glyphSymbol(s), QStringLiteral("○"));
         QVERIFY(!s.fullyApproved());
         QVERIFY(!ConnectionStateService::overallText(s).startsWith(QStringLiteral("✔")));
         QVERIFY(ConnectionStateService::requirementText(s).contains(QStringLiteral("não calculado")));
@@ -358,11 +358,11 @@ private slots:
             const char *symbol;
             const char *word;
         };
-        for (const Row &row : {Row {"verde", "✔", "atende"}, Row {"âmbar", "▲", "requerido"}, Row {"vermelho", "✖", "reprova"}, Row {"azul", "○", "não verificável"}, Row {"azul", "⟳", "desatualizada"}}) {
+        for (const Row &row : {Row {"verde", "✔", "atende"}, Row {"âmbar", "▲", "requerido"}, Row {"vermelho", "✖", "reprova"}, Row {"roxo", "⊘", "não verificável"}, Row {"cinza", "○", "não calculado"}, Row {"azul", "⟳", "desatualizada"}}) {
             QVERIFY2(html.contains(QString::fromUtf8(row.color)) && html.contains(QString::fromUtf8(row.symbol)) && html.contains(QString::fromUtf8(row.word)), row.word);
         }
         // as cores da legenda sao as do glifo (ConnectionSolids::color): verde, ambar, vermelho e azul (sem resultado)
-        for (const char *hex : {"#3caa5a", "#e6b428", "#cd3232", "#4678be"}) {
+        for (const char *hex : {"#3caa5a", "#e6b428", "#cd3232", "#8c5ab4", "#96a0b0", "#4678be"}) {
             QVERIFY2(html.contains(QString::fromLatin1(hex), Qt::CaseInsensitive), hex);
         }
     }
@@ -390,6 +390,44 @@ private slots:
         const auto failing = ConnectionService::evaluate(c, hugeForces(), ConnectionService::withoutModel());
         const QString failed = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(hugeForces()), failing, RV::Meets);
         QVERIFY2(failed.contains(QStringLiteral("NÃO APROVADA")) && !failed.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), qPrintable(failed));
+    }
+
+    // Item 5: UM simbolo, UMA cor e UMA palavra por estado, iguais na lista, no gerenciador, no 3D e na legenda.
+    void oneSymbolOneColorOneWordPerVisualState()
+    {
+        using VS = ConnectionStateService::VisualState;
+        QSet<QString> symbols, colors, words;
+        const QString legend = ConnectionStateService::legendHtml();
+        for (const VS v : {VS::Meets, VS::Attention, VS::Fails, VS::Unverifiable, VS::NotCalculated, VS::Stale}) {
+            symbols.insert(ConnectionStateService::visualSymbol(v));
+            colors.insert(ConnectionStateService::visualColorHex(v));
+            words.insert(ConnectionStateService::visualWord(v));
+            QVERIFY2(legend.contains(ConnectionStateService::visualSymbol(v)) && legend.contains(ConnectionStateService::visualColorHex(v), Qt::CaseInsensitive) && legend.contains(ConnectionStateService::visualWord(v)), qPrintable(ConnectionStateService::visualWord(v)));
+        }
+        QCOMPARE(symbols.size(), 6);   // nenhum simbolo, cor ou palavra repetido entre estados
+        QCOMPARE(colors.size(), 6);
+        QCOMPARE(words.size(), 6);
+        auto state = [](ResistanceStatus r, RequirementStatus q, Freshness f) {
+            ConnectionState s;
+            s.resistance = r;
+            s.requirement = q;
+            s.freshness = f;
+            s.eta = 0.5;
+            s.fingerprint = QStringLiteral("x");
+            return s;
+        };
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Current)), VS::Meets);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Current)), VS::Attention);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current)), VS::Attention);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::NotAssessed, Freshness::Current)), VS::NotCalculated);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::NotRun, RequirementStatus::NotAssessed, Freshness::Current)), VS::NotCalculated);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Fails, RequirementStatus::Meets, Freshness::Current)), VS::Fails);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current)), VS::Unverifiable);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Stale)), VS::Stale);
+        // o simbolo do glifo e o da lista sao o mesmo
+        for (const auto &s : {state(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Current), state(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current)}) {
+            QCOMPARE(ConnectionStateService::glyphSymbol(s), ConnectionStateService::visualSymbol(ConnectionStateService::visualState(s)));
+        }
     }
 
     void stateNeverCarriesRawUnverifiableRatio()

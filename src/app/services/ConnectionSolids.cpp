@@ -424,6 +424,9 @@ std::array<unsigned char, 3> ConnectionSolids::color(Role role, double eta)
     case Role::Member: return {{150, 160, 176}};
     case Role::Plate:
     case Role::Marker:
+        if (eta < 0.0) {   // estados sem resultado: -1 = nao calculado (cinza), -2 = nao verificavel (roxo); iguais a legenda
+            return eta > -1.5 ? std::array<unsigned char, 3> {{150, 160, 176}} : std::array<unsigned char, 3> {{140, 90, 180}};
+        }
         if (eta > 0.0) {
             if (eta <= 0.7) {
                 return {{60, 170, 90}};

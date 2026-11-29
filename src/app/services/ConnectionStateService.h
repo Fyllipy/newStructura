@@ -119,6 +119,13 @@ public:
     [[nodiscard]] static QString freshnessText(Freshness freshness);                 ///< "⟳ desatualizada" | "" (atual)
     /// Rotulo geral da ligacao (lista, statusText, 3D): nunca "aprovada" se algum eixo nao atende.
     [[nodiscard]] static QString overallText(const ConnectionState &state);
+    /// ESTADO VISUAL unico (lista, gerenciador, 3D e legenda): um simbolo, uma cor e uma palavra por estado.
+    enum class VisualState { Meets, Attention, Fails, Unverifiable, NotCalculated, Stale };
+    [[nodiscard]] static VisualState visualState(const ConnectionState &state);
+    [[nodiscard]] static QString visualSymbol(VisualState v);      ///< ✔ ▲ ✖ ⊘ ○ ⟳
+    [[nodiscard]] static QString visualColorHex(VisualState v);    ///< #3caa5a #e6b428 #cd3232 #8c5ab4 #96a0b0 #4678be
+    [[nodiscard]] static QString visualColorName(VisualState v);
+    [[nodiscard]] static QString visualWord(VisualState v);
     /// Valor do glifo 3D na escala de ConnectionSolids (CO1): 0 = cinza (nao verificavel, nao calculada ou desatualizada: nunca vermelho), 0,85 = ambar (atende a
     /// resistencia mas NAO ao requerido, ou requerido indeterminado: nunca verde), aproveitamento real (<= 1) quando atende aos dois, > 1 (vermelho) so se REPROVA.
     [[nodiscard]] static double glyphValue(const ConnectionState &state);

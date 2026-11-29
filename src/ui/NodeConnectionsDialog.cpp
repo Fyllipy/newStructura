@@ -343,12 +343,16 @@ void NodeConnectionsDialog::updateListRow(int row)
     for (int col = 0; col < cells.size(); ++col) {
         auto *item = new QTableWidgetItem(cells[col]);
         if (col == 4 || col == 5) {
-            const bool bad = col == 4 ? state.resistance == ResistanceStatus::Fails : state.requirement == RequirementStatus::DoesNotMeet;
-            const bool warn = col == 4 ? state.resistance == ResistanceStatus::Unverifiable : state.requirement == RequirementStatus::Indeterminate;
-            const bool good = col == 4 ? state.resistance == ResistanceStatus::Passes : state.requirement == RequirementStatus::Meets;
-            if (bad || warn || good) {
-                item->setForeground(bad ? QColor(QStringLiteral("#c0392b")) : warn ? QColor(QStringLiteral("#b9770e")) : QColor(QStringLiteral("#1e8449")));
+            // as cores seguem a tabela visual unica (mesmas do 3D e da legenda)
+            using VS = ConnectionStateService::VisualState;
+            VS axis = VS::NotCalculated;
+            if (col == 4) {
+                axis = state.resistance == ResistanceStatus::Passes ? VS::Meets : state.resistance == ResistanceStatus::Fails ? VS::Fails : state.resistance == ResistanceStatus::Unverifiable ? VS::Unverifiable : VS::NotCalculated;
+            } else {
+                axis = state.requirement == RequirementStatus::Meets || state.requirement == RequirementStatus::NotApplicable ? VS::Meets
+                     : state.requirement == RequirementStatus::DoesNotMeet ? VS::Fails : state.requirement == RequirementStatus::Indeterminate ? VS::Attention : VS::NotCalculated;
             }
+            item->setForeground(QColor(ConnectionStateService::visualColorHex(axis)).darker(axis == VS::Attention ? 140 : 110));
         }
         const QString tip = !state.cause.isEmpty() ? state.cause : state.mechanicalNote;
         if (!tip.isEmpty()) {
@@ -899,7 +903,7 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
             ++more;
             continue;
         }
-        causes << (unverifiable ? QStringLiteral("▲ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), QString::fromStdString(check.reason).toHtmlEscaped())
+        causes << (unverifiable ? QStringLiteral("⊘ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), QString::fromStdString(check.reason).toHtmlEscaped())
                                 : QStringLiteral("✖ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), tr("aproveitamento %1").arg(QString::number(std::min(check.ratio(), Structura::Design::Connections::kFailedRatioCap), 'f', 2))));
     }
     refitTableRows(m_table);

@@ -156,7 +156,7 @@ private slots:
             QVERIFY2(!resistance.contains(QStringLiteral("não calculada")), qPrintable(resistance));
             QVERIFY2(!panel.cellText(row, 3).contains(QStringLiteral("1000000000")), "sem 1e9");
             fails += resistance.contains(QStringLiteral("✖")) ? 1 : 0;
-            unverifiable += resistance.contains(QStringLiteral("▲")) ? 1 : 0;
+            unverifiable += resistance.contains(QStringLiteral("⊘")) ? 1 : 0;
             passes += resistance.contains(QStringLiteral("✔")) ? 1 : 0;
             QVERIFY(!panel.cellText(row, 5).isEmpty());   // coluna de requerido separada
             QVERIFY(!panel.cellText(row, 6).isEmpty());   // resposta mecanica
@@ -168,7 +168,7 @@ private slots:
         QVERIFY2(fails > 0 && unverifiable > 0 && passes > 0, qPrintable(seen.join(QStringLiteral(" | "))));
         // a causa do nao verificavel esta escrita na linha (coluna "Causa"), nao so em dica
         for (int row = 0; row < 8; ++row) {
-            if (panel.cellText(row, 4).contains(QStringLiteral("▲"))) {
+            if (panel.cellText(row, 4).contains(QStringLiteral("⊘"))) {
                 QVERIFY2(panel.cellText(row, 7).length() > 10, qPrintable(panel.cellText(row, 7)));
             }
         }
@@ -309,7 +309,7 @@ private slots:
             const auto s = panel.stateOf(h.connections.at(row).id);
             QVERIFY(s && s->mechanical == MechanicalStatus::NotComputed && s->requirement == RequirementStatus::NotAssessed);
             if (s->resistance == ResistanceStatus::Passes) {
-                QVERIFY2(ConnectionStateService::glyphValue(*s) > 0.7, "3D nunca verde sem o requerido");
+                QVERIFY2(!(ConnectionStateService::glyphValue(*s) > 0.0 && ConnectionStateService::glyphValue(*s) <= 0.7), "3D nunca verde sem o requerido");
             }
         }
         // selecionar completa o estado daquela ligacao
