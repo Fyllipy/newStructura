@@ -16,6 +16,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QFormLayout>
 #include <QScrollBar>
 #include <QScrollArea>
 #include <QTemporaryDir>
@@ -901,6 +902,48 @@ private slots:
             }
             QVERIFY2(flagged, "campo fora do dominio deve ser sinalizado no rotulo, com a causa");
             QVERIFY2(dlg.height() <= size.height(), "o dialogo deve caber na tela");
+        }
+    }
+
+    // P1 (conferencia das telas): os NOMES dos campos sumiam (so os valores apareciam) porque os rotulos eram encolhidos a largura zero. Escalas do Windows 150 % e 200 %
+    // sao emuladas pelo tamanho da fonte e pela tela logica (fisica / escala).
+    void p1_formFieldNamesAreVisibleAtCommonResolutionsAndScales()
+    {
+        const QFont base = QApplication::font();
+        for (const double scale : {1.0, 1.5, 2.0}) {
+            for (const QSize physical : {QSize(1600, 900), QSize(1366, 768)}) {
+                QFont scaled = base;
+                scaled.setPointSizeF(base.pointSizeF() * scale);
+                QApplication::setFont(scaled);
+                NodeConnection a = endPlateOnMember14();
+                a.values["tRows"] = 1.0;
+                NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, stateCallbacks());
+                dlg.resize(1280, 860);   // tamanho de trabalho do usuario; o formulario e que precisa ser legivel
+                dlg.show();
+                QApplication::processEvents();
+                QScrollArea *scroll = nullptr;
+                for (auto *s : dlg.findChildren<QScrollArea *>()) {
+                    if (s->widget() && s->widget()->findChildren<QDoubleSpinBox *>().size() > 3) {
+                        scroll = s;
+                    }
+                }
+                QVERIFY(scroll);
+                auto *form = qobject_cast<QFormLayout *>(scroll->widget()->layout());
+                QVERIFY(form);
+                int checked = 0;
+                for (auto *box : scroll->widget()->findChildren<QDoubleSpinBox *>()) {
+                    QWidget *label = form->labelForField(box);
+                    QVERIFY2(label, "todo campo numerico tem rotulo");
+                    auto *text = qobject_cast<QLabel *>(label);
+                    QVERIFY(text && !text->text().trimmed().isEmpty());
+                    QVERIFY2(label->isVisible() && label->width() >= 60 && label->height() > 0,
+                             qPrintable(QStringLiteral("rotulo \"%1\" invisivel/estreito (%2 px) com escala %3 em %4x%5").arg(text->text()).arg(label->width()).arg(scale).arg(physical.width()).arg(physical.height())));
+                    ++checked;
+                }
+                QVERIFY(checked > 3);
+                QVERIFY2(!scroll->horizontalScrollBar()->isVisible(), "sem rolagem horizontal no formulario");
+                QApplication::setFont(base);
+            }
         }
     }
 

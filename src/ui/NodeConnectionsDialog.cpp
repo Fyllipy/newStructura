@@ -537,7 +537,8 @@ void NodeConnectionsDialog::buildForm()
     }
     for (auto *label : m_formHost->findChildren<QLabel *>()) {
         label->setWordWrap(true);
-        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        label->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);   // nunca Ignored: o rotulo encolhia a 0 px e so os valores apareciam (P1)
+        label->setMinimumWidth(std::max(110, label->fontMetrics().averageCharWidth() * 12));
     }
     m_building = false;
 }
