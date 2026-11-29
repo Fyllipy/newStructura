@@ -326,6 +326,11 @@ private slots:
         QVERIFY(!panel.cellText(passing, 6).contains(QStringLiteral("não calculad")));
         const int other = passing == 0 ? 1 : 0;
         QVERIFY(panel.cellText(other, 5).contains(QStringLiteral("não calculado")));
+        // item 4: o rodape conta resistencia e requerido em separado (uma ligacao que atende a resistencia e nao ao requerido nao e "✔" geral)
+        const QString summary = panel.summaryText();
+        QVERIFY2(summary.contains(QStringLiteral("Resistência: ✔")) && summary.contains(QStringLiteral("Requerido: ✔ 0 · ✖ 1")), qPrintable(summary));
+        QVERIFY2(summary.contains(QStringLiteral("○ 7")), qPrintable(summary));   // as outras 7 ainda "nao calculado" no requerido
+        QVERIFY2(summary.contains(QStringLiteral("aprovadas (resistência e requerido): 0")), qPrintable(summary));
     }
 
     // Decisao 4 / C4: selecao sincronizada entre modelo e gerenciador (nos dois sentidos, sem laco).

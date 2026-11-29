@@ -321,11 +321,14 @@ void ConnectionManagerPanel::rebuildTable()
 
 QString ConnectionManagerPanel::summaryText() const
 {
+    // item 4: resistencia e requerido sao contados em separado; "aprovada" so com os dois eixos atendendo (e atualizada)
     int passes = 0, fails = 0, unverifiable = 0, notRun = 0, stale = 0;
+    int reqMeets = 0, reqNot = 0, reqIndeterminate = 0, reqUnknown = 0, approved = 0;
     for (const auto &c : m_connections) {
         const auto it = m_states.constFind(c.id);
         if (it == m_states.constEnd()) {
             ++notRun;
+            ++reqUnknown;
             continue;
         }
         switch (it->resistance) {
@@ -334,11 +337,22 @@ QString ConnectionManagerPanel::summaryText() const
         case ResistanceStatus::Unverifiable: ++unverifiable; break;
         case ResistanceStatus::NotRun: ++notRun; break;
         }
+        switch (it->requirement) {
+        case RequirementStatus::Meets:
+        case RequirementStatus::NotApplicable: ++reqMeets; break;
+        case RequirementStatus::DoesNotMeet: ++reqNot; break;
+        case RequirementStatus::Indeterminate: ++reqIndeterminate; break;
+        case RequirementStatus::NotAssessed: ++reqUnknown; break;
+        }
         if (it->freshness == Freshness::Stale) {
             ++stale;
         }
+        if (it->fullyApproved()) {
+            ++approved;
+        }
     }
-    QString text = tr("%1 de %2 ligações exibidas — ✔ %3 · ✖ %4 · ▲ %5 · ○ %6 · ⟳ %7").arg(m_visible.size()).arg(m_connections.size()).arg(passes).arg(fails).arg(unverifiable).arg(notRun).arg(stale);
+    QString text = tr("%1 de %2 ligações exibidas. Resistência: ✔ %3 · ✖ %4 · ▲ %5 · ○ %6 · ⟳ %7. Requerido: ✔ %8 · ✖ %9 · ▲ %10 · ○ %11. Ligações aprovadas (resistência e requerido): %12")
+                       .arg(m_visible.size()).arg(m_connections.size()).arg(passes).arg(fails).arg(unverifiable).arg(notRun).arg(stale).arg(reqMeets).arg(reqNot).arg(reqIndeterminate).arg(reqUnknown).arg(approved);
     if (m_lastMs > 0) {
         text += tr(" — última verificação: %1 ms").arg(m_lastMs);
     }
