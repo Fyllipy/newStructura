@@ -6,6 +6,8 @@
 #include "design/FlexEndPlate.h"
 #include "design/PinConnection.h"
 #include "design/ColdFormedConnections.h"
+#include "design/MomentConnection.h"
+#include "design/TrussConnections.h"
 #include "design/CoverSplice.h"
 #include "design/ShearConnections.h"
 #include "design/TubularJoints.h"
@@ -352,6 +354,70 @@ private slots:
         plate.pitch = 70.0;
         plate.edgeV = 35.0;
         QVERIFY(isOk(D::checkFlexEndPlate(plate), "Chapa: ruptura por cisalhamento"));
+    }
+
+    // secao liquida <= 0 nos demais pontos: T-stub, cobrejuntas, no de trelica (gousset e emenda de viga) e formado a frio
+    void netSectionZeroInTStubCoverSpliceTrussAndColdFormed()
+    {
+        // M20: dh = 22, furo de calculo = 24 mm
+        D::MomentConnectionInput stub;
+        stub.flangeMode = D::MomentConnectionInput::TStub;
+        stub.grade = D::boltGrades()[2];
+        stub.moment = 100.0e6;
+        stub.stubWidth = 48.0;   // An = (b - 2 x 24) t = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkMomentConnection(stub)), "T: alma tracionada"), "T-stub: alma, An = 0");
+        stub.stubWidth = 150.0;
+        stub.beamBf = 48.0;      // mesa da viga: (bf - 2 x 24) tf = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkMomentConnection(stub)), "Mesa da viga: ruptura da seção líquida nos furos do T"), "T-stub: mesa da viga, An = 0");
+        stub.beamBf = 150.0;
+        QVERIFY(isOk(normalized(D::checkMomentConnection(stub)), "T: alma tracionada"));
+
+        D::CoverSpliceInput cover;
+        cover.grade = D::boltGrades()[2];
+        cover.axial = 100.0e3;
+        cover.lines = 1;
+        cover.width = 24.0;      // Ag = 24 t, An = Ag - 1 x 24 t = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkCoverSplice(cover)), "Barra: tracao"), "cobrejuntas: barra, An = 0");
+        cover.width = 100.0;
+        cover.coverWidth = 24.0; // cobrejuntas: An = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkCoverSplice(cover)), "Cobrejuntas: tracao"), "cobrejuntas: tala, An = 0");
+        cover.coverWidth = 100.0;
+        QVERIFY(isOk(normalized(D::checkCoverSplice(cover)), "Cobrejuntas: tracao"));
+
+        // no de trelica: diagonal (checkGusset) e emenda de viga (checkSplice: talas de mesa, mesa e talas de alma)
+        D::GussetInput gusset;
+        gusset.grade = D::boltGrades()[2];
+        gusset.tension = 100.0e3;
+        gusset.bars = 1;
+        gusset.lines = 1;
+        gusset.barArea = 24.0 * gusset.barLegThickness;   // An = Ag - 1 x 24 x t = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkGusset(gusset)), "Diagonal: tracao"), "no de trelica: diagonal, An = 0");
+
+        D::SpliceInput splice;
+        splice.grade = D::boltGrades()[2];
+        splice.moment = 100.0e6;
+        splice.flangeLines = 2;
+        splice.outerPlateWidth = 48.0;     // talas de mesa: Ag = 48 t, An = Ag - 2 x 24 t = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkSplice(splice)), "Talas de mesa: tracao"), "emenda: talas de mesa, An = 0");
+        splice.outerPlateWidth = 150.0;
+        splice.flangeWidth = 48.0;         // mesa da viga: An = 0
+        QVERIFY2(isUnverifiable(normalized(D::checkSplice(splice)), "Mesa da viga: tracao na secao liquida"), "emenda: mesa, An = 0");
+        splice.flangeWidth = 150.0;
+        splice.webRows = 3;
+        splice.webPitch = 8.0;             // talas de alma: h = 2 x 8 + 2 x edgeV; Anv = 0 quando h = 3 x 24
+        splice.webEdgeV = 28.0;            // h = 16 + 56 = 72 = 3 x 24
+        QVERIFY2(isUnverifiable(normalized(D::checkSplice(splice)), "Talas de alma: cisalhamento"), "emenda: talas de alma, Anv = 0");
+
+        // formado a frio: rasgamento (10.4), Anv = 2 (lv - (n - 0,5) dh) t1 = 0
+        D::ColdFormedInput cold;
+        cold.mode = D::ColdFormedInput::Bolts;
+        cold.d = 12.5;                    // furo-padrao d + 1,5 = 14 mm (exato em ponto flutuante)
+        cold.n = 2;
+        cold.lines = 2;
+        cold.pitch = 10.0;
+        cold.end1 = 11.0;                  // lv = 11 + 10 = 21 = (n - 0,5) dh = 1,5 x 14: comprimento liquido de cisalhamento = 0
+        cold.force = 10.0e3;
+        QVERIFY2(isUnverifiable(normalized(D::checkColdFormed(cold)), "Colapso por rasgamento do perfil"), "formado a frio: rasgamento, Anv = 0");
     }
 
     // ------------------------------------------------------------------------------------------------------------ decisao 3: zeros
