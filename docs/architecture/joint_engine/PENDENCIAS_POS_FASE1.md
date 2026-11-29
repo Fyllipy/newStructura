@@ -186,7 +186,7 @@ Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (co
 ### F9. Origem do aço das ligações × aço das barras: resultado da conferência (Fase 2, item 0a)
 
 - **Pergunta:** a ligação usa o aço padrão do projeto mesmo quando a barra tem material próprio com fy/fu (`[MATERIAL_PROPS]`)?
-- **Como o dimensionamento das barras escolhe o aço:** `DesignService::verifyMember` (`src/app/services/DesignService.cpp:503`): `params.steel` da barra (`[MEMBER_DESIGN]`) ou, se vazio, `settings.defaultSteel`; o aço vem de `MaterialLibrary::findSteel(nome)`. O `fy/fu` do material da barra (`MaterialInfo::fy/fu`) **não é lido** pelo dimensionamento (nem por `StructuralChecks`, `MainWindowDesign`, composta, integridade).
+- **Como o dimensionamento das barras escolhe o aço:** `DesignService::verifyMember` (`src/app/services/DesignService.cpp:503`): `params.steel` da barra (`[MEMBER_DESIGN]`) ou, se vazio, `settings.defaultSteel`; o aço vem de `MaterialLibrary::findSteel(nome)`. O `fy/fu` do material da barra (`MaterialInfo::fy/fu`, coluna de `[MATERIAL_PROPS]`) **é lido do arquivo e guardado, mas ignorado** pelo dimensionamento (nem `StructuralChecks`, `MainWindowDesign`, composta ou integridade o usam) e pelas ligações. Decisão do usuário (rodada 1 da Fase 2): **não mudar**; fica registrado que o fy/fu do material é lido e ignorado.
 - **Conclusão:** as ligações (`connectionBeamInfo`) usam a mesma fonte que o dimensionamento das barras. Não há defeito de inconsistência: nada foi mudado. Mudar só a ligação criaria dois aços para a mesma barra.
 - **Efeito:** informativo. Um material com fy/fu preenchidos é ignorado por barras **e** ligações; o aço vem de `DEFAULT_STEEL` ou do aço da barra.
 - **Decisão sua (fora desta rodada):** se o material deve passar a mandar nas barras e nas ligações juntas, é uma mudança do dimensionamento das barras (com efeito nos resultados) e precisa de decisão própria.
@@ -198,3 +198,6 @@ Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (co
 - **R1-3. Glifo 3D só por cor**; o símbolo textual está na lista e no gerenciador. Decidir se o 3D ganha rótulo/legenda.
 - **R1-4. Testes da C2 escritos junto do código** (não vermelhos antes) em parte: a categoria "LIMITE DO MÉTODO", o estado C0 e o gerenciador nasceram com testes; a lista/VE3/VE4/formulário foram testados depois da implementação. Os testes cobrem o comportamento e passam; a regressão só é demonstrada para os casos já cobertos.
 - **R1-5. Commits C2 e C3 juntos** (`acc8261`): o dialogo e o gerenciador compartilham `MainWindowConnectionStates.cpp`; separar quebraria a compilação de um dos dois.
+
+- **R1-1 resolvida** (proposta A, `abfe0ef`): "Verificar todas" com 1.000 ligações caiu de 10,2 s para 0,28 s; requerido e resposta mecânica ficam "○ não calculado" até a ligação ser selecionada/aberta.
+- **R1-3 resolvida**: legenda do glifo 3D com cor, símbolo e palavra (decisão 3). Observação: a cor das ligações sem resultado é **azul** (`ConnectionSolids::color`), não cinza.

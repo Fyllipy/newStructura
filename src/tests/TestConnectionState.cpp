@@ -349,6 +349,24 @@ private slots:
         QVERIFY(ConnectionStateService::mechanicalText(s).contains(QStringLiteral("não calculad")));
     }
 
+    // Decisao 3: legenda do 3D com cor, simbolo e palavra (nunca so cor)
+    void legendHasColorSymbolAndWordForEachGlyphState()
+    {
+        const QString html = ConnectionStateService::legendHtml();
+        struct Row {
+            const char *color;
+            const char *symbol;
+            const char *word;
+        };
+        for (const Row &row : {Row {"verde", "✔", "atende"}, Row {"âmbar", "▲", "requerido"}, Row {"vermelho", "✖", "reprova"}, Row {"azul", "○", "não verificável"}, Row {"azul", "⟳", "desatualizada"}}) {
+            QVERIFY2(html.contains(QString::fromUtf8(row.color)) && html.contains(QString::fromUtf8(row.symbol)) && html.contains(QString::fromUtf8(row.word)), row.word);
+        }
+        // as cores da legenda sao as do glifo (ConnectionSolids::color): verde, ambar, vermelho e azul (sem resultado)
+        for (const char *hex : {"#3caa5a", "#e6b428", "#cd3232", "#4678be"}) {
+            QVERIFY2(html.contains(QString::fromLatin1(hex), Qt::CaseInsensitive), hex);
+        }
+    }
+
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };

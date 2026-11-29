@@ -122,6 +122,8 @@ public:
     /// Valor do glifo 3D na escala de ConnectionSolids (CO1): 0 = cinza (nao verificavel, nao calculada ou desatualizada: nunca vermelho), 0,85 = ambar (atende a
     /// resistencia mas NAO ao requerido, ou requerido indeterminado: nunca verde), aproveitamento real (<= 1) quando atende aos dois, > 1 (vermelho) so se REPROVA.
     [[nodiscard]] static double glyphValue(const ConnectionState &state);
+    /// Legenda do glifo 3D (HTML): cor + simbolo + palavra para cada estado. As cores sao as de `ConnectionSolids::color`.
+    [[nodiscard]] static QString legendHtml();
     /// Simbolo do estado geral para legendas e listas: ✔ atende, ✖ reprova, ▲ nao verificavel / nao atende ao requerido, ○ nao calculada, ⟳ desatualizada.
     [[nodiscard]] static QString glyphSymbol(const ConnectionState &state);
     /// "DADOS INSUFICIENTES" so quando a causa e dado ausente.

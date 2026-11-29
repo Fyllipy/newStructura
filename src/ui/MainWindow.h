@@ -518,6 +518,7 @@ private:
     std::function<Structura::App::Services::StateInputs(const Structura::App::ProjectData::NodeConnection &, const QVector<Structura::App::ProjectData::NodeConnection> &)> connectionStateInputsFactory();
     void onConnectionManager();        ///< C3: gerenciador de ligacoes (painel flutuante, somente leitura)
     void refreshConnectionManager();
+    QLabel *m_connectionLegend {nullptr};   ///< legenda do glifo 3D (cor + simbolo + palavra)
     QHash<int, Structura::App::Services::ConnectionState> m_connectionStates;   ///< estado C0 mais recente por id de ligacao (em memoria; o 3D le daqui)
     std::shared_ptr<DesignRunData> m_connectionRun;
     QString m_connectionRunFingerprint;

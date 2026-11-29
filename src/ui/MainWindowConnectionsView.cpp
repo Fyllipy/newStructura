@@ -18,6 +18,7 @@
 #include "viz/LocalCoordinateSystem.h"
 #include "app/services/SectionPropertiesService.h"
 #include <QHash>
+#include <QLabel>
 #include <QRegularExpression>
 #include <QVTKOpenGLNativeWidget.h>
 #include <QToolButton>
@@ -200,9 +201,24 @@ void MainWindow::syncConnectionVisuals()
 {
     using Structura::App::Services::ConnectionSolids;
     if (!m_sceneController || !m_viewOptionsBar || !m_viewOptionsBar->isChecked(Bar::kConnections)) {
+        if (m_connectionLegend) {
+            m_connectionLegend->hide();
+        }
         return;
     }
     const double lengthFactor = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials).second;
+    // decisao 3: legenda com cor, simbolo e palavra enquanto as ligacoes estao visiveis
+    if (!m_connectionLegend) {
+        m_connectionLegend = new QLabel(m_vtkWidget);
+        m_connectionLegend->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_connectionLegend->setTextFormat(Qt::RichText);
+        m_connectionLegend->setStyleSheet(QStringLiteral("QLabel { background: rgba(255,255,255,235); border: 1px solid #cbd4e2; border-radius: 6px; padding: 6px 8px; color: #1e232b; font-size: 11px; }"));
+        m_connectionLegend->setText(Structura::App::Services::ConnectionStateService::legendHtml());
+    }
+    m_connectionLegend->adjustSize();
+    m_connectionLegend->move(12, std::max(12, m_vtkWidget->height() - m_connectionLegend->height() - 12));
+    m_connectionLegend->setVisible(!m_extras.connections.isEmpty());
+    m_connectionLegend->raise();
     ConnectionSolids::Mesh mesh;
     for (const auto &info : connectionPlacements()) {
         const auto &connection = m_extras.connections.at(info.index);

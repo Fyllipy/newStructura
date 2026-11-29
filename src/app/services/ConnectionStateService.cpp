@@ -253,6 +253,21 @@ double ConnectionStateService::glyphValue(const ConnectionState &state)
     return std::clamp(std::max(state.eta, 1e-6), 1e-6, 0.7);   // so os dois eixos atendendo aparece verde
 }
 
+QString ConnectionStateService::legendHtml()
+{
+    auto row = [](const char *hex, const QString &colorName, const QString &symbol, const QString &word) {
+        return QStringLiteral("<span style='color:%1'>&#9632;</span> %2 <b>%3</b> %4").arg(QString::fromLatin1(hex), colorName, symbol, word);
+    };
+    QStringList rows;
+    rows << QObject::tr("<b>Ligações no 3D</b>")
+         << row("#3caa5a", QObject::tr("verde"), QStringLiteral("✔"), QObject::tr("atende (resistência e requerido)"))
+         << row("#e6b428", QObject::tr("âmbar"), QStringLiteral("▲"), QObject::tr("atende à resistência; requerido não atende ou não calculado"))
+         << row("#cd3232", QObject::tr("vermelho"), QStringLiteral("✖"), QObject::tr("reprova"))
+         << row("#4678be", QObject::tr("azul"), QStringLiteral("○"), QObject::tr("não verificável ou não calculada"))
+         << row("#4678be", QObject::tr("azul"), QStringLiteral("⟳"), QObject::tr("desatualizada (entradas mudaram)"));
+    return rows.join(QStringLiteral("<br>"));
+}
+
 QString ConnectionStateService::glyphSymbol(const ConnectionState &state)
 {
     if (state.freshness == Freshness::Stale) {
