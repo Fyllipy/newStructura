@@ -8,6 +8,7 @@
 #include "SelectionModel.h"
 #include "DesignRunData.h"
 #include "app/services/AnalysisService.h"
+#include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionRequirementService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
@@ -17,6 +18,8 @@
 #include "viz/SceneController.h"
 
 #include <QDialog>
+#include <QInputDialog>
+#include <QMessageBox>
 #include <QDockWidget>
 #include <QVBoxLayout>
 #include <QEvent>
@@ -251,6 +254,74 @@ void MainWindow::onConnectionManager()
         }
     };
     cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
+    cb.removeConnection = [this](int id) {
+        for (int i = 0; i < m_extras.connections.size(); ++i) {
+            if (m_extras.connections.at(i).id == id) {
+                m_removedConnections.append({i, m_extras.connections.at(i)});   // guarda para "Desfazer exclusao" (mesmo id)
+                m_extras.connections.removeAt(i);
+                m_connectionStates.remove(id);
+                syncConnectionVisuals();
+                syncSolidVisuals();
+                return true;
+            }
+        }
+        return false;
+    };
+    cb.restoreLastRemoved = [this]() {
+        if (m_removedConnections.isEmpty()) {
+            return false;
+        }
+        const auto last = m_removedConnections.takeLast();
+        m_extras.connections.insert(std::min(last.first, static_cast<int>(m_extras.connections.size())), last.second);
+        syncConnectionVisuals();
+        syncSolidVisuals();
+        return true;
+    };
+    cb.replaceConnection = [this](int id, int type) {
+        for (auto &c : m_extras.connections) {
+            if (c.id != id) {
+                continue;
+            }
+            ConnectionService::BeamInfo beam = connectionModelMember(c.memberId).value_or(ConnectionService::BeamInfo {});
+            const auto steel = Structura::App::Services::MaterialLibrary::findSteel(m_extras.design.defaultSteel);
+            NodeConnection fresh = ConnectionService::makeDefault(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
+            fresh.id = c.id;   // id herdado
+            fresh.nodeId = c.nodeId;
+            fresh.memberId = c.memberId;
+            fresh.atEnd = c.atEnd;
+            for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
+                if (it.key().startsWith(QStringLiteral("sup")) && it.key() != QStringLiteral("supConfirmed") && it.key() != QStringLiteral("supConfirmedSig")) {
+                    fresh.values[it.key()] = it.value();   // barra de apoio e dimensoes dela
+                }
+            }
+            c = fresh;
+            m_connectionStates.remove(id);
+            syncConnectionVisuals();
+            syncSolidVisuals();
+            return true;
+        }
+        return false;
+    };
+    cb.pickType = [this]() -> int {
+        QStringList names;
+        QVector<int> ids;
+        for (int legacy = 0; legacy <= 7; ++legacy) {
+            names << ConnectionService::typeName(legacy);
+            ids << legacy;
+        }
+        for (const auto &entry : Structura::App::Services::ConnectionCatalog::entries()) {
+            if (!ids.contains(entry.id)) {
+                names << entry.name;
+                ids << entry.id;
+            }
+        }
+        bool ok = false;
+        const QString choice = QInputDialog::getItem(this, tr("Substituir tipologia"), tr("Nova tipologia:"), names, 0, false, &ok);
+        return ok ? ids.value(names.indexOf(choice), -1) : -1;
+    };
+    cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
+    cb.copyConnections = [this]() { onCopyConnections(); };
+    cb.createConnection = [this]() { onCheckConnections(); };   // a criacao continua no dialogo de ligacoes (Nova ligacao…)
     cb.selectedNodeId = [this]() {
         const auto selected = m_selectionModel ? m_selectionModel->selectedNodes() : QSet<QUuid> {};
         if (selected.size() != 1) {
@@ -383,6 +454,7 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
 void MainWindow::onConnectionProjectReplaced()
 {
     m_connectionStates.clear();
+    m_removedConnections.clear();
     m_connectionRun.reset();
     m_connectionRunFingerprint.clear();
     for (auto &window : m_connectionSheetWindows) {

@@ -86,6 +86,12 @@ struct Harness {
     int lastSheetId {0};
     bool lastSheetEdit {false};
     int selectedNode {0};
+    int copyCount {0};
+    int createCount {0};
+    QVector<NodeConnection> deleted;
+    int replacedWithType {0};
+    bool confirmAnswer {true};
+    QString lastConfirmText;
 
     ConnectionManagerPanel::Callbacks callbacks()
     {
@@ -126,6 +132,40 @@ struct Harness {
             lastSheetEdit = edit;
         };
         cb.selectedNodeId = [this]() { return selectedNode; };
+        cb.removeConnection = [this](int id) {
+            for (int i = 0; i < connections.size(); ++i) {
+                if (connections.at(i).id == id) {
+                    deleted.append(connections.at(i));
+                    connections.removeAt(i);
+                    return true;
+                }
+            }
+            return false;
+        };
+        cb.restoreLastRemoved = [this]() {
+            if (deleted.isEmpty()) {
+                return false;
+            }
+            connections.append(deleted.takeLast());   // mesmo id
+            return true;
+        };
+        cb.replaceConnection = [this](int id, int type) {
+            for (auto &c : connections) {
+                if (c.id == id) {
+                    c.type = type;   // o id e herdado
+                    replacedWithType = type;
+                    return true;
+                }
+            }
+            return false;
+        };
+        cb.pickType = [this]() { return static_cast<int>(NodeConnection::kShearTab); };
+        cb.confirm = [this](const QString &text) {
+            lastConfirmText = text;
+            return confirmAnswer;
+        };
+        cb.copyConnections = [this]() { ++copyCount; };
+        cb.createConnection = [this]() { ++createCount; };
         cb.applyModelDimensions = [this]() {
             ++appliedBatch;
             return 3;
@@ -435,6 +475,51 @@ private slots:
             QVERIFY2(x >= 0 && x + table->columnWidth(logical) <= table->viewport()->width() + 1,
                      qPrintable(QStringLiteral("coluna %1 so aparece rolando (x=%2, largura %3, area %4)").arg(logical).arg(x).arg(table->columnWidth(logical)).arg(table->viewport()->width())));
         }
+    }
+
+    // Equivalencia: excluir (com confirmacao e desfazer que devolve o MESMO id), substituir (id herdado, diz o que se perde), copiar e criar.
+    void deleteReplaceCopyAndCreateActions()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        const int id = h.connections.at(1).id;
+        panel.selectRow(1);
+        h.confirmAnswer = false;
+        QVERIFY(!panel.removeSelected());   // cancelado: nada acontece
+        QCOMPARE(h.connections.size(), 4);
+        h.confirmAnswer = true;
+        QVERIFY(panel.removeSelected());
+        QVERIFY2(h.lastConfirmText.contains(QStringLiteral("Desfazer")), qPrintable(h.lastConfirmText));
+        QCOMPARE(h.connections.size(), 3);
+        QCOMPARE(panel.totalCount(), 3);
+        QVERIFY(panel.restoreRemoved());
+        QCOMPARE(panel.totalCount(), 4);
+        bool found = false;
+        for (const auto &c : h.connections) {
+            found = found || c.id == id;
+        }
+        QVERIFY2(found, "desfazer devolve a ligacao com o mesmo id");
+        // substituir: confirma dizendo o que se perde; o id e herdado
+        panel.selectRow(0);
+        const int firstId = panel.selectedConnectionId();
+        h.confirmAnswer = false;
+        QVERIFY(!panel.replaceSelected());
+        QCOMPARE(h.replacedWithType, 0);
+        h.confirmAnswer = true;
+        QVERIFY(panel.replaceSelected());
+        QVERIFY2(h.lastConfirmText.contains(QStringLiteral("descart")) && h.lastConfirmText.contains(QStringLiteral("mantid")), qPrintable(h.lastConfirmText));
+        QCOMPARE(h.replacedWithType, static_cast<int>(NodeConnection::kShearTab));
+        bool kept = false;
+        for (const auto &c : h.connections) {
+            kept = kept || (c.id == firstId && c.type == NodeConnection::kShearTab);
+        }
+        QVERIFY2(kept, "id herdado na substituicao");
+        panel.copyRequested();
+        panel.createRequested();
+        QCOMPARE(h.copyCount, 1);
+        QCOMPARE(h.createCount, 1);
     }
 
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.

@@ -42,6 +42,13 @@ public:
         std::function<void(const NodeConnection &)> selectInModel;   ///< seleciona a viga no modelo SEM enquadrar (selecao sincronizada)
         std::function<void(const NodeConnection &, bool edit)> openSheet;   ///< abre a ficha (leitura ou edicao)
         std::function<int()> selectedNodeId;                         ///< id externo do no selecionado no modelo (0 = nenhum)
+        std::function<bool(int connectionId)> removeConnection;   ///< exclui (o MainWindow guarda a ligacao para desfazer com o MESMO id)
+        std::function<bool()> restoreLastRemoved;                 ///< desfaz a ultima exclusao (mesmo id)
+        std::function<bool(int connectionId, int newType)> replaceConnection;   ///< troca a tipologia mantendo o id, o no, a viga e o apoio
+        std::function<int()> pickType;                            ///< escolha da nova tipologia (0 = cancelado... nao: devolve o tipo; -1 = cancelado)
+        std::function<bool(const QString &)> confirm;             ///< confirmacao (excluir/substituir)
+        std::function<void()> copyConnections;                    ///< fluxo "Copiar ligacoes" existente
+        std::function<void()> createConnection;                   ///< fluxo de criacao existente (dialogo de ligacoes)
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
@@ -79,6 +86,11 @@ public:
     void openSheetForSelected(bool edit);
     /// "Editar a partir do no": abre em EDICAO a ligacao existente do no selecionado no modelo (mesmo id; nada e recriado). false se o no nao tem ligacao.
     bool editFromSelectedNode();
+    bool removeSelected();      ///< Excluir (confirma; diz que Desfazer devolve a ligacao com o mesmo numero)
+    bool restoreRemoved();
+    bool replaceSelected();     ///< Substituir tipologia (confirma dizendo o que se descarta e o que se mantem; o id e herdado)
+    void copyRequested();
+    void createRequested();
     void openSelected();
     int applyModelDimensionsToAll();
 
@@ -107,6 +119,11 @@ private:
     QPushButton *m_sheet {nullptr};
     QPushButton *m_edit {nullptr};
     QPushButton *m_editFromNode {nullptr};
+    QPushButton *m_remove {nullptr};
+    QPushButton *m_undoRemove {nullptr};
+    QPushButton *m_replace {nullptr};
+    QPushButton *m_copy {nullptr};
+    QPushButton *m_create {nullptr};
     bool m_syncing {false};   ///< evita o laco modelo <-> painel
 };
 

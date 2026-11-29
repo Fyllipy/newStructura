@@ -69,12 +69,17 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_edit = new QPushButton(tr("Editar…"));
     m_editFromNode = new QPushButton(tr("Editar a partir do nó"));
     m_editFromNode->setToolTip(tr("Edita a ligação existente do nó selecionado no modelo (mesmo número; nada é recriado)."));
+    m_remove = new QPushButton(tr("Excluir…"));
+    m_undoRemove = new QPushButton(tr("Desfazer exclusão"));
+    m_replace = new QPushButton(tr("Substituir tipologia…"));
+    m_copy = new QPushButton(tr("Copiar ligações…"));
+    m_create = new QPushButton(tr("Nova ligação…"));
     m_open = new QPushButton(tr("Abrir ligação…"));
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
     m_useModel->setToolTip(tr("Grava, em todas as ligações que divergem, as dimensões e o aço (fy/fu) das seções do modelo. As demais verificações continuam valendo."));
     {
         int index = 0;
-        for (auto *b : {m_verifyAll, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_useModel}) {
+        for (auto *b : {m_verifyAll, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_create, m_remove, m_undoRemove, m_replace, m_copy, m_useModel}) {
             buttons->addWidget(b, index / 3, index % 3);
             ++index;
         }
@@ -87,6 +92,11 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     connect(m_goTo, &QPushButton::clicked, this, [this]() { goToSelected(); });
     connect(m_open, &QPushButton::clicked, this, [this]() { openSelected(); });
     connect(m_sheet, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
+    connect(m_remove, &QPushButton::clicked, this, [this]() { removeSelected(); });
+    connect(m_undoRemove, &QPushButton::clicked, this, [this]() { restoreRemoved(); });
+    connect(m_replace, &QPushButton::clicked, this, [this]() { replaceSelected(); });
+    connect(m_copy, &QPushButton::clicked, this, [this]() { copyRequested(); });
+    connect(m_create, &QPushButton::clicked, this, [this]() { createRequested(); });
     connect(m_edit, &QPushButton::clicked, this, [this]() { openSheetForSelected(true); });
     connect(m_editFromNode, &QPushButton::clicked, this, [this]() { editFromSelectedNode(); });
     connect(m_useModel, &QPushButton::clicked, this, [this]() {
@@ -101,6 +111,8 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         m_open->setEnabled(any);
         m_sheet->setEnabled(any);
         m_edit->setEnabled(any);
+        m_remove->setEnabled(any);
+        m_replace->setEnabled(any);
         if (!m_syncing && any && m_cb.selectInModel) {   // painel -> modelo (sem enquadrar; "Ir para" enquadra)
             m_cb.selectInModel(*selectedConnection());
         }
@@ -109,6 +121,8 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_open->setEnabled(false);
     m_sheet->setEnabled(false);
     m_edit->setEnabled(false);
+    m_remove->setEnabled(false);
+    m_replace->setEnabled(false);
     reload();
 }
 
@@ -503,6 +517,81 @@ bool ConnectionManagerPanel::editFromSelectedNode()
     }
     m_cb.openSheet(*target, true);
     return true;
+}
+
+bool ConnectionManagerPanel::removeSelected()
+{
+    const auto *c = selectedConnection();
+    if (!c || !m_cb.removeConnection) {
+        return false;
+    }
+    const int id = c->id;
+    const QString text = tr("Excluir a ligação %1 (%2, nó %3, viga %4)? \"Desfazer exclusão\" devolve a ligação com o mesmo número.").arg(id).arg(ConnectionService::typeName(c->type)).arg(c->nodeId).arg(c->memberId);
+    if (m_cb.confirm && !m_cb.confirm(text)) {
+        return false;
+    }
+    if (!m_cb.removeConnection(id)) {
+        return false;
+    }
+    m_states.remove(id);
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return true;
+}
+
+bool ConnectionManagerPanel::restoreRemoved()
+{
+    if (!m_cb.restoreLastRemoved || !m_cb.restoreLastRemoved()) {
+        return false;
+    }
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return true;
+}
+
+bool ConnectionManagerPanel::replaceSelected()
+{
+    const auto *c = selectedConnection();
+    if (!c || !m_cb.replaceConnection || !m_cb.pickType) {
+        return false;
+    }
+    const int id = c->id;
+    const int type = m_cb.pickType();
+    if (type < 0) {
+        return false;
+    }
+    const QString text = tr("Substituir a tipologia da ligação %1 por \"%2\"? Serão descartados a geometria, os aços e as dimensões da tipologia atual (o resultado é recalculado); "
+                            "serão mantidos o número da ligação, o nó, a viga, a extremidade e a barra de apoio.").arg(id).arg(ConnectionService::typeName(type));
+    if (m_cb.confirm && !m_cb.confirm(text)) {
+        return false;
+    }
+    if (!m_cb.replaceConnection(id, type)) {
+        return false;
+    }
+    m_states.remove(id);
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return true;
+}
+
+void ConnectionManagerPanel::copyRequested()
+{
+    if (m_cb.copyConnections) {
+        m_cb.copyConnections();
+    }
+}
+
+void ConnectionManagerPanel::createRequested()
+{
+    if (m_cb.createConnection) {
+        m_cb.createConnection();
+    }
 }
 
 void ConnectionManagerPanel::goToSelected()
