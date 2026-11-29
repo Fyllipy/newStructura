@@ -81,7 +81,10 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
             const double bLeg = std::max(b.legWidth, 1.0);
             const double fHeel = N * (bLeg - b.eccentricity) / bLeg;
             const double fToe = N * b.eccentricity / bLeg;
-            const FilletCapacity cap = filletCapacity(b.weldLeg, in.weldFw, b.steel, std::min(b.legThickness, in.gussetThickness / std::max(1, b.bars)), g1, gw);   // cada peca tem a sua aba; o par divide a chapa de no (AMB, 6.2.5.1)
+            // peca por peca, cada uma com o seu aco: a aba da barra (aco da barra) e a chapa de no (aco da chapa; o par de cantoneiras divide a chapa, AMB 6.2.5.1)
+            const FilletCapacity capBar = filletCapacity(b.weldLeg, in.weldFw, b.steel, b.legThickness, g1, gw);
+            const FilletCapacity capGusset = filletCapacity(b.weldLeg, in.weldFw, in.gusset, in.gussetThickness / std::max(1, b.bars), g1, gw);
+            const FilletCapacity cap = capGusset.perMm < capBar.perMm ? capGusset : capBar;
             const int pieces = std::max(1, b.bars);
             Check h = ratioN("Solda barra - chapa: filete do calcanhar" + tag, "6.2.5", fHeel / pieces, cap.perMm * b.lengthHeel);
             h.lines.push_back(fmtn("F = N (b - ec)/b = %.2f kN (b = %.0f mm, ec = %.1f mm); Rd = %.1f N/mm x %.0f mm = %.2f kN", fHeel / 1000.0, bLeg, b.eccentricity, cap.perMm, b.lengthHeel, cap.perMm * b.lengthHeel / 1000.0));
