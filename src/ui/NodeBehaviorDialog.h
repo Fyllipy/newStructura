@@ -85,6 +85,8 @@ public:
     QString comparisonText() const;
     QString comparisonNotesText() const;
     QString alertText() const;
+    /// Texto do grafico da resposta mecanica para o sentido sem curva (ES2): "SO RESISTENCIA — Mj,Rd ..." x "INDISPONIVEL"; vazio com curva. `positive` escolhe o sentido.
+    QString curveStatusText(bool positive) const;
     /// Incremento 5: tabela de indicadores por sentido (positivo/negativo) da ligação selecionada e o quadro do resultado global.
     int directionRowCount() const;
     QString directionCell(int row, int column) const;

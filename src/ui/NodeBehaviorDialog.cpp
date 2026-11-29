@@ -102,6 +102,15 @@ public:
         double mjRd {0.0};
         bool available {false};
         QString message;
+        bool resistanceOnly {false};   ///< so Mj,Rd (NBR, nivel C): distinto de indisponivel (ES2)
+        [[nodiscard]] QString statusLine(bool positive) const
+        {
+            const QString dir = positive ? QObject::tr("Sentido positivo") : QObject::tr("Sentido negativo");
+            if (resistanceOnly) {
+                return dir + QObject::tr(": SÓ RESISTÊNCIA — Mj,Rd = %1 kN·m (NBR 8800:2024, nível C). Sem rigidez e sem curva M–θ.").arg(mjRd, 0, 'g', 4);
+            }
+            return dir + QObject::tr(" INDISPONÍVEL") + QStringLiteral(": ") + message;
+        }
     };
     explicit CurveWidget(QWidget *parent) : QWidget(parent) { setMinimumHeight(210); }
     void setData(const std::vector<std::pair<double, double>> &points, double sIni, double mjRd, const QString &message)
@@ -115,6 +124,8 @@ public:
         m_dual = true;
         m_pos = positive;
         m_neg = negative;
+        setAccessibleDescription(positive.available ? QString() : positive.statusLine(true));
+        setAccessibleName(negative.available ? QString() : negative.statusLine(false));
         update();
     }
 
@@ -162,7 +173,7 @@ protected:
                 p.setPen(palette().color(QPalette::Text));
                 const QRectF quadrant = k == 0 ? QRectF(o.x(), plot.top(), plot.width() / 2, plot.height() / 2) : QRectF(plot.left(), o.y(), plot.width() / 2, plot.height() / 2);
                 p.drawText(quadrant.adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap,
-                           (k == 0 ? QObject::tr("Sentido positivo INDISPONÍVEL") : QObject::tr("Sentido negativo INDISPONÍVEL")) + QStringLiteral("\n") + s.message);
+                           s.statusLine(k == 0));
                 continue;
             }
             p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
@@ -679,6 +690,9 @@ void NodeBehaviorDialog::showMechanical(int index)
             s.points = x.response.curves.front().points;
             s.sIni = x.initialStiffnessKnm;
             s.mjRd = x.resistanceKnm;
+        } else if (x.resistanceOnly) {
+            s.resistanceOnly = true;   // so Mj,Rd (NBR, nivel C): nao e "indisponivel" (ES2)
+            s.mjRd = x.resistanceKnm > 0.0 ? x.resistanceKnm : x.nbrResistanceKnm;
         }
         return s;
     };
@@ -766,6 +780,8 @@ void NodeBehaviorDialog::selectDirection(int row)
 QString NodeBehaviorDialog::directionalText() const { return m_directional->isHidden() ? QString() : m_directional->text(); }
 QString NodeBehaviorDialog::comparisonText() const { return m_cmpLabel->text(); }
 QString NodeBehaviorDialog::comparisonNotesText() const { return m_mechNotes->toPlainText(); }
+QString NodeBehaviorDialog::curveStatusText(bool positive) const { return m_curve ? (positive ? m_curve->accessibleDescription() : m_curve->accessibleName()) : QString(); }
+
 QString NodeBehaviorDialog::alertText() const { return m_alert->isHidden() ? QString() : m_alert->text(); }
 int NodeBehaviorDialog::mechanicalLevelRows() const { return m_levels->rowCount(); }
 int NodeBehaviorDialog::mechanicalComponentRows() const { return m_mechComponents->rowCount(); }

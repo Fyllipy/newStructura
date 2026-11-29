@@ -449,6 +449,32 @@ private slots:
         QVERIFY2(text.contains(QStringLiteral("resultado: NÃO ATENDE")), qPrintable(text));
     }
 
+    // ES2 (auditoria de UI/UX): "so resistencia" aparecia como indisponivel no grafico. Agora tem texto proprio, com Mj,Rd e sem curva.
+    void resistanceOnlyIsNotShownAsUnavailableInTheChart()
+    {
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 4;
+        assessment.status = JE::ValidityStatus::ValidWithCaveats;
+        assessment.items = {itemOf(RequiredKind::Rigid)};
+        Structura::UI::NodeBehaviorDialog::Context context;
+        Structura::UI::NodeBehaviorDialog::MechanicalEntry entry;
+        entry.connectionId = 1;
+        entry.memberId = 5;
+        entry.typeName = QStringLiteral("Emenda");
+        entry.result.available = false;
+        entry.result.resistanceOnly = true;
+        entry.result.resistanceKnm = 123.4;
+        entry.negative.available = false;   // indisponivel de verdade
+        entry.negative.message = "sem modelo mecanico";
+        entry.hasNegative = true;
+        context.mechanical.push_back(entry);
+        Structura::UI::NodeBehaviorDialog dialog(assessment, context);
+        const QString positive = dialog.curveStatusText(true);
+        QVERIFY2(positive.contains(QStringLiteral("SÓ RESISTÊNCIA")) && positive.contains(QStringLiteral("123")) && !positive.contains(QStringLiteral("INDISPONÍVEL")), qPrintable(positive));
+        const QString negative = dialog.curveStatusText(false);
+        QVERIFY2(negative.contains(QStringLiteral("INDISPONÍVEL")) && !negative.contains(QStringLiteral("SÓ RESISTÊNCIA")), qPrintable(negative));
+    }
+
     void dialogDistinguishesMeetingFromIndeterminateAndWithoutConnection()
     {
         JE::RequiredBehaviorAssessment assessment;
