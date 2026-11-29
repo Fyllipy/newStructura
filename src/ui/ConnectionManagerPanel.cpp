@@ -1,0 +1,351 @@
+#include "ConnectionManagerPanel.h"
+
+#include <QComboBox>
+#include <QElapsedTimer>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSet>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace Structura::UI {
+
+using namespace Structura::App::Services;
+
+namespace {
+enum Column { kNode, kBeam, kType, kEta, kResistance, kRequirement, kMechanical, kCause, kColumnCount };
+}
+
+ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *parent)
+    : QWidget(parent)
+    , m_cb(std::move(callbacks))
+{
+    setObjectName(QStringLiteral("connectionManagerPanel"));
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(6, 6, 6, 6);
+
+    auto *filters = new QHBoxLayout;
+    m_stateCombo = new QComboBox;
+    m_stateCombo->setToolTip(tr("Filtra pelo estado da ligação (símbolo + palavra, como na lista do diálogo)."));
+    const std::pair<const char *, QString> states[] = {
+        {"all", tr("Todos os estados")},         {"passes", tr("✔ atende")},      {"fails", tr("✖ reprova")},
+        {"unverifiable", tr("▲ não verificável")}, {"notrun", tr("○ não calculada")}, {"stale", tr("⟳ desatualizada")},
+        {"requirement", tr("▲ não atende ao requerido")}};
+    for (const auto &s : states) {
+        m_stateCombo->addItem(s.second, QString::fromLatin1(s.first));
+    }
+    m_typeCombo = new QComboBox;
+    m_typeCombo->setToolTip(tr("Filtra pela tipologia da ligação."));
+    m_typeCombo->addItem(tr("Todas as tipologias"), -1);
+    filters->addWidget(m_stateCombo, 1);
+    filters->addWidget(m_typeCombo, 1);
+    root->addLayout(filters);
+
+    m_table = new QTableWidget(0, kColumnCount);
+    m_table->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipologia"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Resposta mecânica"), tr("Causa")});
+    m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_table->horizontalHeader()->setSectionResizeMode(kType, QHeaderView::Stretch);
+    m_table->horizontalHeader()->setSectionResizeMode(kCause, QHeaderView::Stretch);
+    m_table->verticalHeader()->hide();
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_table->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
+    m_table->setWordWrap(true);
+    m_table->setTextElideMode(Qt::ElideNone);
+    root->addWidget(m_table, 1);
+
+    m_summary = new QLabel;
+    m_summary->setWordWrap(true);
+    m_summary->setStyleSheet(QStringLiteral("color:#5a6472;"));
+    root->addWidget(m_summary);
+
+    auto *buttons = new QHBoxLayout;
+    m_verifyAll = new QPushButton(tr("Verificar todas"));
+    m_goTo = new QPushButton(tr("Ir para no modelo"));
+    m_open = new QPushButton(tr("Abrir ligação…"));
+    m_useModel = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
+    m_useModel->setToolTip(tr("Grava, em todas as ligações que divergem, as dimensões e o aço (fy/fu) das seções do modelo. As demais verificações continuam valendo."));
+    for (auto *b : {m_verifyAll, m_goTo, m_open, m_useModel}) {
+        buttons->addWidget(b);
+    }
+    buttons->addStretch(1);
+    root->addLayout(buttons);
+
+    connect(m_stateCombo, &QComboBox::currentIndexChanged, this, [this]() { setStateFilter(m_stateCombo->currentData().toString()); });
+    connect(m_typeCombo, &QComboBox::currentIndexChanged, this, [this]() { setTypeFilter(m_typeCombo->currentData().toInt()); });
+    connect(m_verifyAll, &QPushButton::clicked, this, [this]() { verifyAll(); });
+    connect(m_goTo, &QPushButton::clicked, this, [this]() { goToSelected(); });
+    connect(m_open, &QPushButton::clicked, this, [this]() { openSelected(); });
+    connect(m_useModel, &QPushButton::clicked, this, [this]() {
+        if (QMessageBox::question(this, tr("Ligações"), tr("Aplicar as dimensões e o aço das seções do modelo em todas as ligações que divergem?")) == QMessageBox::Yes) {
+            applyModelDimensionsToAll();
+        }
+    });
+    connect(m_table, &QTableWidget::itemSelectionChanged, this, [this]() {
+        const bool any = selectedConnection() != nullptr;
+        m_goTo->setEnabled(any);
+        m_open->setEnabled(any);
+    });
+    m_goTo->setEnabled(false);
+    m_open->setEnabled(false);
+    reload();
+}
+
+void ConnectionManagerPanel::reload()
+{
+    m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    // tipologias presentes
+    const QSet<int> before = [&] {
+        QSet<int> s;
+        for (int i = 1; i < m_typeCombo->count(); ++i) {
+            s.insert(m_typeCombo->itemData(i).toInt());
+        }
+        return s;
+    }();
+    QSet<int> present;
+    for (const auto &c : m_connections) {
+        present.insert(c.type);
+    }
+    if (present != before) {
+        const int keep = m_typeFilter;
+        m_typeCombo->blockSignals(true);
+        m_typeCombo->clear();
+        m_typeCombo->addItem(tr("Todas as tipologias"), -1);
+        QList<int> types = present.values();
+        std::sort(types.begin(), types.end());
+        for (const int type : types) {
+            m_typeCombo->addItem(ConnectionService::typeName(type), type);
+        }
+        const int index = m_typeCombo->findData(keep);
+        m_typeCombo->setCurrentIndex(index >= 0 ? index : 0);
+        m_typeFilter = index >= 0 ? keep : -1;
+        m_typeCombo->blockSignals(false);
+    }
+    // estados conhecidos: marcados "desatualizada" se as entradas mudaram desde o calculo
+    if (!m_states.isEmpty() && m_cb.stateInputsFactory) {
+        const auto inputs = m_cb.stateInputsFactory();
+        for (const auto &c : m_connections) {
+            auto it = m_states.find(c.id);
+            if (it != m_states.end()) {
+                it.value().freshness = ConnectionStateService::freshness(it.value(), c, inputs(c, m_connections).context);
+            }
+        }
+    }
+    rebuildTable();
+}
+
+qint64 ConnectionManagerPanel::verifyAll()
+{
+    QElapsedTimer timer;
+    timer.start();
+    m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    const auto inputs = m_cb.stateInputsFactory ? m_cb.stateInputsFactory() : InputsFn {};
+    m_states.clear();
+    for (const auto &c : m_connections) {
+        StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
+        if (!in.context.lookup) {
+            in.context.lookup = m_cb.modelMember;
+        }
+        in.forces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
+        const auto state = ConnectionStateService::compute(c, in);
+        m_states.insert(c.id, state);
+        if (m_cb.stateChanged) {
+            m_cb.stateChanged(state);
+        }
+    }
+    m_lastMs = timer.elapsed();
+    rebuildTable();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return m_lastMs;
+}
+
+void ConnectionManagerPanel::setStateFilter(const QString &key)
+{
+    m_stateFilter = key;
+    const int index = m_stateCombo->findData(key);
+    if (index >= 0 && m_stateCombo->currentIndex() != index) {
+        m_stateCombo->blockSignals(true);
+        m_stateCombo->setCurrentIndex(index);
+        m_stateCombo->blockSignals(false);
+    }
+    rebuildTable();
+}
+
+void ConnectionManagerPanel::setTypeFilter(int type)
+{
+    m_typeFilter = type;
+    const int index = m_typeCombo->findData(type);
+    if (index >= 0 && m_typeCombo->currentIndex() != index) {
+        m_typeCombo->blockSignals(true);
+        m_typeCombo->setCurrentIndex(index);
+        m_typeCombo->blockSignals(false);
+    }
+    rebuildTable();
+}
+
+bool ConnectionManagerPanel::passesFilters(const NodeConnection &c) const
+{
+    if (m_typeFilter >= 0 && c.type != m_typeFilter) {
+        return false;
+    }
+    if (m_stateFilter == QLatin1String("all")) {
+        return true;
+    }
+    const auto it = m_states.constFind(c.id);
+    const bool known = it != m_states.constEnd();
+    if (m_stateFilter == QLatin1String("notrun")) {
+        return !known || it->resistance == ResistanceStatus::NotRun;
+    }
+    if (!known) {
+        return false;
+    }
+    const ConnectionState &s = it.value();
+    if (m_stateFilter == QLatin1String("stale")) {
+        return s.freshness == Freshness::Stale;
+    }
+    if (m_stateFilter == QLatin1String("passes")) {
+        return s.resistance == ResistanceStatus::Passes && s.freshness == Freshness::Current;
+    }
+    if (m_stateFilter == QLatin1String("fails")) {
+        return s.resistance == ResistanceStatus::Fails;
+    }
+    if (m_stateFilter == QLatin1String("unverifiable")) {
+        return s.resistance == ResistanceStatus::Unverifiable || s.unverifiableCount > 0;
+    }
+    if (m_stateFilter == QLatin1String("requirement")) {
+        return s.requirement == RequirementStatus::DoesNotMeet;
+    }
+    return true;
+}
+
+void ConnectionManagerPanel::rebuildTable()
+{
+    m_visible.clear();
+    for (int i = 0; i < m_connections.size(); ++i) {
+        if (passesFilters(m_connections.at(i))) {
+            m_visible.append(i);
+        }
+    }
+    m_table->setUpdatesEnabled(false);
+    m_table->blockSignals(true);
+    m_table->setRowCount(m_visible.size());
+    for (int row = 0; row < m_visible.size(); ++row) {
+        const auto &c = m_connections.at(m_visible.at(row));
+        const auto it = m_states.constFind(c.id);
+        ConnectionState s;
+        s.connectionId = c.id;
+        if (it != m_states.constEnd()) {
+            s = it.value();
+        }
+        const bool numeric = s.resistance == ResistanceStatus::Passes || s.resistance == ResistanceStatus::Fails;
+        QString resistance = ConnectionStateService::resistanceText(s);
+        if (s.freshness == Freshness::Stale && !s.fingerprint.isEmpty()) {
+            resistance += QStringLiteral(" · ") + ConnectionStateService::freshnessText(Freshness::Stale);
+        }
+        const QString cause = !s.category.isEmpty() ? ConnectionStateService::unverifiableLabel(s) + (s.cause.isEmpty() ? QString() : QStringLiteral(" — ") + s.cause)
+                                                    : (s.resistance == ResistanceStatus::Fails ? s.cause : QString());
+        const QStringList cells {QString::number(c.nodeId), QStringLiteral("%1 (%2)").arg(c.memberId).arg(c.atEnd ? tr("fim") : tr("início")), ConnectionService::typeName(c.type),
+                                 numeric ? (s.eta >= Structura::Design::Connections::kFailedRatioCap ? tr("sem resistência") : QString::number(s.eta, 'f', 2)) : QStringLiteral("-"), resistance,
+                                 ConnectionStateService::requirementText(s), ConnectionStateService::mechanicalText(s), cause};
+        for (int col = 0; col < cells.size(); ++col) {
+            auto *item = new QTableWidgetItem(cells.at(col));
+            if (col == kCause && !cells.at(col).isEmpty()) {
+                item->setToolTip(cells.at(col));
+            }
+            m_table->setItem(row, col, item);
+        }
+    }
+    m_table->blockSignals(false);
+    m_table->setUpdatesEnabled(true);
+    m_summary->setText(summaryText());
+}
+
+QString ConnectionManagerPanel::summaryText() const
+{
+    int passes = 0, fails = 0, unverifiable = 0, notRun = 0, stale = 0;
+    for (const auto &c : m_connections) {
+        const auto it = m_states.constFind(c.id);
+        if (it == m_states.constEnd()) {
+            ++notRun;
+            continue;
+        }
+        switch (it->resistance) {
+        case ResistanceStatus::Passes: ++passes; break;
+        case ResistanceStatus::Fails: ++fails; break;
+        case ResistanceStatus::Unverifiable: ++unverifiable; break;
+        case ResistanceStatus::NotRun: ++notRun; break;
+        }
+        if (it->freshness == Freshness::Stale) {
+            ++stale;
+        }
+    }
+    QString text = tr("%1 de %2 ligações exibidas — ✔ %3 · ✖ %4 · ▲ %5 · ○ %6 · ⟳ %7").arg(m_visible.size()).arg(m_connections.size()).arg(passes).arg(fails).arg(unverifiable).arg(notRun).arg(stale);
+    if (m_lastMs > 0) {
+        text += tr(" — última verificação: %1 ms").arg(m_lastMs);
+    }
+    return text;
+}
+
+int ConnectionManagerPanel::visibleRowCount() const
+{
+    return m_visible.size();
+}
+
+QString ConnectionManagerPanel::cellText(int row, int column) const
+{
+    const auto *item = m_table->item(row, column);
+    return item ? item->text() : QString();
+}
+
+std::optional<ConnectionState> ConnectionManagerPanel::stateOf(int connectionId) const
+{
+    const auto it = m_states.constFind(connectionId);
+    return it == m_states.constEnd() ? std::nullopt : std::optional<ConnectionState>(it.value());
+}
+
+void ConnectionManagerPanel::selectRow(int row)
+{
+    m_table->selectRow(row);
+}
+
+const ConnectionManagerPanel::NodeConnection *ConnectionManagerPanel::selectedConnection() const
+{
+    const auto rows = m_table->selectionModel() ? m_table->selectionModel()->selectedRows() : QModelIndexList {};
+    if (rows.isEmpty() || rows.first().row() < 0 || rows.first().row() >= m_visible.size()) {
+        return nullptr;
+    }
+    return &m_connections.at(m_visible.at(rows.first().row()));
+}
+
+void ConnectionManagerPanel::goToSelected()
+{
+    if (const auto *c = selectedConnection(); c && m_cb.focus) {
+        m_cb.focus(*c);
+    }
+}
+
+void ConnectionManagerPanel::openSelected()
+{
+    if (const auto *c = selectedConnection(); c && m_cb.openDialog) {
+        m_cb.openDialog(*c);
+    }
+}
+
+int ConnectionManagerPanel::applyModelDimensionsToAll()
+{
+    const int changed = m_cb.applyModelDimensions ? m_cb.applyModelDimensions() : 0;
+    reload();   // as ligacoes mudaram: os estados antigos aparecem como desatualizados ate "Verificar todas"
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return changed;
+}
+
+} // namespace Structura::UI

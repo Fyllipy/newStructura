@@ -295,6 +295,42 @@ private slots:
         QCOMPARE(ConnectionStateService::freshness(state, c, x), Freshness::Stale);
     }
 
+    // CO1: o glifo 3D e a lista concordam em todos os estados; nunca verde sem atender aos dois eixos, nunca vermelho para nao verificavel
+    void glyphAndListAgreeInEveryState()
+    {
+        auto make1 = [](ResistanceStatus r, RequirementStatus q, Freshness f, double eta) {
+            ConnectionState s;
+            s.resistance = r;
+            s.requirement = q;
+            s.freshness = f;
+            s.eta = eta;
+            s.fingerprint = QStringLiteral("x");
+            return s;
+        };
+        const auto good = make1(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Current, 0.5);
+        QVERIFY(ConnectionStateService::glyphValue(good) > 0.0 && ConnectionStateService::glyphValue(good) <= 0.7);   // verde
+        QCOMPARE(ConnectionStateService::glyphSymbol(good), QStringLiteral("✔"));
+        const auto onlyResistance = make1(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Current, 0.5);
+        QVERIFY2(ConnectionStateService::glyphValue(onlyResistance) > 0.7 && ConnectionStateService::glyphValue(onlyResistance) <= 1.0, "ambar: nunca verde");
+        QVERIFY(ConnectionStateService::glyphSymbol(onlyResistance) != QStringLiteral("✔"));
+        QVERIFY(ConnectionStateService::glyphValue(make1(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current, 0.5)) > 0.7);
+        const auto fails = make1(ResistanceStatus::Fails, RequirementStatus::Meets, Freshness::Current, 1.4);
+        QVERIFY(ConnectionStateService::glyphValue(fails) > 1.0);   // vermelho so para reprovada
+        QCOMPARE(ConnectionStateService::glyphSymbol(fails), QStringLiteral("✖"));
+        const auto unv = make1(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current, 0.0);
+        QCOMPARE(ConnectionStateService::glyphValue(unv), 0.0);   // cinza, nunca vermelho
+        QCOMPARE(ConnectionStateService::glyphSymbol(unv), QStringLiteral("▲"));
+        const auto stale = make1(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Stale, 0.5);
+        QCOMPARE(ConnectionStateService::glyphValue(stale), 0.0);
+        QCOMPARE(ConnectionStateService::glyphSymbol(stale), QStringLiteral("⟳"));
+        QCOMPARE(ConnectionStateService::glyphValue(make1(ResistanceStatus::NotRun, RequirementStatus::NotAssessed, Freshness::Current, 0.0)), 0.0);
+        // lista e glifo: texto "atende" na resistencia com glifo verde so se o requerido tambem atende
+        for (const auto &s : {good, onlyResistance, fails, unv, stale}) {
+            const bool green = ConnectionStateService::glyphValue(s) > 0.0 && ConnectionStateService::glyphValue(s) <= 0.7;
+            QCOMPARE(green, ConnectionStateService::glyphSymbol(s) == QStringLiteral("✔"));
+        }
+    }
+
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };

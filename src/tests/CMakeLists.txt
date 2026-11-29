@@ -162,6 +162,8 @@ vtk_module_autoinit(TARGETS TestConnectionFamilyGate MODULES ${VTK_LIBRARIES})
 add_structura_test(TestConnectionRelationalChecks TestConnectionRelationalChecks.cpp)
 add_structura_test(TestConnectionState TestConnectionState.cpp)
 vtk_module_autoinit(TARGETS TestConnectionState MODULES ${VTK_LIBRARIES})
+add_structura_test(TestConnectionManager TestConnectionManager.cpp)
+vtk_module_autoinit(TARGETS TestConnectionManager MODULES ${VTK_LIBRARIES})
 vtk_module_autoinit(TARGETS TestConnectionRelationalChecks MODULES ${VTK_LIBRARIES})
 
 # Utilitario somente leitura: audita as ligacoes gravadas em .dat (divergencia com o modelo, dominio dos campos, resistencia invalida). Nao e teste.

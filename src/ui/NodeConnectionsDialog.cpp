@@ -7,11 +7,14 @@
 #include "app/services/MaterialLibrary.h"
 
 #include <QApplication>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QDialogButtonBox>
 #include <QListWidget>
@@ -40,7 +43,12 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     , m_callbacks(std::move(callbacks))
 {
     setWindowTitle(tr("Ligações do modelo"));
-    resize(1180, 860);
+    {
+        // cabe na area util da tela (1366x768 e 1600x900 incluidos): nunca maior que 95 % x 92 % dela
+        const QScreen *screen = QGuiApplication::primaryScreen();
+        const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
+        resize(std::min(1180, static_cast<int>(avail.width() * 0.95)), std::min(860, static_cast<int>(avail.height() * 0.92)));
+    }
     auto *root = new QVBoxLayout(this);
     auto *intro = new QLabel(tr("Ligações associadas aos nós do modelo: viga–apoio (chapa de cisalhamento, cantoneira dupla), chapa de nó de treliça/contraventamento, emenda de viga, "
                                 "base de pilar e ligação tubular (NBR 8800:2024, itens 6.2, 6.3, 6.5 e 6.7; CIDECT DG1; NBR 6118 no bloco). Os esforços vêm das combinações últimas na extremidade "
@@ -56,12 +64,13 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     auto *left = new QWidget;
     auto *leftLayout = new QVBoxLayout(left);
     leftLayout->setContentsMargins(0, 0, 0, 0);
-    m_list = new QTableWidget(0, 5);
-    m_list->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipo"), tr("η"), tr("Situação")});
-    m_list->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_list->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    m_list->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    m_list->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    m_list = new QTableWidget(0, 7);
+    m_list->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipo"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Causa")});
+    m_list->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_list->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+    m_list->horizontalHeader()->setSectionResizeMode(6, QHeaderView::Stretch);
+    m_list->setWordWrap(true);
+    m_list->setTextElideMode(Qt::ElideNone);
     m_list->verticalHeader()->hide();
     m_list->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -75,7 +84,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     for (auto *button : {add, remove, all, calc}) {
         leftLayout->addWidget(button);
     }
-    left->setMinimumWidth(330);
+    left->setMinimumWidth(420);
     split->addWidget(left);
 
     // ---- detalhe ----------------------------------------------------------------------------------------------
@@ -83,6 +92,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     auto *rightLayout = new QVBoxLayout(right);
     rightLayout->setContentsMargins(0, 0, 0, 0);
     m_header = new QLabel(tr("Selecione ou crie uma ligação."));
+    m_header->setWordWrap(true);
     m_header->setStyleSheet(QStringLiteral("font-weight:700; font-size:11pt;"));
     rightLayout->addWidget(m_header);
     m_divergence = new QLabel;
@@ -92,14 +102,13 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_divergence->hide();
     rightLayout->addWidget(m_divergence);
     m_modelActions = new QWidget;
-    auto *modelActionsLayout = new QHBoxLayout(m_modelActions);
+    auto *modelActionsLayout = new QVBoxLayout(m_modelActions);   // empilhados: a largura minima do painel nao soma os dois botoes
     modelActionsLayout->setContentsMargins(0, 0, 0, 0);
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo"));
     m_useModel->setToolTip(tr("Grava nesta ligação as dimensões da viga e do apoio vindas das seções atuais do modelo. O domínio dos campos e a validação da geometria continuam valendo."));
-    m_useModelAll = new QPushButton(tr("Usar as dimensões do modelo em todas as ligações"));
+    m_useModelAll = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
     modelActionsLayout->addWidget(m_useModel);
     modelActionsLayout->addWidget(m_useModelAll);
-    modelActionsLayout->addStretch(1);
     m_modelActions->hide();
     rightLayout->addWidget(m_modelActions);
     connect(m_useModel, &QPushButton::clicked, this, [this]() { useModelDimensions(false); });
@@ -108,21 +117,31 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_forcesLabel->setWordWrap(true);
     m_forcesLabel->setStyleSheet(QStringLiteral("color:#5a6472;"));
     rightLayout->addWidget(m_forcesLabel);
+    m_stateStrip = new QLabel;
+    m_stateStrip->setWordWrap(true);
+    m_stateStrip->setTextFormat(Qt::PlainText);
+    m_stateStrip->setStyleSheet(QStringLiteral("QLabel { background:#eef3f8; border:1px solid #c9d3de; border-radius:4px; padding:4px 6px; font-weight:600; }"));
+    rightLayout->addWidget(m_stateStrip);
 
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     m_formHost = new QWidget;
     m_form = new QFormLayout(m_formHost);
+    m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    m_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    m_form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     scroll->setWidget(m_formHost);
     scroll->setMinimumHeight(220);
+    scroll->setMinimumWidth(400);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_preview = new ConnectionPreview;
     auto *middle = new QHBoxLayout;
     middle->addWidget(m_preview, 1);
     middle->addWidget(scroll, 1);
     rightLayout->addLayout(middle, 1);
 
-    auto *actions = new QHBoxLayout;
+    auto *actions = new QGridLayout;   // 3 colunas: a fileira unica de 6 botoes alargava o dialogo alem das telas de 1366 px
     auto *propose = m_propose = new QPushButton(tr("Propor mais leve que atende"));
     propose->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; }"));
     auto *refresh = new QPushButton(tr("Atualizar esforços"));
@@ -132,10 +151,13 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     support->setToolTip(tr("Escolhe em qual das barras que chegam ao nó a ligação se apoia; a barra fica destacada no modelo."));
     m_oneRow = new QPushButton(tr("Usar 1 fileira"));
     m_oneRow->setVisible(false);
-    for (auto *button : {propose, refresh, focus, support, copy, m_oneRow}) {
-        actions->addWidget(button);
+    {
+        int index = 0;
+        for (auto *button : {propose, refresh, focus, support, copy, m_oneRow}) {
+            actions->addWidget(button, index / 3, index % 3);
+            ++index;
+        }
     }
-    actions->addStretch(1);
     rightLayout->addLayout(actions);
     m_rowsNotice = new QLabel;
     m_rowsNotice->setWordWrap(true);
@@ -155,6 +177,13 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_verdict = new QLabel;
     m_verdict->setWordWrap(true);
     rightLayout->addWidget(m_verdict);
+    m_cause = new QLabel;
+    m_cause->setWordWrap(true);
+    m_cause->setTextFormat(Qt::RichText);
+    m_cause->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_cause->setStyleSheet(QStringLiteral("QLabel { color:#5a3d00; background:#fff8e6; border-left:4px solid #e0a100; padding:4px 8px; }"));
+    m_cause->hide();
+    rightLayout->addWidget(m_cause);
     m_parts = new QLabel;
     m_parts->setWordWrap(true);
     m_parts->setStyleSheet(QStringLiteral("color:#5a6472;"));
@@ -212,6 +241,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 
+    computeAllStates();   // C2-3: a lista mostra o estado de todas as ligacoes ao abrir, sem precisar seleciona-las
     rebuildList();
     if (!m_connections.isEmpty()) {
         m_list->selectRow(0);
@@ -224,27 +254,62 @@ void NodeConnectionsDialog::rebuildList()
     m_list->blockSignals(true);
     m_list->setRowCount(m_connections.size());
     for (int i = 0; i < m_connections.size(); ++i) {
-        const auto &c = m_connections[i];
-        // o aproveitamento guardado so e numero quando a verificacao foi concluida: >= 1e8 e NAO VERIFICAVEL (nunca "1000000000" nem "NÃO atende")
-        const auto state = ConnectionService::resistanceState(c);
-        const bool numeric = state == ConnectionService::ResistanceState::Passes || state == ConnectionService::ResistanceState::Fails;
-        const QStringList cells {QString::number(c.nodeId), QStringLiteral("%1 (%2)").arg(c.memberId).arg(c.atEnd ? tr("fim") : tr("início")),
-                                 ConnectionService::typeName(c.type), numeric ? (c.eta >= Structura::Design::Connections::kFailedRatioCap ? tr("sem resistência") : QString::number(c.eta, 'f', 2)) : QStringLiteral("-"), ConnectionService::resistanceStateText(state)};
-        for (int col = 0; col < cells.size(); ++col) {
-            auto *item = new QTableWidgetItem(cells[col]);
-            if (col >= 3 && state != ConnectionService::ResistanceState::NotRun) {
-                item->setForeground(state == ConnectionService::ResistanceState::Passes ? QColor(QStringLiteral("#1e8449"))
-                                    : state == ConnectionService::ResistanceState::Unverifiable ? QColor(QStringLiteral("#b9770e"))
-                                                                                                 : QColor(QStringLiteral("#c0392b")));
-            }
-            m_list->setItem(i, col, item);
-        }
+        updateListRow(i);
     }
+    m_list->resizeRowsToContents();
     m_list->blockSignals(false);
     if (keep >= 0 && keep < m_connections.size()) {
         m_list->blockSignals(true);
         m_list->selectRow(keep);
         m_list->blockSignals(false);
+    }
+}
+
+void NodeConnectionsDialog::updateListRow(int row)
+{
+    using namespace Structura::App::Services;
+    if (row < 0 || row >= m_connections.size() || row >= m_list->rowCount()) {
+        return;
+    }
+    const auto &c = m_connections[row];
+    const auto found = m_states.constFind(c.id);
+    ConnectionState state;
+    if (found != m_states.constEnd()) {
+        state = found.value();
+    } else {
+        // sem estado calculado: resultado guardado na ligacao (so resistencia), sem presumir nada
+        state.connectionId = c.id;
+        const auto stored = ConnectionService::resistanceState(c);
+        state.resistance = stored == ConnectionService::ResistanceState::Passes ? ResistanceStatus::Passes : stored == ConnectionService::ResistanceState::Fails ? ResistanceStatus::Fails
+                         : stored == ConnectionService::ResistanceState::Unverifiable ? ResistanceStatus::Unverifiable : ResistanceStatus::NotRun;
+        state.eta = c.eta;
+        state.freshness = Freshness::Current;
+    }
+    // o aproveitamento so e numero quando a verificacao foi concluida: nunca "1000000000" nem "NAO atende" para o que nao e verificavel
+    const bool numeric = state.resistance == ResistanceStatus::Passes || state.resistance == ResistanceStatus::Fails;
+    const QString eta = numeric ? (state.eta >= Structura::Design::Connections::kFailedRatioCap ? tr("sem resistência") : QString::number(state.eta, 'f', 2)) : QStringLiteral("-");
+    QString resistance = ConnectionStateService::resistanceText(state);
+    if (state.freshness == Freshness::Stale && !state.fingerprint.isEmpty()) {
+        resistance += QStringLiteral("\n") + ConnectionStateService::freshnessText(Freshness::Stale);
+    }
+    const QString cause = !state.category.isEmpty() ? ConnectionStateService::unverifiableLabel(state) : (state.resistance == ResistanceStatus::Fails ? state.cause : QString());
+    const QStringList cells {QString::number(c.nodeId), QStringLiteral("%1 (%2)").arg(c.memberId).arg(c.atEnd ? tr("fim") : tr("início")), ConnectionService::typeName(c.type), eta, resistance,
+                             ConnectionStateService::requirementText(state), cause};
+    for (int col = 0; col < cells.size(); ++col) {
+        auto *item = new QTableWidgetItem(cells[col]);
+        if (col == 4 || col == 5) {
+            const bool bad = col == 4 ? state.resistance == ResistanceStatus::Fails : state.requirement == RequirementStatus::DoesNotMeet;
+            const bool warn = col == 4 ? state.resistance == ResistanceStatus::Unverifiable : state.requirement == RequirementStatus::Indeterminate;
+            const bool good = col == 4 ? state.resistance == ResistanceStatus::Passes : state.requirement == RequirementStatus::Meets;
+            if (bad || warn || good) {
+                item->setForeground(bad ? QColor(QStringLiteral("#c0392b")) : warn ? QColor(QStringLiteral("#b9770e")) : QColor(QStringLiteral("#1e8449")));
+            }
+        }
+        const QString tip = !state.cause.isEmpty() ? state.cause : state.mechanicalNote;
+        if (!tip.isEmpty()) {
+            item->setToolTip(tip);
+        }
+        m_list->setItem(row, col, item);
     }
 }
 
@@ -316,6 +381,7 @@ void NodeConnectionsDialog::useModelDimensions(bool all)
         return;
     }
     const int keep = m_current;
+    computeAllStates();
     rebuildList();
     selectRow(keep);   // reconstroi o formulario com as dimensoes do modelo (travadas) e reverifica
     if (all) {
@@ -406,6 +472,7 @@ void NodeConnectionsDialog::buildForm()
             }
             // Dimensao que vem da secao de uma barra do MODELO: igual ao modelo = TRAVADA e identificada ("do modelo"); diferente = editavel, mas sinalizada com o valor do modelo.
             QString label = def.label;
+            const bool outOfDomain = stored < def.min - 1e-9 || stored > def.max + 1e-9;
             if (const auto fromModel = ConnectionService::modelDimension(c, def.key, m_callbacks.modelMember)) {
                 const bool same = std::abs(stored - fromModel->model) <= std::max(0.05, 0.005 * std::abs(fromModel->model));
                 const QString where = tr("barra %1 (%2)").arg(fromModel->memberId).arg(fromModel->support ? tr("apoio") : tr("viga"));
@@ -422,7 +489,18 @@ void NodeConnectionsDialog::buildForm()
             if (!tip.isEmpty()) {
                 box->setToolTip(tip);
             }
-            m_form->addRow(label, box);
+            if (outOfDomain) {
+                // C2-2: o campo fora do dominio e visivel sem dica: rotulo em vermelho com o simbolo e a faixa aceita
+                auto *flagged = new QLabel(QStringLiteral("⚠ %1 — %2").arg(label, tr("fora do domínio [%1; %2]").arg(def.min).arg(def.max)));
+                flagged->setWordWrap(true);
+                flagged->setStyleSheet(QStringLiteral("QLabel { color:#c0392b; font-weight:600; }"));
+                flagged->setBuddy(box);
+                box->setMinimumWidth(110);
+                m_form->addRow(flagged, box);
+            } else {
+                box->setMinimumWidth(110);
+                m_form->addRow(label, box);
+            }
             m_fields.insert(def.key, box);
             connect(box, &QDoubleSpinBox::valueChanged, this, [this]() { readForm(); verifyCurrent(); });
         }
@@ -450,6 +528,16 @@ void NodeConnectionsDialog::buildForm()
                 verifyCurrent();
             });
         }
+    }
+    // C2-2: rotulos longos quebram linha em vez de alargar o formulario alem da largura util (o conteudo nunca fica cortado)
+    for (auto *combo : m_formHost->findChildren<QComboBox *>()) {
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumContentsLength(14);
+        combo->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
+    for (auto *label : m_formHost->findChildren<QLabel *>()) {
+        label->setWordWrap(true);
+        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     }
     m_building = false;
 }
@@ -505,9 +593,9 @@ void NodeConnectionsDialog::refreshForces()
         } else if (type == NodeConnection::kTubular) {
             text = tr("Esforços do banzo (N0, M0) e das diagonais (N1, N2) lidos de %1 combinação(ões); a verificação usa a mais desfavorável.").arg(m_forces->cases.size());
         } else {
-            text = tr("Esforços de cálculo na extremidade: V = %1 kN (resultante), N = %2 kN (%3).")
+            text = tr("Esforços de cálculo na extremidade: V = %1 kN (resultante), N = %2 kN (%3), M = %4 kN·m.")
                        .arg(m_forces->shear / 1000.0, 0, 'f', 1).arg(std::abs(m_forces->axial) / 1000.0, 0, 'f', 1)
-                       .arg(m_forces->axial > 0 ? tr("tração") : (m_forces->axial < 0 ? tr("compressão") : tr("nulo")));
+                       .arg(m_forces->axial > 0 ? tr("tração") : (m_forces->axial < 0 ? tr("compressão") : tr("nulo"))).arg(m_forces->moment / 1e6, 0, 'f', 1);
         }
         m_forcesLabel->setText(text);
     } else {
@@ -532,15 +620,95 @@ void NodeConnectionsDialog::verifyCurrent()
     c.governing = m_evaluation.governing;
     c.verified = m_forces.has_value();
     showEvaluation(m_evaluation);
-    // atualiza a linha da lista sem perder a selecao
-    const int row = m_current;
+    // estado C0 (resistencia, resposta mecanica, requerido, atualizacao): a lista, a faixa de estado e o 3D leem o mesmo servico
+    computeState(m_current, m_forces, true);
+    refreshFreshness();
     m_list->blockSignals(true);
-    // mesmo estado da lista reconstruida (rebuildList): o aproveitamento >= 1e8 (nao verificavel) nunca vira numero nem "NÃO atende"
-    const auto state = ConnectionService::resistanceState(c);
-    const bool numeric = state == ConnectionService::ResistanceState::Passes || state == ConnectionService::ResistanceState::Fails;
-    m_list->setItem(row, 3, new QTableWidgetItem(numeric ? (c.eta >= Structura::Design::Connections::kFailedRatioCap ? tr("sem resistência") : QString::number(c.eta, 'f', 2)) : QStringLiteral("-")));
-    m_list->setItem(row, 4, new QTableWidgetItem(ConnectionService::resistanceStateText(state)));
+    updateListRow(m_current);
+    m_list->resizeRowToContents(m_current);
     m_list->blockSignals(false);
+    updateStateStrip();
+}
+
+NodeConnectionsDialog::StateInputs NodeConnectionsDialog::inputsFor(const NodeConnection &c) const
+{
+    StateInputs in = m_callbacks.stateInputs ? m_callbacks.stateInputs(c, m_connections) : StateInputs {};
+    if (!in.context.lookup) {
+        in.context.lookup = m_callbacks.modelMember;
+    }
+    if (!m_callbacks.stateInputs) {
+        for (const auto &other : m_connections) {
+            if (other.nodeId == c.nodeId && other.id != c.id) {
+                in.context.sameNode.append(other);
+            }
+        }
+    }
+    return in;
+}
+
+Structura::App::Services::ConnectionState NodeConnectionsDialog::computeState(int index, const std::optional<ConnectionService::Forces> &forces, bool withMechanical)
+{
+    StateInputs in = inputsFor(m_connections.at(index));
+    in.forces = forces;
+    in.withMechanical = withMechanical;
+    const auto state = Structura::App::Services::ConnectionStateService::compute(m_connections.at(index), in);
+    m_states.insert(m_connections.at(index).id, state);
+    if (m_callbacks.stateChanged) {
+        m_callbacks.stateChanged(state);
+    }
+    return state;
+}
+
+void NodeConnectionsDialog::computeAllStates()
+{
+    for (int i = 0; i < m_connections.size(); ++i) {
+        const auto forces = m_callbacks.forces ? m_callbacks.forces(m_connections.at(i), m_connections) : std::nullopt;
+        computeState(i, forces, true);
+    }
+}
+
+void NodeConnectionsDialog::refreshFreshness()
+{
+    // a edicao de uma ligacao pode invalidar as demais (mesmo no, barra de apoio compartilhada): "desatualizada" ate nova verificacao
+    for (int i = 0; i < m_connections.size(); ++i) {
+        if (i == m_current) {
+            continue;
+        }
+        const auto &c = m_connections.at(i);
+        auto it = m_states.find(c.id);
+        if (it == m_states.end()) {
+            continue;
+        }
+        const auto fresh = Structura::App::Services::ConnectionStateService::freshness(it.value(), c, inputsFor(c).context);
+        if (fresh != it.value().freshness) {
+            it.value().freshness = fresh;
+            m_list->blockSignals(true);
+            updateListRow(i);
+            m_list->resizeRowToContents(i);
+            m_list->blockSignals(false);
+        }
+    }
+}
+
+void NodeConnectionsDialog::updateStateStrip()
+{
+    using namespace Structura::App::Services;
+    if (m_current < 0 || m_current >= m_connections.size()) {
+        m_stateStrip->clear();
+        return;
+    }
+    const auto it = m_states.constFind(m_connections.at(m_current).id);
+    if (it == m_states.constEnd()) {
+        m_stateStrip->clear();
+        return;
+    }
+    const ConnectionState &s = it.value();
+    QString text = tr("Resistência: %1   |   Requerido: %2   |   Resposta mecânica: %3").arg(ConnectionStateService::resistanceText(s), ConnectionStateService::requirementText(s), ConnectionStateService::mechanicalText(s));
+    if (s.freshness == Freshness::Stale) {
+        text += QStringLiteral("   |   ") + ConnectionStateService::freshnessText(Freshness::Stale);
+    }
+    m_stateStrip->setText(text);
+    m_stateStrip->setToolTip(s.requirementSummary);
 }
 
 void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &e)
@@ -570,8 +738,11 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         const QString unit = QString::fromStdString(c.unit);
         const bool evaluated = c.status == Structura::Design::Connections::CheckStatus::Evaluated;
         const bool complementary = c.status == Structura::Design::Connections::CheckStatus::Complementary && c.resistance > 0.0;
-        const QString demandText = evaluated || complementary ? QStringLiteral("%1 %2").arg(c.demand, 0, 'f', 2).arg(unit) : QStringLiteral("-");
-        const QString resistanceText = evaluated || complementary ? QStringLiteral("%1 %2").arg(c.resistance, 0, 'f', 2).arg(unit) : QStringLiteral("-");
+        // VE3: nas regras de LIMITE SUPERIOR (guardadas como minimumRule(limite, adotado)) o valor adotado vai na coluna "valor" e o limite na coluna "limite"
+        const double shownValue = c.upperLimit ? c.resistance : c.demand;
+        const double shownLimit = c.upperLimit ? c.demand : c.resistance;
+        const QString demandText = evaluated || complementary ? QStringLiteral("%1 %2").arg(shownValue, 0, 'f', 2).arg(unit) : QStringLiteral("-");
+        const QString resistanceText = evaluated || complementary ? QStringLiteral("%1 %2").arg(shownLimit, 0, 'f', 2).arg(unit) : QStringLiteral("-");
         // verificacoes nao calculadas mostram o ESTADO (NAO VERIFICAVEL / NAO APLICAVEL / INFORMACAO / METODO COMPLEMENTAR) no lugar da razao
         // razao >= 1e8 numa verificacao calculada = resistencia nula com demanda: sem numero (nunca "1000000000.000")
         const QString ratioText = evaluated ? (c.ratio() >= Structura::Design::Connections::kFailedRatioCap ? tr("sem resistência") : QString::number(c.ratio(), 'f', 3))
@@ -640,6 +811,27 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
     }
     updateRowsGuidance();
     m_parts->setText(tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1)));
+    // causas SEM depender de dica: cada verificacao reprovada ou nao verificavel com a sua razao (a tabela corta textos longos)
+    QStringList causes;
+    int more = 0;
+    for (const auto &check : e.checks) {
+        const bool unverifiable = check.status == Structura::Design::Connections::CheckStatus::Unverifiable;
+        const bool failed = check.status == Structura::Design::Connections::CheckStatus::Evaluated && !check.ok();
+        if (!unverifiable && !failed) {
+            continue;
+        }
+        if (causes.size() >= 6) {
+            ++more;
+            continue;
+        }
+        causes << (unverifiable ? QStringLiteral("▲ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), QString::fromStdString(check.reason).toHtmlEscaped())
+                                : QStringLiteral("✖ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), tr("aproveitamento %1").arg(QString::number(std::min(check.ratio(), Structura::Design::Connections::kFailedRatioCap), 'f', 2))));
+    }
+    if (more > 0) {
+        causes << tr("(+%1 outras na tabela)").arg(more);
+    }
+    m_cause->setText(causes.join(QStringLiteral("<br>")));
+    m_cause->setVisible(!causes.isEmpty());
 }
 
 void NodeConnectionsDialog::updateRowsGuidance()
@@ -842,6 +1034,7 @@ void NodeConnectionsDialog::verifyAll()
         c.verified = forces.has_value();
     }
     m_current = keep;
+    computeAllStates();
     rebuildList();
     if (keep >= 0) {
         selectRow(keep);

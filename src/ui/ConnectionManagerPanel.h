@@ -1,0 +1,90 @@
+#pragma once
+
+// C3 (Proposta C) — GERENCIADOR DE LIGACOES, somente leitura. Widget independente do conteiner (hoje um painel flutuante nao modal; a C4 reavalia o conteiner):
+// nao conhece janela nem dock, so recebe callbacks. Lista todas as ligacoes do modelo com os estados do servico C0, filtros por estado e por tipologia,
+// "ir para" no modelo e no dialogo, "Verificar todas" (medido) e a acao em lote "Usar as dimensoes do modelo". Nenhuma edicao de ligacao.
+
+#include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+
+#include <QHash>
+#include <QVector>
+#include <QWidget>
+
+#include <functional>
+#include <optional>
+
+class QComboBox;
+class QLabel;
+class QPushButton;
+class QTableWidget;
+
+namespace Structura::UI {
+
+class ConnectionManagerPanel final : public QWidget
+{
+    Q_OBJECT
+
+public:
+    using NodeConnection = Structura::App::ProjectData::NodeConnection;
+    using InputsFn = std::function<Structura::App::Services::StateInputs(const NodeConnection &, const QVector<NodeConnection> &)>;
+
+    struct Callbacks {
+        std::function<QVector<NodeConnection>()> connections;   ///< ligacoes do modelo
+        std::function<std::optional<Structura::App::Services::ConnectionService::Forces>(const NodeConnection &, const QVector<NodeConnection> &)> forces;
+        std::function<InputsFn()> stateInputsFactory;           ///< uma fabrica por operacao (o modelo e montado uma vez)
+        Structura::App::Services::ConnectionService::MemberLookup modelMember;
+        std::function<void(const NodeConnection &)> focus;      ///< ir para a ligacao no modelo
+        std::function<void(const NodeConnection &)> openDialog; ///< abrir o dialogo de ligacoes na ligacao
+        std::function<int()> applyModelDimensions;              ///< lote: usa as dimensoes e o aco do modelo; devolve quantas ligacoes mudou
+        std::function<void(const Structura::App::Services::ConnectionState &)> stateChanged;
+        std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
+    };
+
+    explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
+
+    /// Relê as ligacoes; os estados ja calculados continuam, marcados "desatualizada" se as entradas mudaram.
+    void reload();
+    /// Calcula o estado de TODAS as ligacoes (sincrono). Devolve o tempo em ms.
+    qint64 verifyAll();
+    [[nodiscard]] qint64 lastVerifyMs() const { return m_lastMs; }
+
+    // filtros (tambem acionaveis pela interface)
+    void setStateFilter(const QString &key);   ///< "all" | "passes" | "fails" | "unverifiable" | "notrun" | "stale" | "requirement"
+    void setTypeFilter(int type);              ///< -1 = todas
+
+    // leitura (para testes e para o painel)
+    [[nodiscard]] int visibleRowCount() const;
+    [[nodiscard]] QString cellText(int row, int column) const;
+    [[nodiscard]] int totalCount() const { return m_connections.size(); }
+    [[nodiscard]] std::optional<Structura::App::Services::ConnectionState> stateOf(int connectionId) const;
+    [[nodiscard]] QString summaryText() const;
+    void selectRow(int row);
+    void goToSelected();
+    void openSelected();
+    int applyModelDimensionsToAll();
+
+private:
+    void rebuildTable();
+    [[nodiscard]] bool passesFilters(const NodeConnection &c) const;
+    [[nodiscard]] const NodeConnection *selectedConnection() const;
+
+    Callbacks m_cb;
+    QVector<NodeConnection> m_connections;
+    QHash<int, Structura::App::Services::ConnectionState> m_states;
+    QVector<int> m_visible;   ///< indices em m_connections das linhas exibidas
+    QString m_stateFilter {QStringLiteral("all")};
+    int m_typeFilter {-1};
+    qint64 m_lastMs {0};
+    QTableWidget *m_table {nullptr};
+    QComboBox *m_stateCombo {nullptr};
+    QComboBox *m_typeCombo {nullptr};
+    QLabel *m_summary {nullptr};
+    QPushButton *m_verifyAll {nullptr};
+    QPushButton *m_goTo {nullptr};
+    QPushButton *m_open {nullptr};
+    QPushButton *m_useModel {nullptr};
+};
+
+} // namespace Structura::UI

@@ -16,6 +16,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QScrollBar>
+#include <QScrollArea>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest>
@@ -435,7 +437,7 @@ private slots:
         auto dlg = openDialog({stored});
         QTableWidget *list = nullptr;
         for (auto *t : dlg->findChildren<QTableWidget *>()) {
-            if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
+            if (t->columnCount() == 7 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
                 list = t;
             }
         }
@@ -475,12 +477,12 @@ private slots:
         auto dlg = openDialog({c});
         QTableWidget *list = nullptr;
         for (auto *t : dlg->findChildren<QTableWidget *>()) {
-            if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
+            if (t->columnCount() == 7 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
                 list = t;
             }
         }
         QVERIFY(list && list->rowCount() == 1);
-        QVERIFY2(list->item(0, 4)->text().contains(QStringLiteral("NÃO atende")), qPrintable(list->item(0, 4)->text()));
+        QVERIFY2(list->item(0, 4)->text().contains(QStringLiteral("reprova")), qPrintable(list->item(0, 4)->text()));
         QVERIFY(!list->item(0, 4)->text().contains(QStringLiteral("VERIFICÁVEL")));
         // o veredito do configurador diz a mesma coisa e informa as verificacoes nao verificaveis
         QVERIFY(anyLabelContains(dlg.get(), QStringLiteral("NÃO atende")));
@@ -702,6 +704,231 @@ private slots:
         return c;   // grava d = 300 (dentro do dominio [100; 2000])
     }
 
+    static QTableWidget *connectionList(NodeConnectionsDialog *dlg)
+    {
+        for (auto *t : dlg->findChildren<QTableWidget *>()) {
+            if (t->columnCount() == 7 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() == QStringLiteral("Nó")) {
+                return t;
+            }
+        }
+        return nullptr;
+    }
+
+    static NodeConnectionsDialog::Callbacks stateCallbacks()
+    {
+        NodeConnectionsDialog::Callbacks cb;
+        cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+        cb.modelMember = ConnectionService::withoutModel();
+        return cb;
+    }
+
+    void c2_listShowsEveryConnectionStateOnOpenWithoutSelectingIt()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        NodeConnection b = a;
+        b.id = 2;
+        b.nodeId = 11;
+        b.values["beamD"] = 60.0;   // geometria impossivel: NAO VERIFICAVEL
+        b.values["bfl"] = 30.0;
+        auto cb = stateCallbacks();
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a, b}, cb);
+        dlg.show();
+        QApplication::processEvents();
+        auto *list = connectionList(&dlg);
+        QVERIFY(list);
+        QCOMPARE(list->currentRow(), 0);   // so a primeira esta selecionada
+        for (int row = 0; row < 2; ++row) {
+            const QString text = list->item(row, 4)->text();
+            QVERIFY2(!text.contains(QStringLiteral("não calculada")) && !text.contains(QStringLiteral("não verificada")), qPrintable(text));
+            QVERIFY2(text.contains(QStringLiteral("atende")) || text.contains(QStringLiteral("reprova")) || text.contains(QStringLiteral("não verificável")), qPrintable(text));
+        }
+        QVERIFY2(list->item(1, 4)->text().contains(QStringLiteral("não verificável")) || list->item(1, 4)->text().contains(QStringLiteral("reprova")), qPrintable(list->item(1, 4)->text()));
+        QVERIFY(dlg.stateOf(2).has_value());
+    }
+
+    void c2_resistanceAndRequirementAreSeparateColumnsAndNeverMerged()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+            a.values[kv.first] = kv.second;
+        }
+        auto cb = stateCallbacks();
+        cb.modelMember = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId == 14) {
+                return ipe300();
+            }
+            if (memberId != 9) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.name = "HE260";
+            b.geometry = {{"d", 260.0}, {"bf", 146.0}, {"tw", 7.6}, {"tf", 12.7}, {"r", 10.0}};
+            b.depth = 260.0;
+            b.bf = 146.0;
+            b.tw = 7.6;
+            b.tf = 12.7;
+            return b;
+        };
+        cb.stateInputs = [](const NodeConnection &, const QVector<NodeConnection> &) {
+            StateInputs in;
+            in.youngMPa = 200000.0;
+            in.requirement = [](const ConnectionMechanicalBoth &) {
+                Structura::Design::JointEngine::DirectionalComparison d;
+                d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                d.summary = "rigidez insuficiente";
+                return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+            };
+            return in;
+        };
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, cb);
+        dlg.show();
+        QApplication::processEvents();
+        auto *list = connectionList(&dlg);
+        QVERIFY(list);
+        QCOMPARE(list->horizontalHeaderItem(4)->text(), QStringLiteral("Resistência"));
+        QCOMPARE(list->horizontalHeaderItem(5)->text(), QStringLiteral("Requerido"));
+        QVERIFY2(list->item(0, 4)->text().contains(QStringLiteral("✔ atende")) && !list->item(0, 4)->text().contains(QStringLiteral("requerido")), qPrintable(list->item(0, 4)->text() + " | " + dlg.stateOf(1)->cause));
+        QVERIFY2(list->item(0, 5)->text().contains(QStringLiteral("✖ não atende ao requerido")), qPrintable(list->item(0, 5)->text()));
+        const auto state = dlg.stateOf(1);
+        QVERIFY(state && !state->fullyApproved());
+        QVERIFY(!ConnectionStateService::overallText(*state).startsWith(QStringLiteral("✔")));
+    }
+
+    void c2_causeIsVisibleWithoutATooltip()
+    {
+        NodeConnection a = endPlateOnMember14();
+        auto cb = stateCallbacks();
+        cb.modelMember = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.family = "U";
+            return b;
+        };
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, cb);
+        dlg.resize(1366, 768);
+        dlg.show();
+        QApplication::processEvents();
+        QLabel *cause = nullptr;
+        for (auto *l : dlg.findChildren<QLabel *>()) {
+            if (l->isVisible() && l->text().contains(QStringLiteral("Perfil incompatível com a tipologia")) && l->text().contains(QStringLiteral("▲"))) {
+                cause = l;
+            }
+        }
+        QVERIFY2(cause, "a causa (verificacao + razao) deve estar escrita em um rotulo visivel");
+        QVERIFY(cause->text().length() > 60);
+        auto *list = connectionList(&dlg);
+        QVERIFY2(list->item(0, 6)->text().contains(QStringLiteral("PERFIL INCOMPATÍVEL")), qPrintable(list->item(0, 6)->text()));
+        QVERIFY2(list->item(0, 4)->text().contains(QStringLiteral("não verificável")), qPrintable(list->item(0, 4)->text()));
+    }
+
+    void c2_upperLimitChecksShowTheValueThenTheLimit()
+    {
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, stateCallbacks());
+        dlg.resize(1600, 900);
+        dlg.show();
+        QApplication::processEvents();
+        bool seen = false;
+        for (auto *t : dlg.findChildren<QTableWidget *>()) {
+            if (t->columnCount() != 5 || !t->horizontalHeaderItem(0) || t->horizontalHeaderItem(0)->text() != QStringLiteral("Verificação")) {
+                continue;
+            }
+            for (int r = 0; r < t->rowCount(); ++r) {
+                const QString name = t->item(r, 0)->text();
+                if (!name.contains(QStringLiteral("Espacamento maximo entre parafusos")) && !name.contains(QStringLiteral("Distancia maxima furo-borda"))) {
+                    continue;
+                }
+                const double value = t->item(r, 2)->text().split(QLatin1Char(' ')).first().toDouble();
+                const double limit = t->item(r, 3)->text().split(QLatin1Char(' ')).first().toDouble();
+                QVERIFY2(value <= limit + 1e-9, qPrintable(QStringLiteral("%1: valor %2 > limite %3 (colunas invertidas)").arg(name).arg(value).arg(limit)));
+                seen = true;
+            }
+        }
+        QVERIFY2(seen, "a ligacao parafusada deve ter ao menos uma verificacao de limite maximo");
+    }
+
+    void c2_forcesHeaderShowsVNAndMEvenForARigidConnection()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, stateCallbacks());
+        dlg.show();
+        QApplication::processEvents();
+        QLabel *forces = nullptr;
+        for (auto *l : dlg.findChildren<QLabel *>()) {
+            if (l->text().startsWith(QStringLiteral("Esforços de cálculo"))) {
+                forces = l;
+            }
+        }
+        QVERIFY(forces);
+        QVERIFY2(forces->text().contains(QStringLiteral("V = ")) && forces->text().contains(QStringLiteral("N = ")) && forces->text().contains(QStringLiteral("M = ")), qPrintable(forces->text()));
+    }
+
+    void c2_formIsReadableAtCommonResolutions()
+    {
+        for (const QSize size : {QSize(1600, 900), QSize(1366, 768)}) {
+            NodeConnection a = endPlateOnMember14();
+            a.values["tRows"] = 1.0;
+            a.values["plateT"] = 5000.0;   // fora do dominio
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, stateCallbacks());
+            dlg.resize(size);
+            dlg.show();
+            QApplication::processEvents();
+            QScrollArea *scroll = nullptr;
+            for (auto *s : dlg.findChildren<QScrollArea *>()) {
+                if (s->widget() && s->widget()->findChildren<QDoubleSpinBox *>().size() > 3) {
+                    scroll = s;
+                }
+            }
+            QVERIFY2(dlg.minimumSizeHint().width() <= size.width() && dlg.minimumSizeHint().height() <= size.height(), "a largura/altura minima do dialogo deve caber na tela");
+            QVERIFY2(!scroll->horizontalScrollBar()->isVisible(), qPrintable(QStringLiteral("rolagem horizontal no formulario em %1x%2").arg(size.width()).arg(size.height())));
+            const int viewportWidth = scroll->viewport()->width();
+            for (auto *box : scroll->widget()->findChildren<QDoubleSpinBox *>()) {
+                const QPoint right = box->mapTo(scroll->widget(), QPoint(box->width(), 0));
+                QVERIFY2(right.x() <= viewportWidth + 1, qPrintable(QStringLiteral("campo cortado em %1x%2: borda %3 > viewport %4 (conteudo %5, dialogo %6)").arg(size.width()).arg(size.height()).arg(right.x()).arg(viewportWidth).arg(scroll->widget()->width()).arg(dlg.width())));
+                QVERIFY2(box->width() >= 80, "campo estreito demais para mostrar o valor");
+            }
+            bool flagged = false;
+            for (auto *l : scroll->widget()->findChildren<QLabel *>()) {
+                flagged = flagged || (l->text().contains(QStringLiteral("fora do domínio")) && l->text().startsWith(QStringLiteral("⚠")));
+            }
+            QVERIFY2(flagged, "campo fora do dominio deve ser sinalizado no rotulo, com a causa");
+            QVERIFY2(dlg.height() <= size.height(), "o dialogo deve caber na tela");
+        }
+    }
+
+    void c2_editingOneConnectionMarksTheOtherOfTheSameNodeOutdated()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        NodeConnection b = a;
+        b.id = 2;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a, b}, stateCallbacks());
+        dlg.show();
+        QApplication::processEvents();
+        auto *list = connectionList(&dlg);
+        QVERIFY(!list->item(1, 4)->text().contains(QStringLiteral("desatualizada")));
+        QDoubleSpinBox *edit = nullptr;
+        for (auto *box : dlg.findChildren<QDoubleSpinBox *>()) {
+            if (box->isEnabled() && box->isVisible() && box->minimum() < box->maximum() && box->value() + 1.0 <= box->maximum()) {
+                edit = box;
+                break;
+            }
+        }
+        QVERIFY(edit);
+        edit->setValue(edit->value() + 1.0);
+        QApplication::processEvents();
+        QVERIFY2(list->item(1, 4)->text().contains(QStringLiteral("desatualizada")), qPrintable(list->item(1, 4)->text()));
+        QVERIFY(!list->item(0, 4)->text().contains(QStringLiteral("desatualizada")));
+    }
+
     void d5_divergentInDomainConnectionIsNotVerifiable()
     {
         const NodeConnection c = endPlateOnMember14();
@@ -908,7 +1135,7 @@ private slots:
             return nullptr;
         };
         QPushButton *one = button(QStringLiteral("Usar as dimensões do modelo"));
-        QPushButton *all = button(QStringLiteral("Usar as dimensões do modelo em todas as ligações"));
+        QPushButton *all = button(QStringLiteral("Usar as dimensões do modelo (todas)"));
         QVERIFY(one && all);
         QVERIFY(one->isVisible() && all->isVisible());
         // a ligacao selecionada (primeira) fica NAO VERIFICAVEL pela divergencia

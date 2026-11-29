@@ -2,8 +2,10 @@
 
 #include "app/ProjectDataTypes.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
 
 #include <QDialog>
+#include <QHash>
 #include <QMap>
 
 #include <functional>
@@ -41,6 +43,10 @@ public:
         std::function<void()> calculator;
         /// Secao ATUAL de uma barra no modelo (para sinalizar dimensoes gravadas que divergem dele). Opcional.
         Structura::App::Services::ConnectionService::MemberLookup modelMember;
+        /// Entradas do estado da ligacao (C0): contexto (barras, andar, declaracoes, analise), E do aco e comparacao com o requerido. Opcional: sem ele o estado usa so o modelo.
+        std::function<Structura::App::Services::StateInputs(const Structura::App::ProjectData::NodeConnection &, const QVector<Structura::App::ProjectData::NodeConnection> &)> stateInputs;
+        /// Avisa a janela principal de cada estado calculado (lista, 3D e gerenciador leem o mesmo estado). Opcional.
+        std::function<void(const Structura::App::Services::ConnectionState &)> stateChanged;
     };
 
     NodeConnectionsDialog(const QVector<Structura::App::ProjectData::NodeConnection> &connections, Callbacks callbacks, QWidget *parent = nullptr);
@@ -48,6 +54,12 @@ public:
     [[nodiscard]] QVector<Structura::App::ProjectData::NodeConnection> connections() const { return m_connections; }
     /// Inicia a criacao de uma ligacao da tipologia dada (o mesmo caminho do botao "Nova ligacao" depois da escolha da tipologia).
     void startNewConnection(int type) { addConnection(type); }
+    /// Estado atual (C0) da ligacao de id dado; vazio se desconhecida.
+    [[nodiscard]] std::optional<Structura::App::Services::ConnectionState> stateOf(int connectionId) const
+    {
+        const auto it = m_states.constFind(connectionId);
+        return it == m_states.constEnd() ? std::nullopt : std::optional<Structura::App::Services::ConnectionState>(it.value());
+    }
 
 private:
     void rebuildList();
@@ -66,7 +78,19 @@ private:
     /// Ligacao NAO VERIFICAVEL (bloqueio de perfil, dominio, divergencia, dados): a proposta automatica nao enxerga o bloqueio e nao pode "melhorar" o que nao e verificavel.
     [[nodiscard]] bool proposalBlocked() const;
     void refreshForces();
+    /// Estado C0 da ligacao `index` com os esforcos dados (nao altera a ligacao). Guarda em m_states e avisa `stateChanged`.
+    Structura::App::Services::ConnectionState computeState(int index, const std::optional<Structura::App::Services::ConnectionService::Forces> &forces, bool withMechanical);
+    void computeAllStates();
+    /// Marca "desatualizada" as demais ligacoes cujas entradas mudaram depois do calculo (ex.: outra ligacao do mesmo no foi editada).
+    void refreshFreshness();
+    void updateListRow(int row);
+    using StateInputs = Structura::App::Services::StateInputs;
+    [[nodiscard]] StateInputs inputsFor(const Structura::App::ProjectData::NodeConnection &connection) const;
+    void updateStateStrip();
     QPushButton *m_propose {nullptr};
+    QHash<int, Structura::App::Services::ConnectionState> m_states;
+    QLabel *m_stateStrip {nullptr};   ///< resistencia | requerido | resposta mecanica | atualizacao, sempre simbolo + palavra
+    QLabel *m_cause {nullptr};        ///< causas legiveis das verificacoes nao verificaveis/reprovadas (sem depender de dica)
     void showEvaluation(const Structura::App::Services::ConnectionService::Evaluation &evaluation);
     /// Orientacao sobre o limite de 1 fileira da verificacao NBR da mesa do pilar (6.3.5.4) e acao explicita "Usar 1 fileira".
     void updateRowsGuidance();

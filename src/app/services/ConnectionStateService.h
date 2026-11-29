@@ -120,6 +120,11 @@ public:
     [[nodiscard]] static QString freshnessText(Freshness freshness);                 ///< "⟳ desatualizada" | "" (atual)
     /// Rotulo geral da ligacao (lista, statusText, 3D): nunca "aprovada" se algum eixo nao atende.
     [[nodiscard]] static QString overallText(const ConnectionState &state);
+    /// Valor do glifo 3D na escala de ConnectionSolids (CO1): 0 = cinza (nao verificavel, nao calculada ou desatualizada: nunca vermelho), 0,85 = ambar (atende a
+    /// resistencia mas NAO ao requerido, ou requerido indeterminado: nunca verde), aproveitamento real (<= 1) quando atende aos dois, > 1 (vermelho) so se REPROVA.
+    [[nodiscard]] static double glyphValue(const ConnectionState &state);
+    /// Simbolo do estado geral para legendas e listas: ✔ atende, ✖ reprova, ▲ nao verificavel / nao atende ao requerido, ○ nao calculada, ⟳ desatualizada.
+    [[nodiscard]] static QString glyphSymbol(const ConnectionState &state);
     /// "DADOS INSUFICIENTES" so quando a causa e dado ausente.
     [[nodiscard]] static QString unverifiableLabel(const ConnectionState &state);
 };

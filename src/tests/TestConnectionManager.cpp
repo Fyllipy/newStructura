@@ -1,0 +1,305 @@
+// C3 (Proposta C): gerenciador de ligacoes (somente leitura): estados do C0, filtros, "ir para", lote "Usar as dimensoes do modelo" e tempo de "Verificar todas"
+// com 50, 200 e 1.000 ligacoes. Tambem confere o layout nas resolucoes 1600x900 e 1366x768.
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include "ui/ConnectionManagerPanel.h"
+
+#include <QElapsedTimer>
+#include <QFile>
+#include <QTableWidget>
+#include <QTextStream>
+#include <QtTest/QtTest>
+
+using namespace Structura::App::Services;
+using Structura::App::ProjectData::NodeConnection;
+using Structura::UI::ConnectionManagerPanel;
+
+namespace {
+
+ConnectionService::BeamInfo beam()
+{
+    ConnectionService::BeamInfo b;
+    b.fy = 250.0;
+    b.fu = 400.0;
+    b.name = "IPE300";
+    b.family = "W Laminado";
+    b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
+    b.depth = 300.0;
+    b.bf = 150.0;
+    b.tw = 7.1;
+    b.tf = 10.7;
+    return b;
+}
+
+NodeConnection endPlate(int id, int node)
+{
+    NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, beam(), 250.0, 400.0);
+    c.id = id;
+    c.nodeId = node;
+    c.memberId = 100 + id;
+    c.values["tRows"] = 1.0;
+    c.values["supD"] = 260.0;
+    c.values["supBf"] = 146.0;
+    c.values["supTf"] = 12.7;
+    c.values["supTw"] = 7.6;
+    c.values["supR"] = 10.0;
+    c.values["supFy"] = 250.0;
+    c.values["supFu"] = 400.0;
+    c.values["supConfirmed"] = 1.0;
+    return c;
+}
+
+NodeConnection shearTab(int id, int node)
+{
+    NodeConnection c = ConnectionService::makeDefault(NodeConnection::kShearTab, beam(), 250.0, 400.0);
+    c.id = id;
+    c.nodeId = node;
+    c.memberId = 100 + id;
+    return c;
+}
+
+/// Conjunto sintetico: 1/4 reprovadas (esforco alto), 1/4 nao verificaveis (geometria impossivel), o resto atende; metade chapa de extremidade, metade chapa de cisalhamento.
+QVector<NodeConnection> makeSet(int n)
+{
+    QVector<NodeConnection> out;
+    for (int i = 1; i <= n; ++i) {
+        NodeConnection c = i % 2 == 0 ? endPlate(i, 10 + i / 4) : shearTab(i, 10 + i / 4);
+        if (i % 4 == 2) {
+            c.values["tRows"] = 2.0;   // 2 fileiras: efeito de alavanca ainda nao liberado = NAO VERIFICAVEL
+        }
+        out.append(c);
+    }
+    return out;
+}
+
+struct Harness {
+    QVector<NodeConnection> connections;
+    int focusCount {0};
+    int openCount {0};
+    int appliedBatch {0};
+    int lastFocusedMember {0};
+
+    ConnectionManagerPanel::Callbacks callbacks()
+    {
+        ConnectionManagerPanel::Callbacks cb;
+        cb.connections = [this]() { return connections; };
+        cb.forces = [this](const NodeConnection &c, const QVector<NodeConnection> &) {
+            ConnectionService::Forces f;
+            f.shear = (c.id % 4 == 0 ? 5.0e6 : 20.0e3);   // 1/4 com esforco absurdo: reprova
+            f.moment = c.id % 4 == 0 ? 5.0e9 : 20.0e6;
+            return std::optional<ConnectionService::Forces>(f);
+        };
+        cb.stateInputsFactory = []() {
+            return [](const NodeConnection &c, const QVector<NodeConnection> &all) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                for (const auto &other : all) {   // so as do mesmo no (como o MainWindow)
+                    if (other.nodeId == c.nodeId && other.id != c.id) {
+                        in.context.sameNode.append(other);
+                    }
+                }
+                in.youngMPa = 200000.0;
+                return in;
+            };
+        };
+        cb.modelMember = ConnectionService::withoutModel();
+        cb.focus = [this](const NodeConnection &c) {
+            ++focusCount;
+            lastFocusedMember = c.memberId;
+        };
+        cb.openDialog = [this](const NodeConnection &) { ++openCount; };
+        cb.applyModelDimensions = [this]() {
+            ++appliedBatch;
+            return 3;
+        };
+        return cb;
+    }
+};
+
+} // namespace
+
+class TestConnectionManager : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void listsEveryConnectionWithTheC0StatesAndSeparateColumns()
+    {
+        Harness h;
+        h.connections = makeSet(8);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.show();
+        QCOMPARE(panel.totalCount(), 8);
+        panel.verifyAll();
+        QCOMPARE(panel.visibleRowCount(), 8);
+        int fails = 0, unverifiable = 0, passes = 0;
+        for (int row = 0; row < 8; ++row) {
+            const QString resistance = panel.cellText(row, 4);
+            QVERIFY2(!resistance.contains(QStringLiteral("não calculada")), qPrintable(resistance));
+            QVERIFY2(!panel.cellText(row, 3).contains(QStringLiteral("1000000000")), "sem 1e9");
+            fails += resistance.contains(QStringLiteral("✖")) ? 1 : 0;
+            unverifiable += resistance.contains(QStringLiteral("▲")) ? 1 : 0;
+            passes += resistance.contains(QStringLiteral("✔")) ? 1 : 0;
+            QVERIFY(!panel.cellText(row, 5).isEmpty());   // coluna de requerido separada
+            QVERIFY(!panel.cellText(row, 6).isEmpty());   // resposta mecanica
+        }
+        QStringList seen;
+        for (int row = 0; row < 8; ++row) {
+            seen << panel.cellText(row, 4);
+        }
+        QVERIFY2(fails > 0 && unverifiable > 0 && passes > 0, qPrintable(seen.join(QStringLiteral(" | "))));
+        // a causa do nao verificavel esta escrita na linha (coluna "Causa"), nao so em dica
+        for (int row = 0; row < 8; ++row) {
+            if (panel.cellText(row, 4).contains(QStringLiteral("▲"))) {
+                QVERIFY2(panel.cellText(row, 7).length() > 10, qPrintable(panel.cellText(row, 7)));
+            }
+        }
+    }
+
+    void filtersByStateAndByTypologyMatchTheData()
+    {
+        Harness h;
+        h.connections = makeSet(40);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        const auto countState = [&](auto pred) {
+            int n = 0;
+            for (const auto &c : h.connections) {
+                const auto s = panel.stateOf(c.id);
+                n += s && pred(*s) ? 1 : 0;
+            }
+            return n;
+        };
+        panel.setStateFilter(QStringLiteral("fails"));
+        QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Fails; }));
+        panel.setStateFilter(QStringLiteral("unverifiable"));
+        QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Unverifiable || s.unverifiableCount > 0; }));
+        panel.setStateFilter(QStringLiteral("passes"));
+        QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Passes; }));
+        panel.setStateFilter(QStringLiteral("all"));
+        panel.setTypeFilter(NodeConnection::kEndPlate);
+        int endPlates = 0;
+        for (const auto &c : h.connections) {
+            endPlates += c.type == NodeConnection::kEndPlate ? 1 : 0;
+        }
+        QCOMPARE(panel.visibleRowCount(), endPlates);
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            QCOMPARE(panel.cellText(row, 2), ConnectionService::typeName(NodeConnection::kEndPlate));
+        }
+        panel.setTypeFilter(-1);
+        QCOMPARE(panel.visibleRowCount(), 40);
+    }
+
+    void goToAndOpenUseTheSelectedConnectionAndNothingIsEdited()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        const auto before = h.connections;
+        panel.selectRow(2);
+        panel.goToSelected();
+        panel.openSelected();
+        QCOMPARE(h.focusCount, 1);
+        QCOMPARE(h.openCount, 1);
+        QCOMPARE(h.lastFocusedMember, h.connections.at(2).memberId);
+        QCOMPARE(before.size(), h.connections.size());   // somente leitura: nada foi alterado
+        for (int i = 0; i < before.size(); ++i) {
+            QVERIFY(before.at(i).values == h.connections.at(i).values && before.at(i).type == h.connections.at(i).type && before.at(i).eta == h.connections.at(i).eta);
+        }
+        for (auto *table : panel.findChildren<QTableWidget *>()) {
+            QCOMPARE(table->editTriggers(), QAbstractItemView::NoEditTriggers);
+        }
+    }
+
+    void batchModelDimensionsIsTheOnlyAction()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.applyModelDimensionsToAll(), 3);
+        QCOMPARE(h.appliedBatch, 1);
+    }
+
+    void changedInputsMarkTheStateOutdatedUntilVerifyAll()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QVERIFY(!panel.cellText(1, 4).contains(QStringLiteral("desatualizada")));
+        h.connections[1].values["plateT"] = h.connections[1].values.value("plateT", 10.0) + 2.0;
+        h.connections[1].values["tp"] = 33.0;
+        panel.reload();
+        QVERIFY2(panel.cellText(1, 4).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(1, 4)));
+        panel.setStateFilter(QStringLiteral("stale"));
+        QVERIFY(panel.visibleRowCount() >= 1);
+        panel.setStateFilter(QStringLiteral("all"));
+        panel.verifyAll();   // "Verificar todas" limpa "desatualizada"
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            QVERIFY(!panel.cellText(row, 4).contains(QStringLiteral("desatualizada")));
+        }
+    }
+
+    void fitsCommonResolutions()
+    {
+        for (const QSize size : {QSize(1600, 900), QSize(1366, 768)}) {
+            Harness h;
+            h.connections = makeSet(30);
+            ConnectionManagerPanel panel(h.callbacks());
+            panel.resize(std::min(640, static_cast<int>(size.width() * 0.6)), std::min(460, static_cast<int>(size.height() * 0.6)));
+            panel.verifyAll();
+            panel.show();
+            QApplication::processEvents();
+            QVERIFY(panel.width() <= size.width() && panel.height() <= size.height());
+            QVERIFY2(panel.minimumSizeHint().width() <= size.width() * 0.9, "o painel compacto deve caber ao lado do modelo");
+            QVERIFY2(panel.minimumSizeHint().height() <= size.height() * 0.9, "o painel compacto deve caber na altura da tela");
+        }
+    }
+
+    // Tempo de "Verificar todas" (servico de estado + esforcos sinteticos; o modelo real acrescenta a montagem da analise, medida a parte). Grava os tempos em arquivo.
+    void verifyAllTimings()
+    {
+        QStringList lines;
+        for (const int n : {50, 200, 1000}) {
+            Harness h;
+            h.connections = makeSet(n);
+            ConnectionManagerPanel panel(h.callbacks());
+            const qint64 ms = panel.verifyAll();
+            lines << QStringLiteral("%1 ligacoes: %2 ms (%3 ms por ligacao)").arg(n).arg(ms).arg(static_cast<double>(ms) / n, 0, 'f', 2);
+            qInfo().noquote() << lines.last();
+            QCOMPARE(panel.totalCount(), n);
+        }
+        {
+            // onde o tempo vai (200 ligacoes): resistencia (evaluate), resposta mecanica (2 sentidos) e impressao digital
+            Harness h;
+            h.connections = makeSet(200);
+            QElapsedTimer timer;
+            timer.start();
+            for (const auto &c : h.connections) {
+                (void)ConnectionService::evaluate(c, ConnectionService::Forces {20.0e3, 0.0, 0.0, 0.0, 20.0e6, {}, 0.0, 0.0, 0}, ConnectionService::withoutModel());
+            }
+            const qint64 evaluateMs = timer.restart();
+            for (const auto &c : h.connections) {
+                (void)ConnectionMechanicalResponseService::evaluateBoth(c, 200000.0, 40);
+            }
+            const qint64 mechanicalMs = timer.restart();
+            StateContext ctx;
+            ctx.lookup = ConnectionService::withoutModel();
+            for (const auto &c : h.connections) {
+                (void)ConnectionStateService::fingerprint(c, ctx);
+            }
+            const qint64 fingerprintMs = timer.elapsed();
+            lines << QStringLiteral("decomposicao (200 ligacoes): resistencia %1 ms, resposta mecanica %2 ms, impressao digital %3 ms").arg(evaluateMs).arg(mechanicalMs).arg(fingerprintMs);
+            qInfo().noquote() << lines.last();
+        }
+        QFile out(QStringLiteral("connection_manager_timings.txt"));
+        if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream(&out) << lines.join(QStringLiteral("\n")) << "\n";
+        }
+    }
+};
+
+QTEST_MAIN(TestConnectionManager)
+#include "TestConnectionManager.moc"

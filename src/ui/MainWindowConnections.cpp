@@ -86,6 +86,8 @@ void MainWindow::onCheckConnections()
     };
     callbacks.calculator = [this]() { onOpenConnectionCalculator(); };
     callbacks.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
+    callbacks.stateInputs = connectionStateInputsFactory();   // C0: contexto do modelo, E do aco e comparacao com o requerido
+    callbacks.stateChanged = [this](const Structura::App::Services::ConnectionState &state) { m_connectionStates.insert(state.connectionId, state); };
     // Pede ao usuario a barra de apoio entre as que chegam ao no (exceto a propria), destacando-a no modelo enquanto escolhe.
     // Retorna false se cancelado.
     auto chooseSupport = [this, barsAtNode, sectionInfoOf, attachToSupport](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool {

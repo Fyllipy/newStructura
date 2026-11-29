@@ -56,6 +56,7 @@ struct Check {
     bool minimumRule {false}; ///< true: regra de valor minimo (requisito: valor >= minimo); false: razao demanda/resistencia
     bool rangeRule {false};   ///< faixa de validade/disposicao: razao 0 enquanto atendida, > 1 se violada (demand = valor, resistance = limite)
     bool rangeLower {false};  ///< rangeRule com limite inferior (valor >= limite); senao limite superior (valor <= limite)
+    bool upperLimit {false};  ///< minimumRule que na verdade e um LIMITE SUPERIOR (demand = limite, resistance = valor adotado): so a EXIBICAO troca as colunas (VE3); a conta nao muda
     std::vector<std::string> lines;   ///< memoria: formulas e valores substituidos
     CheckStatus status {CheckStatus::Evaluated};
     std::string reason;               ///< Unverifiable: o que falta ou esta invalido; NotApplicable: justificativa

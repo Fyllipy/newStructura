@@ -1,0 +1,243 @@
+// C0/C2/C3 (Proposta C): ponte entre o MainWindow e o servico de estado da ligacao. Uma unica fonte de entradas (contexto, esforcos, comparacao com o requerido)
+// para o dialogo de ligacoes, o gerenciador e o glifo 3D: nao ha dois calculos de estado.
+#include "MainWindow.h"
+
+#include "ConnectionForces.h"
+#include "ConnectionManagerPanel.h"
+#include "DesignRunData.h"
+#include "app/services/AnalysisService.h"
+#include "app/services/ConnectionRequirementService.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include "app/services/MaterialLibrary.h"
+#include "app/services/NodeBehaviorService.h"
+#include "app/services/SectionPropertiesService.h"
+#include "viz/SceneController.h"
+
+#include <QDockWidget>
+#include <QGuiApplication>
+#include <QScreen>
+
+#include <cmath>
+#include <memory>
+
+using Structura::App::ProjectData::NodeConnection;
+using Structura::App::Services::ConnectionService;
+using Structura::App::Services::ConnectionState;
+using Structura::App::Services::StateInputs;
+
+namespace {
+
+/// Modelo montado UMA vez por operacao (dialogo aberto, "Verificar todas"): a avaliacao do requerido de cada no reaproveita a montagem.
+struct StateSession {
+    bool built {false};
+    bool ok {false};
+    Structura::App::Services::AnalysisService::BuildResult build;
+    double forceToKn {1.0};
+    QHash<int, Structura::Design::JointEngine::RequiredBehaviorAssessment> assessments;
+};
+
+} // namespace
+
+std::optional<ConnectionService::Forces> MainWindow::connectionForcesFor(const NodeConnection &connection, const QVector<NodeConnection> &all)
+{
+    // analise de dimensionamento reaproveitada enquanto o modelo analisado nao muda
+    if (!m_connectionRun || m_connectionRunFingerprint != m_analysisFingerprint) {
+        auto run = std::make_shared<DesignRunData>();
+        if (!buildDesignRun(*run)) {
+            m_connectionRun.reset();
+            return std::nullopt;
+        }
+        m_connectionRun = run;
+        m_connectionRunFingerprint = m_analysisFingerprint;
+    }
+    NodeConnection withNode = connection;
+    storeNodeMembers(withNode);
+    return Structura::UI::connectionForces(*m_connectionRun, withNode, all);
+}
+
+std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> &)> MainWindow::connectionStateInputsFactory()
+{
+    using namespace Structura::App::Services;
+    auto session = std::make_shared<StateSession>();
+    return [this, session](const NodeConnection &c, const QVector<NodeConnection> &all) -> StateInputs {
+        StateInputs in;
+        StateContext &ctx = in.context;
+        ctx.lookup = [this](int memberId) { return connectionModelMember(memberId); };
+        ctx.structuralSystem = m_extras.design.structuralSystem;
+        ctx.bracingCondition = m_extras.design.bracingCondition;
+        ctx.defaultSteel = m_extras.design.defaultSteel;
+        ctx.defaultSteelDeclared = m_extras.design.defaultSteelDeclared;
+        ctx.analysisFingerprint = m_analysisFingerprint;
+        for (const auto &other : all) {
+            if (other.nodeId == c.nodeId && other.id != c.id) {
+                ctx.sameNode.append(other);
+            }
+        }
+        if (!m_sceneController) {
+            return in;
+        }
+        const double lengthFactor = SectionPropertiesService::unitFactors(m_materials).second;
+        QHash<QUuid, std::array<double, 3>> position;
+        QUuid nodeUuid;
+        double nodeZ = 0.0;
+        for (const auto &node : m_sceneController->nodeInfos()) {
+            position.insert(node.id, {node.x, node.y, node.z});
+            if (node.externalId == c.nodeId) {
+                nodeUuid = node.id;
+                nodeZ = node.z;
+            }
+        }
+        auto stampOf = [&](const SceneController::BarInfo &bar) {
+            MemberStamp m;
+            m.memberId = bar.externalId;
+            const auto section = connectionSectionInfo(bar.sectionId);
+            QStringList geometry;
+            QStringList keys = section.geometry.keys();
+            std::sort(keys.begin(), keys.end());
+            for (const QString &k : keys) {
+                geometry << QStringLiteral("%1=%2").arg(k).arg(section.geometry.value(k), 0, 'g', 8);
+            }
+            m.section = section.name + QLatin1Char(' ') + section.family + QLatin1Char(' ') + geometry.join(QLatin1Char(','));
+            for (const auto &material : m_materials) {
+                if (material.uuid == bar.materialId) {
+                    m.material = material.name;
+                    m.youngMPa = material.youngModulus;
+                    break;
+                }
+            }
+            const auto info = connectionBeamInfo(section, bar.externalId);
+            m.fy = info.fy;
+            m.fu = info.fu;
+            const auto params = m_extras.design.paramsFor(bar.externalId);
+            m.steelName = params.steel.isEmpty() ? m_extras.design.defaultSteel : params.steel;
+            const auto a = position.constFind(bar.startNodeId);
+            const auto b = position.constFind(bar.endNodeId);
+            if (a != position.constEnd() && b != position.constEnd()) {
+                m.lengthMm = std::sqrt(std::pow((*a)[0] - (*b)[0], 2) + std::pow((*a)[1] - (*b)[1], 2) + std::pow((*a)[2] - (*b)[2], 2)) * lengthFactor;
+            }
+            m.continuousAtNode = !nodeUuid.isNull() && bar.startNodeId != nodeUuid && bar.endNodeId != nodeUuid;
+            m.skewDeg = c.values.value(QStringLiteral("skew"), 0.0);
+            return m;
+        };
+        const int supportId = static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId || (supportId > 0 && bar.externalId == supportId)) {
+                ctx.members.append(stampOf(bar));
+            }
+            // barras do andar do no (Kv/Kp): as que tocam o mesmo nivel
+            const auto a = position.constFind(bar.startNodeId);
+            const auto b = position.constFind(bar.endNodeId);
+            const bool onStorey = (a != position.constEnd() && std::abs((*a)[2] - nodeZ) < 1e-6) || (b != position.constEnd() && std::abs((*b)[2] - nodeZ) < 1e-6);
+            if (onStorey && bar.externalId != c.memberId && bar.externalId != supportId) {
+                ctx.storeyMembers.append(stampOf(bar));
+            }
+        }
+        // resposta mecanica e requerido: o modelo e montado uma vez; o E vem do aco da viga NO MODELO (nada e presumido)
+        if (!session->built) {
+            session->built = true;
+            AnalysisService analysis;
+            session->build = analysis.buildModel(m_sceneController, m_materials, m_sections, m_supports, m_nodalLoads, m_memberLoads, m_extras);
+            session->ok = session->build.success;
+            session->forceToKn = SectionPropertiesService::unitFactors(m_materials).first / 1000.0;
+        }
+        if (!session->ok) {
+            return in;
+        }
+        auto assessmentIt = session->assessments.find(c.nodeId);
+        if (assessmentIt == session->assessments.end()) {
+            NodeBehaviorService::Options options;
+            options.structuralSystem = m_extras.design.structuralSystem;
+            options.bracing = m_extras.design.bracingCondition;
+            for (const auto &bar : m_sceneController->bars()) {
+                if (bar.externalId > 0) {
+                    options.memberLabels[bar.externalId] = connectionSectionInfo(bar.sectionId).name.toStdString();
+                }
+            }
+            assessmentIt = session->assessments.insert(c.nodeId, NodeBehaviorService::assess(session->build.model, c.nodeId, session->forceToKn, options));
+        }
+        const auto assessment = assessmentIt.value();
+        for (const auto &member : assessment.members) {
+            if (member.memberId == c.memberId && !std::isnan(member.youngKnM2)) {
+                in.youngMPa = member.youngKnM2 / 1000.0;
+            }
+        }
+        for (auto &m : ctx.members) {
+            if (m.memberId == c.memberId && in.youngMPa > 0.0) {
+                m.youngMPa = in.youngMPa;
+            }
+        }
+        in.requirement = [c, assessment](const Structura::App::Services::ConnectionMechanicalBoth &both) {
+            return std::optional<Structura::Design::JointEngine::DirectionalComparison>(Structura::App::Services::ConnectionRequirementService::evaluateBoth(c, assessment, both));
+        };
+        return in;
+    };
+}
+
+void MainWindow::onConnectionManager()
+{
+    if (m_connectionManagerDock) {
+        m_connectionManagerDock->show();
+        m_connectionManagerDock->raise();
+        refreshConnectionManager();
+        return;
+    }
+    using Structura::UI::ConnectionManagerPanel;
+    ConnectionManagerPanel::Callbacks cb;
+    cb.connections = [this]() { return m_extras.connections; };
+    cb.forces = [this](const NodeConnection &c, const QVector<NodeConnection> &all) { return connectionForcesFor(c, all); };
+    cb.stateInputsFactory = [this]() { return connectionStateInputsFactory(); };
+    cb.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
+    cb.focus = [this](const NodeConnection &c) {
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId) {
+                m_selectionModel->selectBars({bar.id});
+                focusMember(c.memberId);
+                break;
+            }
+        }
+    };
+    cb.openDialog = [this](const NodeConnection &c) {
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId) {
+                m_selectionModel->selectBars({bar.id});
+                break;
+            }
+        }
+        onCheckConnections();
+    };
+    cb.applyModelDimensions = [this]() {
+        // acao em lote (decisao 5): grava as dimensoes e o aco das secoes do modelo nas ligacoes que divergem; o resto continua valendo
+        int changed = 0;
+        for (auto &c : m_extras.connections) {
+            changed += ConnectionService::applyModelDimensions(c, [this](int memberId) { return connectionModelMember(memberId); }) > 0 ? 1 : 0;
+        }
+        if (changed > 0) {
+            syncConnectionVisuals();
+        }
+        return changed;
+    };
+    cb.stateChanged = [this](const ConnectionState &state) {
+        m_connectionStates.insert(state.connectionId, state);
+    };
+    cb.finished = [this]() { syncConnectionVisuals(); };
+    m_connectionManagerPanel = new ConnectionManagerPanel(cb);
+    m_connectionManagerDock = new QDockWidget(tr("Gerenciador de ligações"), this);
+    m_connectionManagerDock->setObjectName(QStringLiteral("connectionManagerDock"));
+    m_connectionManagerDock->setWidget(m_connectionManagerPanel);
+    m_connectionManagerDock->setAllowedAreas(Qt::RightDockWidgetArea | Qt::LeftDockWidgetArea);
+    addDockWidget(Qt::RightDockWidgetArea, m_connectionManagerDock);
+    m_connectionManagerDock->setFloating(true);   // flutuante e nao modal; o conteudo nao depende do conteiner
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
+    m_connectionManagerDock->resize(std::min(640, static_cast<int>(avail.width() * 0.6)), std::min(460, static_cast<int>(avail.height() * 0.6)));
+    m_connectionManagerDock->show();
+    refreshConnectionManager();
+}
+
+void MainWindow::refreshConnectionManager()
+{
+    if (m_connectionManagerPanel) {
+        m_connectionManagerPanel->reload();
+    }
+}

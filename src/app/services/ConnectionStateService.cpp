@@ -239,6 +239,38 @@ QString ConnectionStateService::freshnessText(Freshness freshness)
     return freshness == Freshness::Stale ? QObject::tr("⟳ desatualizada") : QString();
 }
 
+double ConnectionStateService::glyphValue(const ConnectionState &state)
+{
+    if (state.freshness == Freshness::Stale || state.resistance == ResistanceStatus::NotRun || state.resistance == ResistanceStatus::Unverifiable) {
+        return 0.0;
+    }
+    if (state.resistance == ResistanceStatus::Fails) {
+        return std::max(state.eta, 1.0 + 1e-6);
+    }
+    if (state.requirement == RequirementStatus::DoesNotMeet || state.requirement == RequirementStatus::Indeterminate) {
+        return 0.85;
+    }
+    return std::clamp(std::max(state.eta, 1e-6), 1e-6, 0.7);   // so os dois eixos atendendo aparece verde
+}
+
+QString ConnectionStateService::glyphSymbol(const ConnectionState &state)
+{
+    if (state.freshness == Freshness::Stale) {
+        return QStringLiteral("⟳");
+    }
+    switch (state.resistance) {
+    case ResistanceStatus::Fails:
+        return QStringLiteral("✖");
+    case ResistanceStatus::Unverifiable:
+        return QStringLiteral("▲");
+    case ResistanceStatus::NotRun:
+        return QStringLiteral("○");
+    case ResistanceStatus::Passes:
+        break;
+    }
+    return state.requirement == RequirementStatus::DoesNotMeet || state.requirement == RequirementStatus::Indeterminate ? QStringLiteral("▲") : QStringLiteral("✔");
+}
+
 QString ConnectionStateService::overallText(const ConnectionState &state)
 {
     QString text;

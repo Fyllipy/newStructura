@@ -24,6 +24,8 @@
 #include "app/services/ModelCheckService.h"
 #include "app/services/QuantityService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include <QHash>
 #include "app/services/SheetBuilder.h"
 #include "shell/ShellMesh.h"
 #include "shell/ShellSelection.h"
@@ -51,7 +53,7 @@ class QTabWidget;
 class QToolButton;
 class QVTKOpenGLNativeWidget;
 class SceneController;
-namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; }
+namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; }
 struct DesignRunData;
 class QDockWidget;
 class QCheckBox;
@@ -510,6 +512,17 @@ private:
     std::optional<Structura::App::Services::ConnectionService::BeamInfo> connectionModelMember(int memberId) const;
     /// Ao abrir um projeto: avisa (sem corrigir) as ligacoes cujas dimensoes gravadas divergem da secao do modelo.
     void warnConnectionModelDivergences();
+    /// Esforcos de calculo da ligacao (analise reaproveitada enquanto o modelo analisado nao muda).
+    std::optional<Structura::App::Services::ConnectionService::Forces> connectionForcesFor(const Structura::App::ProjectData::NodeConnection &connection, const QVector<Structura::App::ProjectData::NodeConnection> &all);
+    /// Fabrica das entradas do estado da ligacao (C0): contexto do modelo, E do aco e comparacao com o requerido. O modelo e montado uma vez por fabrica.
+    std::function<Structura::App::Services::StateInputs(const Structura::App::ProjectData::NodeConnection &, const QVector<Structura::App::ProjectData::NodeConnection> &)> connectionStateInputsFactory();
+    void onConnectionManager();        ///< C3: gerenciador de ligacoes (painel flutuante, somente leitura)
+    void refreshConnectionManager();
+    QHash<int, Structura::App::Services::ConnectionState> m_connectionStates;   ///< estado C0 mais recente por id de ligacao (em memoria; o 3D le daqui)
+    std::shared_ptr<DesignRunData> m_connectionRun;
+    QString m_connectionRunFingerprint;
+    class QDockWidget *m_connectionManagerDock {nullptr};
+    Structura::UI::ConnectionManagerPanel *m_connectionManagerPanel {nullptr};
     std::optional<std::array<std::array<double, 3>, 3>> connectionBarAxes(const Structura::App::SceneBarInfo &bar) const;
     Structura::App::Services::ConnectionService::BeamInfo connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const;
     /// Grava na ligacao a barra de apoio escolhida: face (mesa ou alma), dimensoes do perfil e o numero da barra (supMember = 0 remove o apoio).
@@ -604,6 +617,7 @@ private:
     QAction *m_dynamicsAction {nullptr};
     QAction *m_modalAction {nullptr};
     QAction *m_connectionsAction {nullptr};
+    QAction *m_connectionManagerAction {nullptr};
     QAction *m_compositeAction {nullptr};
     QAction *m_shellAction {nullptr};
     QPointer<Structura::UI::ShellDialog> m_shellDialog;

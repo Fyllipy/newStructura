@@ -381,6 +381,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         const double maxPitch = std::min(24.0 * in.plateThickness, 300.0);
         Check mx = minimumCheck("Espacamento maximo entre parafusos", "6.3.10", maxPitch, pitch);
         mx.lines.push_back(fmt("p = %.1f mm <= min(24 t ; 300) = %.1f mm (elementos pintados ou sem corrosao; 14 t / 180 mm em aco patinavel nao pintado)", pitch, maxPitch));
+        mx.upperLimit = true;
         checks.push_back(mx);
     }
     {
@@ -394,6 +395,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         const double maxEdge = std::min(12.0 * in.plateThickness, 150.0);
         Check m = minimumCheck("Distancia maxima furo-borda", "6.3.12", maxEdge, std::max(in.endDistance, in.edgeDistance));
         m.lines.push_back(fmt("max(le, lt) = %.1f mm <= min(12 t ; 150) = %.1f mm", std::max(in.endDistance, in.edgeDistance), maxEdge));
+        m.upperLimit = true;
         checks.push_back(m);
     }
     (void)maxX;
@@ -529,6 +531,7 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
         const double maxLeg = in.plateThickness < 6.3 ? in.plateThickness : in.plateThickness - 1.5;
         Check m = minimumCheck("Perna maxima ao longo de bordas", "6.2.6.2.2", maxLeg, in.leg);
         m.lines.push_back(fmt("a = %.1f mm <= %.1f mm", in.leg, maxLeg));
+        m.upperLimit = true;
         checks.push_back(m);
         const double minLength = std::max(4.0 * in.leg, 40.0);
         Check l = minimumCheck("Comprimento minimo efetivo", "6.2.6.2.3", in.length, minLength);

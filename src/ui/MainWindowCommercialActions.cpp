@@ -24,6 +24,10 @@ void MainWindow::createCommercialActions()
     m_connectionsAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
     m_connectionsAction->setToolTip(tr("Verifica grupos de parafusos e filetes de solda (NBR 8800:2024, 6.2 e 6.3), com esforços da barra selecionada"));
     connect(m_connectionsAction, &QAction::triggered, this, &MainWindow::onCheckConnections);
+    m_connectionManagerAction = new QAction(tr("Gerenciador de\nligações"), this);
+    m_connectionManagerAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
+    m_connectionManagerAction->setToolTip(tr("Lista todas as ligações do modelo com o estado de cada uma (resistência, requerido, resposta mecânica), filtros e \"ir para\"; somente leitura"));
+    connect(m_connectionManagerAction, &QAction::triggered, this, &MainWindow::onConnectionManager);
     m_copyConnectionsAction = new QAction(tr("Copiar\nligações"), this);
     m_copyConnectionsAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection-copy.svg")));
     m_copyConnectionsAction->setToolTip(tr("Copia uma ligação para outros nós: a cada cópia selecione a barra que se apoia e a barra de apoio; as cópias que não atendem aos esforços do nó de destino ficam em vermelho"));

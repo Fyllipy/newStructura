@@ -212,10 +212,17 @@ void MainWindow::syncConnectionVisuals()
         frame.t = info.t;
         frame.u = info.u;
         frame.scale = 1.0 / lengthFactor;
-        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified
-                                           || !Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()
-                                       ? 0.0
-                                       : std::max(connection.eta, 1e-6));
+        // CO1: o glifo le o MESMO estado da lista (C0): verde so se resistencia E requerido atendem; ambar se atende a resistencia mas nao ao requerido; vermelho so se reprova;
+        // cinza para nao verificavel, nao calculada ou desatualizada. Sem estado calculado nesta sessao, vale o resultado guardado (so resistencia) e nunca verde por presuncao.
+        double glyph = 0.0;
+        const auto stateIt = m_connectionStates.constFind(connection.id);
+        if (stateIt != m_connectionStates.constEnd()) {
+            glyph = Structura::App::Services::ConnectionStateService::glyphValue(stateIt.value());
+        } else if (!(Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified
+                     || !Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty())) {
+            glyph = std::max(connection.eta, 1e-6);   // so o resultado de resistencia guardado (requerido nao avaliado nesta sessao): escala de aproveitamento de sempre
+        }
+        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, glyph);
     }
     Structura::Visualization::ConnectionRenderer::Mesh out;
     out.points = std::move(mesh.points);
