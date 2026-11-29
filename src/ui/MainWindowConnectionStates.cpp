@@ -15,7 +15,10 @@
 #include "viz/SceneController.h"
 
 #include <QDockWidget>
+#include <QEvent>
 #include <QGuiApplication>
+#include <QSettings>
+#include <QWindow>
 #include <QScreen>
 
 #include <cmath>
@@ -35,6 +38,24 @@ struct StateSession {
     Structura::App::Services::AnalysisService::BuildResult build;
     double forceToKn {1.0};
     QHash<int, Structura::Design::JointEngine::RequiredBehaviorAssessment> assessments;
+};
+
+/// P6: lembra a ultima posicao/tamanho do painel flutuante (QSettings) quando o usuario o move ou redimensiona.
+class GeometryRemember final : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+            if (auto *dock = qobject_cast<QDockWidget *>(watched); dock && dock->isVisible() && dock->isFloating()) {
+                QSettings().setValue(QStringLiteral("connectionManager/geometry"), dock->geometry());
+            }
+        }
+        return QObject::eventFilter(watched, event);
+    }
 };
 
 } // namespace
@@ -228,9 +249,14 @@ void MainWindow::onConnectionManager()
     m_connectionManagerDock->setAllowedAreas(Qt::RightDockWidgetArea | Qt::LeftDockWidgetArea);
     addDockWidget(Qt::RightDockWidgetArea, m_connectionManagerDock);
     m_connectionManagerDock->setFloating(true);   // flutuante e nao modal; o conteudo nao depende do conteiner
-    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QScreen *screen = windowHandle() && windowHandle()->screen() ? windowHandle()->screen() : QGuiApplication::primaryScreen();
     const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
-    m_connectionManagerDock->resize(std::min(640, static_cast<int>(avail.width() * 0.6)), std::min(460, static_cast<int>(avail.height() * 0.6)));
+    const QSize size(std::min(640, static_cast<int>(avail.width() * 0.6)), std::min(460, static_cast<int>(avail.height() * 0.6)));
+    // P6: encostado na lateral (nao no centro) e na ultima posicao usada, se ainda cabe na tela
+    const QRect saved = QSettings().value(QStringLiteral("connectionManager/geometry")).toRect();
+    const auto restored = ConnectionManagerPanel::restorePlacement(saved, avail);
+    m_connectionManagerDock->setGeometry(restored ? *restored : ConnectionManagerPanel::defaultPlacement(frameGeometry(), size, avail));
+    m_connectionManagerDock->installEventFilter(new GeometryRemember(m_connectionManagerDock));
     m_connectionManagerDock->show();
     refreshConnectionManager();
 }

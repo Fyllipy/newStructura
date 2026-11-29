@@ -93,6 +93,29 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     reload();
 }
 
+QRect ConnectionManagerPanel::defaultPlacement(const QRect &window, const QSize &size, const QRect &available)
+{
+    // encostado na lateral direita da janela (ou da tela, se a janela for maior), com folga para a faixa de comandos; sempre dentro da area disponivel
+    const QRect bounds = window.intersected(available).isEmpty() ? available : window.intersected(available);
+    const int w = std::min(size.width(), bounds.width());
+    const int h = std::min(size.height(), bounds.height());
+    const int top = bounds.top() + std::min(160, std::max(0, bounds.height() - h));   // abaixo do ribbon
+    return QRect(bounds.right() - w + 1, std::min(top, bounds.bottom() - h + 1), w, h);
+}
+
+std::optional<QRect> ConnectionManagerPanel::restorePlacement(const QRect &saved, const QRect &available)
+{
+    if (saved.isEmpty()) {
+        return std::nullopt;
+    }
+    const QRect inside = saved.intersected(available);
+    // vale se pelo menos metade do painel ainda esta numa tela
+    if (inside.isEmpty() || inside.width() * inside.height() * 2 < saved.width() * saved.height()) {
+        return std::nullopt;
+    }
+    return saved;
+}
+
 void ConnectionManagerPanel::reload()
 {
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
