@@ -54,6 +54,8 @@ public:
 
     /// Relê as ligacoes; os estados ja calculados continuam, marcados "desatualizada" se as entradas mudaram.
     void reload();
+    /// Projeto aberto/fechado/novo: descarta TODOS os estados e recarrega as ligacoes do projeto atual (nada do anterior sobrevive).
+    void reset();
     /// Calcula o estado de TODAS as ligacoes (sincrono). Devolve o tempo em ms.
     qint64 verifyAll();
     [[nodiscard]] qint64 lastVerifyMs() const { return m_lastMs; }

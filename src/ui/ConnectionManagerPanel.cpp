@@ -135,6 +135,15 @@ std::optional<QRect> ConnectionManagerPanel::restorePlacement(const QRect &saved
     return saved;
 }
 
+void ConnectionManagerPanel::reset()
+{
+    m_states.clear();
+    m_lastMs = 0;
+    m_inputsFn = nullptr;
+    m_table->clearSelection();
+    reload();
+}
+
 void ConnectionManagerPanel::reload()
 {
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};

@@ -358,6 +358,7 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
     window->setAttribute(Qt::WA_DeleteOnClose);
     window->setModal(false);
     window->setWindowTitle(tr("Ficha da ligação %1").arg(connectionId));
+    m_connectionSheetWindows.append(QPointer<QDialog>(window));
     auto *layout = new QVBoxLayout(window);
     layout->addWidget(sheet);
     const QScreen *screen = QGuiApplication::primaryScreen();
@@ -368,6 +369,23 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
         sheet->beginEdit();
     }
     window->show();
+}
+
+void MainWindow::onConnectionProjectReplaced()
+{
+    m_connectionStates.clear();
+    m_connectionRun.reset();
+    m_connectionRunFingerprint.clear();
+    for (auto &window : m_connectionSheetWindows) {
+        if (window) {
+            window->close();   // uma ficha de outro projeto nao pode ficar aberta (WA_DeleteOnClose)
+        }
+    }
+    m_connectionSheetWindows.clear();
+    if (m_connectionManagerPanel) {
+        m_connectionManagerPanel->reset();
+    }
+    syncConnectionVisuals();
 }
 
 void MainWindow::refreshConnectionManager()

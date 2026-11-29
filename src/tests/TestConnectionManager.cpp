@@ -385,6 +385,34 @@ private slots:
         QVERIFY(h.lastSheetEdit);
     }
 
+    // G1: ao abrir/fechar/criar projeto o gerenciador e limpo e recarregado (antes continuava listando as ligacoes do projeto anterior).
+    void resetClearsStatesAndReloadsTheNewProject()
+    {
+        Harness h;
+        h.connections = makeSet(2);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.visibleRowCount(), 2);
+        const int firstId = h.connections.first().id;
+        QVERIFY(panel.stateOf(firstId).has_value());
+        // outro projeto: mesmos ids (1 e 2), outras ligacoes
+        h.connections = makeSet(5);
+        h.connections.removeFirst();
+        panel.reset();
+        QCOMPARE(panel.totalCount(), 4);
+        QCOMPARE(panel.visibleRowCount(), 4);
+        QVERIFY2(!panel.stateOf(h.connections.first().id).has_value(), "nenhum estado do projeto anterior pode sobreviver");
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            QVERIFY2(panel.cellText(row, 4).contains(QStringLiteral("não calculada")), qPrintable(panel.cellText(row, 4)));
+        }
+        QCOMPARE(panel.selectedConnectionId(), 0);
+        // projeto novo, sem ligacoes: lista vazia
+        h.connections.clear();
+        panel.reset();
+        QCOMPARE(panel.visibleRowCount(), 0);
+        QCOMPARE(panel.totalCount(), 0);
+    }
+
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.
     void p6_opensAgainstTheSideAndRemembersTheLastPosition()
     {
