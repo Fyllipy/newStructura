@@ -1458,8 +1458,10 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
         const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
         const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
         const bool unavailable = cause.startsWith(QStringLiteral("Modelo indisponível"));
-        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : "Perfil incompatível com a tipologia";
-        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : "familia da secao no modelo x uso do perfil pela tipologia";
+        const bool divergence = cause.startsWith(QStringLiteral("Dimensões gravadas diferem"));
+        const bool modelData = cause.contains(QStringLiteral("não informad"));   // aço ou espessura da seção ausentes no modelo
+        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : divergence ? "Divergência com o modelo" : modelData ? "Dados do modelo ausentes" : "Perfil incompatível com a tipologia";
+        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : divergence ? "dimensoes gravadas na ligacao x secao da barra no modelo" : modelData ? "aco e espessuras da secao no modelo (nenhum valor presumido)" : "familia da secao no modelo x uso do perfil pela tipologia";
         e.checks.push_back(D::unverifiableCheck(name, clause, cause.toStdString()));
     }
     e.maxRatio = D::kUnverifiableRatio;

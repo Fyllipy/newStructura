@@ -619,6 +619,25 @@ private slots:
         }
     }
 
+    // conferencia das telas, item 2: a divergencia com o modelo tem nome proprio (antes aparecia como "Perfil incompativel com a tipologia")
+    void modelDivergenceHasItsOwnCheckName()
+    {
+        const QString path = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/inc6_t147_projeto.dat");
+        LoadedDat dat;
+        QVERIFY2(dat.load(path), qPrintable(dat.error));
+        QVERIFY(!dat.extras.connections.isEmpty());
+        const auto e = ConnectionService::evaluateExactGated(dat.extras.connections.first(), referenceForces(), dat.lookup());
+        int divergence = 0;
+        for (const auto &check : e.checks) {
+            const QString reason = QString::fromStdString(check.reason);
+            if (reason.startsWith(QStringLiteral("Dimensões gravadas diferem"))) {
+                ++divergence;
+                QCOMPARE(QString::fromStdString(check.name), QStringLiteral("Divergência com o modelo"));
+            }
+        }
+        QVERIFY2(divergence > 0, "a ligacao gravada diverge do modelo");
+    }
+
     // ------------------------------------------------------------------------------------------------------------ caso de referencia com perfis W
     void wReferenceCaseIsGeneratedFromTheModel()
     {
