@@ -122,6 +122,7 @@ private slots:
         QVERIFY(!sheet.isEditing());
         const QString overview = sheet.overviewText();
         QVERIFY2(overview.contains(ConnectionService::typeName(NodeConnection::kEndPlate)) && overview.contains(QStringLiteral("nó 10")) && overview.contains(QStringLiteral("Resistência")) && overview.contains(QStringLiteral("Requerido")), qPrintable(overview));
+        QVERIFY2(overview.contains(QStringLiteral("V = ")) && overview.contains(QStringLiteral("N = ")) && overview.contains(QStringLiteral("M = ")), "item 10: a ficha mostra V, N e M");
         const QString geometry = sheet.geometryText();
         const auto fields = ConnectionService::fields(NodeConnection::kEndPlate);
         QVERIFY(!fields.isEmpty());

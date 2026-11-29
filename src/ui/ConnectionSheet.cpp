@@ -281,6 +281,11 @@ QString ConnectionSheet::overviewText() const
     QStringList lines;
     lines << tr("%1 — nó %2, viga %3 (%4)").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial"));
     lines << ConnectionService::describe(c);
+    if (m_forces) {
+        lines << tr("Esforços de cálculo: V = %1 kN, N = %2 kN, M = %3 kN·m").arg(m_forces->shear / 1000.0, 0, 'f', 1).arg(m_forces->axial / 1000.0, 0, 'f', 1).arg(m_forces->moment / 1.0e6, 0, 'f', 1);
+    } else {
+        lines << tr("Esforços de cálculo: indisponíveis (rode a análise)");
+    }
     lines << tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
     lines << tr("Requerido: %1").arg(ConnectionStateService::requirementText(m_state));
     lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));
