@@ -150,6 +150,57 @@ bool blockedBy(const ConnectionService::Evaluation &e, const QString &text)
 
 } // namespace
 
+// Projeto .dat carregado em memoria (para os casos de referencia COMMITADOS), com o contexto do modelo que a ligacao enxerga
+namespace {
+struct LoadedDat {
+    MemoryGateway gateway;
+    QVector<Structura::App::ProjectData::MaterialInfo> materials;
+    QVector<Structura::App::ProjectData::SectionInfo> sections;
+    QVector<Structura::App::ProjectData::NodeSupport> supports;
+    QVector<Structura::App::ProjectData::NodalLoad> nodal;
+    QVector<Structura::App::ProjectData::MemberLoad> member;
+    Structura::App::ProjectData::ProjectExtras extras;
+    QString error;
+
+    bool load(const QString &path)
+    {
+        QUuid lastMaterial, lastSection;
+        QStringList warnings;
+        Structura::App::Services::DatModelIoService service(true);
+        return service.load(path, &gateway, materials, sections, supports, nodal, member, extras, lastMaterial, lastSection, &error, &warnings);
+    }
+
+    ConnectionService::MemberLookup lookup() const
+    {
+        return [this](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            for (const auto &bar : gateway.bars()) {
+                if (bar.externalId != memberId) {
+                    continue;
+                }
+                for (const auto &section : sections) {
+                    if (section.uuid == bar.sectionId) {
+                        ConnectionService::BeamInfo info;
+                        info.name = section.name;
+                        info.family = section.family;
+                        info.geometry = section.geometry;
+                        return info;
+                    }
+                }
+            }
+            return std::nullopt;
+        };
+    }
+};
+
+ConnectionService::Forces referenceForces()
+{
+    ConnectionService::Forces forces;
+    forces.shear = 20.0e3;      // V = 20 kN
+    forces.moment = 20.0e6;     // M = 20 kN.m (mesmos esforcos de referencia da StructuraDatAudit)
+    return forces;
+}
+} // namespace
+
 class TestConnectionFamilyGate : public QObject
 {
     Q_OBJECT
@@ -334,6 +385,48 @@ private slots:
         NodeConnection onFlange = connectionFor(NodeConnection::kShearTab, w);
         linkSupport(onFlange, 18, rolled, 1.0);
         QVERIFY(!ConnectionService::contextViolations(onFlange, lookupOf({{14, w}, {18, rolled}})).isEmpty());
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ D: casos de referencia COMMITADOS (regressao)
+    // ref_perfis_W.dat: 2 ligacoes APROVADAS (razoes 0,892 e 0,857) com V = 20 kN e M = 20 kN.m; os inc6 com perfis U: NAO VERIFICAVEIS.
+    void committedWReferenceFileStaysApproved()
+    {
+        const QString path = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/ref_perfis_W.dat");
+        QVERIFY2(QFileInfo::exists(path), "o caso de referencia W deve existir no repositorio");
+        LoadedDat dat;
+        QVERIFY2(dat.load(path), qPrintable(dat.error));
+        QCOMPARE(dat.extras.connections.size(), 2);
+        const auto lookup = dat.lookup();
+        const QMap<int, double> expectedRatio {{1, 0.891892}, {2, 0.857143}};
+        for (const auto &c : dat.extras.connections) {
+            QVERIFY2(ConnectionService::modelDivergences(c, lookup).isEmpty(), qPrintable(QString::number(c.id)));
+            QVERIFY2(ConnectionService::domainViolations(c).isEmpty(), qPrintable(QString::number(c.id)));
+            QVERIFY2(ConnectionService::contextViolations(c, lookup).isEmpty(), qPrintable(QString::number(c.id)));
+            const auto e = ConnectionService::evaluateExactGated(c, referenceForces(), lookup);
+            QVERIFY2(e.summary().status == D::Summary::Approved, qPrintable(QString::number(c.id)));
+            QCOMPARE(e.summary().failed, 0);
+            QCOMPARE(e.summary().unverifiable, 0);
+            QVERIFY2(expectedRatio.contains(c.id), qPrintable(QString::number(c.id)));
+            QVERIFY2(std::abs(e.maxRatio - expectedRatio.value(c.id)) < 5e-4, qPrintable(QString::number(e.maxRatio)));
+        }
+    }
+
+    void committedChannelProjectsStayNotVerifiable()
+    {
+        for (const char *name : {"inc6_t143_projeto.dat", "inc6_t147_projeto.dat"}) {
+            const QString path = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/") + QLatin1String(name);
+            QVERIFY2(QFileInfo::exists(path), name);
+            LoadedDat dat;
+            QVERIFY2(dat.load(path), qPrintable(dat.error));
+            QVERIFY2(!dat.extras.connections.isEmpty(), name);
+            const auto lookup = dat.lookup();
+            for (const auto &c : dat.extras.connections) {
+                const auto e = ConnectionService::evaluateExactGated(c, referenceForces(), lookup);
+                QVERIFY2(e.summary().status != D::Summary::Approved, name);
+                QVERIFY2(e.summary().unverifiable > 0, name);
+                QVERIFY2(e.maxRatio >= D::kUnverifiableEtaFloor, name);   // nenhum numero de razao sai de uma ligacao bloqueada
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------------ caso de referencia com perfis W
