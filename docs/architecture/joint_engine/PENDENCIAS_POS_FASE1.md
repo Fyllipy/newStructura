@@ -141,3 +141,33 @@ Valor inicial de formulário (aceitável) é diferente de substituto de chave au
 - A regressão D (`ref_perfis_W`, `inc6`) nasceu verde por construção.
 - Os testes do F7 (`TestWeldBaseMetalShared`) foram reescritos depois da 1ª fase vermelha (versão `baseSides`); a fase vermelha da versão por peça
   é por falha de compilação (a API `pieces` não existia).
+
+---
+
+## C2: achados da conferência das telas (build a9f19bb), para a Fase 2
+
+Registrados sem implementar. Os itens 1 a 4 da conferência foram corrigidos (commits `e9cd1a8`, `5892eaa`, `600cd47`, `bce6dd1`).
+
+### C2-1. Causa truncada na tabela; dica do resumo sai da tela
+- **Descrição:** a causa do NÃO VERIFICÁVEL aparece truncada na tabela de verificações e só é legível na dica do resumo do veredito; a dica sai da tela pela esquerda e fica cortada.
+- **Onde:** `src/ui/NodeConnectionsDialog.cpp` (`showEvaluation`: tabela de verificações e `m_verdict->setToolTip`).
+- **Efeito:** **informativo** (o veredito está correto; a causa fica difícil de ler).
+- **Decisão sua:** formato da causa (coluna larga, linha extra, painel de causas).
+
+### C2-2. Formulário cortado na largura padrão; sinalização do campo fora do domínio não vista
+- **Descrição:** na largura padrão do diálogo o formulário fica cortado (valores truncados, rolagem horizontal). A sinalização do campo fora do domínio (borda vermelha e dica) não foi vista em `rows = 1` do `inc6_t143_projeto.dat`.
+- **Onde:** `src/ui/NodeConnectionsDialog.cpp` (`buildForm`: `box->setStyleSheet("... border: 2px solid #c0392b ...")` e o layout do formulário).
+- **Efeito:** **informativo**, mas esconde a causa em `inc6_t143`.
+- **Decisão sua:** largura mínima do diálogo e verificação visual da sinalização.
+
+### C2-3. Segunda ligação aparece "não verificada" ao abrir o arquivo
+- **Descrição:** ao abrir `ref_perfis_W.dat`, a 2ª ligação aparece "não verificada" até ser selecionada (a lista só reverifica a selecionada).
+- **Onde:** `src/ui/NodeConnectionsDialog.cpp` (`rebuildList`, estado vindo de `ConnectionService::resistanceState`, que usa o `eta` gravado: `verified = false` no `.dat` gerado).
+- **Efeito:** **informativo**.
+- **Decisão sua:** reverificar todas ao abrir (custo) ou manter o estado gravado.
+
+### Item 5 da conferência (aço da viga "do modelo"): pendente de decisão, não commitado
+- **Descrição:** regra das dimensões aplicada ao fy/fu da viga (e do apoio, quando há `supMember`): igual ao modelo = travado e "do modelo"; diferente = sinalizado e NÃO VERIFICÁVEL. A implementação existe (guardada em `git stash`, com o teste), mas **o `ref_perfis_W.dat` fica NÃO VERIFICÁVEL**: o arquivo grava 345/450 nas duas ligações, mas **não declara o aço do modelo** (não tem `[DESIGN_SETTINGS]`), então o modelo vale o padrão `MR250` = 250/400.
+- **Observação:** o aço "do modelo" vem de `extras.design` (`defaultSteel` e `paramsFor(memberId).steel`): `connectionBeamInfo` em `src/ui/MainWindowConnections.cpp:401` e o `StructuraDatAudit` usam a mesma fonte. Os 345/450 do `ref_perfis_W.dat` NÃO vêm do modelo.
+- **Efeito se aplicar a regra sem ajustar o arquivo:** a referência aprovada (0,892 e 0,857) passa a NÃO VERIFICÁVEL.
+- **Decisão sua:** (a) autorizar adicionar `DEFAULT_STEEL ASTM_A572_Gr.50` ao `ref_perfis_W.dat` (declara o aço do modelo e mantém a referência aprovada); (b) só rotular e travar na tela, sem tornar a divergência NÃO VERIFICÁVEL; (c) regerar o arquivo.
