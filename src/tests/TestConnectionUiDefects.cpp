@@ -1002,6 +1002,101 @@ private slots:
         }
     }
 
+    static NodeConnection endPlateWithLinkedSupport()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+            a.values[kv.first] = kv.second;
+        }
+        return a;
+    }
+
+    static ConnectionService::MemberLookup lookupWithColumn9()
+    {
+        return [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId == 14) {
+                return ipe300();
+            }
+            if (memberId != 9) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.name = "HE260";
+            b.geometry = {{"d", 260.0}, {"bf", 146.0}, {"tw", 7.6}, {"tf", 12.7}, {"r", 10.0}};
+            b.depth = 260.0;
+            b.bf = 146.0;
+            b.tw = 7.6;
+            b.tf = 12.7;
+            return b;
+        };
+    }
+
+    static QLabel *verdictLabel(NodeConnectionsDialog *dlg)
+    {
+        for (auto *l : dlg->findChildren<QLabel *>()) {
+            if (l->text().contains(QStringLiteral("razão máxima"))) {
+                return l;
+            }
+        }
+        return nullptr;
+    }
+
+    // P3 (CO1): a linha final dizia "Atende (razao maxima ...)" em verde mesmo com o requerido nao atendido ou nao calculado.
+    void p3_verdictLineNeverLooksLikeApprovalWithoutTheRequirement()
+    {
+        auto cb = stateCallbacks();
+        cb.modelMember = lookupWithColumn9();
+        {   // requerido NAO atendido
+            cb.stateInputs = [](const NodeConnection &, const QVector<NodeConnection> &) {
+                StateInputs in;
+                in.youngMPa = 200000.0;
+                in.requirement = [](const ConnectionMechanicalBoth &) {
+                    Structura::Design::JointEngine::DirectionalComparison d;
+                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+                };
+                return in;
+            };
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {endPlateWithLinkedSupport()}, cb);
+            dlg.show();
+            QApplication::processEvents();
+            auto *label = verdictLabel(&dlg);
+            QVERIFY(label);
+            QVERIFY2(label->text().contains(QStringLiteral("Resistência")) && label->text().contains(QStringLiteral("não atende ao comportamento requerido")), qPrintable(label->text()));
+            QVERIFY2(!label->styleSheet().contains(QStringLiteral("#1e8449")), "nunca verde sem o requerido");
+            QVERIFY2(!label->text().startsWith(QStringLiteral("Atende")), qPrintable(label->text()));
+        }
+        {   // requerido NAO calculado
+            cb.stateInputs = nullptr;
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {endPlateWithLinkedSupport()}, cb);
+            dlg.show();
+            QApplication::processEvents();
+            auto *label = verdictLabel(&dlg);
+            QVERIFY(label);
+            QVERIFY2(label->text().contains(QStringLiteral("requerido não calculado")) && label->text().contains(QStringLiteral("Resistência")), qPrintable(label->text()));
+            QVERIFY2(!label->styleSheet().contains(QStringLiteral("#1e8449")), "nunca verde sem o requerido");
+        }
+        {   // requerido atendido: aqui sim verde
+            cb.stateInputs = [](const NodeConnection &, const QVector<NodeConnection> &) {
+                StateInputs in;
+                in.youngMPa = 200000.0;
+                in.requirement = [](const ConnectionMechanicalBoth &) {
+                    Structura::Design::JointEngine::DirectionalComparison d;
+                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::Meets;
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+                };
+                return in;
+            };
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {endPlateWithLinkedSupport()}, cb);
+            dlg.show();
+            QApplication::processEvents();
+            auto *label = verdictLabel(&dlg);
+            QVERIFY(label);
+            QVERIFY2(label->styleSheet().contains(QStringLiteral("#1e8449")) && label->text().contains(QStringLiteral("requerido: atende")), qPrintable(label->text()));
+        }
+    }
+
     void c2_editingOneConnectionMarksTheOtherOfTheSameNodeOutdated()
     {
         NodeConnection a = endPlateOnMember14();

@@ -663,9 +663,8 @@ void NodeConnectionsDialog::verifyCurrent()
     c.eta = m_evaluation.maxRatio;
     c.governing = m_evaluation.governing;
     c.verified = m_forces.has_value();
+    computeState(m_current, m_forces, true);   // estado C0 antes do veredito: lista, faixa, veredito e 3D leem o mesmo servico
     showEvaluation(m_evaluation);
-    // estado C0 (resistencia, resposta mecanica, requerido, atualizacao): a lista, a faixa de estado e o 3D leem o mesmo servico
-    computeState(m_current, m_forces, true);
     refreshFreshness();
     m_list->blockSignals(true);
     updateListRow(m_current);
@@ -835,7 +834,31 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         m_verdict->setStyleSheet(ok ? QStringLiteral("color:#1e8449; font-weight:600;") : QStringLiteral("color:#c0392b; font-weight:600;"));
         const auto summary = e.summary();
         if (ok) {
-            m_verdict->setText(tr("Atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing));
+            // CO1 (P3): a linha refere-se a RESISTENCIA; so e verde (aprovacao) com o requerido atendido. Nao atendido, indeterminado ou nao calculado nunca parece aprovacao.
+            using Structura::App::Services::RequirementStatus;
+            RequirementStatus requirement = RequirementStatus::NotAssessed;
+            if (m_current >= 0 && m_current < m_connections.size()) {
+                const auto found = m_states.constFind(m_connections.at(m_current).id);
+                if (found != m_states.constEnd()) {
+                    requirement = found->requirement;
+                }
+            }
+            const QString base = tr("Resistência: atende (razão máxima %1 — %2).").arg(e.maxRatio, 0, 'f', 3).arg(e.governing);
+            const bool bothOk = requirement == RequirementStatus::Meets || requirement == RequirementStatus::NotApplicable;
+            QString suffix;
+            if (requirement == RequirementStatus::Meets) {
+                suffix = tr(" Comportamento requerido: atende.");
+            } else if (requirement == RequirementStatus::NotApplicable) {
+                suffix = tr(" Comportamento requerido: não se aplica.");
+            } else if (requirement == RequirementStatus::DoesNotMeet) {
+                suffix = tr(" A ligação NÃO está aprovada: não atende ao comportamento requerido.");
+            } else if (requirement == RequirementStatus::Indeterminate) {
+                suffix = tr(" A ligação ainda não está aprovada: o comportamento requerido é indeterminado.");
+            } else {
+                suffix = tr(" A ligação ainda não está aprovada: requerido não calculado.");
+            }
+            m_verdict->setStyleSheet(bothOk ? QStringLiteral("color:#1e8449; font-weight:600;") : QStringLiteral("color:#b9770e; font-weight:600;"));
+            m_verdict->setText(base + suffix);
         } else {
             // REPROVADA tem precedencia (como em summarize): aqui so chega com status Failed; razao >= teto = resistencia nula com demanda ("sem resistencia")
             QString text = e.maxRatio >= Structura::Design::Connections::kFailedRatioCap ? tr("NÃO atende (sem resistência — %1).").arg(e.governing)
