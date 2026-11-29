@@ -225,6 +225,24 @@ private slots:
         QVERIFY(!sheet.applyEnabled());
     }
 
+    // o modelo e vigiado sozinho enquanto a ficha esta em edicao (sem depender de clique em Aplicar)
+    void modelIsWatchedWhileEditing()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.setModelWatchIntervalMs(40);
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QTest::qWait(120);
+        QVERIFY(!sheet.modelChanged());
+        m.columnSection = QStringLiteral("HE320");
+        QTest::qWait(200);
+        QVERIFY2(sheet.modelChanged(), "a vigilancia deve perceber a mudanca do modelo sem interacao");
+        QVERIFY(!sheet.applyEnabled());
+        QCOMPARE(m.applyCount, 0);
+    }
+
     void proposeLighterIsDisabledWhenBlocked()
     {
         Model m;

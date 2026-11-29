@@ -79,6 +79,7 @@ public:
     void reloadFromModel();        ///< descarta o rascunho e recarrega a ligacao do modelo
     void continueOnOldVersion();   ///< mantem o rascunho antigo, so leitura do resultado (Aplicar continua bloqueado)
     [[nodiscard]] bool oldVersionReadOnly() const { return m_oldVersion; }
+    void setModelWatchIntervalMs(int ms);   ///< periodo da vigilancia do modelo durante a edicao (padrao 3 s)
     bool proposeLighter();         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
     [[nodiscard]] bool proposalAvailable() const;
     [[nodiscard]] QString memorial() const { return verificationsText(); }
@@ -95,6 +96,7 @@ private:
     [[nodiscard]] Structura::App::Services::StateInputs inputs(const NodeConnection &c) const;
 
     Callbacks m_cb;
+    class QTimer *m_watch {nullptr};
     NodeConnection m_base;     ///< ligacao no projeto (valor do inicio da edicao)
     NodeConnection m_draft;
     bool m_editing {false};

@@ -14,6 +14,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTabWidget>
+#include <QTimer>
 #include <QTextEdit>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -76,8 +77,21 @@ ConnectionSheet::ConnectionSheet(Callbacks callbacks, QWidget *parent)
     buildUi();
 }
 
+void ConnectionSheet::setModelWatchIntervalMs(int ms)
+{
+    m_watch->setInterval(std::max(10, ms));
+}
+
 void ConnectionSheet::buildUi()
 {
+    m_watch = new QTimer(this);
+    m_watch->setInterval(3000);
+    connect(m_watch, &QTimer::timeout, this, [this]() {
+        if (m_editing && !m_oldVersion && !m_modelChanged) {
+            checkModelChanged();
+        }
+    });
+    m_watch->start();
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
     m_header = new QLabel;
