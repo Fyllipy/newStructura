@@ -1,0 +1,143 @@
+# Pendências após a Fase 1 (módulo de ligações, proposta C)
+
+Registro do que ficou aberto ao fim da Fase 1. Nenhum item abaixo foi implementado. Cada um traz
+a descrição, o local (arquivo e linha de referência, as linhas mudam com as edições), o efeito e a decisão
+que depende do responsável pelo produto.
+
+Legenda do efeito: **contra a segurança** (pode aprovar o que não deveria), **conservador** (pode reprovar
+ou bloquear o que seria aceitável), **informativo** (sem efeito no veredito).
+
+Ordem de execução combinada: regra 2, depois a proposta 2L/T revisada (depois da C2). A Fase 2 só começa
+depois da conferência das telas.
+
+---
+
+## P1. Regra 2: chaves obrigatórias por tipologia
+
+- **Descrição:** hoje a chave ausente num `.dat` assume o padrão do código. Aprovado só para dimensão,
+  aço e geometria: ausência bloqueia (NÃO VERIFICÁVEL). "Neutra" só se a ausência reproduz o cálculo antigo e não
+  reduz a segurança. A lista por tipologia (obrigatória ou neutra) deve ser entregue antes de implementar.
+- **Onde:** `ConnectionService::contextViolations` (src/app/services/ConnectionService.cpp); leitura dos valores em
+  `ConnectionCatalog*.cpp` (`val(c, "chave", padrão)`); inventário em `StructuraDatAudit` (src/tools/DatConnectionAudit.cpp, bloco "CHAVES AUSENTES").
+- **Inventário (31 .dat, 10 com ligações):** só `ref_perfis_W.dat` tem chaves ausentes (tipo 147: 18/43; tipo 0: 13/39), todas
+  opcionais (`bothSides`, `skew`, `fat*`, `slip*`, `fillers`, `supLb`). Nenhuma chave de dimensão ou aço ausente.
+- **Efeito se não feito:** **contra a segurança** (um arquivo com dimensão ausente é calculado com valor presumido).
+- **Decisão sua:** aprovar a lista de chaves obrigatórias por tipologia.
+
+## P2. Banzo 2L (cantoneira dupla) e T no nó de treliça (121–125)
+
+- **Descrição:** o banzo entra no cálculo só por `chordThickness` e pelo aço (placa plana). Proposta revisada: T só
+  T-alma (T-mesa NÃO VERIFICÁVEL); 2L com espaçamento ≠ tg NÃO VERIFICÁVEL; escopo só da interface, com o veredito e o memorial
+  mostrando "banzo no nó não verificado (seção líquida e esforço do banzo)"; exemplos de referência (2L: 1,2·lf·t·fu/γa2,
+  rasgamento e seção líquida das abas; T: metal-base corrigido, 164 kN) mais um exemplo de livro ou manual com página.
+- **Onde:** src/design/TrussNodeConnection.cpp (70–230); src/app/services/ConnectionCatalogTruss.cpp (`toInput`, `trussNodeDefault`; sólidos
+  presumem 120/100/8/6 nas linhas ~288 e ~372); família em `sectionClass` (ConnectionService.cpp ~1470); `doubleAngle` em ConnectionService.cpp ~962.
+- **Efeito se não feito:** banzo T/2L é recusado pelo F6 (NÃO VERIFICÁVEL), então **conservador**.
+- **Decisão sua:** aprovar a proposta revisada, depois da C2; item de chapas de enchimento (P6).
+
+## P3. Torção em viga U nas ligações de alma
+
+- **Descrição:** a carga não passa pelo centro de cisalhamento; a torção na viga e na ligação não é verificada. Hoje a ligação fica
+  NÃO VERIFICÁVEL com o texto "e0 ≈ X mm da linha média da alma", sem afirmar quem resiste à torção. Não existe regra normativa adotada.
+- **Onde:** ConnectionService.cpp (`profileViolations`, causa do U em ligação de alma).
+- **Efeito:** **conservador** (bloqueia).
+- **Decisão sua:** definir se haverá regra; se sim, qual.
+
+## P4. Domínio de `rows` e o clamp que força 2 fileiras
+
+- **Descrição:** os catálogos limitam `rows` a [2; 8] com `std::clamp`; um valor 1 vira 2 sem aviso na geração da variante. Um `.dat` com
+  `rows = 1` (inc6_t143) fica fora do domínio [2; 12] e NÃO VERIFICÁVEL. O domínio de `rows` ficou para a Fase 2.
+- **Onde:** src/app/services/ConnectionCatalogFlexEndPlate.cpp:109, ConnectionCatalogMoment.cpp:190, ConnectionCatalogWebShear.cpp:147;
+  `domainViolations` em ConnectionService.cpp.
+- **Efeito:** **contra a segurança** no clamp (a ligação gerada tem mais fileiras do que a solicitada); **conservador** no domínio.
+- **Decisão sua:** domínio de `rows` por tipologia e o que fazer com o clamp.
+
+## P5. I laminado nas ligações que dependem das mesas
+
+- **Descrição:** a família "I Laminado" (`SectionClass::IRolled`) é aceita em parte das tipologias; as ligações que dependem da geometria das
+  mesas (mesa inclinada, espessura variável) não tratam a particularidade.
+- **Onde:** ConnectionService.cpp:1476 (`sectionClass`), `profileViolations`.
+- **Efeito:** a confirmar tipologia a tipologia; **possivelmente contra a segurança** nas ligações de mesa.
+- **Decisão sua:** quais tipologias aceitam I laminado e com que correção da espessura.
+
+## P6. Chapas de enchimento (2L com espaçamento diferente de tg)
+
+- **Descrição:** a NBR 8800:2024 trata chapas de enchimento em 6.5.7 (6.5.7.1 soldadas; 6.5.7.2 parafusadas com furos padrão). A regra
+  não foi implementada nem aplicada; na 2L, espaçamento ≠ tg fica NÃO VERIFICÁVEL nesta etapa.
+- **Onde:** item de 2L em P2; norma: `normas/NBR 8800 2024`, 6.5.7.
+- **Efeito:** **conservador**.
+- **Decisão sua:** apresentar 6.5.7 e decidir se entra com a 2L.
+
+## P7. Modo Direct: o banzo não é verificado como peça
+
+- **Descrição:** na barra soldada direto ao banzo (`ChordMode::Direct`) só a aba da barra é verificada no metal-base; o banzo não entra.
+- **Onde:** src/design/TrussNodeConnection.cpp:70–78 (`filletCapacity(... b.legThickness ...)`).
+- **Efeito:** **contra a segurança** (limitado: metal-base do banzo não verificado).
+- **Decisão sua:** incluir o banzo como peça (espessura e aço) neste modo.
+
+## P8. Filete barra–chapa sem `fu` e sem ruptura (6.5.5)
+
+- **Descrição:** `filletCapacity` usa só `fy` (`0,6·t·fy/γa1`). A ruptura `0,6·Anv·fu/γa2` de 6.5.5 não entra no filete do nó de treliça, que
+  é a regra usada nas demais ligações (checkFilletWeld: min entre escoamento e ruptura).
+- **Onde:** src/design/TrussNodeConnection.cpp:26–33 (`filletCapacity`) e linhas 73, 85–86.
+- **Efeito:** **contra a segurança** quando fu/γa2 < fy/γa1 (aços de baixa razão fu/fy). Para A36 e MR250 o escoamento governa.
+- **Decisão sua:** passar a usar o mínimo entre escoamento e ruptura (muda a referência do nó de treliça).
+
+## P9. Flexão local da mesa no banzo e na placa
+
+- **Descrição:** o F7 verifica o metal-base do banzo e da placa por tração da peça (6.5.3). A flexão local da mesa do banzo/da placa
+  (carga normal à face, fora do plano) segue sem verificação.
+- **Onde:** TrussNodeConnection.cpp (3 e 4 lados) e `checkBasePlate`, `checkEndPlate` (placa).
+- **Efeito:** **contra a segurança** para banzos de mesa esbelta; para a placa de base já há `tp,min`.
+- **Decisão sua:** qual regra normativa adotar (forças localizadas 5.7?) e se vale para o banzo.
+
+## P10. Compressão normal pela 6.5.3 (conservador) em vez da 6.5.4
+
+- **Descrição:** a componente normal à solda usa 6.5.3 (escoamento e ruptura) também quando é compressão. 6.5.4-a dá só o escoamento
+  (Le/r ≤ 25).
+- **Onde:** src/design/Connections.cpp (bloco de metal-base por peça), ~linha 497–520.
+- **Efeito:** **conservador**.
+- **Decisão sua:** distinguir o sinal da força e aplicar 6.5.4-a.
+
+## P11. Padrões que ficaram (valor inicial × substituto de chave ausente)
+
+Valor inicial de formulário (aceitável) é diferente de substituto de chave ausente (entra na regra 2).
+
+| Padrão | Onde | Classificação provisória |
+|---|---|---|
+| `legT` = 6,35 (aba da barra do gousset) | ConnectionService.cpp:186 (`value(c, "legT", 6.35)`) e :964 | substituto de chave ausente (regra 2) |
+| `t` = 2,0 (formado a frio) | ConnectionService.cpp:131 (`value(c, "t1", 2.0)`) | substituto de chave ausente (regra 2) |
+| `bf >= 150` | ConnectionCatalog* (largura mínima de mesa) | a classificar |
+| `val(c, "tw", 6.0)` | ConnectionCatalogVariants.cpp:36, :54; ConnectionCatalogEndPlateSplice.cpp:114 | substituto de chave ausente (regra 2) |
+| barras do nó de treliça (`BraceInfo` fy 355 / fu 400; 114,3 e 60,3×4 do legado) | ConnectionService.h (`BraceInfo`) | valor inicial de formulário e legado; manter no golden |
+| `overlap` = 50, `hidden`, `ecc` do `makeTubular` | ConnectionService.cpp (`makeTubular`) | valor inicial de formulário |
+
+- **Efeito:** **contra a segurança** nos substitutos de chave ausente; **informativo** nos valores iniciais de formulário.
+- **Decisão sua:** classificar cada um e incluir os substitutos na lista da regra 2.
+
+## P12. Rótulo "modelo: X mm" não se atualiza durante a edição
+
+- **Descrição:** no gerenciador de ligações, o rótulo ao lado do campo (`— modelo: X mm`) é calculado ao abrir o formulário e não acompanha a
+  mudança de viga ou de barra enquanto se edita.
+- **Onde:** src/ui/NodeConnectionsDialog.cpp:415.
+- **Efeito:** **informativo** (o veredito vem de `ConnectionService`, que consulta o modelo atual).
+- **Decisão sua:** prioridade.
+
+## P13. Outros itens encontrados e já relatados em rodadas anteriores
+
+- **"Usar as dimensões do modelo" em lote no gerenciador (C3):** hoje é por ligação. Efeito: **informativo**.
+- **Formulário do tubular com chaves ausentes:** abrir e gravar escreve o que o formulário mostra. Efeito: **informativo**.
+- **Critério físico dos autoatarraxantes (s ≤ d e e ≤ d/2):** escolha do programa, aprovada nesta rodada; mínimos da NBR 14762 continuam reprovação.
+  Itens a citar no memorial: 14762 seção 10 (parafusos autoatarraxantes). Efeito: **conservador**.
+- **Casos "tubular pelo modelo" (181–186):** com os esforços do golden vários dão razão 1e6 (Qf = 0). Pedido: um caso aprovado e um com razão entre
+  0,5 e 1,5 por tipologia (autorizado regravar só essas linhas novas). Efeito: **informativo** (cobertura do golden).
+- **Barra soldada direto (P7) e `fy` do gousset em outras ligações:** o gousset usa o aço próprio de cada peça só no filete barra–chapa (F8);
+  outras ligações já usam o aço de cada peça via `WeldInput::pieces`.
+- **Casos da referência com ratio 1e6/1e9:** casos de referência (181–186) dão resistência nula quando Qf = 0.
+
+## P14. Itens de qualidade de teste (para a Fase 2)
+
+- Testes de seção líquida ≤ 0 nasceram verdes (o código já estava no commit C); a fase vermelha foi por mutação.
+- A regressão D (`ref_perfis_W`, `inc6`) nasceu verde por construção.
+- Os testes do F7 (`TestWeldBaseMetalShared`) foram reescritos depois da 1ª fase vermelha (versão `baseSides`); a fase vermelha da versão por peça
+  é por falha de compilação (a API `pieces` não existia).
