@@ -59,7 +59,8 @@ private:
 };
 
 /// `wrapColumns`: colunas de texto longo (Stretch + quebra de linha). As demais: ResizeToContents (cabecalho e valor completos).
-inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns)
+/// `leadingColumns`: colunas LOGICAS que aparecem primeiro (ordem visual) - os estados ficam visiveis sem rolar para o lado; os indices logicos nao mudam.
+inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns, const QList<int> &leadingColumns = {})
 {
     table->setWordWrap(true);
     table->setTextElideMode(Qt::ElideNone);
@@ -77,6 +78,9 @@ inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns
         minimum = std::max(minimum, header->sectionSizeHint(col));
     }
     header->setMinimumSectionSize(minimum);
+    for (int i = 0; i < leadingColumns.size(); ++i) {
+        header->moveSection(header->visualIndex(leadingColumns.at(i)), i);
+    }
     // as linhas acompanham a largura das colunas (quebra de linha muda a altura)
     QPointer<QTableWidget> guard(table);
     auto refit = [guard]() {

@@ -106,7 +106,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     leftLayout->setContentsMargins(0, 0, 0, 0);
     m_list = new QTableWidget(0, 7);
     m_list->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipo"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Causa")});
-    makeTableReadable(m_list, {2, 4, 5, 6});   // P4: texto longo quebra linha; nada e cortado
+    makeTableReadable(m_list, {2, 4, 5, 6}, {4, 5});   // P4: texto longo quebra linha; nada e cortado
     m_list->verticalHeader()->hide();
     m_list->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -228,7 +228,12 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_parts->setWordWrap(true);
     m_parts->setStyleSheet(QStringLiteral("color:#5a6472;"));
     rightLayout->addWidget(m_parts);
-    split->addWidget(right);
+    // item 7: o painel direito rola quando a janela e menor que o seu conteudo (nada se sobrepoe: o formulario nunca invade a linha de botoes)
+    auto *rightScroll = new QScrollArea;
+    rightScroll->setWidgetResizable(true);
+    rightScroll->setFrameShape(QFrame::NoFrame);
+    rightScroll->setWidget(right);
+    split->addWidget(rightScroll);
     split->setStretchFactor(1, 1);
 
     auto *close = new QPushButton(tr("Aplicar e fechar"));

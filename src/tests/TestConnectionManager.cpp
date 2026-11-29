@@ -413,6 +413,25 @@ private slots:
         QCOMPARE(panel.totalCount(), 0);
     }
 
+    // Item 3 da conferencia: no gerenciador, Resistencia e Requerido aparecem sem rolar para o lado.
+    void i3_managerStateColumnsAreVisibleWithoutHorizontalScroll()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(640, 460);
+        panel.verifyAll();
+        panel.show();
+        QTest::qWait(80);
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table);
+        for (const int logical : {4, 5}) {
+            const int x = table->columnViewportPosition(logical);
+            QVERIFY2(x >= 0 && x + table->columnWidth(logical) <= table->viewport()->width() + 1,
+                     qPrintable(QStringLiteral("coluna %1 so aparece rolando (x=%2, largura %3, area %4)").arg(logical).arg(x).arg(table->columnWidth(logical)).arg(table->viewport()->width())));
+        }
+    }
+
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.
     void p6_opensAgainstTheSideAndRemembersTheLastPosition()
     {

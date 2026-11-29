@@ -1313,6 +1313,78 @@ private slots:
         QCOMPARE(copied, ConnectionService::memorialText(edited, std::optional<ConnectionService::Forces>(someForces()), eval));
     }
 
+    // Item 3 da conferencia: Resistencia e Requerido ficam visiveis SEM rolar para o lado (vem primeiro; Nó, Viga e Tipo depois).
+    void i3_stateColumnsAreVisibleWithoutHorizontalScroll()
+    {
+        NodeConnection a = endPlateWithLinkedSupport();
+        auto cb = stateCallbacks();
+        cb.modelMember = lookupWithColumn9();
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, cb);
+            dlg.resize(size);
+            dlg.show();
+            QTest::qWait(80);
+            auto *list = connectionList(&dlg);
+            QVERIFY(list);
+            for (const int logical : {4, 5}) {
+                const int x = list->columnViewportPosition(logical);
+                QVERIFY2(x >= 0 && x + list->columnWidth(logical) <= list->viewport()->width() + 1,
+                         qPrintable(QStringLiteral("coluna \"%1\" so aparece rolando (x=%2, largura %3, area %4) em %5x%6").arg(list->horizontalHeaderItem(logical)->text()).arg(x).arg(list->columnWidth(logical)).arg(list->viewport()->width()).arg(size.width()).arg(size.height())));
+            }
+            QVERIFY2(list->horizontalHeader()->visualIndex(4) < list->horizontalHeader()->visualIndex(0), "estados antes de Nó");
+        }
+    }
+
+    // Item 7 da conferencia (inc6_t143): o formulario sobrepunha a linha de botoes e a coluna Razao ficava cortada. Bloqueada (perfil U + causas longas), em 1366x768.
+    void i7_blockedDialogDoesNotOverlapButtonsNorCutColumns()
+    {
+        NodeConnection c = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        auto cb = stateCallbacks();
+        cb.modelMember = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.family = "U";
+            return b;
+        };
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, cb);
+        dlg.resize(1366, 768);
+        dlg.show();
+        QTest::qWait(120);
+        QVERIFY2(dlg.minimumSizeHint().height() <= 768 && dlg.minimumSizeHint().width() <= 1366, qPrintable(QStringLiteral("minimo %1x%2").arg(dlg.minimumSizeHint().width()).arg(dlg.minimumSizeHint().height())));
+        QScrollArea *form = nullptr;
+        for (auto *s : dlg.findChildren<QScrollArea *>()) {
+            if (s->isVisible() && s->widget() && s->widget()->findChildren<QDoubleSpinBox *>().size() > 0) {
+                form = s;
+            }
+        }
+        QVERIFY(form);
+        const QRect formRect(form->mapTo(&dlg, QPoint(0, 0)), form->size());
+        for (auto *button : dlg.findChildren<QPushButton *>()) {
+            if (!button->isVisible() || form->isAncestorOf(button)) {
+                continue;
+            }
+            const QRect buttonRect(button->mapTo(&dlg, QPoint(0, 0)), button->size());
+            QVERIFY2(!formRect.intersects(buttonRect), qPrintable(QStringLiteral("o formulario sobrepoe o botao \"%1\"").arg(button->text())));
+        }
+        for (auto *table : dlg.findChildren<QTableWidget *>()) {
+            if (table->rowCount() > 0 && table->isVisible()) {
+                const QString problem = unreadableCell(table);
+                QVERIFY2(problem.isEmpty(), qPrintable(problem));
+                for (int col = 0; col < table->columnCount(); ++col) {
+                    if (table->horizontalHeaderItem(col) && table->horizontalHeaderItem(col)->text() == QStringLiteral("Razão")) {
+                        QVERIFY2(table->horizontalHeader()->sectionSizeHint(col) <= table->columnWidth(col) + 1, "coluna Razao cortada");
+                        QVERIFY(table->columnWidth(col) >= 60);
+                    }
+                }
+            }
+        }
+    }
+
     // P5: o botao bloqueado tinha folha de estilo propria sem estado "desabilitado" e parecia habilitado; a razao ficava so na dica.
     void p5_blockedProposeButtonLooksDisabledAndExplainsWhy()
     {

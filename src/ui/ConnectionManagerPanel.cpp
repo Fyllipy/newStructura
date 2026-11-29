@@ -54,7 +54,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
-    makeTableReadable(m_table, {kType, kResistance, kRequirement, kMechanical, kCause});   // P4: texto longo quebra linha; nada e cortado
+    makeTableReadable(m_table, {kType, kResistance, kRequirement, kMechanical, kCause}, {kResistance, kRequirement});   // P4: texto longo quebra linha; nada e cortado
     root->addWidget(m_table, 1);
 
     m_summary = new QLabel;
