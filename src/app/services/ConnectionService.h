@@ -150,8 +150,13 @@ public:
     /// `lookup` e OBRIGATORIO: da o contexto do modelo (familia do perfil, divergencia com a secao, barra inexistente). Quem calcula sem modelo (calculadora
     /// avulsa, pecas de desenho) declara isso com `withoutModel()`; entao nenhum bloqueio de contexto se aplica.
     static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);
-    /// Declara que o calculo e feito SEM modelo (nenhuma barra e conhecida; os bloqueios por contexto do modelo nao se aplicam).
-    static MemberLookup withoutModel() { return {}; }
+    /// Tipo proprio do "sem modelo" DECLARADO: diferencia-se de uma `MemberLookup` vazia (consulta nao informada por esquecimento), que e NAO VERIFICAVEL
+    /// ("modelo indisponivel"). Nenhuma barra e conhecida e os bloqueios por contexto do modelo nao se aplicam.
+    struct NoModel {
+        std::optional<BeamInfo> operator()(int) const { return std::nullopt; }
+    };
+    static MemberLookup withoutModel() { return NoModel {}; }
+    static bool isModelDeclaredAbsent(const MemberLookup &lookup) { return lookup.template target<NoModel>() != nullptr; }
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e

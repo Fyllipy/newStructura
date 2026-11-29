@@ -348,15 +348,34 @@ private slots:
     {
         const auto uBeam = beamOf(QStringLiteral("U Laminado"), kU);
         const NodeConnection flanged = connectionFor(NodeConnection::kEndPlate, uBeam);
-        QVERIFY(!ConnectionService::withoutModel());   // lookup vazio = nenhuma barra conhecida
+        QVERIFY(ConnectionService::isModelDeclaredAbsent(ConnectionService::withoutModel()));   // declarado, nao esquecido
         // com modelo (viga U): bloqueada; sem modelo (declarado): nenhum bloqueio de contexto
         QVERIFY(blockedBy(ConnectionService::evaluate(flanged, {}, lookupOf({{14, uBeam}})), QStringLiteral("não é aceito")) || !ConnectionService::contextViolations(flanged, lookupOf({{14, uBeam}})).isEmpty());
         QVERIFY(ConnectionService::contextViolations(flanged, ConnectionService::withoutModel()).isEmpty());
     }
 
+    // "sem modelo" DECLARADO (withoutModel) x funcao vazia por esquecimento: esta ultima e NAO VERIFICAVEL ("modelo indisponivel")
+    void anEmptyLookupIsModelUnavailableWhileWithoutModelIsDeclared()
+    {
+        const auto w = beamOf(QStringLiteral("W Laminado"), kW);
+        const ConnectionService::MemberLookup forgotten;   // std::function vazia
+        QVERIFY(!forgotten);
+        for (const int type : {NodeConnection::kEndPlate, NodeConnection::kShearTab, NodeConnection::kGusset, NodeConnection::kColdFormed}) {
+            const NodeConnection c = connectionFor(type, w);
+            const QString causes = ConnectionService::contextViolations(c, forgotten).join(QLatin1Char(' '));
+            QVERIFY2(causes.contains(QStringLiteral("Modelo indisponível")), qPrintable(QString::number(type)));
+            QVERIFY2(blockedBy(ConnectionService::evaluate(c, {}, forgotten), QStringLiteral("Modelo indisponível")), qPrintable(QString::number(type)));
+            // declarado: nenhum bloqueio de contexto
+            QVERIFY2(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty(), qPrintable(QString::number(type)));
+        }
+        QVERIFY(ConnectionService::isModelDeclaredAbsent(ConnectionService::withoutModel()));
+        QVERIFY(!ConnectionService::isModelDeclaredAbsent(forgotten));
+        QVERIFY(!ConnectionService::isModelDeclaredAbsent(lookupOf({})));
+    }
+
     void withoutLookupNothingIsAssumed()
     {
-        QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), {}).isEmpty());
+        QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), ConnectionService::withoutModel()).isEmpty());
     }
 
     // ------------------------------------------------------------------------------------------------------------ E: tubular

@@ -1282,16 +1282,23 @@ QStringList ConnectionService::contextViolations(const NodeConnection &c, const 
     for (const QString &key : tubularMissingKeys(c)) {
         out << QObject::tr("Ligação tubular: a grandeza geométrica \"%1\" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.").arg(key);
     }
+    // Consulta de barras NAO informada (std::function vazia, por esquecimento): nada do contexto pode ser verificado => NAO VERIFICAVEL.
+    // Quem calcula sem modelo de proposito declara `withoutModel()` (nenhum bloqueio de contexto).
+    if (!lookup) {
+        out << QObject::tr("Modelo indisponível: a consulta das barras do modelo não foi informada a esta verificação; a ligação não pode ser verificada contra as seções. "
+                           "(Quem calcula sem modelo deve declarar isso explicitamente.)");
+        return out;
+    }
+    if (isModelDeclaredAbsent(lookup)) {
+        return out;
+    }
     // Com o modelo presente, viga ou apoio vinculado que nao existem nele nao podem ser verificados contra nada (antes passavam sem aviso).
-    // Sem modelo (`withoutModel()`) nada e presumido.
-    if (lookup) {
-        if (c.memberId > 0 && !lookup(c.memberId)) {
-            out << QObject::tr("Viga: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção ligada.").arg(c.memberId);
-        }
-        const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
-        if (supportMember > 0 && !lookup(supportMember)) {
-            out << QObject::tr("Apoio: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção do apoio.").arg(supportMember);
-        }
+    if (c.memberId > 0 && !lookup(c.memberId)) {
+        out << QObject::tr("Viga: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção ligada.").arg(c.memberId);
+    }
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0 && !lookup(supportMember)) {
+        out << QObject::tr("Apoio: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção do apoio.").arg(supportMember);
     }
     out << profileViolations(c, lookup);
     // DECISAO 5 (politica 2): dimensao gravada que difere da secao do modelo e NAO VERIFICAVEL ate o usuario acionar "Usar as dimensoes do modelo".
@@ -1421,8 +1428,9 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
         // o nome diz a causa real (antes todas apareciam como "Perfil incompatível")
         const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
         const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
-        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : "Perfil incompatível com a tipologia";
-        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : "familia da secao no modelo x uso do perfil pela tipologia";
+        const bool unavailable = cause.startsWith(QStringLiteral("Modelo indisponível"));
+        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : "Perfil incompatível com a tipologia";
+        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : "familia da secao no modelo x uso do perfil pela tipologia";
         e.checks.push_back(D::unverifiableCheck(name, clause, cause.toStdString()));
     }
     e.maxRatio = D::kUnverifiableRatio;

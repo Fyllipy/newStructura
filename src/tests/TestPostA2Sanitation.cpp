@@ -91,6 +91,7 @@ Structura::UI::NodeConnectionsDialog *openDialog(const NodeConnection &c, double
 {
     Structura::UI::NodeConnectionsDialog::Callbacks cb;
     cb.forces = [=](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(forces(momentKnm, shearKn)); };
+    cb.modelMember = ConnectionService::withoutModel();   // sem modelo declarado
     auto *dlg = new Structura::UI::NodeConnectionsDialog({c}, cb);
     dlg->resize(1400, 900);
     dlg->show();

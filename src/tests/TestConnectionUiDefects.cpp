@@ -55,6 +55,7 @@ std::unique_ptr<NodeConnectionsDialog> openDialog(const QVector<NodeConnection> 
 {
     NodeConnectionsDialog::Callbacks cb;
     cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+    cb.modelMember = ConnectionService::withoutModel();   // sem modelo declarado (lookup vazio seria NAO VERIFICAVEL: modelo indisponivel)
     cb.create = std::move(create);
     auto dlg = std::make_unique<NodeConnectionsDialog>(initial, cb);
     dlg->resize(1400, 900);
@@ -487,6 +488,7 @@ private slots:
     {
         using Structura::App::Services::IntegrityService;
         IntegrityService::Input in;
+        in.memberLookup = ConnectionService::withoutModel();   // sem modelo declarado
         in.nodes = {{1, 0, 0, 0, true}, {2, 6, 0, 0, true}, {3, 6, 6, 0, true}, {4, 0, 6, 0, true}, {11, 0, 0, 4, false}, {12, 6, 0, 4, false}, {13, 6, 6, 4, false}, {14, 0, 6, 4, false}};
         for (int i = 0; i < 4; ++i) {
             in.bars.append({100 + i, i + 1, i + 11, "pilar", 5000.0, 3000.0});
@@ -795,6 +797,7 @@ private slots:
         // integridade: terceiro estado com a causa
         using Structura::App::Services::IntegrityService;
         IntegrityService::Input in;
+        in.memberLookup = ConnectionService::withoutModel();   // sem modelo declarado
         in.nodes = {{1, 0, 0, 0, true}, {2, 6, 0, 0, true}, {3, 6, 6, 0, true}, {4, 0, 6, 0, true}, {11, 0, 0, 4, false}, {12, 6, 0, 4, false}, {13, 6, 6, 4, false}, {14, 0, 6, 4, false}};
         for (int i = 0; i < 4; ++i) {
             in.bars.append({100 + i, i + 1, i + 11, "pilar", 5000.0, 3000.0});
