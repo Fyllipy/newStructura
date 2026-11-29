@@ -261,6 +261,9 @@ public:
     static bool propose(Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     static bool hasProposal(int type);
 
+    /// Memorial de calculo em texto (o que "Copiar memorial" copia): ligacao, esforcos, resultado, causas e cada verificacao com formulas. UM texto para o dialogo e a ficha.
+    static QString memorialText(const Structura::App::ProjectData::NodeConnection &connection, const std::optional<Forces> &forces, const Evaluation &evaluation);
+
     /// Resumo em uma linha ("Chapa 9,5 mm, 3 parafusos d20 A325, solda 6 mm").
     static QString describe(const Structura::App::ProjectData::NodeConnection &connection);
 };

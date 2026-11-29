@@ -16,6 +16,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QClipboard>
 #include <QRegularExpression>
 #include <QHeaderView>
 #include <QWheelEvent>
@@ -1285,6 +1286,31 @@ private slots:
         QCOMPARE(proposeButton(modelWithDepth(310.0), &tip), 0);   // diverge do modelo: NAO VERIFICAVEL
         QVERIFY2(tip.contains(QStringLiteral("NÃO VERIFICÁVEL")), qPrintable(tip));
         QCOMPARE(proposeButton(modelWithDepth(300.0), nullptr), 1);   // coincide com o modelo: habilitado
+    }
+
+    // C4 (equivalencia): "Copiar memorial" do dialogo e o memorial da ficha sao o MESMO texto (ConnectionService::memorialText).
+    void c4_memorialCopyIsTheSharedServiceText()
+    {
+        NodeConnection a = endPlateWithLinkedSupport();
+        auto cb = stateCallbacks();
+        cb.modelMember = lookupWithColumn9();
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, cb);
+        dlg.show();
+        QApplication::processEvents();
+        QPushButton *copy = nullptr;
+        for (auto *p : dlg.findChildren<QPushButton *>()) {
+            if (p->text() == QStringLiteral("Copiar memorial")) {
+                copy = p;
+            }
+        }
+        QVERIFY(copy);
+        QApplication::clipboard()->clear();
+        copy->click();
+        const QString copied = QApplication::clipboard()->text();
+        QVERIFY(copied.contains(QStringLiteral("RESULTADO DA LIGAÇÃO")));
+        NodeConnection edited = dlg.connections().first();
+        const auto eval = ConnectionService::evaluate(edited, someForces(), lookupWithColumn9());
+        QCOMPARE(copied, ConnectionService::memorialText(edited, std::optional<ConnectionService::Forces>(someForces()), eval));
     }
 
     // P5: o botao bloqueado tinha folha de estilo propria sem estado "desabilitado" e parecia habilitado; a razao ficava so na dica.

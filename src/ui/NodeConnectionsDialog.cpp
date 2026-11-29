@@ -1117,35 +1117,7 @@ QString NodeConnectionsDialog::memorialText() const
     if (m_current < 0) {
         return QString();
     }
-    const auto &c = m_connections.at(m_current);
-    QString text = tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
-                       .arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial")).arg(ConnectionService::describe(c));
-    if (m_forces) {
-        text += tr("Esforços de cálculo: V = %1 kN, N = %2 kN\n").arg(m_forces->shear / 1000.0, 0, 'f', 2).arg(m_forces->axial / 1000.0, 0, 'f', 2);
-    }
-    text += QLatin1Char('\n');
-    text += tr("RESULTADO DA LIGAÇÃO: %1\n").arg(m_evaluation.statusText());
-    for (const QString &problem : m_evaluation.problems()) {
-        text += QStringLiteral("  ! %1\n").arg(problem);
-    }
-    text += QLatin1Char('\n');
-    for (const auto &check : m_evaluation.checks) {
-        if (check.status != Structura::Design::Connections::CheckStatus::Evaluated) {
-            text += QStringLiteral("%1 [%2]  %3\n").arg(QString::fromStdString(check.name), QString::fromStdString(check.clause), QString::fromStdString(check.statusLabel()));
-            for (const auto &line : check.lines) {
-                text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
-            }
-            continue;
-        }
-        text += QStringLiteral("%1 [%2]  %3 / %4 %5 = %6  %7\n")
-                    .arg(QString::fromStdString(check.name), QString::fromStdString(check.clause))
-                    .arg(check.demand, 0, 'f', 2).arg(check.resistance, 0, 'f', 2).arg(QString::fromStdString(check.unit))
-                    .arg(check.ratio(), 0, 'f', 3).arg(check.ok() ? QStringLiteral("OK") : QStringLiteral("NAO ATENDE"));
-        for (const auto &line : check.lines) {
-            text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
-        }
-    }
-    return text;
+    return ConnectionService::memorialText(m_connections.at(m_current), m_forces, m_evaluation);
 }
 
 } // namespace Structura::UI

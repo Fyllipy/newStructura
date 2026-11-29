@@ -2106,4 +2106,37 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
     return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
 }
 
+QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation)
+{
+    QString text = QObject::tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
+                       .arg(c.atEnd ? QObject::tr("extremidade final") : QObject::tr("extremidade inicial")).arg(ConnectionService::describe(c));
+    if (forces) {
+        text += QObject::tr("Esforços de cálculo: V = %1 kN, N = %2 kN\n").arg(forces->shear / 1000.0, 0, 'f', 2).arg(forces->axial / 1000.0, 0, 'f', 2);
+    }
+    text += QLatin1Char('\n');
+    text += QObject::tr("RESULTADO DA LIGAÇÃO: %1\n").arg(evaluation.statusText());
+    for (const QString &problem : evaluation.problems()) {
+        text += QStringLiteral("  ! %1\n").arg(problem);
+    }
+    text += QLatin1Char('\n');
+    for (const auto &check : evaluation.checks) {
+        if (check.status != D::CheckStatus::Evaluated) {
+            text += QStringLiteral("%1 [%2]  %3\n").arg(QString::fromStdString(check.name), QString::fromStdString(check.clause), QString::fromStdString(check.statusLabel()));
+            for (const auto &line : check.lines) {
+                text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
+            }
+            continue;
+        }
+        text += QStringLiteral("%1 [%2]  %3 / %4 %5 = %6  %7\n")
+                    .arg(QString::fromStdString(check.name), QString::fromStdString(check.clause))
+                    .arg(check.demand, 0, 'f', 2).arg(check.resistance, 0, 'f', 2).arg(QString::fromStdString(check.unit))
+                    .arg(check.ratio(), 0, 'f', 3).arg(check.ok() ? QStringLiteral("OK") : QStringLiteral("NAO ATENDE"));
+        for (const auto &line : check.lines) {
+            text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
+        }
+    }
+    return text;
+}
+
+
 } // namespace Structura::App::Services
