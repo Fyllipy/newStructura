@@ -16,6 +16,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QWheelEvent>
+#include <QComboBox>
 #include <QFormLayout>
 #include <QScrollBar>
 #include <QScrollArea>
@@ -944,6 +946,59 @@ private slots:
                 QVERIFY2(!scroll->horizontalScrollBar()->isVisible(), "sem rolagem horizontal no formulario");
                 QApplication::setFont(base);
             }
+        }
+    }
+
+    // P2: a roda do mouse alterava campos numericos e listas enquanto se rolava a pagina. So o campo COM FOCO responde; sem foco a roda rola o formulario.
+    void p2_wheelChangesOnlyTheFocusedField()
+    {
+        NodeConnection a = endPlateOnMember14();
+        a.values["tRows"] = 1.0;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {a}, stateCallbacks());
+        dlg.show();
+        QApplication::processEvents();
+        QDoubleSpinBox *box = nullptr;
+        QComboBox *combo = nullptr;
+        QScrollArea *scroll = nullptr;
+        for (auto *s : dlg.findChildren<QScrollArea *>()) {
+            if (s->widget() && s->widget()->findChildren<QDoubleSpinBox *>().size() > 3) {
+                scroll = s;
+            }
+        }
+        QVERIFY(scroll);
+        for (auto *b : scroll->widget()->findChildren<QDoubleSpinBox *>()) {
+            if (b->isEnabled() && b->minimum() < b->maximum() && b->value() > b->minimum() && b->value() < b->maximum()) {
+                box = b;
+                break;
+            }
+        }
+        for (auto *c : scroll->widget()->findChildren<QComboBox *>()) {
+            if (c->count() > 1 && c->isEnabled()) {
+                combo = c;
+                break;
+            }
+        }
+        QVERIFY(box && combo);
+        auto wheel = [](QWidget *w) {
+            QWheelEvent ev(QPointF(5, 5), w->mapToGlobal(QPointF(5, 5)), QPoint(0, 0), QPoint(0, 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            ev.setAccepted(true);
+            QApplication::sendEvent(w, &ev);
+            return ev.isAccepted();
+        };
+        box->clearFocus();
+        combo->clearFocus();
+        dlg.setFocus();
+        const double before = box->value();
+        const int beforeIndex = combo->currentIndex();
+        QVERIFY2(!wheel(box), "sem foco: a roda nao e consumida pelo campo (vai rolar o formulario)");
+        QCOMPARE(box->value(), before);
+        QVERIFY2(!wheel(combo), "sem foco: a roda nao e consumida pela lista");
+        QCOMPARE(combo->currentIndex(), beforeIndex);
+        box->setFocus();
+        QApplication::processEvents();
+        if (box->hasFocus()) {   // com foco o campo responde normalmente
+            wheel(box);
+            QVERIFY(box->value() != before);
         }
     }
 

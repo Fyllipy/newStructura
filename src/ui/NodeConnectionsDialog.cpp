@@ -6,6 +6,7 @@
 #include "app/services/DesignService.h"
 #include "app/services/MaterialLibrary.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QScreen>
@@ -15,6 +16,7 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QWheelEvent>
 #include <QHBoxLayout>
 #include <QDialogButtonBox>
 #include <QListWidget>
@@ -30,6 +32,43 @@
 
 #include <algorithm>
 #include <cmath>
+
+namespace {
+
+/// P2: a roda do mouse so altera o campo que TEM FOCO; sem foco o evento e ignorado e o formulario rola.
+class WheelSpinBox final : public QDoubleSpinBox
+{
+public:
+    using QDoubleSpinBox::QDoubleSpinBox;
+
+protected:
+    void wheelEvent(QWheelEvent *event) override
+    {
+        if (!hasFocus()) {
+            event->ignore();
+            return;
+        }
+        QDoubleSpinBox::wheelEvent(event);
+    }
+};
+
+class WheelComboBox final : public QComboBox
+{
+public:
+    using QComboBox::QComboBox;
+
+protected:
+    void wheelEvent(QWheelEvent *event) override
+    {
+        if (!hasFocus()) {
+            event->ignore();
+            return;
+        }
+        QComboBox::wheelEvent(event);
+    }
+};
+
+} // namespace
 
 namespace Structura::UI {
 
@@ -415,7 +454,7 @@ void NodeConnectionsDialog::buildForm()
             m_form->addRow(label);
         };
         if (ConnectionService::usesBolts(c.type)) {
-            m_grade = new QComboBox;
+            m_grade = new WheelComboBox;
             for (const auto &g : D::boltGrades()) {
                 m_grade->addItem(QString::fromStdString(g.name));
             }
@@ -428,7 +467,7 @@ void NodeConnectionsDialog::buildForm()
         }
         const auto keys = ConnectionService::steelKeys(c.type);
         if (!keys.first.isEmpty()) {
-            m_steelPreset = new QComboBox;
+            m_steelPreset = new WheelComboBox;
             m_steelPreset->addItem(tr("(escolher para preencher fy/fu da chapa/cantoneira)"), QString());
             for (const auto &s : Structura::App::Services::MaterialLibrary::steelGrades()) {
                 m_steelPreset->addItem(QStringLiteral("%1  (fy %2 / fu %3 MPa)").arg(s.name).arg(s.fy).arg(s.fu), s.name);
@@ -444,7 +483,7 @@ void NodeConnectionsDialog::buildForm()
                 }
             }
             if (!def.options.isEmpty()) {
-                auto *choice = new QComboBox;
+                auto *choice = new WheelComboBox;
                 choice->addItems(def.options);
                 choice->setCurrentIndex(std::clamp(static_cast<int>(c.values.value(def.key, 0.0) + 0.5), 0, static_cast<int>(def.options.size()) - 1));
                 m_form->addRow(def.label, choice);
@@ -452,7 +491,7 @@ void NodeConnectionsDialog::buildForm()
                 connect(choice, &QComboBox::currentIndexChanged, this, [this]() { readForm(); verifyCurrent(); });
                 continue;
             }
-            auto *box = new QDoubleSpinBox;
+            auto *box = new WheelSpinBox;
             // O valor GRAVADO nunca e recortado nem arredondado pelo formulario (F1): se esta fora de [min, max] o campo o exibe como esta, e o dominio
             // violado bloqueia a verificacao (ConnectionService::domainViolations) em vez de substituir o dado por um minimo.
             const double stored = c.values.value(def.key, def.min);
@@ -530,7 +569,11 @@ void NodeConnectionsDialog::buildForm()
         }
     }
     // C2-2: rotulos longos quebram linha em vez de alargar o formulario alem da largura util (o conteudo nunca fica cortado)
+    for (auto *field : m_formHost->findChildren<QAbstractSpinBox *>()) {
+        field->setFocusPolicy(Qt::StrongFocus);
+    }
     for (auto *combo : m_formHost->findChildren<QComboBox *>()) {
+        combo->setFocusPolicy(Qt::StrongFocus);
         combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         combo->setMinimumContentsLength(14);
         combo->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
