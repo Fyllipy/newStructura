@@ -4,6 +4,7 @@
 #include "app/ISceneModelGateway.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DatModelIoService.h"
+#include "app/services/MaterialLibrary.h"
 #include "design/Connections.h"
 
 #include <QApplication>
@@ -196,6 +197,12 @@ struct LoadedDat {
                         info.name = section.name;
                         info.family = section.family;
                         info.geometry = section.geometry;
+                        info.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 0.0));   // como connectionBeamInfo: sem presumir
+                        info.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 0.0));
+                        if (const auto steel = MaterialLibrary::findSteel(extras.design.paramsFor(memberId).steel.isEmpty() ? extras.design.defaultSteel : extras.design.paramsFor(memberId).steel)) {
+                            info.fy = steel->fy;
+                            info.fu = steel->fu;
+                        }
                         return info;
                     }
                 }
@@ -376,6 +383,38 @@ private slots:
     void withoutLookupNothingIsAssumed()
     {
         QVERIFY(ConnectionService::contextViolations(connectionFor(NodeConnection::kEndPlate, beamOf(QStringLiteral("W Laminado"), kW)), ConnectionService::withoutModel()).isEmpty());
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ aco e espessuras presumidos
+    // O modelo sem aco informado nao vira mais 250/400 e a secao sem tw/tf/t nao vira mais 6/10: NAO VERIFICAVEL com a causa.
+    void steelAndThicknessesAbsentFromTheModelAreNotPresumed()
+    {
+        const ConnectionService::BeamInfo defaults;
+        QCOMPARE(defaults.fy, 0.0);   // "nao informado", nao 250
+        QCOMPARE(defaults.fu, 0.0);
+        QCOMPARE(defaults.tw, 0.0);   // "nao informado", nao 6
+        QCOMPARE(defaults.tf, 0.0);   // "nao informado", nao 10
+        const auto w = beamOf(QStringLiteral("W Laminado"), kW);
+        NodeConnection c = connectionFor(NodeConnection::kEndPlate, w);
+        linkSupport(c, 18, w, 1.0);
+        QVERIFY(ConnectionService::contextViolations(c, lookupOf({{14, w}, {18, w}})).isEmpty());
+        auto noSteel = w;
+        noSteel.fy = 0.0;
+        noSteel.fu = 0.0;
+        const QString beamCause = ConnectionService::contextViolations(c, lookupOf({{14, noSteel}, {18, w}})).join(QLatin1Char(' '));
+        QVERIFY2(beamCause.contains(QStringLiteral("aço não informado")) && beamCause.contains(QStringLiteral("barra 14")), qPrintable(beamCause));
+        const QString supportCause = ConnectionService::contextViolations(c, lookupOf({{14, w}, {18, noSteel}})).join(QLatin1Char(' '));
+        QVERIFY2(supportCause.contains(QStringLiteral("aço não informado")) && supportCause.contains(QStringLiteral("barra 18")), qPrintable(supportCause));
+        QVERIFY(blockedBy(ConnectionService::evaluate(c, {}, lookupOf({{14, noSteel}, {18, w}})), QStringLiteral("aço não informado")));
+        // perfil I/H sem espessura de alma ou de mesa: nada de 6/10
+        auto noTw = w;
+        noTw.tw = 0.0;
+        auto noTf = w;
+        noTf.tf = 0.0;
+        QVERIFY(ConnectionService::contextViolations(c, lookupOf({{14, noTw}, {18, w}})).join(QLatin1Char(' ')).contains(QStringLiteral("espessura da alma")));
+        QVERIFY(ConnectionService::contextViolations(c, lookupOf({{14, noTf}, {18, w}})).join(QLatin1Char(' ')).contains(QStringLiteral("espessura da mesa")));
+        // sem modelo declarado: nada e exigido
+        QVERIFY(ConnectionService::contextViolations(c, ConnectionService::withoutModel()).isEmpty());
     }
 
     // ------------------------------------------------------------------------------------------------------------ E: tubular

@@ -2432,6 +2432,10 @@ private slots:
     {
         using Structura::App::Services::ConnectionService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.depth = 313;
         beam.tw = 6.6;
         auto connection = ConnectionService::makeDefault(ProjectData::NodeConnection::kShearTab, beam, 250.0, 400.0);
@@ -2477,6 +2481,10 @@ private slots:
     {
         using Structura::App::Services::ConnectionService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.name = QStringLiteral("W 310 x 32.7");
         beam.depth = 313;
         beam.tw = 6.6;
@@ -2686,6 +2694,10 @@ private slots:
         using Structura::App::Services::ConnectionService;
         using NC = ProjectData::NodeConnection;
         ConnectionService::BeamInfo member;
+        member.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        member.fu = 400.0;
+        member.tw = 6.0;
+        member.tf = 10.0;
         member.name = QStringLiteral("W 310 x 32.7");
         member.family = QStringLiteral("W Laminado");
         member.depth = 313;

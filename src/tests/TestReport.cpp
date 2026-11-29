@@ -90,6 +90,10 @@ private slots:
         for (const auto type : {NC::kShearTab, NC::kDoubleAngle, NC::kGusset, NC::kSplice, NC::kBasePlate, NC::kTubular, NC::kColdFormed, NC::kEndPlate, 101, 104, 111, 114, 147, 148}) {
             SheetBuilder::ConnectionDetail d;
             Structura::App::Services::ConnectionService::BeamInfo beam;
+            beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+            beam.fu = 400.0;
+            beam.tw = 6.0;
+            beam.tf = 10.0;
             beam.depth = 360;
             beam.bf = 171;
             beam.tf = 9.8;

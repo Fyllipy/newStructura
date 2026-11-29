@@ -984,7 +984,7 @@ NodeConnection ConnectionService::makeDefault(int type, const BeamInfo &beam, do
     }
     if (type == NodeConnection::kEndPlate) {
         const double bf = beam.bf > 0 ? beam.bf : 150.0;
-        const double tfl = beam.tf > 0 ? beam.tf : 10.0;
+        const double tfl = beam.tf;   // sem tf informado: 0 (NAO VERIFICAVEL), nunca 10 mm presumido
         const double db = 20.0;
         c.values = {{"db", db}, {"thread", 1.0}, {"tRows", 2.0}, {"sRows", 1.0}, {"pitch", 70.0}, {"gauge", std::max(3.0 * db, std::round(bf * 0.6))}, {"firstRow", 40.0}, {"edgeV", 35.0},
                     {"plateW", std::round(bf + 20.0)}, {"plateT", 22.4}, {"plateFy", plateFy}, {"plateFu", plateFu},
@@ -1064,13 +1064,17 @@ NodeConnection ConnectionService::makeTubular(const BeamInfo &chord, const QVect
     if (have1) {
         c.values["d1"] = braces[0].d;
         c.values["t1"] = braces[0].t;
-        c.values["fy1"] = braces[0].fy;
+        if (braces[0].fy > 0.0) {
+            c.values["fy1"] = braces[0].fy;   // aco nao informado: chave ausente (NAO VERIFICAVEL), nunca 355
+        }
         c.values["th1"] = braces[0].angleDeg;
     }
     if (have2) {
         c.values["d2"] = braces[1].d;
         c.values["t2"] = braces[1].t;
-        c.values["fy2"] = braces[1].fy;
+        if (braces[1].fy > 0.0) {
+            c.values["fy2"] = braces[1].fy;
+        }
         c.values["th2"] = braces[1].angleDeg;
     }
     if (kind == D::TubularJointInput::KGap && have1 && have2 && d0 > 0.0) {
@@ -1299,6 +1303,31 @@ QStringList ConnectionService::contextViolations(const NodeConnection &c, const 
     const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
     if (supportMember > 0 && !lookup(supportMember)) {
         out << QObject::tr("Apoio: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção do apoio.").arg(supportMember);
+    }
+    // Aco e espessuras da secao: o modelo sem aco informado nao vira 250/400, nem a secao I/H sem tw/tf vira 6/10 (nenhum valor e presumido)
+    auto presumption = [&](int memberId, const QString &role) {
+        const auto info = lookup(memberId);
+        if (!info) {
+            return;
+        }
+        if (info->fy <= 0.0 || info->fu <= 0.0) {
+            out << QObject::tr("%1, barra %2: aço não informado no modelo (fy/fu); nenhum valor é presumido. Defina o aço da barra.").arg(role).arg(memberId);
+        }
+        const SectionClass cls = sectionClass(info->family, info->geometry);
+        if (cls == SectionClass::IHSymmetric || cls == SectionClass::IRolled) {
+            if (info->tw <= 0.0) {
+                out << QObject::tr("%1, barra %2: espessura da alma não informada na seção; nenhum valor é presumido.").arg(role).arg(memberId);
+            }
+            if (info->tf <= 0.0) {
+                out << QObject::tr("%1, barra %2: espessura da mesa não informada na seção; nenhum valor é presumido.").arg(role).arg(memberId);
+            }
+        }
+    };
+    if (c.memberId > 0) {
+        presumption(c.memberId, QObject::tr("Viga"));
+    }
+    if (supportMember > 0) {
+        presumption(supportMember, QObject::tr("Apoio"));
     }
     out << profileViolations(c, lookup);
     // DECISAO 5 (politica 2): dimensao gravada que difere da secao do modelo e NAO VERIFICAVEL ate o usuario acionar "Usar as dimensoes do modelo".

@@ -177,6 +177,10 @@ private slots:
         using Services::ConnectionService;
         using Services::ConnectionSolids;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.depth = 310.0;
         beam.bf = 165.0;
         beam.tf = 9.7;

@@ -42,11 +42,11 @@ public:
         QMap<QString, double> geometry;
         double depth {0.0};   ///< mm
         double bf {0.0};
-        double tw {6.0};
-        double tf {10.0};
+        double tw {0.0};     ///< 0 = nao informado (nunca presumido)
+        double tf {0.0};     ///< 0 = nao informado (nunca presumido)
         double area {0.0};    ///< mm2
-        double fy {250.0};
-        double fu {400.0};
+        double fy {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 250)
+        double fu {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 400)
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).

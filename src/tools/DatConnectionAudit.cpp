@@ -11,6 +11,7 @@
 #include "app/ISceneModelGateway.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DatModelIoService.h"
+#include "app/services/MaterialLibrary.h"
 #include "design/Connections.h"
 
 #include <QCoreApplication>
@@ -140,6 +141,12 @@ int main(int argc, char **argv)
                         info.name = section.name;
                         info.family = section.family;
                         info.geometry = section.geometry;
+                        info.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 0.0));   // como connectionBeamInfo: sem presumir
+                        info.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 0.0));
+                        if (const auto steel = MaterialLibrary::findSteel(extras.design.paramsFor(memberId).steel.isEmpty() ? extras.design.defaultSteel : extras.design.paramsFor(memberId).steel)) {
+                            info.fy = steel->fy;
+                            info.fu = steel->fu;
+                        }
                         return info;
                     }
                 }

@@ -184,7 +184,7 @@ NodeConnection momentDefault(const Cat::Entry &entry, const Cat::BeamInfo &beam,
     c.grade = defaultBoltGradeName();
     const double d = beam.depth > 0.0 ? beam.depth : 300.0;
     const double bf = beam.bf > 0.0 ? beam.bf : 150.0;
-    const double tf = beam.tf > 0.0 ? beam.tf : 10.0;
+    const double tf = beam.tf;
     const double r = beam.geometry.value(QStringLiteral("r"), 0.0);
     const double clear = std::max(60.0, d - 2.0 * tf - 2.0 * r);
     const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 70.0) / 70.0)) + 1, 2, 8);
@@ -195,7 +195,7 @@ NodeConnection momentDefault(const Cat::Entry &entry, const Cat::BeamInfo &beam,
                 {"stBeam", 4.0}, {"stBeamP", 70.0}, {"stBeamE", 40.0}, {"stBeamG", 60.0}, {"panelStiff", 0.0}, {"colN", 0.0}, {"colV", 0.0},
                 {"db", 20.0}, {"thread", 1.0}, {"rows", static_cast<double>(rows)}, {"lines", 1.0}, {"pitch", 70.0}, {"gauge", 60.0}, {"edgeV", 35.0}, {"edgeH", 35.0}, {"a", 60.0},
                 {"plateT", webMode == 2 ? 8.0 : 9.5}, {"plateFy", plateFy}, {"plateFu", plateFu}, {"plateH", 0.0}, {"plateL", 120.0}, {"weldSup", 6.0}, {"weldWeb", 6.0}, {"webWelded", 0.0},
-                {"beamD", d}, {"beamBf", bf}, {"beamTf", tf}, {"webT", beam.tw > 0.0 ? beam.tw : 6.0}, {"beamR", r}, {"webFy", beam.fy}, {"webFu", beam.fu}, {"gap", 12.0},
+                {"beamD", d}, {"beamBf", bf}, {"beamTf", tf}, {"webT", beam.tw}, {"beamR", r}, {"webFy", beam.fy}, {"webFu", beam.fu}, {"gap", 12.0},
                 {"supD", 0.0}, {"supBf", 0.0}, {"supTf", 0.0}, {"supTw", 0.0}, {"supR", 0.0}, {"supFy", plateFy}, {"supFu", plateFu}, {"supEnd", 0.0}, {"supLb", 0.0}, {"doubler", 0.0}};
     return c;
 }

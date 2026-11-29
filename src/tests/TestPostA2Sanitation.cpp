@@ -27,6 +27,10 @@ namespace {
 ConnectionService::BeamInfo ipe300()
 {
     ConnectionService::BeamInfo b;
+    b.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+    b.fu = 400.0;
+    b.tw = 6.0;
+    b.tf = 10.0;
     b.name = "IPE300";
     b.family = "W Laminado";
     b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};

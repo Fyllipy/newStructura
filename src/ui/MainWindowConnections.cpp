@@ -407,8 +407,8 @@ beam.geometry = section.geometry;
 beam.area = section.area;
 beam.depth = section.geometry.value(QStringLiteral("d"), section.geometry.value(QStringLiteral("D"), 0.0));
 beam.bf = section.geometry.value(QStringLiteral("bf"), section.geometry.value(QStringLiteral("b"), 0.0));
-beam.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 6.0));
-beam.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 10.0));
+beam.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 0.0));   // sem tw/t: 0 = nao informado (nao 6 mm)
+beam.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 0.0));   // sem tf/t: 0 = nao informado (nao 10 mm)
 const auto params = m_extras.design.paramsFor(memberId);
 const auto steel = Structura::App::Services::MaterialLibrary::findSteel(params.steel.isEmpty() ? m_extras.design.defaultSteel : params.steel);
 if (steel) {
@@ -504,7 +504,7 @@ if (supportClass == ConnectionService::SectionClass::IHSymmetric || supportClass
     v[QStringLiteral("supT")] = onFlange ? tf : tw;
 } else {
     v[QStringLiteral("supOffset")] = onFlange ? d / 2.0 : bf / 2.0;
-    v[QStringLiteral("supT")] = tf > 0.0 ? tf : 10.0;
+    v[QStringLiteral("supT")] = tf;   // sem tf informado: 0 (NAO VERIFICAVEL); nunca 10 mm presumido
 }
 }
 
