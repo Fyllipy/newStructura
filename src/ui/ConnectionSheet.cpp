@@ -312,7 +312,7 @@ QString ConnectionSheet::mechanicalText() const
 
 QString ConnectionSheet::verificationsText() const
 {
-    return ConnectionService::memorialText(current(), m_forces, m_evaluation);
+    return ConnectionService::memorialText(current(), m_forces, m_evaluation, ConnectionStateService::requirementVerdict(m_state));
 }
 
 QString ConnectionSheet::classificationText() const

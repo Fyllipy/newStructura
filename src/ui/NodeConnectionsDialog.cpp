@@ -1117,7 +1117,9 @@ QString NodeConnectionsDialog::memorialText() const
     if (m_current < 0) {
         return QString();
     }
-    return ConnectionService::memorialText(m_connections.at(m_current), m_forces, m_evaluation);
+    const auto found = m_states.constFind(m_connections.at(m_current).id);
+    const auto verdict = found == m_states.constEnd() ? ConnectionService::RequirementVerdict::NotCalculated : Structura::App::Services::ConnectionStateService::requirementVerdict(found.value());
+    return ConnectionService::memorialText(m_connections.at(m_current), m_forces, m_evaluation, verdict);
 }
 
 } // namespace Structura::UI

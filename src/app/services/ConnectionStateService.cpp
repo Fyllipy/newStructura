@@ -191,6 +191,19 @@ QString ConnectionStateService::resistanceText(const ConnectionState &state)
     return QObject::tr("○ não calculada");
 }
 
+ConnectionService::RequirementVerdict ConnectionStateService::requirementVerdict(const ConnectionState &state)
+{
+    using RV = ConnectionService::RequirementVerdict;
+    switch (state.requirement) {
+    case RequirementStatus::Meets: return RV::Meets;
+    case RequirementStatus::DoesNotMeet: return RV::DoesNotMeet;
+    case RequirementStatus::Indeterminate: return RV::Indeterminate;
+    case RequirementStatus::NotApplicable: return RV::NotApplicable;
+    case RequirementStatus::NotAssessed: break;
+    }
+    return RV::NotCalculated;
+}
+
 QString ConnectionStateService::unverifiableLabel(const ConnectionState &state)
 {
     if (state.category.isEmpty()) {

@@ -367,6 +367,31 @@ private slots:
         }
     }
 
+    // G2: o memorial dizia "RESULTADO DA LIGACAO: APROVADA" com o requerido nao atendido. Resistencia e requerido sao linhas separadas; "aprovada" so com os dois.
+    void memorialSeparatesResistanceAndRequirement()
+    {
+        NodeConnection c = make(NodeConnection::kEndPlate);
+        ConnectionService::Forces f = smallForces();
+        const auto eval = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+        QVERIFY(eval.approved());
+        using RV = ConnectionService::RequirementVerdict;
+        const QString doesNot = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval, RV::DoesNotMeet);
+        QVERIFY2(doesNot.contains(QStringLiteral("RESISTÊNCIA")) && doesNot.contains(QStringLiteral("COMPORTAMENTO REQUERIDO")) && doesNot.contains(QStringLiteral("NÃO atende")), qPrintable(doesNot));
+        QVERIFY2(doesNot.contains(QStringLiteral("NÃO APROVADA")), qPrintable(doesNot));
+        QVERIFY2(!doesNot.contains(QStringLiteral("RESULTADO DA LIGAÇÃO: APROVADA")) && !doesNot.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), "nunca aprovada sem o requerido");
+        const QString notCalculated = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval);
+        QVERIFY2(notCalculated.contains(QStringLiteral("não calculado")) && notCalculated.contains(QStringLiteral("NÃO APROVADA")), qPrintable(notCalculated));
+        QVERIFY(!notCalculated.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")));
+        const QString both = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval, RV::Meets);
+        QVERIFY2(both.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), qPrintable(both));
+        // V, N e M no memorial (item 10)
+        QVERIFY2(both.contains(QStringLiteral("V = ")) && both.contains(QStringLiteral("N = ")) && both.contains(QStringLiteral("M = ")), qPrintable(both));
+        // resistencia reprovada: nunca aprovada, mesmo com o requerido atendido
+        const auto failing = ConnectionService::evaluate(c, hugeForces(), ConnectionService::withoutModel());
+        const QString failed = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(hugeForces()), failing, RV::Meets);
+        QVERIFY2(failed.contains(QStringLiteral("NÃO APROVADA")) && !failed.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), qPrintable(failed));
+    }
+
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };

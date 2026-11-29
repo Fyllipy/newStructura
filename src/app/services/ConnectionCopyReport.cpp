@@ -75,7 +75,7 @@ QString ConnectionCopyReport::details(bool analysisRan) const
         parts << QObject::tr("%1 sem esforços no nó de destino (barra sem resultado da análise):\n%2").arg(n).arg(listOf(Kind::NoForces, [](const Entry &) { return QString(); }));
     }
     if (parts.isEmpty() && analysisRan) {
-        parts << QObject::tr("Todas atendem para os esforços dos nós de destino.");
+        parts << QObject::tr("Todas atendem à resistência para os esforços dos nós de destino (o comportamento requerido de cada nó de destino não foi avaliado).");
     }
     return parts.join(QStringLiteral("\n\n"));
 }

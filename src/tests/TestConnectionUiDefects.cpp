@@ -1307,7 +1307,7 @@ private slots:
         QApplication::clipboard()->clear();
         copy->click();
         const QString copied = QApplication::clipboard()->text();
-        QVERIFY(copied.contains(QStringLiteral("RESULTADO DA LIGAÇÃO")));
+        QVERIFY(copied.contains(QStringLiteral("SITUAÇÃO GERAL")));
         NodeConnection edited = dlg.connections().first();
         const auto eval = ConnectionService::evaluate(edited, someForces(), lookupWithColumn9());
         QCOMPARE(copied, ConnectionService::memorialText(edited, std::optional<ConnectionService::Forces>(someForces()), eval));

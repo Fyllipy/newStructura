@@ -126,6 +126,8 @@ public:
     [[nodiscard]] static QString legendHtml();
     /// Simbolo do estado geral para legendas e listas: ✔ atende, ✖ reprova, ▲ nao verificavel / nao atende ao requerido, ○ nao calculada, ⟳ desatualizada.
     [[nodiscard]] static QString glyphSymbol(const ConnectionState &state);
+    /// Veredito do requerido para o memorial (separado da resistencia).
+    [[nodiscard]] static ConnectionService::RequirementVerdict requirementVerdict(const ConnectionState &state);
     /// "DADOS INSUFICIENTES" so quando a causa e dado ausente.
     [[nodiscard]] static QString unverifiableLabel(const ConnectionState &state);
 };

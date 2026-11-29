@@ -2106,15 +2106,37 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
     return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
 }
 
-QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation)
+QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation, RequirementVerdict requirement)
 {
     QString text = QObject::tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
                        .arg(c.atEnd ? QObject::tr("extremidade final") : QObject::tr("extremidade inicial")).arg(ConnectionService::describe(c));
     if (forces) {
-        text += QObject::tr("Esforços de cálculo: V = %1 kN, N = %2 kN\n").arg(forces->shear / 1000.0, 0, 'f', 2).arg(forces->axial / 1000.0, 0, 'f', 2);
+        text += QObject::tr("Esforços de cálculo: V = %1 kN, N = %2 kN, M = %3 kN·m\n").arg(forces->shear / 1000.0, 0, 'f', 2).arg(forces->axial / 1000.0, 0, 'f', 2).arg(forces->moment / 1.0e6, 0, 'f', 2);
     }
     text += QLatin1Char('\n');
-    text += QObject::tr("RESULTADO DA LIGAÇÃO: %1\n").arg(evaluation.statusText());
+    // RESISTENCIA e COMPORTAMENTO REQUERIDO sao eixos separados; "APROVADA" so quando os dois atendem
+    const QString requirementText = requirement == RequirementVerdict::Meets ? QObject::tr("atende")
+                                  : requirement == RequirementVerdict::NotApplicable ? QObject::tr("não se aplica")
+                                  : requirement == RequirementVerdict::DoesNotMeet ? QObject::tr("NÃO atende")
+                                  : requirement == RequirementVerdict::Indeterminate ? QObject::tr("indeterminado") : QObject::tr("não calculado");
+    const bool requirementOk = requirement == RequirementVerdict::Meets || requirement == RequirementVerdict::NotApplicable;
+    text += QObject::tr("RESISTÊNCIA (NBR 8800:2024): %1\n").arg(evaluation.statusText());
+    text += QObject::tr("COMPORTAMENTO REQUERIDO (NBR 8800:2024, 6.1.2): %1\n").arg(requirementText);
+    if (evaluation.approved() && requirementOk) {
+        text += QObject::tr("SITUAÇÃO GERAL: APROVADA (resistência e comportamento requerido atendem)\n");
+    } else {
+        QString why;
+        if (!evaluation.approved()) {
+            why = QObject::tr("a resistência não está aprovada (%1)").arg(evaluation.statusText());
+        } else if (requirement == RequirementVerdict::DoesNotMeet) {
+            why = QObject::tr("não atende ao comportamento requerido");
+        } else if (requirement == RequirementVerdict::Indeterminate) {
+            why = QObject::tr("comportamento requerido indeterminado");
+        } else {
+            why = QObject::tr("comportamento requerido não calculado");
+        }
+        text += QObject::tr("SITUAÇÃO GERAL: NÃO APROVADA — %1\n").arg(why);
+    }
     for (const QString &problem : evaluation.problems()) {
         text += QStringLiteral("  ! %1\n").arg(problem);
     }
