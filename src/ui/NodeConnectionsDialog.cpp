@@ -593,7 +593,7 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         // sem aprovacao integral: dados insuficientes ou nenhuma verificacao executada
         m_verdict->setStyleSheet(QStringLiteral("color:#b9770e; font-weight:600;"));
         const QStringList problems = e.problems();
-        m_verdict->setText(tr("NÃO VERIFICÁVEL — DADOS INSUFICIENTES. A ligação NÃO está aprovada (%1 ocorrência(s): passe o mouse aqui ou veja a tabela de verificações).").arg(problems.size()));
+        m_verdict->setText(tr("NÃO VERIFICÁVEL — %1. A ligação NÃO está aprovada (%2 ocorrência(s): passe o mouse aqui ou veja a tabela de verificações).").arg(Structura::App::Services::ConnectionService::unverifiableCategory(e)).arg(problems.size()));
         m_verdict->setToolTip(problems.join(QLatin1Char('\n')));
     } else {
         const bool ok = e.approved();

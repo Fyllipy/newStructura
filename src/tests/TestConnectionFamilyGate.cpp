@@ -638,6 +638,44 @@ private slots:
         QVERIFY2(divergence > 0, "a ligacao gravada diverge do modelo");
     }
 
+    // conferencia das telas, item 1: o resumo do veredito diz a categoria real do NAO VERIFICAVEL (a primeira e "+N" das demais)
+    void verdictCategoryNamesTheRealCause()
+    {
+        const QString dir = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/");
+        auto category = [](const D::Check &first, int extra) {
+            ConnectionService::Evaluation e;
+            e.checks.push_back(first);
+            for (int i = 0; i < extra; ++i) {
+                e.checks.push_back(D::unverifiableCheck("outra", "x", "y"));
+            }
+            return ConnectionService::unverifiableCategory(e);
+        };
+        // cada nome de verificacao bloqueante -> categoria
+        QCOMPARE(category(D::unverifiableCheck("Perfil incompatível com a tipologia", "x", "y"), 0), QStringLiteral("PERFIL INCOMPATÍVEL"));
+        QCOMPARE(category(D::unverifiableCheck("Divergência com o modelo", "x", "y"), 2), QStringLiteral("DIVERGÊNCIA COM O MODELO +2"));
+        QCOMPARE(category(D::unverifiableCheck("Geometria fora do domínio da tipologia", "x", "y"), 0), QStringLiteral("FORA DO DOMÍNIO"));
+        for (const char *name : {"Dados da ligação tubular incompletos", "Dados do modelo ausentes", "Barra da ligação não encontrada no modelo", "Modelo indisponível"}) {
+            QCOMPARE(category(D::unverifiableCheck(name, "x", "y"), 0), QStringLiteral("DADOS AUSENTES"));
+        }
+        D::Check fit;
+        fit.name = "Altura da chapa";
+        fit.demand = 2.0;
+        fit.resistance = 1.0;
+        QCOMPARE(category(D::physicalFit(fit), 1), QStringLiteral("PEÇA QUE NÃO CABE +1"));
+        QCOMPARE(ConnectionService::unverifiableCategory(ConnectionService::Evaluation {}), QStringLiteral("NENHUMA VERIFICAÇÃO EXECUTADA"));
+        // com os projetos commitados: a primeira causa real e o numero das demais
+        LoadedDat t143;
+        QVERIFY2(t143.load(dir + QStringLiteral("inc6_t143_projeto.dat")), qPrintable(t143.error));
+        const auto e143 = ConnectionService::evaluateExactGated(t143.extras.connections.first(), referenceForces(), t143.lookup());
+        QVERIFY2(ConnectionService::unverifiableCategory(e143).startsWith(QStringLiteral("FORA DO DOMÍNIO")), qPrintable(ConnectionService::unverifiableCategory(e143)));
+        LoadedDat t147;
+        QVERIFY2(t147.load(dir + QStringLiteral("inc6_t147_projeto.dat")), qPrintable(t147.error));
+        const auto e147 = ConnectionService::evaluateExactGated(t147.extras.connections.first(), referenceForces(), t147.lookup());
+        const QString c147 = ConnectionService::unverifiableCategory(e147);
+        QVERIFY2(c147.startsWith(QStringLiteral("PERFIL INCOMPATÍVEL")) && c147.contains(QStringLiteral(" +")), qPrintable(c147));
+        QVERIFY2(!c147.contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(c147));
+    }
+
     // ------------------------------------------------------------------------------------------------------------ caso de referencia com perfis W
     void wReferenceCaseIsGeneratedFromTheModel()
     {

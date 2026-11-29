@@ -2034,4 +2034,35 @@ QString ConnectionService::describe(const NodeConnection &c)
     }
 }
 
+QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
+{
+    int total = 0;
+    const D::Check *first = nullptr;
+    for (const D::Check &check : evaluation.checks) {
+        if (check.status == D::CheckStatus::Unverifiable) {
+            if (!first) {
+                first = &check;
+            }
+            ++total;
+        }
+    }
+    if (!first) {
+        return evaluation.checks.empty() ? QObject::tr("NENHUMA VERIFICAÇÃO EXECUTADA") : QString();
+    }
+    const QString name = QString::fromStdString(first->name), reason = QString::fromStdString(first->reason);
+    QString category;
+    if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
+        category = QObject::tr("PERFIL INCOMPATÍVEL");
+    } else if (name == QStringLiteral("Divergência com o modelo")) {
+        category = QObject::tr("DIVERGÊNCIA COM O MODELO");
+    } else if (name == QStringLiteral("Geometria fora do domínio da tipologia")) {
+        category = QObject::tr("FORA DO DOMÍNIO");
+    } else if (reason.contains(QStringLiteral("a peça não cabe")) || reason.contains(QStringLiteral("o furo não cabe"))) {
+        category = QObject::tr("PEÇA QUE NÃO CABE");
+    } else {
+        category = QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
+    }
+    return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
+}
+
 } // namespace Structura::App::Services

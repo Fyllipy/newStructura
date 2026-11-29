@@ -131,6 +131,9 @@ public:
     static QVector<FieldDef> fields(int type);
     /// Campos da verificacao de fadiga (NBR 8800:2024, Anexo H, H.5 e H.6) das ligacoes parafusadas e por pino.
     static QVector<FieldDef> fatigueFields();
+    /// Categoria real do NAO VERIFICAVEL para o resumo do veredito: a da primeira verificacao nao verificavel (perfil incompativel, divergencia com o modelo, fora do dominio,
+    /// dados ausentes, peca que nao cabe), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
+    static QString unverifiableCategory(const Evaluation &evaluation);
     static QString typeName(int type);
     static QString typeSummary(int type);
     /// A tipologia usa parafusos (grau e plano de corte no formulario).
