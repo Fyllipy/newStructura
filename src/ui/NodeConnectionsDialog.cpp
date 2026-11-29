@@ -412,7 +412,7 @@ void NodeConnectionsDialog::buildForm()
                 const QString modelText = QString::number(fromModel->model, 'f', std::abs(fromModel->model - std::round(fromModel->model)) < 1e-9 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(',')) + QLatin1Char(' ') + fromModel->unit;
                 if (same) {
                     box->setEnabled(false);
-                    label += tr(" — do modelo");
+                    label += fromModel->origin.isEmpty() ? tr(" — do modelo") : tr(" — do modelo (%1)").arg(fromModel->origin);
                     tip = tr("Valor da seção da %1 no modelo: travado. Para alterá-lo, altere a seção da barra.").arg(where) + (tip.isEmpty() ? QString() : QStringLiteral("\n\n") + tip);
                 } else {
                     label += tr(" — modelo: %1").arg(modelText);

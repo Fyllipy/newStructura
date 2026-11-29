@@ -385,6 +385,18 @@ void MainWindow::warnConnectionModelDivergences()
             lines << tr("Ligação %1 (nó %2, viga %3): %4").arg(c.id).arg(c.nodeId).arg(c.memberId).arg(divergences.first().message() + (divergences.size() > 1 ? tr(" (+%1)").arg(divergences.size() - 1) : QString()));
         }
     }
+    // aco padrao nao declarado: as ligacoes sao comparadas com o MR250 inicial (so aviso; nada bloqueia)
+    const bool steelUndeclared = !m_extras.connections.isEmpty() && !m_extras.design.defaultSteelDeclared;
+    if (affected == 0 && steelUndeclared) {
+        showStatusMessage(tr("O projeto não declara o aço padrão: as ligações usam %1 (valor inicial).").arg(m_extras.design.defaultSteel), 15000);
+        auto *note = new QMessageBox(QMessageBox::Information, tr("Ligações"),
+                                     tr("Este projeto não declara o aço padrão (DEFAULT_STEEL). As ligações usam %1 (valor inicial) como aço das barras sem aço próprio. "
+                                        "Nada foi bloqueado; declare o aço em Dimensionamento > Configurações para que o valor passe a fazer parte do projeto.").arg(m_extras.design.defaultSteel),
+                                     QMessageBox::Ok, this);
+        note->setAttribute(Qt::WA_DeleteOnClose);
+        note->open();
+        return;
+    }
     if (affected == 0) {
         return;
     }
@@ -392,7 +404,7 @@ void MainWindow::warnConnectionModelDivergences()
     // nao modal (open): nao bloqueia a abertura nem a automacao; nada e corrigido
     auto *box = new QMessageBox(QMessageBox::Warning, tr("Ligações"),
                                 tr("%1 ligação(ões) gravada(s) neste projeto têm dimensões ou aço (fy/fu) da viga ou do apoio diferentes da seção e do aço atuais no modelo. Os dados gravados foram mantidos, "
-                                   "sem correção; abra \"Ligações\" para ver e decidir.\n\n%2").arg(affected).arg(lines.join(QLatin1Char('\n'))),
+                                   "sem correção; abra \"Ligações\" para ver e decidir.%3\n\n%2").arg(affected).arg(lines.join(QLatin1Char('\n'))).arg(steelUndeclared ? tr(" O projeto também não declara o aço padrão: as ligações usam %1 (valor inicial).").arg(m_extras.design.defaultSteel) : QString()),
                                 QMessageBox::Ok, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->open();
@@ -414,6 +426,7 @@ const auto steel = Structura::App::Services::MaterialLibrary::findSteel(params.s
 if (steel) {
     beam.fy = steel->fy;
     beam.fu = steel->fu;
+    beam.steelOrigin = params.steel.isEmpty() ? tr("padrão do projeto: %1").arg(steel->name) : tr("aço da barra: %1").arg(steel->name);
 }
 return beam;
 }

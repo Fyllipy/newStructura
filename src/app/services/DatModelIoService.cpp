@@ -1045,6 +1045,7 @@ bool DatModelIoService::load(const QString &filePath,
             auto name = [&]() { return QString(text).replace(QLatin1Char('_'), QLatin1Char(' ')); };
             if (key == QLatin1String("DEFAULT_STEEL")) {
                 designTmp.defaultSteel = name();
+                designTmp.defaultSteelDeclared = true;
             } else if (key == QLatin1String("RECT_TUBE_STANDARD")) {
                 designTmp.rectTubeStandard = text.toUpper();
             } else if (key == QLatin1String("AMPLIFY_B1")) {

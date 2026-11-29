@@ -852,6 +852,40 @@ private slots:
         QCOMPARE(c.values.value(key), 250.0);
     }
 
+    void steelOriginIsShownNextToTheModelValue()
+    {
+        auto lookup = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            ConnectionService::BeamInfo b = ipe300();
+            b.fy = 250.0;
+            b.fu = 400.0;
+            b.steelOrigin = QStringLiteral("padrão do projeto: MR250");
+            return b;
+        };
+        NodeConnection c = endPlateOnMember14();
+        const QString key = c.values.contains("beamFy") ? QStringLiteral("beamFy") : QStringLiteral("webFy");
+        c.values[key] = 250.0;
+        const auto dim = ConnectionService::modelDimension(c, key, lookup);
+        QVERIFY(dim.has_value());
+        QCOMPARE(dim->origin, QStringLiteral("padrão do projeto: MR250"));
+        NodeConnectionsDialog::Callbacks cb;
+        cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+        cb.modelMember = lookup;
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, cb);
+        dlg.show();
+        QApplication::processEvents();
+        QLabel *found = nullptr;
+        for (auto *l : dlg.findChildren<QLabel *>()) {
+            if (l->text().startsWith(QStringLiteral("fy da viga"))) {
+                found = l;
+            }
+        }
+        QVERIFY(found);
+        QVERIFY2(found->text().contains(QStringLiteral("do modelo")) && found->text().contains(QStringLiteral("padrão do projeto: MR250")), qPrintable(found->text()));
+    }
+
     void d5_dialogUsesModelDimensionsPerConnectionAndInBatch()
     {
         NodeConnectionsDialog::Callbacks cb;

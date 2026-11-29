@@ -6,6 +6,7 @@
 
 #include <QFile>
 #include <QTemporaryDir>
+#include <string>
 
 #include <deque>
 #include <functional>
@@ -461,6 +462,28 @@ private slots:
         QVERIFY(!text.contains(QStringLiteral("[DESIGN_SETTINGS]")));
         QVERIFY(!text.contains(QStringLiteral("[MEMBER_DESIGN]")));
         QVERIFY(!text.contains(QStringLiteral("[CONNECTIONS]")));
+    }
+
+    void declaredDefaultSteelIsRememberedEvenWhenItIsTheInitialValue()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string base = "[MATERIALS]\n1 2.1e11 8.1e10\n[SECTIONS]\n1 0.01 1e-4 1e-4 1e-4\n[NODES]\n1 0 0 0 1 1 1 1 1 1\n2 3 0 0 0 0 0 0 0 0\n[MEMBERS]\n1 1 2 1 1\n";
+        const std::string withSteel = base + "[DESIGN_SETTINGS]\nDEFAULT_STEEL MR250\n";
+        const std::string withoutSteel = base + "[DESIGN_SETTINGS]\nVON_MISES 1\n";
+        const QString declared = writeProject(dir, QStringLiteral("d.dat"), withSteel.c_str());
+        const QString silent = writeProject(dir, QStringLiteral("s.dat"), withoutSteel.c_str());
+        DatModelIoService commercial(true);
+        Loaded a, b, c;
+        QVERIFY(load(commercial, declared, a));
+        QVERIFY2(a.extras.design.defaultSteelDeclared, "DEFAULT_STEEL no arquivo = declarado, mesmo sendo MR250");
+        QVERIFY(load(commercial, silent, b));
+        QVERIFY2(!b.extras.design.defaultSteelDeclared, "sem DEFAULT_STEEL: o MR250 e so o valor inicial");
+        const QString saved = dir.filePath(QStringLiteral("d2.dat"));
+        QVERIFY(resave(commercial, declared, saved));
+        QVERIFY(readAll(saved).contains(QStringLiteral("DEFAULT_STEEL MR250")));
+        QVERIFY(load(commercial, saved, c));
+        QVERIFY(c.extras.design.defaultSteelDeclared);
     }
 };
 

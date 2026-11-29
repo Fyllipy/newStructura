@@ -47,6 +47,8 @@ public:
         double area {0.0};    ///< mm2
         double fy {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 250)
         double fu {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 400)
+        double youngMPa {0.0};   ///< E do material da barra (0 = nao informado)
+        QString steelOrigin;  ///< de onde vem o aco: "aço da barra: X" ou "padrão do projeto: X" (so informativo)
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).
@@ -229,6 +231,7 @@ public:
         double model {0.0};   ///< mm, secao atual da barra
         QString unit {QStringLiteral("mm")};   ///< "MPa" para fy/fu da barra
     };
+        QString origin;   ///< so para fy/fu: origem do aco (BeamInfo::steelOrigin)
     static std::optional<ModelDimension> modelDimension(const Structura::App::ProjectData::NodeConnection &connection, const QString &key, const MemberLookup &lookup);
     /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.
     /// Tolerancia: 0,05 mm ou 0,5 %. Dimensao ausente na secao do modelo nao e comparada (nenhum valor e presumido).

@@ -1256,7 +1256,7 @@ std::optional<ConnectionService::ModelDimension> ConnectionService::modelDimensi
             return std::nullopt;
         }
         if (const auto v = sectionValue(*info, dim)) {
-            return ModelDimension {dim.memberId, dim.support, dim.label, *v, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm")};
+            return ModelDimension {dim.memberId, dim.support, dim.label, *v, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm"), dim.steel != 0 ? info->steelOrigin : QString()};
         }
         return std::nullopt;
     }

@@ -747,6 +747,7 @@ DesignSettings DesignSettingsDialog::settings() const
 {
     DesignSettings s = m_settings;
     s.defaultSteel = m_defaultSteel->currentData().toString();
+    s.defaultSteelDeclared = true;   // confirmou o dialogo: o aco padrao passa a ser declarado
     s.rectTubeStandard = m_tubeStandard->currentData().toString();
     s.amplifyB1 = m_amplify->isChecked();
     s.slendernessGoverns = m_slenderness->isChecked();

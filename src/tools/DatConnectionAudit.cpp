@@ -146,6 +146,7 @@ int main(int argc, char **argv)
                         if (const auto steel = MaterialLibrary::findSteel(extras.design.paramsFor(memberId).steel.isEmpty() ? extras.design.defaultSteel : extras.design.paramsFor(memberId).steel)) {
                             info.fy = steel->fy;
                             info.fu = steel->fu;
+                            info.steelOrigin = extras.design.paramsFor(memberId).steel.isEmpty() ? QStringLiteral("padrao do projeto: ") + steel->name : QStringLiteral("aco da barra: ") + steel->name;
                         }
                         return info;
                     }
