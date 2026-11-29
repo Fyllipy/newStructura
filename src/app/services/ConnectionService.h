@@ -146,15 +146,18 @@ public:
     /// dimensionadas, no minimo, para 45 kN em qualquer direcao (6.1.5.2): esforcos menores sao elevados proporcionalmente a 45 kN.
     /// BLOQUEIA (sem numeros) quando algum campo numerico gravado esta fora do dominio [min, max] do formulario da tipologia (`domainViolations`): o resultado e
     /// NAO VERIFICAVEL com a causa, e o valor gravado e preservado. Os limites dos campos sao do formulario, nao da norma.
-    /// `lookup` (opcional) da o contexto do modelo: sem ele os bloqueios por familia de perfil e por divergencia com a secao nao se aplicam; os chamadores de producao o informam.
-    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup = {});
+    /// `lookup` e OBRIGATORIO: da o contexto do modelo (familia do perfil, divergencia com a secao, barra inexistente). Quem calcula sem modelo (calculadora
+    /// avulsa, pecas de desenho) declara isso com `withoutModel()`; entao nenhum bloqueio de contexto se aplica.
+    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);
+    /// Declara que o calculo e feito SEM modelo (nenhuma barra e conhecida; os bloqueios por contexto do modelo nao se aplicam).
+    static MemberLookup withoutModel() { return {}; }
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e
     /// precedencia da reprovacao no aproveitamento. Para quem precisa dos esforcos exatos (verificacoes de integridade estrutural).
-    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup = {});
+    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);
     /// Bloqueios aplicados a uma avaliacao ja calculada (ver `evaluate` e `evaluateExactGated`).
-    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation, const MemberLookup &lookup = {});
+    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation, const MemberLookup &lookup);
 
     /// Situacao do ultimo resultado de RESISTENCIA guardado na ligacao (`eta`/`verified`). O aproveitamento >= kUnverifiableEtaFloor nunca e numero: e NAO VERIFICAVEL.
     enum class ResistanceState { NotRun, Unverifiable, Passes, Fails };

@@ -193,7 +193,7 @@ private slots:
         auto conn = ConnectionService::makeDefault(191, beam(), 250.0, 400.0);
         auto f = forces(0.0);
         f.tension = 200000.0;
-        const auto e = ConnectionService::evaluate(conn, f);
+        const auto e = ConnectionService::evaluate(conn, f, ConnectionService::withoutModel());
         QVERIFY(!e.checks.empty());
         std::vector<ConnectionSolids::Primitive> solids;
         ConnectionCatalog::solids(conn, true, solids);
@@ -203,7 +203,7 @@ private slots:
         conn.values["fatOn"] = 1.0;
         conn.values["fatCycles"] = 1.0e6;
         conn.values["fatRange"] = 60.0;
-        const auto fat = ConnectionService::evaluate(conn, f);
+        const auto fat = ConnectionService::evaluate(conn, f, ConnectionService::withoutModel());
         bool material = false, fabrication = false;
         for (const auto &check : fat.checks) {
             if (check.name.find("Fadiga do metal-base") != std::string::npos) {
@@ -321,7 +321,7 @@ private slots:
         // NBR 8800:2024, 6.1.5.2: esforcos menores que 45 kN sao elevados a 45 kN (exceto diagonais, nos de trelica, tubulares e formados a frio)
         const auto c = ConnectionService::makeDefault(Structura::App::ProjectData::NodeConnection::kShearTab, beam(), 250.0, 400.0);
         QVERIFY(ConnectionService::minimumForceApplies(c));
-        const auto small = ConnectionService::evaluate(c, forces(10.0));
+        const auto small = ConnectionService::evaluate(c, forces(10.0), ConnectionService::withoutModel());
         const auto exact45 = ConnectionService::evaluateExact(c, forces(45.0));
         const auto exact10 = ConnectionService::evaluateExact(c, forces(10.0));
         QVERIFY(std::abs(small.maxRatio - exact45.maxRatio) < 1e-9);
@@ -332,7 +332,7 @@ private slots:
         }
         QVERIFY(note);
         // acima de 45 kN nada muda
-        QVERIFY(std::abs(ConnectionService::evaluate(c, forces(80.0)).maxRatio - ConnectionService::evaluateExact(c, forces(80.0)).maxRatio) < 1e-12);
+        QVERIFY(std::abs(ConnectionService::evaluate(c, forces(80.0), ConnectionService::withoutModel()).maxRatio - ConnectionService::evaluateExact(c, forces(80.0)).maxRatio) < 1e-12);
         const auto gusset = ConnectionService::makeDefault(Structura::App::ProjectData::NodeConnection::kGusset, beam(), 250.0, 400.0);
         QVERIFY(!ConnectionService::minimumForceApplies(gusset));
     }
@@ -344,7 +344,7 @@ private slots:
             withColumn(c);
             QCOMPARE(c.type, entry.id);
             QVERIFY2(!ConnectionService::fields(entry.id).isEmpty(), qPrintable(entry.name));
-            const auto e = ConnectionService::evaluate(c, forces(60.0));
+            const auto e = ConnectionService::evaluate(c, forces(60.0), ConnectionService::withoutModel());
             QVERIFY2(!e.checks.empty(), qPrintable(entry.name));
             QVERIFY2(!e.parts.empty(), qPrintable(entry.name));
             QVERIFY2(std::isfinite(e.maxRatio) && e.maxRatio > 0.0, qPrintable(entry.name));
@@ -362,7 +362,7 @@ private slots:
         for (const int id : {121, 122, 123, 124, 125}) {
             auto c = ConnectionService::makeDefault(id, beam(), 250.0, 400.0);
             c.values["b3on"] = 1.0;
-            const auto light = ConnectionService::evaluate(c, forces(0.0));
+            const auto light = ConnectionService::evaluate(c, forces(0.0), ConnectionService::withoutModel());
             QVERIFY2(!light.checks.empty() && light.maxRatio > 0.0, qPrintable(QString::number(id)));
             // dobrar os esforcos nas barras aumenta a razao
             auto heavy = forces(0.0);
@@ -378,7 +378,7 @@ private slots:
                 }
                 return sum;
             };
-            QVERIFY2(total(ConnectionService::evaluate(c, heavy)) > total(light), qPrintable(QString::number(id)));
+            QVERIFY2(total(ConnectionService::evaluate(c, heavy, ConnectionService::withoutModel())) > total(light), qPrintable(QString::number(id)));
             // os modelos 3D incluem o banzo, a(s) barra(s) e a ligacao
             QVERIFY(ConnectionSolids::build(c, true).size() > 8);
         }
@@ -386,7 +386,7 @@ private slots:
         auto c = ConnectionService::makeDefault(123, beam(), 250.0, 400.0);
         auto compression = forces(0.0);
         compression.cases[0].braceSigned = {-80000.0, -60000.0, 0.0};
-        const auto e = ConnectionService::evaluate(c, compression);
+        const auto e = ConnectionService::evaluate(c, compression, ConnectionService::withoutModel());
         bool buckling = false;
         for (const auto &chk : e.checks) {
             buckling = buckling || chk.name.find("compressao na secao de Whitmore") != std::string::npos;
@@ -413,7 +413,7 @@ private slots:
         fc.moment = qEnvironmentVariableIntValue("STRUCTURA_DUMP_M") * 1e6;
         f.cases.append(fc);
         f.shear = fc.shear; f.axial = fc.axial; f.moment = fc.moment;
-        const auto e = ConnectionService::evaluate(c, f);
+        const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
         for (const auto &chk : e.checks) {
             qWarning("CHK %s | %.3f %.3f %s | r=%.3f", chk.name.c_str(), chk.demand, chk.resistance, chk.unit.c_str(), chk.ratio());
             for (const auto &l : chk.lines) {
@@ -491,7 +491,7 @@ private slots:
             auto c = ConnectionService::makeDefault(id, beam(), 250.0, 400.0);
             auto f = forces(60.0);
             f.cases[0].moment = 90e6;
-            const auto e = ConnectionService::evaluate(c, f);
+            const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             QVERIFY2(!e.checks.empty(), qPrintable(QString::number(id)));
             std::vector<ConnectionSolids::Primitive> solids;
             ConnectionCatalog::solids(c, true, solids);
@@ -505,7 +505,7 @@ private slots:
     {
         for (int id : {107, 108}) {
             auto c = ConnectionService::makeDefault(id, beam(), 250.0, 400.0);
-            QVERIFY(ConnectionService::evaluate(c, forces(80.0)).maxRatio > 0.0);
+            QVERIFY(ConnectionService::evaluate(c, forces(80.0), ConnectionService::withoutModel()).maxRatio > 0.0);
             auto sumRatios = [](const ConnectionService::Evaluation &e) {
                 double total = 0.0;
                 for (const auto &check : e.checks) {
@@ -513,8 +513,8 @@ private slots:
                 }
                 return total;
             };
-            const auto light = ConnectionService::evaluate(c, forces(20.0));
-            const auto heavy = ConnectionService::evaluate(c, forces(200.0));
+            const auto light = ConnectionService::evaluate(c, forces(20.0), ConnectionService::withoutModel());
+            const auto heavy = ConnectionService::evaluate(c, forces(200.0), ConnectionService::withoutModel());
             QVERIFY(sumRatios(heavy) > sumRatios(light));
         }
         D::ColumnPanelInput pi;

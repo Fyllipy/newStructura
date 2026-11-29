@@ -1875,7 +1875,7 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
 
 std::vector<Structura::Design::Connections::Part> connectionParts(const SheetBuilder::ConnectionDetail &d)
 {
-    return ConnectionService::evaluate(d.connection, {}).parts;
+    return ConnectionService::evaluate(d.connection, {}, ConnectionService::withoutModel()).parts;
 }
 
 void dimension(Sheet &s, int layer, Point p1, Point p2, double offset, const std::string &text, double textHeight)

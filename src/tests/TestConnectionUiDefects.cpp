@@ -295,7 +295,7 @@ private slots:
         QVERIFY2(keys.contains(QStringLiteral("beamD")) && keys.contains(QStringLiteral("bfl")) && keys.contains(QStringLiteral("tfl")), qPrintable(keys.join(',')));
         QVERIFY(!keys.contains(QStringLiteral("tw")));   // 3 mm == minimo do campo: dentro do dominio
 
-        const auto e = ConnectionService::evaluate(c, someForces());
+        const auto e = ConnectionService::evaluate(c, someForces(), ConnectionService::withoutModel());
         QVERIFY(e.incomplete());
         QVERIFY(!e.approved());
         QVERIFY(e.maxRatio >= Structura::Design::Connections::kUnverifiableRatio);
@@ -413,7 +413,7 @@ private slots:
         if (!ConnectionService::domainViolations(c).isEmpty()) {
             QSKIP("o caso de teste ficou fora do dominio dos campos (outro bloqueio)");
         }
-        const auto e = ConnectionService::evaluate(c, someForces());
+        const auto e = ConnectionService::evaluate(c, someForces(), ConnectionService::withoutModel());
         namespace D = Structura::Design::Connections;
         for (const auto &check : e.checks) {
             QVERIFY2(!(check.status == D::CheckStatus::Evaluated && (check.resistance < 0.0 || check.ratio() >= D::kUnverifiableEtaFloor && check.resistance < 0.0)), check.name.c_str());
@@ -455,7 +455,7 @@ private slots:
     void a_failureTakesPrecedenceOverUnverifiableInTheStoredState()
     {
         NodeConnection c = failedAndUnverifiableConnection();
-        const auto e = ConnectionService::evaluate(c, someForces());
+        const auto e = ConnectionService::evaluate(c, someForces(), ConnectionService::withoutModel());
         const auto summary = e.summary();
         QVERIFY(summary.status == Structura::Design::Connections::Summary::Failed);
         QVERIFY(summary.unverifiable >= 1);
@@ -536,19 +536,19 @@ private slots:
         // 1) bloqueada pelo dominio (F1): NAO VERIFICAVEL com a causa
         NodeConnection blocked = smallBeamEndPlate();
         blocked.nodeId = 21;
-        report.add(blocked, true, ConnectionService::evaluate(blocked, someForces()));
+        report.add(blocked, true, ConnectionService::evaluate(blocked, someForces(), ConnectionService::withoutModel()));
         // 2) reprovada + nao verificavel: REPROVADA (precedencia)
         NodeConnection failed = failedAndUnverifiableConnection();
         failed.nodeId = 22;
-        report.add(failed, true, ConnectionService::evaluate(failed, someForces()));
+        report.add(failed, true, ConnectionService::evaluate(failed, someForces(), ConnectionService::withoutModel()));
         // 3) sem esforcos (barra sem resultado)
         NodeConnection noForces = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
         noForces.nodeId = 23;
-        report.add(noForces, false, ConnectionService::evaluate(noForces, {}));
+        report.add(noForces, false, ConnectionService::evaluate(noForces, {}, ConnectionService::withoutModel()));
         // 4) bloqueada E sem esforcos: o bloqueio vale independente dos esforcos
         NodeConnection blockedNoForces = smallBeamEndPlate();
         blockedNoForces.nodeId = 24;
-        report.add(blockedNoForces, false, ConnectionService::evaluate(blockedNoForces, {}));
+        report.add(blockedNoForces, false, ConnectionService::evaluate(blockedNoForces, {}, ConnectionService::withoutModel()));
 
         QCOMPARE(report.count(Report::Kind::NotVerifiable), 2);
         QCOMPARE(report.count(Report::Kind::Fails), 1);
@@ -557,7 +557,7 @@ private slots:
         QVERIFY(report.entries().at(0).cause.contains(QStringLiteral("fora do domínio")));
         // o alerta abre para QUALQUER grupo, inclusive so nao verificaveis, com a analise rodada
         Report onlyBlocked;
-        onlyBlocked.add(blocked, true, ConnectionService::evaluate(blocked, someForces()));
+        onlyBlocked.add(blocked, true, ConnectionService::evaluate(blocked, someForces(), ConnectionService::withoutModel()));
         QVERIFY(onlyBlocked.needsAttention(true));
         // texto: grupos separados, cada ligacao listada, a causa presente
         const QString text = report.details(true);
@@ -612,7 +612,7 @@ private slots:
             QSKIP("projeto de evidencia ausente");
         }
         NodeConnection c = failedAndUnverifiableConnection();
-        const auto e = ConnectionService::evaluate(c, someForces());
+        const auto e = ConnectionService::evaluate(c, someForces(), ConnectionService::withoutModel());
         c.eta = e.maxRatio;
         c.governing = e.governing;
         c.verified = true;

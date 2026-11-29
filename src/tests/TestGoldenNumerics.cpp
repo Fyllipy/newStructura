@@ -81,7 +81,7 @@ private:
             }
         }
         out << "### " << label << " tipo " << type << " campos " << ConnectionService::fields(type).size() << "\n";
-        const auto e = ConnectionService::evaluate(c, forces());
+        const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
         out << "descricao " << e.description << " governa " << e.governing << " caso " << e.governingCase << " max " << num(e.maxRatio) << "\n";
         for (const auto &chk : e.checks) {
             out << "chk " << QString::fromStdString(chk.name) << " | " << QString::fromStdString(chk.clause) << " | " << num(chk.demand) << " " << num(chk.resistance) << " "

@@ -2449,8 +2449,8 @@ private slots:
         shared.hostTension = demand.first;
         shared.hostCompression = demand.second;
         shared.hostConnections = 1;
-        const auto single = ConnectionService::evaluate(connection, alone);
-        const auto both = ConnectionService::evaluate(connection, shared);
+        const auto single = ConnectionService::evaluate(connection, alone, ConnectionService::withoutModel());
+        const auto both = ConnectionService::evaluate(connection, shared, ConnectionService::withoutModel());
         // a segunda ligacao sobre a mesma barra de apoio aumenta a solicitacao local do apoio (e os rotulos indicam isso)
         const std::string suffix = " (com mais 1 ligação(ões) na barra de apoio)";
         int labelled = 0;
@@ -2489,14 +2489,14 @@ private slots:
         forces.shear = 80000.0;
         forces.axial = 10000.0;
         QVERIFY(ConnectionService::propose(connection, forces));
-        const auto evaluation = ConnectionService::evaluate(connection, forces);
+        const auto evaluation = ConnectionService::evaluate(connection, forces, ConnectionService::withoutModel());
         QVERIFY(evaluation.maxRatio <= 1.0 + 1e-9);
         QVERIFY(!evaluation.parts.empty());
         QVERIFY(!evaluation.governing.isEmpty());
         QVERIFY(!ConnectionService::describe(connection).isEmpty());
         // mais esforco -> mais razao com a mesma geometria
         forces.shear = 400000.0;
-        QVERIFY(ConnectionService::evaluate(connection, forces).maxRatio > evaluation.maxRatio);
+        QVERIFY(ConnectionService::evaluate(connection, forces, ConnectionService::withoutModel()).maxRatio > evaluation.maxRatio);
         connection.eta = evaluation.maxRatio;
         connection.verified = true;
         connection.governing = evaluation.governing;
@@ -2709,7 +2709,7 @@ private slots:
             f.tension = 150000.0;
             f.compression = 100000.0;
             QVERIFY(ConnectionService::propose(c, f));
-            const auto e = ConnectionService::evaluate(c, f);
+            const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             QVERIFY(e.maxRatio <= 1.0 + 1e-9);
             QVERIFY(!e.parts.empty());
             c.id = 1;
@@ -2728,24 +2728,24 @@ private slots:
             heavy.shear = 60000.0;
             f.cases = {light, heavy};
             QVERIFY(ConnectionService::propose(c, f));
-            const auto e = ConnectionService::evaluate(c, f);
+            const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             QVERIFY(e.maxRatio <= 1.0 + 1e-9);
             ConnectionService::Forces onlyLight, onlyHeavy;
             onlyLight.cases = {light};
             onlyHeavy.cases = {heavy};
-            QVERIFY(std::abs(e.maxRatio - std::max(ConnectionService::evaluate(c, onlyLight).maxRatio, ConnectionService::evaluate(c, onlyHeavy).maxRatio)) < 1e-12);
-            QVERIFY(ConnectionService::evaluate(c, onlyHeavy).maxRatio >= ConnectionService::evaluate(c, onlyLight).maxRatio);
+            QVERIFY(std::abs(e.maxRatio - std::max(ConnectionService::evaluate(c, onlyLight, ConnectionService::withoutModel()).maxRatio, ConnectionService::evaluate(c, onlyHeavy, ConnectionService::withoutModel()).maxRatio)) < 1e-12);
+            QVERIFY(ConnectionService::evaluate(c, onlyHeavy, ConnectionService::withoutModel()).maxRatio >= ConnectionService::evaluate(c, onlyLight, ConnectionService::withoutModel()).maxRatio);
             QVERIFY(!e.governingCase.isEmpty());
             // atrito (6.3.4): acrescenta as verificacoes de deslizamento das talas de mesa e de alma
             auto slipping = c;
             slipping.values[QStringLiteral("slip")] = 1.0;
-            const auto slipEval = ConnectionService::evaluate(slipping, onlyHeavy);
+            const auto slipEval = ConnectionService::evaluate(slipping, onlyHeavy, ConnectionService::withoutModel());
             int slipChecks = 0;
             for (const auto &check : slipEval.checks) {
                 slipChecks += check.clause.find("6.3.4") != std::string::npos ? 1 : 0;
             }
             QCOMPARE(slipChecks, 2);
-            QCOMPARE(static_cast<int>(slipEval.checks.size()), static_cast<int>(ConnectionService::evaluate(c, onlyHeavy).checks.size()) + 2);
+            QCOMPARE(static_cast<int>(slipEval.checks.size()), static_cast<int>(ConnectionService::evaluate(c, onlyHeavy, ConnectionService::withoutModel()).checks.size()) + 2);
             c.id = 2;
             list.append(c);
         }
@@ -2760,7 +2760,7 @@ private slots:
             combo.shear = 25000.0;
             f.cases = {combo};
             QVERIFY(ConnectionService::propose(c, f));
-            QVERIFY(ConnectionService::evaluate(c, f).maxRatio <= 1.0 + 1e-9);
+            QVERIFY(ConnectionService::evaluate(c, f, ConnectionService::withoutModel()).maxRatio <= 1.0 + 1e-9);
             c.id = 3;
             list.append(c);
         }
@@ -2780,9 +2780,9 @@ private slots:
             combo.axial = -100000.0;
             combo.braceAxial = {80000.0, 80000.0};
             f.cases = {combo};
-            const auto e1 = ConnectionService::evaluate(c, f);
+            const auto e1 = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             f.cases[0].braceAxial = {160000.0, 160000.0};
-            QVERIFY(ConnectionService::evaluate(c, f).maxRatio > e1.maxRatio);
+            QVERIFY(ConnectionService::evaluate(c, f, ConnectionService::withoutModel()).maxRatio > e1.maxRatio);
             c.id = 4;
             list.append(c);
         }

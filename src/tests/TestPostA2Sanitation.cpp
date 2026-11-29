@@ -117,7 +117,7 @@ private slots:
     // ---------------------------------------------------------------- I3: origem explicita
     void originsAreAssignedStructurally()
     {
-        const auto two = ConnectionService::evaluate(connection(2), forces(30.0, 40.0));
+        const auto two = ConnectionService::evaluate(connection(2), forces(30.0, 40.0), ConnectionService::withoutModel());
         int layerA = 0, layerB = 0, warnings = 0, section = 0, design = 0;
         for (const auto &c : two.checks) {
             switch (c.origin) {
@@ -135,14 +135,14 @@ private slots:
         QCOMPARE(section, 1);
         QVERIFY(design > 10);
         // 1 fileira: a camada A e AVALIADA (participa da aprovacao) e ainda e Camada A
-        const auto one = ConnectionService::evaluate(connection(1), forces(20.0, 20.0));
+        const auto one = ConnectionService::evaluate(connection(1), forces(20.0, 20.0), ConnectionService::withoutModel());
         const D::Check *a = find(one.checks, D::CheckOrigin::ColumnFlangeLeverNbr);
         QVERIFY(a);
         QVERIFY(a->status == D::CheckStatus::Evaluated);
         QVERIFY(D::isColumnFlangeLeverCheck(*a));
         QVERIFY(find(one.checks, D::CheckOrigin::ColumnFlangeLeverEn));
         // a divergencia aparece com fu do pilar alto e tem origem propria
-        const auto div = ConnectionService::evaluate(connection(1, 700.0), forces(20.0, 20.0));
+        const auto div = ConnectionService::evaluate(connection(1, 700.0), forces(20.0, 20.0), ConnectionService::withoutModel());
         QVERIFY(find(div.checks, D::CheckOrigin::DivergenceWarning));
     }
 
@@ -175,7 +175,7 @@ private slots:
 
     void preA2PlateLeverCheckStaysInTheSweepAndSummaryIsUnchanged()
     {
-        const auto e = ConnectionService::evaluate(connection(1), forces(20.0, 20.0));
+        const auto e = ConnectionService::evaluate(connection(1), forces(20.0, 20.0), ConnectionService::withoutModel());
         const D::Check *plate = nullptr;
         for (const auto &c : e.checks) {
             if (c.name.find("Efeito de alavanca - espessura da placa") == 0) {
@@ -207,7 +207,7 @@ private slots:
     {
         NodeConnection splice = ConnectionService::makeDefault(135, ipe300(), 250.0, 400.0);
         splice.id = 1;
-        const auto e = ConnectionService::evaluate(splice, forces(20.0, 30.0));
+        const auto e = ConnectionService::evaluate(splice, forces(20.0, 30.0), ConnectionService::withoutModel());
         QVERIFY(!e.checks.empty());
         for (const auto &c : e.checks) {
             QVERIFY2(!D::isColumnFlangeLeverCheck(c) && c.origin != D::CheckOrigin::ColumnSectionInfo, c.name.c_str());
@@ -217,7 +217,7 @@ private slots:
     // ---------------------------------------------------------------- I1: advertencia de divergencia
     void divergenceWarningIsInformativeText()
     {
-        const auto e = ConnectionService::evaluate(connection(1, 700.0), forces(20.0, 20.0));
+        const auto e = ConnectionService::evaluate(connection(1, 700.0), forces(20.0, 20.0), ConnectionService::withoutModel());
         const D::Check *w = find(e.checks, D::CheckOrigin::DivergenceWarning);
         QVERIFY(w);
         QCOMPARE(w->demand, 0.0);
@@ -242,7 +242,7 @@ private slots:
             QCOMPARE(TS::boltHeadAcrossPoints(db), w.acrossPoints);   // compatibilidade: mesmo numero, sem alterar o calculo
         }
         auto linesOf = [](const NodeConnection &c) {
-            const auto e = ConnectionService::evaluate(c, forces(20.0, 20.0));
+            const auto e = ConnectionService::evaluate(c, forces(20.0, 20.0), ConnectionService::withoutModel());
             const D::Check *b = find(e.checks, D::CheckOrigin::ColumnFlangeLeverEn);
             std::string all;
             if (b) {
@@ -377,7 +377,7 @@ private slots:
         entry.connection = connection(1, 700.0);
         entry.forces = forces(20.0, 20.0);
         entry.hasForces = true;
-        entry.evaluation = ConnectionService::evaluate(entry.connection, entry.forces);
+        entry.evaluation = ConnectionService::evaluate(entry.connection, entry.forces, ConnectionService::withoutModel());
         in.connections.push_back(entry);
         ReportService::Options opt;
         Structura::Report::ReportDocument doc;

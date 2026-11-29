@@ -13,6 +13,8 @@
 
 #include <cmath>
 #include <deque>
+#include <type_traits>
+#include <utility>
 
 using namespace Structura::App::Services;
 using Structura::App::ProjectData::NodeConnection;
@@ -20,6 +22,16 @@ using SC = ConnectionService::SectionClass;
 namespace D = Structura::Design::Connections;
 
 namespace {
+
+// deteccao: o ponto de entrada compila SEM o MemberLookup? (0 = evaluate, 1 = evaluateExactGated, 2 = applyGates)
+template <class S, int Which, class = void>
+struct NoLookupCompiles : std::false_type {};
+template <class S>
+struct NoLookupCompiles<S, 0, std::void_t<decltype(S::evaluate(std::declval<const NodeConnection &>(), std::declval<const typename S::Forces &>()))>> : std::true_type {};
+template <class S>
+struct NoLookupCompiles<S, 1, std::void_t<decltype(S::evaluateExactGated(std::declval<const NodeConnection &>(), std::declval<const typename S::Forces &>()))>> : std::true_type {};
+template <class S>
+struct NoLookupCompiles<S, 2, std::void_t<decltype(S::applyGates(std::declval<const NodeConnection &>(), std::declval<typename S::Evaluation>()))>> : std::true_type {};
 
 class MemoryGateway : public Structura::App::ISceneModelGateway
 {
@@ -251,6 +263,27 @@ private slots:
             // F6 (familia do perfil): nada muda para estas tipologias. A divergencia de DIMENSOES com o modelo (decisao 5) e outra regra, testada em TestConnectionUiDefects.
             QVERIFY2(ConnectionService::profileViolations(c, lookup).isEmpty(), qPrintable(QString::number(type)));
         }
+    }
+
+    // A: o MemberLookup e obrigatorio; quem calcula sem modelo (calculadora avulsa) declara isso com `ConnectionService::withoutModel()`
+    void theMemberLookupIsMandatoryInEveryGatedEntryPoint()
+    {
+        constexpr bool evaluateOk = NoLookupCompiles<ConnectionService, 0>::value;
+        constexpr bool exactOk = NoLookupCompiles<ConnectionService, 1>::value;
+        constexpr bool gatesOk = NoLookupCompiles<ConnectionService, 2>::value;
+        QVERIFY2(!evaluateOk, "evaluate(c, forces) sem lookup ainda compila");
+        QVERIFY2(!exactOk, "evaluateExactGated(c, forces) sem lookup ainda compila");
+        QVERIFY2(!gatesOk, "applyGates(c, evaluation) sem lookup ainda compila");
+    }
+
+    void withoutModelIsAnExplicitDeclarationAndAppliesNoContextGate()
+    {
+        const auto uBeam = beamOf(QStringLiteral("U Laminado"), kU);
+        const NodeConnection flanged = connectionFor(NodeConnection::kEndPlate, uBeam);
+        QVERIFY(!ConnectionService::withoutModel());   // lookup vazio = nenhuma barra conhecida
+        // com modelo (viga U): bloqueada; sem modelo (declarado): nenhum bloqueio de contexto
+        QVERIFY(blockedBy(ConnectionService::evaluate(flanged, {}, lookupOf({{14, uBeam}})), QStringLiteral("não é aceito")) || !ConnectionService::contextViolations(flanged, lookupOf({{14, uBeam}})).isEmpty());
+        QVERIFY(ConnectionService::contextViolations(flanged, ConnectionService::withoutModel()).isEmpty());
     }
 
     void withoutLookupNothingIsAssumed()
