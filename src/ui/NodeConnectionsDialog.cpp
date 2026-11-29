@@ -545,6 +545,15 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
     if (m_current >= 0 && m_current < m_connections.size()) {
         m_preview->setConnection(m_connections.at(m_current), e.maxRatio);
     }
+    // perfil incompativel com a tipologia: nao desenha a viga como I; o aviso toma o lugar do desenho
+    QString notice;
+    for (const auto &c : e.checks) {
+        if (c.name == "Perfil incompatível com a tipologia") {
+            notice = tr("Desenho indisponível: o perfil da barra não é compatível com esta tipologia, então a viga não é desenhada como perfil I.\n\n%1").arg(QString::fromStdString(c.reason));
+            break;
+        }
+    }
+    m_preview->setNotice(notice);
     m_table->setRowCount(static_cast<int>(e.checks.size()));
     for (std::size_t i = 0; i < e.checks.size(); ++i) {
         const auto &c = e.checks[i];

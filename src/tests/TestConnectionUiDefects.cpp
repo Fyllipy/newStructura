@@ -6,6 +6,7 @@
 #include "app/services/DatModelIoService.h"
 #include "app/services/IntegrityService.h"
 #include "design/Connections.h"
+#include "ui/ConnectionPreview.h"
 #include "ui/NodeConnectionsDialog.h"
 #include "ui/PendingConnectionRequest.h"
 
@@ -24,6 +25,7 @@
 
 using namespace Structura::App::Services;
 using Structura::App::ProjectData::NodeConnection;
+using Structura::UI::ConnectionPreview;
 using Structura::UI::NodeConnectionsDialog;
 using Structura::UI::PendingConnectionRequest;
 
@@ -738,6 +740,33 @@ private slots:
         QVERIFY(ConnectionService::applyModelDimensions(onSupport, modelWithDepth(320.0)) >= 1);
         QCOMPARE(onSupport.values.value("supD"), 320.0);
         QCOMPARE(onSupport.values.value("supOffset"), 160.0);
+    }
+
+    // conferencia das telas, item 3: perfil incompativel nao e desenhado como viga I; o aviso toma o lugar do desenho
+    void incompatibleProfileIsNotDrawnAsAnIBeam()
+    {
+        auto previewNotice = [](const ConnectionService::MemberLookup &lookup) {
+            NodeConnectionsDialog::Callbacks cb;
+            cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+            cb.modelMember = lookup;
+            NodeConnection c = endPlateOnMember14();
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, cb);
+            dlg.show();
+            QApplication::processEvents();
+            auto *preview = dlg.findChild<ConnectionPreview *>();
+            return preview ? preview->notice() : QStringLiteral("(sem previa)");
+        };
+        // viga U: o desenho (viga I) nao se aplica
+        const QString onChannel = previewNotice([](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            auto b = modelWithDepth(300.0)(memberId);
+            if (b) {
+                b->family = "U Laminado";
+            }
+            return b;
+        });
+        QVERIFY2(!onChannel.isEmpty() && onChannel != QStringLiteral("(sem previa)"), qPrintable(onChannel));
+        // viga I: segue desenhando
+        QVERIFY2(previewNotice(modelWithDepth(300.0)).isEmpty(), "perfil I compativel nao tem aviso no lugar do desenho");
     }
 
     void d5_dialogUsesModelDimensionsPerConnectionAndInBatch()
