@@ -113,7 +113,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
     leftLayout->addWidget(m_list, 1);
     auto *add = new QPushButton(tr("Nova ligação…"));
-    add->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; }"));
+    add->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; } QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
     auto *remove = new QPushButton(tr("Excluir"));
     auto *all = new QPushButton(tr("Verificar todas"));
     auto *calc = new QPushButton(tr("Calculadora avulsa…"));
@@ -179,7 +179,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
 
     auto *actions = new QGridLayout;   // 3 colunas: a fileira unica de 6 botoes alargava o dialogo alem das telas de 1366 px
     auto *propose = m_propose = new QPushButton(tr("Propor mais leve que atende"));
-    propose->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; }"));
+    propose->setStyleSheet(QStringLiteral("QPushButton { background: #0d7fb9; color: white; font-weight: 600; padding: 5px 12px; border-radius: 4px; } QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
     auto *refresh = new QPushButton(tr("Atualizar esforços"));
     auto *focus = new QPushButton(tr("Ir para a viga"));
     auto *copy = new QPushButton(tr("Copiar memorial"));
@@ -195,6 +195,11 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
         }
     }
     rightLayout->addLayout(actions);
+    m_proposeNote = new QLabel;
+    m_proposeNote->setWordWrap(true);
+    m_proposeNote->setStyleSheet(QStringLiteral("color:#7a4b00;"));
+    m_proposeNote->hide();
+    rightLayout->addWidget(m_proposeNote);
     m_rowsNotice = new QLabel;
     m_rowsNotice->setWordWrap(true);
     m_rowsNotice->setVisible(false);
@@ -768,6 +773,8 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
     if (m_propose) {
         const bool blocked = proposalBlocked();
         m_propose->setEnabled(!blocked);
+        m_proposeNote->setText(blocked ? tr("Proposta indisponível: a ligação está NÃO VERIFICÁVEL (%1). Resolva a causa antes de propor uma ligação mais leve.").arg(ConnectionService::unverifiableCategory(e)) : QString());
+        m_proposeNote->setVisible(blocked);
         m_propose->setToolTip(blocked ? tr("Indisponível: a ligação está NÃO VERIFICÁVEL (%1). Resolva a causa (veja o resumo do veredito e a tabela) antes de propor uma ligação mais leve.").arg(ConnectionService::unverifiableCategory(e))
                                       : tr("Procura a combinação mais leve de parafusos, chapa e solda que atende aos esforços."));
     }

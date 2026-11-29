@@ -88,6 +88,7 @@ private:
     [[nodiscard]] StateInputs inputsFor(const Structura::App::ProjectData::NodeConnection &connection) const;
     void updateStateStrip();
     QPushButton *m_propose {nullptr};
+    QLabel *m_proposeNote {nullptr};   ///< razao do botao desabilitado, escrita (nao so em dica)
     QHash<int, Structura::App::Services::ConnectionState> m_states;
     QLabel *m_stateStrip {nullptr};   ///< resistencia | requerido | resposta mecanica | atualizacao, sempre simbolo + palavra
     QLabel *m_cause {nullptr};        ///< causas legiveis das verificacoes nao verificaveis/reprovadas (sem depender de dica)

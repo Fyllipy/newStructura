@@ -1287,6 +1287,34 @@ private slots:
         QCOMPARE(proposeButton(modelWithDepth(300.0), nullptr), 1);   // coincide com o modelo: habilitado
     }
 
+    // P5: o botao bloqueado tinha folha de estilo propria sem estado "desabilitado" e parecia habilitado; a razao ficava so na dica.
+    void p5_blockedProposeButtonLooksDisabledAndExplainsWhy()
+    {
+        NodeConnectionsDialog::Callbacks cb;
+        cb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(someForces()); };
+        cb.modelMember = modelWithDepth(310.0);   // diverge do modelo: bloqueada
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {endPlateOnMember14()}, cb);
+        dlg.show();
+        QApplication::processEvents();
+        QPushButton *button = nullptr;
+        for (auto *p : dlg.findChildren<QPushButton *>()) {
+            if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                button = p;
+            }
+        }
+        QVERIFY(button);
+        QVERIFY(!button->isEnabled());
+        QVERIFY2(button->styleSheet().contains(QStringLiteral(":disabled")), "a folha de estilo precisa definir a aparencia desabilitada (cinza)");
+        QLabel *why = nullptr;
+        for (auto *l : dlg.findChildren<QLabel *>()) {
+            if (l->isVisible() && l->text().startsWith(QStringLiteral("Proposta indisponível"))) {
+                why = l;
+            }
+        }
+        QVERIFY2(why, "a razao deve estar escrita ao lado dos botoes, nao so na dica");
+        QVERIFY(why->text().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+    }
+
     // conferencia das telas, item 5: fy/fu da viga que vem do modelo seguem a regra das dimensoes (travado e "do modelo" se igual; sinalizado e NAO VERIFICAVEL se diferente)
     void beamSteelFromTheModelFollowsTheDimensionRule()
     {

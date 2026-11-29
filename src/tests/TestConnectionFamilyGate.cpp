@@ -619,6 +619,20 @@ private slots:
         }
     }
 
+    // P5: nos .dat reais bloqueados (inc6_t143 / inc6_t147) a proposta automatica tem de ficar desabilitada (gateBlocked), nao so em casos sinteticos.
+    void committedBlockedProjectsBlockTheProposal()
+    {
+        for (const char *name : {"inc6_t143_projeto.dat", "inc6_t147_projeto.dat"}) {
+            LoadedDat dat;
+            QVERIFY2(dat.load(QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/") + QLatin1String(name)), name);
+            const auto lookup = dat.lookup();
+            for (const auto &c : dat.extras.connections) {
+                const auto e = ConnectionService::evaluate(c, referenceForces(), lookup);
+                QVERIFY2(ConnectionService::gateBlocked(e), name);
+            }
+        }
+    }
+
     // conferencia das telas, item 2: a divergencia com o modelo tem nome proprio (antes aparecia como "Perfil incompativel com a tipologia")
     void modelDivergenceHasItsOwnCheckName()
     {
