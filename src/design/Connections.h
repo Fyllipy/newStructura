@@ -90,6 +90,9 @@ Check unverifiableCheck(const std::string &name, const std::string &clause, cons
 /// se `fit` nao e atendida, vira NAO VERIFICAVEL ("a peca nao cabe", com a conta); atendida, e devolvida inalterada. Regras de boa pratica que a peca cumpre
 /// fisicamente (0,5 d, 0,2 d, mesa x chapa) NAO passam por aqui e continuam reprovacao.
 Check physicalFit(Check fit, const std::string &cause = {});
+/// Decisao 2 (validacao relacional): o furo/parafuso NAO CABE na peca (sobrepoe o vizinho ou rompe a borda). Devolve a verificacao NAO VERIFICAVEL com a causa;
+/// o chamador so a usa quando a geometria e impossivel. Furo que cabe mas viola o minimo da norma continua reprovacao (nao passa por aqui).
+Check holeDoesNotFitCheck(const Check &check, const std::string &cause);
 /// Verificacao nao aplicavel, SEMPRE com justificativa. Nao pode ser usada para esconder dados invalidos.
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification);
 /// Registro informativo de um dado utilizado (por exemplo, a secao efetiva do pilar).

@@ -5,6 +5,8 @@
 #include "design/Connections.h"
 #include "design/FlexEndPlate.h"
 #include "design/PinConnection.h"
+#include "design/ColdFormedConnections.h"
+#include "design/CoverSplice.h"
 #include "design/ShearConnections.h"
 #include "design/TubularJoints.h"
 #include "design/WebShearConnection.h"
@@ -229,6 +231,91 @@ private slots:
         QVERIFY(isOk(D::checkPinPlate(pin), "Furo maior ou igual ao pino"));
         pin.holeDiameter = 39.0;   // o pino de 40 mm nao entra no furo
         QVERIFY2(isUnverifiable(D::checkPinPlate(pin), "Furo maior ou igual ao pino"), "pino maior que o furo");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------ decisao 2 em emenda de tubo (CoverSplice.cpp) e formado a frio
+    // furo/parafuso que nao cabe (sobrepoe o vizinho ou rompe a borda) = NAO VERIFICAVEL; cabe mas viola o minimo = reprovacao.
+    void tubeFlangeHolesThatDoNotFitAreNotVerifiable()
+    {
+        // M20: dh = 22 mm, dh/2 = 11 mm; borda minima 26 mm (6.3.11)
+        D::TubeFlangeInput in;
+        in.grade = D::boltGrades()[2];
+        in.plateDiameter = 260.0;
+        in.boltCircle = 190.0;   // borda = 35 mm: ok
+        QVERIFY(isOk(D::checkTubeFlange(in), "Distancia do furo a borda da chapa"));
+        in.boltCircle = 245.0;   // borda = 7,5 mm <= 11: o furo rompe a borda
+        QVERIFY2(isUnverifiable(D::checkTubeFlange(in), "Distancia do furo a borda da chapa"), "furo rompe a borda da chapa");
+        in.boltCircle = 230.0;   // borda = 15 mm: cabe (> 11) mas < 26 mm: reprovacao
+        {
+            const auto checks = D::checkTubeFlange(in);
+            const auto *c = find(checks, "Distancia do furo a borda da chapa");
+            QVERIFY(c && c->status == D::CheckStatus::Evaluated && !c->ok());
+        }
+        in.boltCircle = 190.0;
+        in.bolts = 40;           // passo no circulo = pi 190 / 40 = 14,9 mm <= dh = 22: furos sobrepostos
+        QVERIFY2(isUnverifiable(D::checkTubeFlange(in), "Espacamento entre parafusos no circulo"), "furos sobrepostos no circulo");
+        in.bolts = 20;           // 29,8 mm: cabe (> 22) mas < 3 db = 60 mm: reprovacao
+        {
+            const auto checks = D::checkTubeFlange(in);
+            const auto *c = find(checks, "Espacamento entre parafusos no circulo");
+            QVERIFY(c && c->status == D::CheckStatus::Evaluated && !c->ok());
+        }
+        in.bolts = 6;
+        QVERIFY(isOk(D::checkTubeFlange(in), "Espacamento entre parafusos no circulo"));
+    }
+
+    void coldFormedHolesAndScrewsThatDoNotFitAreNotVerifiable()
+    {
+        D::ColdFormedInput in;
+        in.mode = D::ColdFormedInput::Bolts;
+        in.d = 12.0;
+        in.n = 2;
+        in.pitch = 60.0;
+        in.end1 = in.end2 = 40.0;
+        in.edge = 40.0;
+        QVERIFY(isOk(D::checkColdFormed(in), "Distancia livre entre furos"));
+        QVERIFY(isOk(D::checkColdFormed(in), "Distancia do furo a borda"));
+        D::ColdFormedInput overlap = in;
+        overlap.pitch = 10.0;     // s <= dh: furos sobrepostos
+        QVERIFY2(isUnverifiable(D::checkColdFormed(overlap), "Distancia livre entre furos"), "furos sobrepostos");
+        D::ColdFormedInput close = in;
+        close.pitch = 20.0;       // cabe (s > dh) mas a distancia livre < 2 d: reprovacao
+        {
+            const auto checks = D::checkColdFormed(close);
+            const auto *c = find(checks, "Distancia livre entre furos");
+            QVERIFY(c && c->status == D::CheckStatus::Evaluated && !c->ok());
+        }
+        D::ColdFormedInput edge = in;
+        edge.end1 = 5.0;          // e <= dh/2: o furo rompe a borda
+        QVERIFY2(isUnverifiable(D::checkColdFormed(edge), "Distancia do furo a borda"), "furo rompe a borda");
+        D::ColdFormedInput nearEdge = in;
+        nearEdge.end1 = 12.0;     // cabe (> dh/2) mas borda do furo < d: reprovacao
+        {
+            const auto checks = D::checkColdFormed(nearEdge);
+            const auto *c = find(checks, "Distancia do furo a borda");
+            QVERIFY(c && c->status == D::CheckStatus::Evaluated && !c->ok());
+        }
+        // parafusos autoatarraxantes: s <= d (hastes se sobrepoem) e e <= d/2 (a haste rompe a borda)
+        D::ColdFormedInput screws;
+        screws.mode = D::ColdFormedInput::Screws;
+        screws.d = 5.0;
+        screws.n = 2;
+        screws.pitch = 20.0;
+        screws.end1 = screws.end2 = 20.0;
+        screws.edge = 20.0;
+        QVERIFY(isOk(D::checkColdFormed(screws), "Distancia entre centros"));
+        QVERIFY(isOk(D::checkColdFormed(screws), "Distancia do centro a borda"));
+        screws.pitch = 4.0;
+        QVERIFY2(isUnverifiable(D::checkColdFormed(screws), "Distancia entre centros"), "parafusos sobrepostos");
+        screws.pitch = 10.0;      // cabe (> d) mas < 3 d: reprovacao
+        {
+            const auto checks = D::checkColdFormed(screws);
+            const auto *c = find(checks, "Distancia entre centros");
+            QVERIFY(c && c->status == D::CheckStatus::Evaluated && !c->ok());
+        }
+        screws.pitch = 20.0;
+        screws.end1 = 2.0;        // e <= d/2 = 2,5
+        QVERIFY2(isUnverifiable(D::checkColdFormed(screws), "Distancia do centro a borda"), "parafuso rompe a borda");
     }
 
     // ------------------------------------------------------------------------------------------------------------ C: secao liquida exatamente zero

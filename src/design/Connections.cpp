@@ -82,6 +82,11 @@ Check physicalFit(Check fit, const std::string &cause)
     return unverifiableCheck(fit.name, fit.clause, "Geometria inválida: a peça não cabe" + conta + ". Corrija as dimensões; isto não é reprovação de resistência.", fit.lines);
 }
 
+Check holeDoesNotFitCheck(const Check &check, const std::string &cause)
+{
+    return unverifiableCheck(check.name, check.clause, "Geometria inválida: o furo não cabe na peça: " + cause + ". Corrija o gabarito/espaçamento; isto não é reprovação do mínimo normativo.", check.lines);
+}
+
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification)
 {
     Check c;

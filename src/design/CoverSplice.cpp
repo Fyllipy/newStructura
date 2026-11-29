@@ -177,8 +177,16 @@ std::vector<Check> checkTubeFlange(const TubeFlangeInput &in)
     checks.push_back(base);
     checks.push_back(detail::minimumRule("Perna minima do filete", "6.2.6.2.1 / Tab. 11", in.weldLeg, std::min(in.tubeThickness, in.plateThickness) > 12.5 ? 6.0 : 5.0));
     // disposicoes
-    checks.push_back(detail::minimumRule("Distancia do furo a borda da chapa", "6.3.11", (in.plateDiameter - bc) / 2.0, minimumEdgeDistance(in.db)));
-    checks.push_back(detail::minimumRule("Espacamento entre parafusos no circulo (>= 3 db)", "6.3.9", detail::kPi * bc / n, 3.0 * in.db));
+    // decisao 2: furo que nao cabe (rompe a borda / sobrepoe o vizinho) = NAO VERIFICAVEL; cabe mas viola o minimo = reprovacao
+    {
+        const double dh = standardHoleDiameter(in.db);
+        const double edge = (in.plateDiameter - bc) / 2.0;
+        Check e = detail::minimumRule("Distancia do furo a borda da chapa", "6.3.11", edge, minimumEdgeDistance(in.db));
+        checks.push_back(edge <= dh / 2.0 ? holeDoesNotFitCheck(e, fmtn("distância do centro do furo à borda da chapa = %.1f mm <= dh/2 = %.1f mm (o furo rompe a borda)", edge, dh / 2.0)) : e);
+        const double spacing = detail::kPi * bc / n;
+        Check s = detail::minimumRule("Espacamento entre parafusos no circulo (>= 3 db)", "6.3.9", spacing, 3.0 * in.db);
+        checks.push_back(spacing <= dh ? holeDoesNotFitCheck(s, fmtn("espaçamento no círculo = %.1f mm <= dh = %.1f mm (os furos se sobrepõem)", spacing, dh)) : s);
+    }
     // tubo: resistencia da secao
     const double tubeArea = detail::kPi * (in.tubeDiameter - in.tubeThickness) * in.tubeThickness;
     Check s = ratioN("Tubo: tracao na secao bruta junto a emenda", "5.2.2", std::max(in.axial, 0.0), tubeArea * in.tube.fy / in.gammaA1);
