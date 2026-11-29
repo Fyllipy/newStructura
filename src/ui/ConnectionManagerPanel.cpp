@@ -84,6 +84,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         }
     });
     connect(m_table, &QTableWidget::itemSelectionChanged, this, [this]() {
+        completeSelectedState();
         const bool any = selectedConnection() != nullptr;
         m_goTo->setEnabled(any);
         m_open->setEnabled(any);
@@ -119,6 +120,7 @@ std::optional<QRect> ConnectionManagerPanel::restorePlacement(const QRect &saved
 void ConnectionManagerPanel::reload()
 {
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    m_inputsFn = nullptr;   // o modelo pode ter mudado: a proxima selecao monta de novo
     // tipologias presentes
     const QSet<int> before = [&] {
         QSet<int> s;
@@ -166,12 +168,14 @@ qint64 ConnectionManagerPanel::verifyAll()
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
     const auto inputs = m_cb.stateInputsFactory ? m_cb.stateInputsFactory() : InputsFn {};
     m_states.clear();
+    m_inputsFn = inputs;
     for (const auto &c : m_connections) {
         StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
         if (!in.context.lookup) {
             in.context.lookup = m_cb.modelMember;
         }
         in.forces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
+        in.withMechanical = false;   // proposta A: o lote calcula so resistencia e impressao digital; resposta mecanica e requerido ficam "nao calculado" ate abrir/selecionar
         const auto state = ConnectionStateService::compute(c, in);
         m_states.insert(c.id, state);
         if (m_cb.stateChanged) {
@@ -343,6 +347,44 @@ const ConnectionManagerPanel::NodeConnection *ConnectionManagerPanel::selectedCo
         return nullptr;
     }
     return &m_connections.at(m_visible.at(rows.first().row()));
+}
+
+void ConnectionManagerPanel::completeSelectedState()
+{
+    // proposta A: a resposta mecanica e o requerido da ligacao selecionada sao calculados agora (o modelo e montado uma vez e reaproveitado)
+    const auto *selected = selectedConnection();
+    if (!selected || !m_cb.stateInputsFactory) {
+        return;
+    }
+    const NodeConnection connection = *selected;
+    const auto known = m_states.constFind(connection.id);
+    if (known != m_states.constEnd() && known->mechanical != MechanicalStatus::NotComputed) {
+        return;   // ja completo
+    }
+    if (!m_inputsFn) {
+        m_inputsFn = m_cb.stateInputsFactory();
+    }
+    StateInputs in = m_inputsFn(connection, m_connections);
+    if (!in.context.lookup) {
+        in.context.lookup = m_cb.modelMember;
+    }
+    in.forces = m_cb.forces ? m_cb.forces(connection, m_connections) : std::nullopt;
+    in.withMechanical = true;
+    const auto state = ConnectionStateService::compute(connection, in);
+    m_states.insert(connection.id, state);
+    if (m_cb.stateChanged) {
+        m_cb.stateChanged(state);
+    }
+    const int row = m_table->currentRow();
+    rebuildTable();
+    if (row >= 0 && row < m_table->rowCount()) {
+        m_table->blockSignals(true);
+        m_table->selectRow(row);
+        m_table->blockSignals(false);
+    }
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
 }
 
 void ConnectionManagerPanel::goToSelected()

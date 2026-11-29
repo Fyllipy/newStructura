@@ -707,7 +707,7 @@ void NodeConnectionsDialog::computeAllStates()
 {
     for (int i = 0; i < m_connections.size(); ++i) {
         const auto forces = m_callbacks.forces ? m_callbacks.forces(m_connections.at(i), m_connections) : std::nullopt;
-        computeState(i, forces, true);
+        computeState(i, forces, false);   // proposta A: so resistencia; resposta mecanica e requerido da ligacao selecionada sao calculados ao seleciona-la
     }
 }
 

@@ -331,6 +331,24 @@ private slots:
         }
     }
 
+    // Decisao 1 (proposta A): requerido e resposta mecanica "nao calculado" nunca deixam o 3D verde nem a ligacao "aprovada".
+    void notCalculatedRequirementIsNeverGreenNorApproved()
+    {
+        ConnectionState s;
+        s.resistance = ResistanceStatus::Passes;
+        s.requirement = RequirementStatus::NotAssessed;
+        s.mechanical = MechanicalStatus::NotComputed;
+        s.freshness = Freshness::Current;
+        s.fingerprint = QStringLiteral("x");
+        s.eta = 0.4;
+        QVERIFY2(ConnectionStateService::glyphValue(s) > 0.7 && ConnectionStateService::glyphValue(s) <= 1.0, "ambar, nunca verde");
+        QVERIFY(ConnectionStateService::glyphSymbol(s) != QStringLiteral("✔"));
+        QVERIFY(!s.fullyApproved());
+        QVERIFY(!ConnectionStateService::overallText(s).startsWith(QStringLiteral("✔")));
+        QVERIFY(ConnectionStateService::requirementText(s).contains(QStringLiteral("não calculado")));
+        QVERIFY(ConnectionStateService::mechanicalText(s).contains(QStringLiteral("não calculad")));
+    }
+
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };

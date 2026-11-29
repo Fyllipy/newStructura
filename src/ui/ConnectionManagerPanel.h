@@ -72,6 +72,8 @@ public:
 
 private:
     void rebuildTable();
+    void completeSelectedState();
+    InputsFn m_inputsFn;   ///< entradas do estado da operacao em curso (modelo montado uma vez)
     [[nodiscard]] bool passesFilters(const NodeConnection &c) const;
     [[nodiscard]] const NodeConnection *selectedConnection() const;
 

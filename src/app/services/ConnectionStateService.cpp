@@ -231,7 +231,7 @@ QString ConnectionStateService::requirementText(const ConnectionState &state)
     case RequirementStatus::NotAssessed:
         break;
     }
-    return QObject::tr("○ não avaliado");
+    return QObject::tr("○ não calculado");
 }
 
 QString ConnectionStateService::freshnessText(Freshness freshness)
@@ -247,8 +247,8 @@ double ConnectionStateService::glyphValue(const ConnectionState &state)
     if (state.resistance == ResistanceStatus::Fails) {
         return std::max(state.eta, 1.0 + 1e-6);
     }
-    if (state.requirement == RequirementStatus::DoesNotMeet || state.requirement == RequirementStatus::Indeterminate) {
-        return 0.85;
+    if (state.requirement != RequirementStatus::Meets && state.requirement != RequirementStatus::NotApplicable) {
+        return 0.85;   // nao atende, indeterminado ou NAO CALCULADO: ambar, nunca verde
     }
     return std::clamp(std::max(state.eta, 1e-6), 1e-6, 0.7);   // so os dois eixos atendendo aparece verde
 }
@@ -268,7 +268,7 @@ QString ConnectionStateService::glyphSymbol(const ConnectionState &state)
     case ResistanceStatus::Passes:
         break;
     }
-    return state.requirement == RequirementStatus::DoesNotMeet || state.requirement == RequirementStatus::Indeterminate ? QStringLiteral("▲") : QStringLiteral("✔");
+    return state.requirement == RequirementStatus::Meets || state.requirement == RequirementStatus::NotApplicable ? QStringLiteral("✔") : QStringLiteral("▲");
 }
 
 QString ConnectionStateService::overallText(const ConnectionState &state)
@@ -278,8 +278,10 @@ QString ConnectionStateService::overallText(const ConnectionState &state)
         text = QObject::tr("▲ atende à resistência, não atende ao requerido");
     } else if (state.resistance == ResistanceStatus::Passes && state.requirement == RequirementStatus::Indeterminate) {
         text = QObject::tr("▲ atende à resistência; requerido indeterminado");
+    } else if (state.resistance == ResistanceStatus::Passes && state.requirement == RequirementStatus::NotAssessed) {
+        text = QObject::tr("▲ atende à resistência; requerido não calculado");
     } else if (state.resistance == ResistanceStatus::Passes) {
-        text = state.requirement == RequirementStatus::Meets ? QObject::tr("✔ atende (resistência e requerido)") : QObject::tr("✔ atende à resistência");
+        text = state.requirement == RequirementStatus::Meets ? QObject::tr("✔ atende (resistência e requerido)") : QObject::tr("✔ atende à resistência (requerido não se aplica)");
     } else {
         text = resistanceText(state);
     }

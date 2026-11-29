@@ -86,8 +86,7 @@ struct ConnectionState {
     /// Resistencia E comportamento requerido: so "atende" quando os dois eixos atendem. Um eixo reprovado/nao verificavel nunca aparece aprovado.
     [[nodiscard]] bool fullyApproved() const
     {
-        return resistance == ResistanceStatus::Passes && (requirement == RequirementStatus::Meets || requirement == RequirementStatus::NotApplicable || requirement == RequirementStatus::NotAssessed)
-            && freshness == Freshness::Current;
+        return resistance == ResistanceStatus::Passes && (requirement == RequirementStatus::Meets || requirement == RequirementStatus::NotApplicable) && freshness == Freshness::Current;
     }
 };
 

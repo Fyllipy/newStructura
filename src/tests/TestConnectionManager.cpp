@@ -260,6 +260,58 @@ private slots:
         }
     }
 
+    // Decisao 1 (proposta A): "Verificar todas" calcula so resistencia e impressao digital; requerido e resposta mecanica ficam "nao calculado" ate a ligacao ser selecionada.
+    void verifyAllIsResistanceOnlyAndSelectionCompletesTheState()
+    {
+        Harness h;
+        h.connections = makeSet(8);
+        auto cb = h.callbacks();
+        cb.stateInputsFactory = []() {
+            return [](const NodeConnection &c, const QVector<NodeConnection> &all) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                for (const auto &other : all) {
+                    if (other.nodeId == c.nodeId && other.id != c.id) {
+                        in.context.sameNode.append(other);
+                    }
+                }
+                in.youngMPa = 200000.0;
+                in.requirement = [](const ConnectionMechanicalBoth &) {
+                    Structura::Design::JointEngine::DirectionalComparison d;
+                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+                };
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.show();
+        panel.verifyAll();
+        for (int row = 0; row < 8; ++row) {
+            QVERIFY2(panel.cellText(row, 5).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 5)));
+            QVERIFY2(panel.cellText(row, 6).contains(QStringLiteral("não calculad")), qPrintable(panel.cellText(row, 6)));
+            const auto s = panel.stateOf(h.connections.at(row).id);
+            QVERIFY(s && s->mechanical == MechanicalStatus::NotComputed && s->requirement == RequirementStatus::NotAssessed);
+            if (s->resistance == ResistanceStatus::Passes) {
+                QVERIFY2(ConnectionStateService::glyphValue(*s) > 0.7, "3D nunca verde sem o requerido");
+            }
+        }
+        // selecionar completa o estado daquela ligacao
+        int passing = -1;
+        for (int row = 0; row < 8; ++row) {
+            if (panel.cellText(row, 4).contains(QStringLiteral("✔"))) {
+                passing = row;
+                break;
+            }
+        }
+        QVERIFY(passing >= 0);
+        panel.selectRow(passing);
+        QVERIFY2(panel.cellText(passing, 5).contains(QStringLiteral("não atende ao requerido")), qPrintable(panel.cellText(passing, 5)));
+        QVERIFY(!panel.cellText(passing, 6).contains(QStringLiteral("não calculad")));
+        const int other = passing == 0 ? 1 : 0;
+        QVERIFY(panel.cellText(other, 5).contains(QStringLiteral("não calculado")));
+    }
+
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.
     void p6_opensAgainstTheSideAndRemembersTheLastPosition()
     {
@@ -326,6 +378,9 @@ private slots:
             h.connections = makeSet(n);
             ConnectionManagerPanel panel(h.callbacks());
             const qint64 ms = panel.verifyAll();
+            if (n == 1000) {
+                QVERIFY2(ms < 3000, qPrintable(QStringLiteral("Verificar todas com 1.000 ligacoes: %1 ms").arg(ms)));
+            }
             lines << QStringLiteral("%1 ligacoes: %2 ms (%3 ms por ligacao)").arg(n).arg(ms).arg(static_cast<double>(ms) / n, 0, 'f', 2);
             qInfo().noquote() << lines.last();
             QCOMPARE(panel.totalCount(), n);
