@@ -80,6 +80,12 @@ struct Harness {
     int openCount {0};
     int appliedBatch {0};
     int lastFocusedMember {0};
+    int selectedInModelCount {0};
+    int lastSelectedInModel {0};
+    int sheetOpened {0};
+    int lastSheetId {0};
+    bool lastSheetEdit {false};
+    int selectedNode {0};
 
     ConnectionManagerPanel::Callbacks callbacks()
     {
@@ -110,6 +116,16 @@ struct Harness {
             lastFocusedMember = c.memberId;
         };
         cb.openDialog = [this](const NodeConnection &) { ++openCount; };
+        cb.selectInModel = [this](const NodeConnection &c) {
+            ++selectedInModelCount;
+            lastSelectedInModel = c.memberId;
+        };
+        cb.openSheet = [this](const NodeConnection &c, bool edit) {
+            ++sheetOpened;
+            lastSheetId = c.id;
+            lastSheetEdit = edit;
+        };
+        cb.selectedNodeId = [this]() { return selectedNode; };
         cb.applyModelDimensions = [this]() {
             ++appliedBatch;
             return 3;
@@ -310,6 +326,63 @@ private slots:
         QVERIFY(!panel.cellText(passing, 6).contains(QStringLiteral("não calculad")));
         const int other = passing == 0 ? 1 : 0;
         QVERIFY(panel.cellText(other, 5).contains(QStringLiteral("não calculado")));
+    }
+
+    // Decisao 4 / C4: selecao sincronizada entre modelo e gerenciador (nos dois sentidos, sem laco).
+    void selectionIsSynchronizedBothWays()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        // painel -> modelo: selecionar a linha seleciona a viga no modelo (sem enquadrar)
+        panel.selectRow(3);
+        QCOMPARE(h.lastSelectedInModel, h.connections.at(3).memberId);
+        QCOMPARE(h.focusCount, 0);   // "Ir para" continua sendo o botao que enquadra
+        const int before = h.selectedInModelCount;
+        // modelo -> painel: a selecao de uma barra (ou no) no modelo seleciona a linha, sem devolver ao modelo
+        panel.syncFromModel({h.connections.at(1).memberId}, 0);
+        QCOMPARE(panel.selectedConnectionId(), h.connections.at(1).id);
+        QCOMPARE(h.selectedInModelCount, before);   // sem laco
+        panel.syncFromModel({}, h.connections.at(4).nodeId);
+        QVERIFY(panel.selectedConnectionId() > 0);
+        QCOMPARE(panel.connectionNodeOf(panel.selectedConnectionId()), h.connections.at(4).nodeId);
+        // filtro que esconde a ligacao: nao seleciona o que nao esta visivel
+        panel.setStateFilter(QStringLiteral("stale"));
+        panel.syncFromModel({h.connections.at(0).memberId}, 0);
+        QCOMPARE(panel.selectedConnectionId(), 0);
+    }
+
+    // C4: "Editar a partir do no": edita a ligacao EXISTENTE do no selecionado (mesmo id), sem recriar nem perguntar "Substituir?".
+    void editFromNodeOpensTheExistingConnectionInEditMode()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        h.selectedNode = h.connections.at(2).nodeId;
+        QVERIFY(panel.editFromSelectedNode());
+        QCOMPARE(h.sheetOpened, 1);
+        QVERIFY(h.lastSheetEdit);
+        QCOMPARE(panel.connectionNodeOf(h.lastSheetId), h.selectedNode);   // uma ligacao daquele no, com o id que ela ja tinha
+        h.selectedNode = 9999;   // no sem ligacao
+        QVERIFY(!panel.editFromSelectedNode());
+        QCOMPARE(h.sheetOpened, 1);
+    }
+
+    void sheetButtonsOpenReadAndEditModes()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        panel.selectRow(1);
+        panel.openSheetForSelected(false);
+        QCOMPARE(h.sheetOpened, 1);
+        QVERIFY(!h.lastSheetEdit);
+        QCOMPARE(h.lastSheetId, h.connections.at(1).id);
+        panel.openSheetForSelected(true);
+        QVERIFY(h.lastSheetEdit);
     }
 
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.

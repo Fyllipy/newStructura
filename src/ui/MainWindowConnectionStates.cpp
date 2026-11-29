@@ -4,6 +4,8 @@
 
 #include "ConnectionForces.h"
 #include "ConnectionManagerPanel.h"
+#include "ConnectionSheet.h"
+#include "SelectionModel.h"
 #include "DesignRunData.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionRequirementService.h"
@@ -14,7 +16,9 @@
 #include "app/services/SectionPropertiesService.h"
 #include "viz/SceneController.h"
 
+#include <QDialog>
 #include <QDockWidget>
+#include <QVBoxLayout>
 #include <QEvent>
 #include <QGuiApplication>
 #include <QSettings>
@@ -238,6 +242,27 @@ void MainWindow::onConnectionManager()
         }
         return changed;
     };
+    cb.selectInModel = [this](const NodeConnection &c) {
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId) {
+                m_selectionModel->selectBars({bar.id});   // seleciona sem enquadrar ("Ir para" enquadra)
+                break;
+            }
+        }
+    };
+    cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
+    cb.selectedNodeId = [this]() {
+        const auto selected = m_selectionModel ? m_selectionModel->selectedNodes() : QSet<QUuid> {};
+        if (selected.size() != 1) {
+            return 0;
+        }
+        for (const auto &node : m_sceneController->nodeInfos()) {
+            if (selected.contains(node.id)) {
+                return node.externalId;
+            }
+        }
+        return 0;
+    };
     cb.stateChanged = [this](const ConnectionState &state) {
         m_connectionStates.insert(state.connectionId, state);
     };
@@ -257,8 +282,92 @@ void MainWindow::onConnectionManager()
     const auto restored = ConnectionManagerPanel::restorePlacement(saved, avail);
     m_connectionManagerDock->setGeometry(restored ? *restored : ConnectionManagerPanel::defaultPlacement(frameGeometry(), size, avail));
     m_connectionManagerDock->installEventFilter(new GeometryRemember(m_connectionManagerDock));
+    // modelo -> gerenciador: a selecao de uma barra ou de um no no modelo seleciona a linha correspondente
+    connect(m_selectionModel, &Structura::SelectionModel::selectionChanged, m_connectionManagerPanel, [this](const QSet<QUuid> &nodes, const QSet<QUuid> &bars) {
+        if (!m_connectionManagerPanel || !m_sceneController) {
+            return;
+        }
+        QList<int> memberIds;
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bars.contains(bar.id)) {
+                memberIds.append(bar.externalId);
+            }
+        }
+        int nodeId = 0;
+        if (nodes.size() == 1) {
+            for (const auto &node : m_sceneController->nodeInfos()) {
+                if (nodes.contains(node.id)) {
+                    nodeId = node.externalId;
+                }
+            }
+        }
+        m_connectionManagerPanel->syncFromModel(memberIds, nodeId);
+    });
     m_connectionManagerDock->show();
     refreshConnectionManager();
+}
+
+void MainWindow::openConnectionSheet(int connectionId, bool edit)
+{
+    using Structura::UI::ConnectionSheet;
+    const NodeConnection *found = nullptr;
+    for (const auto &c : m_extras.connections) {
+        if (c.id == connectionId) {
+            found = &c;
+        }
+    }
+    if (!found) {
+        return;
+    }
+    ConnectionSheet::Callbacks cb;
+    cb.forces = [this](const NodeConnection &c) { return connectionForcesFor(c, m_extras.connections); };
+    // contexto FRESCO a cada chamada: a regra de mudanca do modelo compara com o do inicio da edicao
+    cb.stateInputs = [this](const NodeConnection &c) { return connectionStateInputsFactory()(c, m_extras.connections); };
+    cb.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
+    cb.apply = [this](const NodeConnection &updated) {
+        for (auto &c : m_extras.connections) {
+            if (c.id == updated.id) {
+                c = updated;   // MESMO id
+            }
+        }
+        m_connectionStates.remove(updated.id);
+        syncConnectionVisuals();
+        syncSolidVisuals();
+        refreshConnectionManager();
+        showStatusMessage(tr("Ligação %1 atualizada.").arg(updated.id), 5000);
+    };
+    cb.reload = [this](int id) -> std::optional<NodeConnection> {
+        for (const auto &c : m_extras.connections) {
+            if (c.id == id) {
+                return c;
+            }
+        }
+        return std::nullopt;
+    };
+    cb.focus = [this](const NodeConnection &c) {
+        for (const auto &bar : m_sceneController->bars()) {
+            if (bar.externalId == c.memberId) {
+                m_selectionModel->selectBars({bar.id});
+                focusMember(c.memberId);
+                break;
+            }
+        }
+    };
+    auto *sheet = new ConnectionSheet(cb);
+    auto *window = new QDialog(this);
+    window->setAttribute(Qt::WA_DeleteOnClose);
+    window->setModal(false);
+    window->setWindowTitle(tr("Ficha da ligação %1").arg(connectionId));
+    auto *layout = new QVBoxLayout(window);
+    layout->addWidget(sheet);
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
+    window->resize(std::min(760, static_cast<int>(avail.width() * 0.6)), std::min(640, static_cast<int>(avail.height() * 0.85)));
+    sheet->showConnection(*found);
+    if (edit) {
+        sheet->beginEdit();
+    }
+    window->show();
 }
 
 void MainWindow::refreshConnectionManager()

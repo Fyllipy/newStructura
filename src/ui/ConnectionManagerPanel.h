@@ -39,6 +39,9 @@ public:
         std::function<void(const NodeConnection &)> openDialog; ///< abrir o dialogo de ligacoes na ligacao
         std::function<int()> applyModelDimensions;              ///< lote: usa as dimensoes e o aco do modelo; devolve quantas ligacoes mudou
         std::function<void(const Structura::App::Services::ConnectionState &)> stateChanged;
+        std::function<void(const NodeConnection &)> selectInModel;   ///< seleciona a viga no modelo SEM enquadrar (selecao sincronizada)
+        std::function<void(const NodeConnection &, bool edit)> openSheet;   ///< abre a ficha (leitura ou edicao)
+        std::function<int()> selectedNodeId;                         ///< id externo do no selecionado no modelo (0 = nenhum)
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
@@ -67,6 +70,13 @@ public:
     [[nodiscard]] QString summaryText() const;
     void selectRow(int row);
     void goToSelected();
+    /// Selecao do MODELO -> gerenciador: seleciona a primeira linha visivel cuja viga esta entre `memberIds` ou cujo no e `nodeId`; nao devolve a selecao ao modelo.
+    void syncFromModel(const QList<int> &memberIds, int nodeId);
+    [[nodiscard]] int selectedConnectionId() const;
+    [[nodiscard]] int connectionNodeOf(int connectionId) const;
+    void openSheetForSelected(bool edit);
+    /// "Editar a partir do no": abre em EDICAO a ligacao existente do no selecionado no modelo (mesmo id; nada e recriado). false se o no nao tem ligacao.
+    bool editFromSelectedNode();
     void openSelected();
     int applyModelDimensionsToAll();
 
@@ -92,6 +102,10 @@ private:
     QPushButton *m_goTo {nullptr};
     QPushButton *m_open {nullptr};
     QPushButton *m_useModel {nullptr};
+    QPushButton *m_sheet {nullptr};
+    QPushButton *m_edit {nullptr};
+    QPushButton *m_editFromNode {nullptr};
+    bool m_syncing {false};   ///< evita o laco modelo <-> painel
 };
 
 } // namespace Structura::UI

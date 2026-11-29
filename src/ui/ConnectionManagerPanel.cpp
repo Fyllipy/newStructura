@@ -3,6 +3,7 @@
 
 #include <QComboBox>
 #include <QElapsedTimer>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -61,16 +62,23 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_summary->setStyleSheet(QStringLiteral("color:#5a6472;"));
     root->addWidget(m_summary);
 
-    auto *buttons = new QHBoxLayout;
+    auto *buttons = new QGridLayout;
     m_verifyAll = new QPushButton(tr("Verificar todas"));
     m_goTo = new QPushButton(tr("Ir para no modelo"));
+    m_sheet = new QPushButton(tr("Ficha…"));
+    m_edit = new QPushButton(tr("Editar…"));
+    m_editFromNode = new QPushButton(tr("Editar a partir do nó"));
+    m_editFromNode->setToolTip(tr("Edita a ligação existente do nó selecionado no modelo (mesmo número; nada é recriado)."));
     m_open = new QPushButton(tr("Abrir ligação…"));
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
     m_useModel->setToolTip(tr("Grava, em todas as ligações que divergem, as dimensões e o aço (fy/fu) das seções do modelo. As demais verificações continuam valendo."));
-    for (auto *b : {m_verifyAll, m_goTo, m_open, m_useModel}) {
-        buttons->addWidget(b);
+    {
+        int index = 0;
+        for (auto *b : {m_verifyAll, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_useModel}) {
+            buttons->addWidget(b, index / 3, index % 3);
+            ++index;
+        }
     }
-    buttons->addStretch(1);
     root->addLayout(buttons);
 
     connect(m_stateCombo, &QComboBox::currentIndexChanged, this, [this]() { setStateFilter(m_stateCombo->currentData().toString()); });
@@ -78,6 +86,9 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     connect(m_verifyAll, &QPushButton::clicked, this, [this]() { verifyAll(); });
     connect(m_goTo, &QPushButton::clicked, this, [this]() { goToSelected(); });
     connect(m_open, &QPushButton::clicked, this, [this]() { openSelected(); });
+    connect(m_sheet, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
+    connect(m_edit, &QPushButton::clicked, this, [this]() { openSheetForSelected(true); });
+    connect(m_editFromNode, &QPushButton::clicked, this, [this]() { editFromSelectedNode(); });
     connect(m_useModel, &QPushButton::clicked, this, [this]() {
         if (QMessageBox::question(this, tr("Ligações"), tr("Aplicar as dimensões e o aço das seções do modelo em todas as ligações que divergem?")) == QMessageBox::Yes) {
             applyModelDimensionsToAll();
@@ -88,9 +99,16 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         const bool any = selectedConnection() != nullptr;
         m_goTo->setEnabled(any);
         m_open->setEnabled(any);
+        m_sheet->setEnabled(any);
+        m_edit->setEnabled(any);
+        if (!m_syncing && any && m_cb.selectInModel) {   // painel -> modelo (sem enquadrar; "Ir para" enquadra)
+            m_cb.selectInModel(*selectedConnection());
+        }
     });
     m_goTo->setEnabled(false);
     m_open->setEnabled(false);
+    m_sheet->setEnabled(false);
+    m_edit->setEnabled(false);
     reload();
 }
 
@@ -385,6 +403,83 @@ void ConnectionManagerPanel::completeSelectedState()
     if (m_cb.finished) {
         m_cb.finished();
     }
+}
+
+int ConnectionManagerPanel::selectedConnectionId() const
+{
+    const auto *c = selectedConnection();
+    return c ? c->id : 0;
+}
+
+int ConnectionManagerPanel::connectionNodeOf(int connectionId) const
+{
+    for (const auto &c : m_connections) {
+        if (c.id == connectionId) {
+            return c.nodeId;
+        }
+    }
+    return 0;
+}
+
+void ConnectionManagerPanel::syncFromModel(const QList<int> &memberIds, int nodeId)
+{
+    if (const auto *current = selectedConnection(); current && (memberIds.contains(current->memberId) || (nodeId > 0 && current->nodeId == nodeId))) {
+        return;   // a linha selecionada ja corresponde a selecao do modelo
+    }
+    m_syncing = true;
+    m_table->blockSignals(true);
+    m_table->clearSelection();
+    int found = -1;
+    for (int row = 0; row < m_visible.size() && found < 0; ++row) {
+        const auto &c = m_connections.at(m_visible.at(row));
+        if (memberIds.contains(c.memberId) || (nodeId > 0 && c.nodeId == nodeId)) {
+            found = row;
+        }
+    }
+    if (found >= 0) {
+        m_table->selectRow(found);
+        m_table->scrollToItem(m_table->item(found, 0));
+    }
+    m_table->blockSignals(false);
+    const bool any = selectedConnection() != nullptr;
+    m_goTo->setEnabled(any);
+    m_open->setEnabled(any);
+    m_sheet->setEnabled(any);
+    m_edit->setEnabled(any);
+    m_syncing = false;
+}
+
+void ConnectionManagerPanel::openSheetForSelected(bool edit)
+{
+    if (const auto *c = selectedConnection(); c && m_cb.openSheet) {
+        m_cb.openSheet(*c, edit);
+    }
+}
+
+bool ConnectionManagerPanel::editFromSelectedNode()
+{
+    const int node = m_cb.selectedNodeId ? m_cb.selectedNodeId() : 0;
+    if (node <= 0) {
+        return false;
+    }
+    // prefere a linha ja selecionada se for deste no; senao a primeira ligacao do no
+    const NodeConnection *target = nullptr;
+    if (const auto *selected = selectedConnection(); selected && selected->nodeId == node) {
+        target = selected;
+    }
+    if (!target) {
+        for (const auto &c : m_connections) {
+            if (c.nodeId == node) {
+                target = &c;
+                break;
+            }
+        }
+    }
+    if (!target || !m_cb.openSheet) {
+        return false;
+    }
+    m_cb.openSheet(*target, true);
+    return true;
 }
 
 void ConnectionManagerPanel::goToSelected()
