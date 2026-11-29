@@ -16,6 +16,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QRegularExpression>
+#include <QHeaderView>
 #include <QWheelEvent>
 #include <QComboBox>
 #include <QFormLayout>
@@ -1094,6 +1096,76 @@ private slots:
             auto *label = verdictLabel(&dlg);
             QVERIFY(label);
             QVERIFY2(label->styleSheet().contains(QStringLiteral("#1e8449")) && label->text().contains(QStringLiteral("requerido: atende")), qPrintable(label->text()));
+        }
+    }
+
+    /// P4: nenhum texto cortado: cada cabecalho cabe na coluna e cada celula cabe (quebrando linha) na largura da coluna e na altura da linha.
+    static QString unreadableCell(QTableWidget *t)
+    {
+        const QFontMetrics fm(t->font());
+        for (int col = 0; col < t->columnCount(); ++col) {
+            const QString header = t->horizontalHeaderItem(col) ? t->horizontalHeaderItem(col)->text() : QString();
+            if (t->horizontalHeader()->sectionSizeHint(col) > t->columnWidth(col) + 1) {
+                return QStringLiteral("cabecalho \"%1\" cortado (coluna %2 px, texto %3 px)").arg(header).arg(t->columnWidth(col)).arg(fm.horizontalAdvance(header));
+            }
+        }
+        for (int row = 0; row < t->rowCount(); ++row) {
+            for (int col = 0; col < t->columnCount(); ++col) {
+                const auto *item = t->item(row, col);
+                if (!item || item->text().isEmpty()) {
+                    continue;
+                }
+                const int usable = std::max(10, t->columnWidth(col) - 8);
+                const QRect needed = fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, item->text());
+                int longestWord = 0;
+                for (const QString &word : item->text().simplified().split(QLatin1Char(' '))) {
+                    longestWord = std::max(longestWord, fm.horizontalAdvance(word));
+                }
+                if (longestWord > usable + 2) {
+                    return QStringLiteral("linha %1, coluna %2: palavra \"%3\" nao cabe (%4 > %5 px)").arg(row).arg(col).arg(item->text().left(40)).arg(longestWord).arg(usable);
+                }
+                if (needed.height() > t->rowHeight(row) + 2) {
+                    return QStringLiteral("linha %1, coluna %2: texto \"%3\" cortado na altura (%4 > %5 px)").arg(row).arg(col).arg(item->text().left(40)).arg(needed.height()).arg(t->rowHeight(row));
+                }
+            }
+        }
+        return {};
+    }
+
+    void p4_dialogTablesNeverCutText()
+    {
+        NodeConnection a = endPlateWithLinkedSupport();
+        NodeConnection b = a;
+        b.id = 2;
+        b.nodeId = 11;
+        b.values["tRows"] = 2.0;   // nao verificavel: causa longa
+        auto cb = stateCallbacks();
+        cb.modelMember = lookupWithColumn9();
+        cb.stateInputs = [](const NodeConnection &, const QVector<NodeConnection> &) {
+            StateInputs in;
+            in.youngMPa = 200000.0;
+            in.requirement = [](const ConnectionMechanicalBoth &) {
+                Structura::Design::JointEngine::DirectionalComparison d;
+                d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+            };
+            return in;
+        };
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {a, b}, cb);
+            dlg.resize(size);
+            dlg.show();
+            QTest::qWait(80);   // o layout final das colunas e o reajuste das linhas rodam em eventos adiados
+            int tables = 0;
+            for (auto *table : dlg.findChildren<QTableWidget *>()) {
+                if (table->rowCount() == 0) {
+                    continue;
+                }
+                ++tables;
+                const QString problem = unreadableCell(table);
+                QVERIFY2(problem.isEmpty(), qPrintable(QStringLiteral("%1x%2: %3").arg(size.width()).arg(size.height()).arg(problem)));
+            }
+            QVERIFY(tables >= 2);   // lista e tabela de verificacoes
         }
     }
 

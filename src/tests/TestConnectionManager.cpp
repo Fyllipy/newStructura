@@ -6,6 +6,8 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFontMetrics>
+#include <QHeaderView>
 #include <QTableWidget>
 #include <QTextStream>
 #include <QtTest/QtTest>
@@ -255,6 +257,41 @@ private slots:
             QVERIFY(panel.width() <= size.width() && panel.height() <= size.height());
             QVERIFY2(panel.minimumSizeHint().width() <= size.width() * 0.9, "o painel compacto deve caber ao lado do modelo");
             QVERIFY2(panel.minimumSizeHint().height() <= size.height() * 0.9, "o painel compacto deve caber na altura da tela");
+        }
+    }
+
+    // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.
+    void p4_managerTableNeverCutsText()
+    {
+        Harness h;
+        h.connections = makeSet(8);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(640, 460);
+        panel.verifyAll();
+        panel.show();
+        QTest::qWait(80);
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table && table->rowCount() > 0);
+        const QFontMetrics fm(table->font());
+        for (int col = 0; col < table->columnCount(); ++col) {
+            QVERIFY2(table->horizontalHeader()->sectionSizeHint(col) <= table->columnWidth(col) + 1,
+                     qPrintable(QStringLiteral("cabecalho da coluna %1 cortado (%2 > %3)").arg(col).arg(table->horizontalHeader()->sectionSizeHint(col)).arg(table->columnWidth(col))));
+        }
+        for (int row = 0; row < table->rowCount(); ++row) {
+            for (int col = 0; col < table->columnCount(); ++col) {
+                const auto *item = table->item(row, col);
+                if (!item || item->text().isEmpty()) {
+                    continue;
+                }
+                const int usable = std::max(10, table->columnWidth(col) - 8);
+                int longest = 0;
+                for (const QString &word : item->text().simplified().split(QLatin1Char(' '))) {
+                    longest = std::max(longest, fm.horizontalAdvance(word));
+                }
+                QVERIFY2(longest <= usable + 2, qPrintable(QStringLiteral("linha %1 coluna %2: \"%3\" nao cabe (%4 > %5)").arg(row).arg(col).arg(item->text().left(30)).arg(longest).arg(usable)));
+                const int needed = fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, item->text()).height();
+                QVERIFY2(needed <= table->rowHeight(row) + 2, qPrintable(QStringLiteral("linha %1 coluna %2 cortada na altura (%3 > %4)").arg(row).arg(col).arg(needed).arg(table->rowHeight(row))));
+            }
         }
     }
 

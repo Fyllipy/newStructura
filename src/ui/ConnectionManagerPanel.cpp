@@ -1,4 +1,5 @@
 #include "ConnectionManagerPanel.h"
+#include "TableReadability.h"
 
 #include <QComboBox>
 #include <QElapsedTimer>
@@ -48,15 +49,11 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
 
     m_table = new QTableWidget(0, kColumnCount);
     m_table->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipologia"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Resposta mecânica"), tr("Causa")});
-    m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_table->horizontalHeader()->setSectionResizeMode(kType, QHeaderView::Stretch);
-    m_table->horizontalHeader()->setSectionResizeMode(kCause, QHeaderView::Stretch);
     m_table->verticalHeader()->hide();
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
-    m_table->setWordWrap(true);
-    m_table->setTextElideMode(Qt::ElideNone);
+    makeTableReadable(m_table, {kType, kResistance, kRequirement, kMechanical, kCause});   // P4: texto longo quebra linha; nada e cortado
     root->addWidget(m_table, 1);
 
     m_summary = new QLabel;
@@ -264,6 +261,7 @@ void ConnectionManagerPanel::rebuildTable()
     }
     m_table->blockSignals(false);
     m_table->setUpdatesEnabled(true);
+    refitTableRows(m_table);
     m_summary->setText(summaryText());
 }
 

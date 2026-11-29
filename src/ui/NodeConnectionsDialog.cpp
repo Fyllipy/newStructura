@@ -2,6 +2,7 @@
 #include "NodeConnectionsDialog.h"
 
 #include "ConnectionPreview.h"
+#include "TableReadability.h"
 
 #include "app/services/DesignService.h"
 #include "app/services/MaterialLibrary.h"
@@ -105,11 +106,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     leftLayout->setContentsMargins(0, 0, 0, 0);
     m_list = new QTableWidget(0, 7);
     m_list->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipo"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Causa")});
-    m_list->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_list->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-    m_list->horizontalHeader()->setSectionResizeMode(6, QHeaderView::Stretch);
-    m_list->setWordWrap(true);
-    m_list->setTextElideMode(Qt::ElideNone);
+    makeTableReadable(m_list, {2, 4, 5, 6});   // P4: texto longo quebra linha; nada e cortado
     m_list->verticalHeader()->hide();
     m_list->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -207,8 +204,7 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
 
     m_table = new QTableWidget(0, 5);
     m_table->setHorizontalHeaderLabels({tr("Verificação"), tr("Item NBR"), tr("Solicitação / valor"), tr("Resistência / limite"), tr("Razão")});
-    m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    makeTableReadable(m_table, {0, 1});   // P4: nome e item da norma quebram linha; valores e razao mostram o texto inteiro
     m_table->verticalHeader()->hide();
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setMinimumHeight(190);
@@ -295,7 +291,7 @@ void NodeConnectionsDialog::rebuildList()
     for (int i = 0; i < m_connections.size(); ++i) {
         updateListRow(i);
     }
-    m_list->resizeRowsToContents();
+    refitTableRows(m_list);
     m_list->blockSignals(false);
     if (keep >= 0 && keep < m_connections.size()) {
         m_list->blockSignals(true);
@@ -668,7 +664,7 @@ void NodeConnectionsDialog::verifyCurrent()
     refreshFreshness();
     m_list->blockSignals(true);
     updateListRow(m_current);
-    m_list->resizeRowToContents(m_current);
+    refitTableRows(m_list);
     m_list->blockSignals(false);
     updateStateStrip();
 }
@@ -894,6 +890,7 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
         causes << (unverifiable ? QStringLiteral("▲ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), QString::fromStdString(check.reason).toHtmlEscaped())
                                 : QStringLiteral("✖ <b>%1</b>: %2").arg(QString::fromStdString(check.name).toHtmlEscaped(), tr("aproveitamento %1").arg(QString::number(std::min(check.ratio(), Structura::Design::Connections::kFailedRatioCap), 'f', 2))));
     }
+    refitTableRows(m_table);
     if (more > 0) {
         causes << tr("(+%1 outras na tabela)").arg(more);
     }
