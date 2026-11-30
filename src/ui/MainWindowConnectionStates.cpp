@@ -277,12 +277,65 @@ void MainWindow::onConnectionManager()
     cb.selectInModel = [this](const NodeConnection &c) {
         for (const auto &bar : m_sceneController->bars()) {
             if (bar.externalId == c.memberId) {
-                m_selectionModel->selectBars({bar.id});   // seleciona sem enquadrar ("Ir para" enquadra)
+                m_selectionModel->selectBars({bar.id});   // A1: o modelo fica embaixo (o gerenciador nao o cobre): seleciona E centraliza a camera na ligacao
+                m_sceneController->focusOnBars({bar.id});
                 break;
             }
         }
     };
     cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
+    // A1: pares viga/no sem ligacao (linhas "proposta") nos nos que ja tem ligacao, e o nivel (cota z) de cada no
+    cb.pairs = [this]() {
+        QVector<Structura::UI::ConnectionManagerModel::Pair> pairs;
+        if (!m_sceneController) {
+            return pairs;
+        }
+        QHash<QUuid, int> externalOf;
+        for (const auto &node : m_sceneController->nodeInfos()) {
+            externalOf.insert(node.id, node.externalId);
+        }
+        QHash<int, QVector<int>> barsAtNode;
+        for (const auto &bar : m_sceneController->bars()) {
+            for (const QUuid &end : {bar.startNodeId, bar.endNodeId}) {
+                if (externalOf.contains(end)) {
+                    barsAtNode[externalOf.value(end)].append(bar.externalId);
+                }
+            }
+        }
+        QSet<int> nodesWithConnection;
+        for (const auto &c : m_extras.connections) {
+            nodesWithConnection.insert(c.nodeId);
+        }
+        for (auto it = barsAtNode.constBegin(); it != barsAtNode.constEnd(); ++it) {
+            if (!nodesWithConnection.contains(it.key()) || it.value().size() < 2) {
+                continue;
+            }
+            for (const int member : it.value()) {
+                if (ConnectionService::duplicateOf(m_extras.connections, it.key(), member) > 0) {
+                    continue;
+                }
+                int support = 0;
+                for (const int other : it.value()) {
+                    if (other != member) {
+                        support = other;
+                        break;
+                    }
+                }
+                pairs.append({it.key(), member, support});
+            }
+        }
+        return pairs;
+    };
+    cb.levelOf = [this](int nodeId) {
+        if (m_sceneController) {
+            for (const auto &node : m_sceneController->nodeInfos()) {
+                if (node.externalId == nodeId) {
+                    return tr("Nível z = %1").arg(node.z, 0, 'f', 2);
+                }
+            }
+        }
+        return QString();
+    };
     // ---- C5: lote ----
     cb.removeConnections = [this](const QList<int> &ids) {
         StateGuard guard(this, tr("Excluir ligações"));

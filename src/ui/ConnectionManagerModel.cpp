@@ -135,6 +135,9 @@ bool ConnectionManagerModel::matchesFilter(const Row &row, const QString &filter
     if (filter == QLatin1String("passes")) {
         return visual == VS::Meets;
     }
+    if (filter == QLatin1String("resistancePasses")) {   // so o eixo da resistencia (nao e filtro salvo da lista)
+        return s.resistance == ResistanceStatus::Passes && s.freshness == Freshness::Current;
+    }
     if (filter == QLatin1String("fails")) {
         return s.resistance == ResistanceStatus::Fails;
     }

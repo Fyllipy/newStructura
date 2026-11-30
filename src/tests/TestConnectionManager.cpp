@@ -10,6 +10,9 @@
 #include <QFile>
 #include <QFontMetrics>
 #include <QHeaderView>
+#include <QLabel>
+#include <QListWidget>
+#include <QTemporaryDir>
 #include <QTableWidget>
 #include <QTextStream>
 #include <QtTest/QtTest>
@@ -97,6 +100,7 @@ struct Harness {
     int replacedWithType {0};
     bool confirmAnswer {true};
     QString lastConfirmText;
+    QVector<Structura::UI::ConnectionManagerModel::Pair> pairList;
 
     ConnectionManagerPanel::Callbacks callbacks()
     {
@@ -122,6 +126,8 @@ struct Harness {
             };
         };
         cb.modelMember = ConnectionService::withoutModel();
+        cb.pairs = [this]() { return pairList; };
+        cb.levelOf = [](int nodeId) { return nodeId % 2 == 0 ? QStringLiteral("Nível 3000") : QStringLiteral("Nível 6000"); };
         cb.focus = [this](const NodeConnection &c) {
             ++focusCount;
             lastFocusedMember = c.memberId;
@@ -226,24 +232,25 @@ private slots:
         QCOMPARE(panel.visibleRowCount(), 8);
         int fails = 0, unverifiable = 0, passes = 0;
         for (int row = 0; row < 8; ++row) {
-            const QString resistance = panel.cellText(row, 4);
+            const QString resistance = panel.cellText(row, 5);
             QVERIFY2(!resistance.contains(QStringLiteral("não calculada")), qPrintable(resistance));
-            QVERIFY2(!panel.cellText(row, 3).contains(QStringLiteral("1000000000")), "sem 1e9");
+            QVERIFY2(!resistance.contains(QStringLiteral("1000000000")), "sem 1e9");
             fails += resistance.contains(QStringLiteral("✖")) ? 1 : 0;
             unverifiable += resistance.contains(QStringLiteral("⊘")) ? 1 : 0;
             passes += resistance.contains(QStringLiteral("✔")) ? 1 : 0;
-            QVERIFY(!panel.cellText(row, 5).isEmpty());   // coluna de requerido separada
+            QVERIFY(!panel.cellText(row, 7).isEmpty());   // coluna "Ao requerido" separada
             QVERIFY(!panel.cellText(row, 6).isEmpty());   // resposta mecanica
         }
         QStringList seen;
         for (int row = 0; row < 8; ++row) {
-            seen << panel.cellText(row, 4);
+            seen << panel.cellText(row, 5);
         }
         QVERIFY2(fails > 0 && unverifiable > 0 && passes > 0, qPrintable(seen.join(QStringLiteral(" | "))));
-        // a causa do nao verificavel esta escrita na linha (coluna "Causa"), nao so em dica
+        // a causa do nao verificavel esta escrita no painel de resumo, nao so em dica
         for (int row = 0; row < 8; ++row) {
-            if (panel.cellText(row, 4).contains(QStringLiteral("⊘"))) {
-                QVERIFY2(panel.cellText(row, 7).length() > 10, qPrintable(panel.cellText(row, 7)));
+            if (panel.cellText(row, 5).contains(QStringLiteral("⊘"))) {
+                panel.selectRow(row);   // A1: a causa vai para o painel de resumo (a tabela nao tem mais a coluna "Causa")
+                QVERIFY2(panel.summaryCause().length() > 10, qPrintable(panel.summaryCause()));
             }
         }
     }
@@ -266,7 +273,7 @@ private slots:
         QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Fails; }));
         panel.setStateFilter(QStringLiteral("unverifiable"));
         QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Unverifiable || s.unverifiableCount > 0; }));
-        panel.setStateFilter(QStringLiteral("passes"));
+        panel.setStateFilter(QStringLiteral("resistancePasses"));
         QCOMPARE(panel.visibleRowCount(), countState([](const ConnectionState &s) { return s.resistance == ResistanceStatus::Passes; }));
         panel.setStateFilter(QStringLiteral("all"));
         panel.setTypeFilter(NodeConnection::kEndPlate);
@@ -276,7 +283,7 @@ private slots:
         }
         QCOMPARE(panel.visibleRowCount(), endPlates);
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QCOMPARE(panel.cellText(row, 2), ConnectionService::typeName(NodeConnection::kEndPlate));
+            QCOMPARE(panel.cellText(row, 3), ConnectionService::typeName(NodeConnection::kEndPlate));
         }
         panel.setTypeFilter(-1);
         QCOMPARE(panel.visibleRowCount(), 40);
@@ -320,17 +327,17 @@ private slots:
         h.connections = makeSet(4);
         ConnectionManagerPanel panel(h.callbacks());
         panel.verifyAll();
-        QVERIFY(!panel.cellText(1, 4).contains(QStringLiteral("desatualizada")));
+        QVERIFY(!panel.cellText(1, 8).contains(QStringLiteral("desatualizada")));
         h.connections[1].values["plateT"] = h.connections[1].values.value("plateT", 10.0) + 2.0;
         h.connections[1].values["tp"] = 33.0;
         panel.reload();
-        QVERIFY2(panel.cellText(1, 4).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(1, 4)));
+        QVERIFY2(panel.cellText(1, 8).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(1, 8)));
         panel.setStateFilter(QStringLiteral("stale"));
         QVERIFY(panel.visibleRowCount() >= 1);
         panel.setStateFilter(QStringLiteral("all"));
         panel.verifyAll();   // "Verificar todas" limpa "desatualizada"
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QVERIFY(!panel.cellText(row, 4).contains(QStringLiteral("desatualizada")));
+            QVERIFY(!panel.cellText(row, 8).contains(QStringLiteral("desatualizada")));
         }
     }
 
@@ -340,13 +347,13 @@ private slots:
             Harness h;
             h.connections = makeSet(30);
             ConnectionManagerPanel panel(h.callbacks());
-            panel.resize(std::min(640, static_cast<int>(size.width() * 0.6)), std::min(460, static_cast<int>(size.height() * 0.6)));
+            panel.resize(size.width(), static_cast<int>(size.height() * 0.45));   // A1: o painel ocupa a largura do topo do splitter
             panel.verifyAll();
             panel.show();
             QApplication::processEvents();
-            QVERIFY(panel.width() <= size.width() && panel.height() <= size.height());
-            QVERIFY2(panel.minimumSizeHint().width() <= size.width() * 0.9, "o painel compacto deve caber ao lado do modelo");
-            QVERIFY2(panel.minimumSizeHint().height() <= size.height() * 0.9, "o painel compacto deve caber na altura da tela");
+            QVERIFY2(panel.width() <= size.width() && panel.height() <= size.height(), qPrintable(QStringLiteral("painel %1x%2, minimo %3x%4").arg(panel.width()).arg(panel.height()).arg(panel.minimumSizeHint().width()).arg(panel.minimumSizeHint().height())));
+            QVERIFY2(panel.minimumSizeHint().width() <= size.width(), "o painel deve caber na largura da tela");
+            QVERIFY2(panel.minimumSizeHint().height() <= size.height() * 0.6, "o painel deve deixar o modelo visivel embaixo");
         }
     }
 
@@ -395,16 +402,16 @@ private slots:
             fingerprints.insert(c.id, panel.stateOf(c.id)->fingerprint);
         }
         // segunda verificacao sem mudanca: nada e recalculado e o requerido continua (nao volta a "nao calculado")
-        const QString before = panel.cellText(1, 5);
+        const QString before = panel.cellText(1, 7);
         panel.verifyAll();
         QCOMPARE(requirementCalls, 12);
-        QCOMPARE(panel.cellText(1, 5), before);
+        QCOMPARE(panel.cellText(1, 7), before);
         for (const auto &c : h.connections) {
             const auto s = panel.stateOf(c.id);
             QVERIFY2(s->fingerprint == fingerprints.value(c.id) && s->mechanical != MechanicalStatus::NotComputed && s->freshness == Freshness::Current, "o estado valido foi mantido, nao recalculado");
         }
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QVERIFY2(!panel.cellText(row, 5).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 5)));
+            QVERIFY2(!panel.cellText(row, 7).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 7)));
         }
         // so a ligacao que mudou e recalculada
         h.connections[3].values["plateT"] = h.connections[3].values.value("plateT", 10.0) + 2.0;
@@ -440,13 +447,13 @@ private slots:
         Harness h;
         h.connections = makeSet(6);
         ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(640, 460);
+        panel.resize(1366, 460);
         panel.verifyAll();
         panel.show();
         QTest::qWait(80);
         auto *table = panel.findChild<QTableWidget *>();
         QVERIFY(table);
-        for (const int logical : {4, 5}) {
+        for (const int logical : {0, 1, 2, 3, 4, 5, 6, 7, 8}) {   // A1: as 9 colunas, sem rolar para o lado em 1366
             const int x = table->columnViewportPosition(logical);
             QVERIFY2(x >= 0 && x + table->columnWidth(logical) <= table->viewport()->width() + 1,
                      qPrintable(QStringLiteral("coluna %1 so aparece rolando (x=%2, largura %3, area %4)").arg(logical).arg(x).arg(table->columnWidth(logical)).arg(table->viewport()->width())));
@@ -471,7 +478,7 @@ private slots:
         QCOMPARE(panel.visibleRowCount(), 4);
         QVERIFY2(!panel.stateOf(h.connections.first().id).has_value(), "nenhum estado do projeto anterior pode sobreviver");
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QVERIFY2(panel.cellText(row, 4).contains(QStringLiteral("não calculada")), qPrintable(panel.cellText(row, 4)));
+            QVERIFY2(panel.cellText(row, 5).contains(QStringLiteral("não calculada")), qPrintable(panel.cellText(row, 5)));
         }
         QCOMPARE(panel.selectedConnectionId(), 0);
         // projeto novo, sem ligacoes: lista vazia
@@ -600,7 +607,7 @@ private slots:
         ConnectionManagerPanel panel(cb);
         panel.verifyAll(false);   // so resistencia: o requerido das selecionadas e calculado pela acao em lote
         // selecao multipla: as linhas visiveis do filtro
-        panel.setStateFilter(QStringLiteral("passes"));
+        panel.setStateFilter(QStringLiteral("resistancePasses"));
         const int passing = panel.visibleRowCount();
         QVERIFY(passing > 1);
         panel.selectAllVisible();
@@ -758,7 +765,176 @@ private slots:
             QVERIFY2(state->freshness == Freshness::Current, qPrintable(QStringLiteral("ligacao %1 ficou desatualizada sem alteracao").arg(c.id)));
         }
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QVERIFY2(!panel.cellText(row, 4).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(row, 4)));
+            QVERIFY2(!panel.cellText(row, 8).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(row, 4)));
+        }
+    }
+
+
+    // ===== A1 (Fase 3): busca, filtros salvos com contagens, agrupamento, propostas, resumo e quadro =====
+    void a1_savedFiltersListCountsAndFilterTheTable()
+    {
+        Harness h;
+        h.connections = makeSet(12);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        auto *list = panel.findChild<QListWidget *>(QStringLiteral("savedFilters"));
+        QVERIFY(list);
+        QCOMPARE(list->count(), 9);
+        const auto saved = panel.savedFilters();
+        for (int i = 0; i < saved.size(); ++i) {
+            QVERIFY2(list->item(i)->text().contains(QStringLiteral("(%1)").arg(saved.at(i).count)), qPrintable(list->item(i)->text()));
+        }
+        QCOMPARE(saved.first().count, 12);
+        int failsCount = 0;
+        for (const auto &f : saved) {
+            if (f.key == QLatin1String("fails")) {
+                failsCount = f.count;
+            }
+        }
+        QVERIFY(failsCount > 0 && failsCount < 12);
+        panel.setStateFilter(QStringLiteral("fails"));
+        QCOMPARE(panel.visibleRowCount(), failsCount);
+        QCOMPARE(list->currentItem()->data(Qt::UserRole).toString(), QStringLiteral("fails"));
+        // a contagem nao depende do filtro nem da busca
+        panel.setSearch(QStringLiteral("zzzz-nada"));
+        QCOMPARE(panel.visibleRowCount(), 0);
+        QCOMPARE(panel.savedFilters().first().count, 12);
+        // clicar na lista aplica o filtro
+        panel.setSearch(QString());
+        list->setCurrentRow(0);
+        QCOMPARE(panel.visibleRowCount(), 12);
+    }
+
+    void a1_searchIgnoresCaseAndAccents()
+    {
+        Harness h;
+        h.connections = makeSet(10);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        panel.setSearch(QStringLiteral("LIGACAO RIGIDA"));   // sem acento e em maiusculas: a tipologia tem "Ligação rígida"
+        int endPlates = 0;
+        for (const auto &c : h.connections) {
+            endPlates += c.type == NodeConnection::kEndPlate ? 1 : 0;
+        }
+        QVERIFY(endPlates > 0 && endPlates < panel.totalCount());
+        QCOMPARE(panel.visibleRowCount(), endPlates);
+        panel.setSearch(QStringLiteral("viga-pilar xyz"));
+        QCOMPARE(panel.visibleRowCount(), 0);
+    }
+
+    void a1_groupingAddsHeaderRowsThatCannotBeSelected()
+    {
+        Harness h;
+        h.connections = makeSet(10);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.tableRowCount(), 10);
+        panel.setGrouping(QStringLiteral("level"));
+        QVERIFY2(panel.tableRowCount() > 10, "cabecalhos de grupo somam linhas");
+        QCOMPARE(panel.visibleRowCount(), 10);
+        int groups = 0;
+        for (int row = 0; row < panel.tableRowCount(); ++row) {
+            if (panel.isGroupRow(row)) {
+                ++groups;
+                QVERIFY(panel.cellText(row, 0).contains(QStringLiteral("Nível")));
+                panel.selectRow(row);
+                QCOMPARE(panel.selectedConnectionId(), 0);   // cabecalho nao seleciona ligacao
+            }
+        }
+        QCOMPARE(groups, 2);
+        QVERIFY(panel.selectConnectionId(h.connections.at(3).id));
+        QCOMPARE(panel.selectedConnectionId(), h.connections.at(3).id);
+        panel.setGrouping(QStringLiteral("none"));
+        QCOMPARE(panel.tableRowCount(), 10);
+    }
+
+    void a1_proposalRowsForPairsWithoutConnection()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        h.pairList = {{9001, 5001, 5002}, {9002, 5003, 0}};
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.visibleRowCount(), 4);          // ligacoes
+        QCOMPARE(panel.tableRowCount(), 6);            // + 2 propostas
+        int proposals = 0;
+        for (int row = 0; row < panel.tableRowCount(); ++row) {
+            if (panel.isProposalRow(row)) {
+                ++proposals;
+                QVERIFY(panel.cellText(row, 3).contains(QStringLiteral("proposta")));
+                panel.selectRow(row);
+                QCOMPARE(panel.selectedConnectionId(), 0);
+                QVERIFY(panel.summaryTitle().contains(QStringLiteral("Par viga")));
+                QVERIFY(!panel.summaryCanOpenSheet());   // sem ligacao nao ha ficha
+            }
+        }
+        QCOMPARE(proposals, 2);
+        panel.setStateFilter(QStringLiteral("proposals"));
+        QCOMPARE(panel.tableRowCount(), 2);
+        panel.setStateFilter(QStringLiteral("all"));
+        panel.setTypeFilter(h.connections.first().type);   // filtro de tipologia esconde as propostas
+        QCOMPARE(panel.tableRowCount(), panel.visibleRowCount());
+    }
+
+    void a1_summaryPanelFollowsTheSelectionAndShowsTheCause()
+    {
+        Harness h;
+        h.connections = makeSet(8);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QVERIFY(!panel.summaryCanOpenSheet());
+        panel.selectRow(0);
+        QVERIFY2(panel.summaryTitle().contains(QStringLiteral("Ligação %1").arg(h.connections.first().id)), qPrintable(panel.summaryTitle()));
+        QVERIFY(!panel.summaryState().isEmpty());
+        QVERIFY(panel.summaryCanOpenSheet());
+        auto *image = panel.findChild<QLabel *>(QStringLiteral("summaryImage"));
+        QVERIFY(image && !image->text().isEmpty());   // simbolo do estado
+        for (int row = 0; row < panel.tableRowCount(); ++row) {
+            if (panel.cellText(row, 5).contains(QStringLiteral("✖"))) {
+                panel.selectRow(row);
+                QVERIFY2(!panel.summaryCause().isEmpty(), "reprovada tem causa no resumo");
+                break;
+            }
+        }
+        panel.setSearch(QStringLiteral("zzzz-nada"));
+        QVERIFY(!panel.summaryCanOpenSheet());   // nada selecionado
+    }
+
+    void a1_exportTableWritesTheVisibleRowsAsCsv()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        panel.setStateFilter(QStringLiteral("fails"));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("quadro.csv"));
+        QVERIFY(panel.exportTable(path));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray bytes = file.readAll();
+        QVERIFY(bytes.startsWith("\xEF\xBB\xBF"));   // BOM
+        const QStringList lines = QString::fromUtf8(bytes.mid(3)).split(QLatin1Char(10), Qt::SkipEmptyParts);
+        QCOMPARE(lines.size(), 1 + panel.visibleRowCount());   // cabecalho + linhas exibidas
+        QVERIFY(lines.first().startsWith(QStringLiteral("ID;Nó;Par;Tipologia")));
+        QVERIFY(!panel.exportTable(dir.filePath(QStringLiteral("inexistente/quadro.csv"))));
+    }
+
+    void a1_neighbourFollowsTheTableOrder()
+    {
+        Harness h;
+        h.connections = makeSet(5);
+        h.pairList = {{9001, 5001, 5002}};
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        const int first = h.connections.first().id;
+        QCOMPARE(panel.neighbourOf(first, -1), 0);
+        QCOMPARE(panel.neighbourOf(first, 1), h.connections.at(1).id);
+        panel.setStateFilter(QStringLiteral("fails"));
+        const auto ids = panel.visibleIds();
+        if (ids.size() >= 2) {
+            QCOMPARE(panel.neighbourOf(ids.first(), 1), ids.at(1));
         }
     }
 
@@ -768,7 +944,7 @@ private slots:
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(640, 460);
+        panel.resize(1366, 460);
         panel.verifyAll();
         panel.show();
         QTest::qWait(80);

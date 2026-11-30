@@ -7,6 +7,7 @@
 #include "app/ProjectDataTypes.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
+#include "ConnectionManagerModel.h"
 
 #include <QHash>
 #include <QVector>
@@ -16,6 +17,8 @@
 #include <optional>
 
 class QComboBox;
+class QLineEdit;
+class QListWidget;
 class QLabel;
 class QPushButton;
 class QTableWidget;
@@ -58,6 +61,9 @@ public:
         std::function<void(bool visible)> marksVisibleChanged;   ///< mostrar/ocultar as marcas no 3D
         std::function<void()> calculator;   ///< Calculadora avulsa (continua como janela propria)
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
+        std::function<QVector<ConnectionManagerModel::Pair>()> pairs;   ///< A1: pares viga/no/apoio do modelo (os sem ligacao viram linhas "proposta")
+        std::function<QString(int nodeId)> levelOf;                      ///< A1: porticos/nivel do no (agrupamento)
+        std::function<QString()> saveCsvPath;                            ///< A1: caminho para "Exportar quadro" (vazio = cancelado); sem isso, nao ha dialogo
     };
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
@@ -74,6 +80,20 @@ public:
     // filtros (tambem acionaveis pela interface)
     void setStateFilter(const QString &key);   ///< "all" | "passes" | "fails" | "unverifiable" | "notrun" | "stale" | "requirement"
     void setTypeFilter(int type);              ///< -1 = todas
+    // A1: busca, filtros salvos (com contagens), agrupamento, quadro e painel de resumo
+    void setSearch(const QString &text);
+    void setGrouping(const QString &key);      ///< "none" | "node" | "type" | "level"
+    [[nodiscard]] QVector<ConnectionManagerModel::SavedFilter> savedFilters() const { return m_model.savedFilters(); }
+    [[nodiscard]] QString exportTableCsv() const { return m_model.exportCsv(); }
+    bool exportTable(const QString &path);     ///< grava o quadro visivel em CSV (UTF-8 com BOM); false se nao conseguiu
+    [[nodiscard]] int tableRowCount() const;   ///< linhas da tabela: ligacoes + propostas + cabecalhos de grupo
+    [[nodiscard]] bool isGroupRow(int row) const;
+    [[nodiscard]] bool isProposalRow(int row) const;
+    [[nodiscard]] QString summaryTitle() const;   ///< painel de resumo: titulo da linha selecionada
+    [[nodiscard]] QString summaryState() const;
+    [[nodiscard]] QString summaryCause() const;
+    [[nodiscard]] bool summaryCanOpenSheet() const;
+    [[nodiscard]] int neighbourOf(int connectionId, int direction) const { return m_model.neighbourOf(connectionId, direction); }   ///< ordem da tabela (propostas fora)
 
     // leitura (para testes e para o painel)
     [[nodiscard]] int visibleRowCount() const;
@@ -125,13 +145,33 @@ private:
     void rebuildTable();
     void completeSelectedState();
     InputsFn m_inputsFn;   ///< entradas do estado da operacao em curso (modelo montado uma vez)
-    [[nodiscard]] bool passesFilters(const NodeConnection &c) const;
+    void updateSummaryPanel();
+    [[nodiscard]] int connectionIndexAt(int row) const;   ///< indice em m_connections da linha da tabela (-1 = cabecalho de grupo ou proposta)
+    void feedModel();
     [[nodiscard]] const NodeConnection *selectedConnection() const;
 
     Callbacks m_cb;
     QVector<NodeConnection> m_connections;
     QHash<int, Structura::App::Services::ConnectionState> m_states;
-    QVector<int> m_visible;   ///< indices em m_connections das linhas exibidas
+    QVector<int> m_visible;   ///< indices em m_connections das ligacoes exibidas (ordem da tabela)
+    QVector<int> m_rowConn;   ///< por linha da tabela: indice em m_connections, -1 cabecalho de grupo, -2 proposta
+    QVector<ConnectionManagerModel::Row> m_rowProposal;   ///< a linha de proposta de cada linha -2 (na ordem)
+    QVector<int> m_rowProposalIndex;                      ///< por linha da tabela: indice em m_rowProposal (-1 = nao e proposta)
+    ConnectionManagerModel m_model;
+    QString m_search;
+    QString m_grouping {QStringLiteral("none")};
+    QListWidget *m_filterList {nullptr};
+    QLineEdit *m_searchEdit {nullptr};
+    QComboBox *m_groupCombo {nullptr};
+    QLabel *m_sumImage {nullptr};
+    QLabel *m_sumTitle {nullptr};
+    QLabel *m_sumState {nullptr};
+    QLabel *m_sumCause {nullptr};
+    QPushButton *m_sumOpen {nullptr};
+    QPushButton *m_sumShow {nullptr};
+    QPushButton *m_exportTable {nullptr};
+    QPushButton *m_more {nullptr};
+    bool m_openAvailable {false};
     QString m_stateFilter {QStringLiteral("all")};
     int m_typeFilter {-1};
     qint64 m_lastMs {0};
