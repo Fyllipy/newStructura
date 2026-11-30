@@ -112,23 +112,28 @@ Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o te
 - Cabeçalhos "Resposta mecânica" e "Ao requerido" quebram linha na tabela (o CSV mantém uma linha).
 - Selecionar uma ligação centraliza a câmera nela (o 3D não é mais coberto pelo gerenciador).
 
-### Tabela "mockup × tela implementada" (A1/A2; A3–A6 pendentes)
-| Mockup | Elemento | Tela implementada | Estado |
+### Tabela "mockup × tela implementada" (numeração corrigida pelos arquivos HTML reais 01–06)
+
+> **Correção do plano:** a versão anterior desta tabela numerou os mockups errado (chamou a ficha de 02, geometria de 03, verificações de 04 e ribbon de 06) e deixou de fora três telas inteiras dos protótipos (`02_no`, `03_tipologia` e `06_classificacao`). Abaixo estão os arquivos reais de `proposal_C_connection_object/` e os itens do Bloco 1 (ajustes 1–5) e do Bloco 2 (U0–U7) que tratam cada um.
+
+| Mockup (arquivo real) | Elemento | Tela / item | Estado |
 |---|---|---|---|
-| 01 | tabela 9 colunas | `ConnectionManagerPanel`, colunas ID/Nó/Par/Tipologia/Requerido/Resistência/Resposta mecânica/Ao requerido/Alterada | feito |
-| 01 | busca | campo de busca (sem acento/maiúsculas, todas as colunas) | feito |
-| 01 | filtros salvos com contagens | lista à esquerda (9 filtros) | feito |
-| 01 | Agrupar por | combo (nenhum/nó/tipologia/pórtico-nível) com cabeçalhos de grupo | feito |
-| 01 | linhas "proposta" | linhas em itálico, sem ficha | feito (critério acima) |
-| 01 | painel de resumo | à direita: selo, título, estado, causa, Abrir ficha, Mostrar no modelo | feito (sem miniatura 2D) |
-| 01 | Exportar quadro | botão, CSV UTF-8 com BOM | feito |
-| 01 | 3D com a ligação destacada | seleção + câmera centralizada | feito (conferir na tela) |
-| 02 | cabeçalho, chips, ◂ Gerenciador, ◂ ▸ | `ConnectionSheet` | feito |
-| 02 | aba Histórico | desabilitada ("disponível na Fase 4") | feito |
-| 03 | Geometria editável com desenho dimensionado e rodapé fixo | — | A3 pendente |
-| 04 | verificações em tabela com barras, memorial expansível | — | A4 pendente |
-| 05 | cartões, gráfico com limites, sobreposição, componentes | — | A5 pendente |
-| 06 | ribbon | — | A6 pendente |
+| `_shared/proto.css` (01–06) | Estilo visual compartilhado (chips arredondados com borda e tom por estado, hierarquia de títulos, cabeçalhos em azul, cartões, tabelas com separadores e seleção, botão primário azul, espaçamentos) | **U0** — estilo único das telas de ligações | pendente (U0) |
+| `01_inicial.html` | Tabela 9 colunas (ID, Nó, Par, Tipologia, Requerido, Resistência, Resposta mecânica, Ao requerido, Alterada) | `ConnectionManagerPanel` (A1 + ajuste 5: coluna Alterada curta junto da tabela) | implementado; ajuste 5 pendente |
+| `01_inicial.html` | Busca e filtros salvos com contagens em uma linha | `ConnectionManagerPanel` (A1) | conferido na tela (30/11 16:18) |
+| `01_inicial.html` | Agrupar por (Nenhum, Nó, Tipologia, Pórtico/nível) e linhas "proposta" | `ConnectionManagerPanel` (A1) | conferido na tela (30/11 16:18) |
+| `01_inicial.html` | Painel de resumo à direita (selo, título, bloco Estado, Causa principal, Abrir ficha, Mostrar no modelo) | `ConnectionManagerPanel` (A1 + ajustes 1, 3 e 4: resumo sem corte/sobreposição, causa sem redundância, requerido não verificado por dados ausentes) | implementado; ajustes 1, 3 e 4 pendentes |
+| `01_inicial.html` | Exportar quadro (CSV UTF-8 com BOM) e 3D com a ligação destacada | `ConnectionManagerPanel` (A1) | conferido na tela (30/11 16:18) |
+| `02_no.html` | **"Nó N — análise do requisito"**: tabela de barras do nó (Barra, Papel, Perfil, L, Rotação na extremidade); Declarações do projeto (Sistema estrutural, Contraventamento) com aviso da continuidade do modelo; tabela de pares do nó (Par, Tipo, Requerido, Origem, Meta de Si, Situação); botões "Criar ligação para o par selecionado", "Criar para os N pares viga–pilar" e "Localizar nós semelhantes" | **U1** (não estava em nenhum item anterior) | pendente (U1) |
+| `03_tipologia.html` | **Escolha de tipologia para N ligações**: lista agrupada em "Com resposta mecânica completa", "Somente resistência — sem rigidez, não permite classificar" e "Sem modelo mecânico — verifica resistência, comparação ficará indeterminada"; colunas Tipologia, Resistência e Rigidez e curva M–θ (chips); busca; filtro "Aplicáveis a todos os pares"; desenho da tipologia selecionada; compatibilidade geométrica por par; botão "Aplicar aos N e abrir L-xxx" | **U2** (não estava em nenhum item anterior) | pendente (U2) |
+| `04_configuracao.html` | Cabeçalho da ficha (título, contexto, chips Resistência e Ao requerido, "◂ Gerenciador", ◂ Anterior / Próxima ▸), aba Histórico desabilitada ("disponível na Fase 4") e rodapé fixo | `ConnectionSheet` (A2) | conferido na tela (30/11 16:18) |
+| `04_configuracao.html` | Aba Geometria: campos sempre visíveis e editáveis em grupos recolhíveis (aviso de divergência no campo, "Dados ausentes" com botão de preencher padrão para revisar), tabela de verificações ordenada pela razão embaixo | `ConnectionSheet` (A3 + ajuste 2: largura máxima dos campos ~140–220 px e 2 colunas quando couber) | conferido na tela (30/11 16:18); ajuste 2 pendente |
+| `04_configuracao.html` | Desenho de elevação 2D com cotas sobre o desenho acompanhando o rascunho (tipos 147, 7, 0 e 1; demais mantêm legenda) | `ConnectionPreview` / `ConnectionSheet` (**U4** / A3 cotas) | pendente (U4) |
+| `04_configuracao.html` | Aba Verificações: tabela com barra de razão ordenada pela razão e memorial expansível | `ConnectionSheet` / `ConnectionChecksTable` (A4) | conferido na tela (30/11 16:18) |
+| `05_resultados.html` | **Aba Resposta mecânica**: cartões Sj,ini (+/−), Mj,Rd (+/−), meta rígida e componente que limita; gráfico M–θ com limites rígido/rotulado e faixa sombreada; desenho com componente limitante destacado; "Sobrepor com outra ligação" do mesmo nó; tabela de componentes agrupada (painel e alma, fileiras) com k, participação na flexibilidade e F,Rd | `ConnectionSheet` / `MechanicalCurveWidget` (**U5** / A5) | pendente (U5) |
+| `06_classificacao.html` | **Visão geral / Classificação**: dois cartões (Resistência: Atende/Não atende, razão máxima e verificação governante; Comportamento requerido do nó: Atende/Não atende com requerido × real); barra Rotulada–Semirrígida–Rígida em escala logarítmica com marcador de Si (limites do cálculo); linha "Por que não atende"; tabela por sentido do momento (Sj,ini, Mj,Rd, η, Classe, Requerido, Comparação); "Comparação entre versões" e "Histórico" desabilitados ("disponível na Fase 4") | `ConnectionSheet` (**U3**, não estava em nenhum item anterior) | pendente (U3) |
+| `01`–`06` (faixa) | **Ribbon**: Gerenciador, Nova, Replicar, Verificar todas; decisão registrada sobre "Comportamento do nó" e "Gráfico momento-rotação" (código mantido) | `MainWindowRibbon.cpp` (**U6** / A6) | pendente (U6) |
+| Cobertura | Lote com progresso e cancelamento; excluir e desfazer; nova ligação do zero; descartar rascunho; mudança do modelo na edição; escala 150 % e 200 %; 1366×768 | Testes automatizados (**U7** / A7) | pendente (U7) |
 
 ## Estado da execução (rodada 4)
 
@@ -176,3 +181,24 @@ Pendente de conferência na tela: tudo da tabela acima.
 | 3B restante (P4, P5, P7, P8, P9, F9, F2-3, P12, P14) | **NÃO feito** |
 
 Tabela mockup × tela: A1–A4 "conferido na tela em 30/11 (15:12)"; as correções 0.1–0.5, a P1 ligada e os avisos de presumidos: **implementados, não conferidos**.
+
+## Conferência de 30/11 (16:18) e plano da rodada 6 (Bloco 1 e Bloco 2)
+
+**Conferido e aprovado na tela (build 16:18):** ordem das colunas do gerenciador, filtros salvos em uma linha, destaque da linha, resumo com bloco Estado e Causa principal (considerando o requerido não atendido), ficha com cabeçalho, chips pequenos, "◂ Gerenciador", Anterior/Próxima, aba Histórico desabilitada ("disponível na Fase 4"), rodapé fixo, aba Geometria com campos sempre visíveis e editáveis em grupos recolhíveis, tabela de verificações com barra de razão e memorial expansível, coluna "Alterada" com "—" nas ligações antigas, arquivo sem chaves mostrando "Dados ausentes" com a lista das chaves.
+
+### Bloco 1 — Ajustes dos defeitos abertos na conferência de 16:18
+1. **Resumo cortado/sobreposto**: selo menor ao lado do título (não por cima), rolagem interna se necessário e/ou altura mínima do topo garantida pelo conteúdo (testar em 1366×768 com a causa mais longa).
+2. **Geometria**: limitar a largura dos campos (~140–220 px, valor ao lado do rótulo) e usar duas colunas se sobrar espaço.
+3. **Causa redundante** ("Não atende ao requerido: Não atende: nenhum dos dois sentidos atende ao requerido"): uma frase só.
+4. **Requerido de ligação não verificável por dados ausentes**: mostrar "não verificado: dados ausentes" em vez de "⁇ indeterminado" quando a causa real for dados ausentes; manter "⁇ indeterminado" quando a ligação é verificável mas a comparação com o requerido não pode ser concluída (ex.: tipologia sem modelo mecânico ou só resistência, Kv/Kp ou comprimento indisponível).
+5. **Coluna Alterada junto da tabela**: largura curta, alinhada à esquerda, sem ficar isolada longe das demais colunas.
+
+### Bloco 2 — Interface fiel aos mockups (U0–U7)
+- **U0 — Estilo visual compartilhado** (`_shared/proto.css`): estilo único para as telas de ligações (chips arredondados com borda e tom por estado, hierarquia de títulos, cabeçalhos de seção em azul, cartões, tabelas com separadores e linha selecionada, botão primário azul, espaçamentos) aplicado ao gerenciador, à ficha e às telas novas, sem alterar texto nem números.
+- **U1 — Tela do nó (`02_no.html`)**: "Nó N — análise do requisito" ao selecionar um nó e escolher "Nova ligação" (ou "Editar a partir do nó" quando ainda não há ligação): tabela de barras do nó, Declarações do projeto com aviso da continuidade do modelo, tabela de pares do nó e botões "Criar ligação para o par selecionado", "Criar para os N pares viga–pilar" e "Localizar nós semelhantes".
+- **U2 — Escolha de tipologia (`03_tipologia.html`)**: lista agrupada em 3 grupos de resposta mecânica, colunas Tipologia / Resistência / Rigidez e curva M–θ (chips), busca, filtro "Aplicáveis a todos os pares", desenho da tipologia selecionada, compatibilidade geométrica por par e botão "Aplicar aos N e abrir L-xxx".
+- **U3 — Visão geral / classificação (`06_classificacao.html`)**: dois cartões (Resistência e Comportamento requerido do nó), barra Rotulada–Semirrígida–Rígida em escala logarítmica com marcador de Si (limites do cálculo), linha "Por que não atende", tabela por sentido do momento (Sj,ini, Mj,Rd, η, Classe, Requerido, Comparação), "Comparação entre versões" e "Histórico" desabilitados ("disponível na Fase 4").
+- **U4 — Cotas no desenho (A3, `04_configuracao.html`)**: tipos 147, 7, 0 e 1 com elevação 2D e cotas sobre o desenho acompanhando o rascunho (chaves existentes da ficha/memorial); demais tipologias mantêm a legenda. Mutação nos testes de A3/A4.
+- **U5 — Resposta mecânica (A5, `05_resultados.html`)**: cartões Sj,ini (+/−), Mj,Rd (+/−), meta rígida e componente limitante; gráfico com limites rígido/rotulado e faixa sombreada; desenho com o componente limitante destacado; "Sobrepor com outra ligação" do mesmo nó; tabela de componentes agrupada (painel e alma, fileiras) com k, participação na flexibilidade e F,Rd.
+- **U6 — Ribbon (A6)**: Gerenciador, Nova, Replicar, Verificar todas; decisão registrada sobre "Comportamento do nó" e "Gráfico momento-rotação".
+- **U7 — Cobertura (A7)**: lote com progresso e cancelamento; excluir e desfazer; nova ligação do zero; descartar rascunho; mudança do modelo durante a edição; escala 150 % e 200 %; 1366×768.
