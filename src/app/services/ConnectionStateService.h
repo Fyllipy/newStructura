@@ -78,6 +78,7 @@ struct ConnectionState {
     QString requirementSummary;
     QString positiveClass;                 ///< "rotulada" | "semirrígida" | "rígida" | ""
     QString negativeClass;
+    QString requiredKind;                  ///< comportamento requerido do no (Rigida, Semirrigida, Rotulada); vazio = nao avaliado
 
     // atualizacao
     Freshness freshness {Freshness::Stale};

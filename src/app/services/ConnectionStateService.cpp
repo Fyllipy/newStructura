@@ -163,6 +163,7 @@ ConnectionState ConnectionStateService::compute(const NodeConnection &connection
                                                                                  : RequirementStatus::Indeterminate;
                     state.requirementSummary = QString::fromStdString(directional->summary);
                     state.positiveClass = QString::fromStdString(directional->positive.real.classLabel);
+                    state.requiredKind = QString::fromStdString(Structura::Design::JointEngine::requiredKindName(directional->positive.required));
                     state.negativeClass = QString::fromStdString(directional->negative.real.classLabel);
                 }
             }

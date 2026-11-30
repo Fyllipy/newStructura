@@ -1,0 +1,211 @@
+// A1 (Fase 3): modelo de dados do gerenciador de ligacoes (sem widgets): colunas do mockup 01, busca, filtros salvos com contagens, agrupamento, linhas "proposta"
+// para pares sem ligacao e exportacao do quadro.
+#include "ui/ConnectionManagerModel.h"
+
+#include <QtTest/QtTest>
+
+using namespace Structura::App::Services;
+using Structura::App::ProjectData::NodeConnection;
+using Structura::UI::ConnectionManagerModel;
+
+namespace {
+
+NodeConnection conn(int id, int node, int member, int type)
+{
+    NodeConnection c;
+    c.id = id;
+    c.nodeId = node;
+    c.memberId = member;
+    c.type = type;
+    c.values["supMember"] = 100 + member;
+    return c;
+}
+
+ConnectionState st(ResistanceStatus r, RequirementStatus q, Freshness f = Freshness::Current, const QString &required = QStringLiteral("Rígida"), const QString &category = {})
+{
+    ConnectionState s;
+    s.resistance = r;
+    s.requirement = q;
+    s.freshness = f;
+    s.requiredKind = required;
+    s.category = category;
+    s.fingerprint = QStringLiteral("x");
+    s.eta = 0.5;
+    return s;
+}
+
+ConnectionManagerModel makeModel()
+{
+    ConnectionManagerModel m;
+    QVector<NodeConnection> list = {conn(1, 10, 14, NodeConnection::kEndPlate), conn(2, 10, 15, NodeConnection::kShearTab), conn(3, 11, 16, NodeConnection::kEndPlate), conn(4, 12, 17, NodeConnection::kSplice)};
+    QHash<int, ConnectionState> states;
+    states.insert(1, st(ResistanceStatus::Passes, RequirementStatus::Meets));
+    states.insert(2, st(ResistanceStatus::Fails, RequirementStatus::Meets, Freshness::Current, QStringLiteral("Rotulada")));
+    states.insert(3, st(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Stale));
+    states.insert(4, st(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current, QStringLiteral("Semirrígida"), QStringLiteral("PERFIL INCOMPATÍVEL")));
+    QVector<ConnectionManagerModel::Pair> pairs = {{10, 14, 114}, {10, 15, 115}, {11, 16, 116}, {12, 17, 117}, {13, 18, 118}, {13, 19, 119}};   // 2 pares sem ligacao
+    m.setData(list, states, pairs, [](int node) { return node <= 11 ? QStringLiteral("Nível 1 (z = 3,0 m)") : QStringLiteral("Nível 2 (z = 6,0 m)"); });
+    return m;
+}
+
+} // namespace
+
+class TestConnectionManagerModel : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void columnsFollowTheMockup()
+    {
+        QCOMPARE(ConnectionManagerModel::columnTitles(),
+                 (QStringList {QStringLiteral("ID"), QStringLiteral("Nó"), QStringLiteral("Par"), QStringLiteral("Tipologia"), QStringLiteral("Requerido"), QStringLiteral("Resistência"),
+                               QStringLiteral("Resposta mecânica"), QStringLiteral("Ao requerido"), QStringLiteral("Alterada")}));
+        const auto m = makeModel();
+        const auto rows = m.rows();
+        QCOMPARE(rows.size(), 4 + 2);   // 4 ligacoes + 2 propostas
+        const auto &first = rows.first();
+        QCOMPARE(m.cell(first, 0), QStringLiteral("1"));
+        QCOMPARE(m.cell(first, 1), QStringLiteral("10"));
+        QVERIFY2(m.cell(first, 2).contains(QStringLiteral("14")) && m.cell(first, 2).contains(QStringLiteral("114")), qPrintable(m.cell(first, 2)));
+        QCOMPARE(m.cell(first, 4), QStringLiteral("Rígida"));
+        QVERIFY(m.cell(first, 5).contains(QStringLiteral("✔")));
+        QVERIFY(m.cell(first, 7).contains(QStringLiteral("✔")));
+        QCOMPARE(m.cell(first, 8), QString());   // atual: "Alterada" vazio
+        QVERIFY2(m.cell(rows.at(2), 8).contains(QStringLiteral("⟳")), "desatualizada = Alterada");
+    }
+
+    void proposalRowsForPairsWithoutConnection()
+    {
+        const auto m = makeModel();
+        int proposals = 0;
+        for (const auto &row : m.rows()) {
+            if (row.proposal) {
+                ++proposals;
+                QVERIFY2(m.cell(row, 3).contains(QStringLiteral("proposta"), Qt::CaseInsensitive), qPrintable(m.cell(row, 3)));
+                QVERIFY(row.id == 0);   // ainda nao e ligacao: nao tem id
+                QVERIFY(m.cell(row, 5).contains(QStringLiteral("—")));   // sem resistencia
+            }
+        }
+        QCOMPARE(proposals, 2);
+        for (const auto &row : makeModel().rows()) {
+            QVERIFY(!(row.proposal && (row.nodeId == 10 || row.nodeId == 11 || row.nodeId == 12)));   // pares com ligacao nao viram proposta
+        }
+    }
+
+    void searchMatchesAnyColumnIgnoringCaseAndAccents()
+    {
+        auto m = makeModel();
+        m.setSearch(QStringLiteral("splice"));
+        m.setSearch(QStringLiteral("17"));   // viga 17
+        QCOMPARE(m.rows().size(), 1);
+        m.setSearch(QStringLiteral("rigida"));   // sem acento
+        QVERIFY(m.rows().size() >= 2);
+        for (const auto &row : m.rows()) {
+            QVERIFY(m.cell(row, 4).contains(QStringLiteral("Rígida")) || row.proposal == false);
+        }
+        m.setSearch(QStringLiteral("PERFIL"));   // causa
+        QCOMPARE(m.rows().size(), 1);
+        m.setSearch(QString());
+        QCOMPARE(m.rows().size(), 6);
+        m.setSearch(QStringLiteral("zzz-nao-existe"));
+        QCOMPARE(m.rows().size(), 0);
+    }
+
+    void savedFiltersWithCounts()
+    {
+        auto m = makeModel();
+        const auto filters = m.savedFilters();
+        QMap<QString, int> counts;
+        for (const auto &f : filters) {
+            counts.insert(f.key, f.count);
+        }
+        QCOMPARE(counts.value(QStringLiteral("all")), 4);   // so ligacoes (propostas a parte)
+        QCOMPARE(counts.value(QStringLiteral("passes")), 1);   // atende aos dois e esta atual
+        QCOMPARE(counts.value(QStringLiteral("fails")), 1);
+        QCOMPARE(counts.value(QStringLiteral("unverifiable")), 1);
+        QCOMPARE(counts.value(QStringLiteral("stale")), 1);
+        QCOMPARE(counts.value(QStringLiteral("requirementFails")), 1);
+        QCOMPARE(counts.value(QStringLiteral("proposals")), 2);
+        m.setFilter(QStringLiteral("fails"));
+        QCOMPARE(m.rows().size(), 1);
+        QCOMPARE(m.rows().first().id, 2);
+        m.setFilter(QStringLiteral("proposals"));
+        QCOMPARE(m.rows().size(), 2);
+        m.setFilter(QStringLiteral("all"));
+        QCOMPARE(m.rows().size(), 6);
+        // as contagens nao dependem do filtro nem da busca ativos
+        m.setSearch(QStringLiteral("17"));
+        QCOMPARE(m.savedFilters().first().count, counts.value(filters.first().key));
+    }
+
+    void groupingByNodeTypeAndLevel()
+    {
+        auto m = makeModel();
+        QCOMPARE(m.groupings(), (QStringList {QStringLiteral("none"), QStringLiteral("node"), QStringLiteral("type"), QStringLiteral("level")}));
+        m.setGrouping(QStringLiteral("node"));
+        auto groups = m.groups();
+        QVERIFY2(groups.size() >= 4, qPrintable(QString::number(groups.size())));
+        int total = 0;
+        for (const auto &g : groups) {
+            total += g.rows.size();
+            QVERIFY(g.title.contains(QStringLiteral("Nó")));
+        }
+        QCOMPARE(total, 6);
+        m.setGrouping(QStringLiteral("type"));
+        groups = m.groups();
+        total = 0;
+        for (const auto &g : groups) {
+            total += g.rows.size();
+        }
+        QCOMPARE(total, 6);
+        m.setGrouping(QStringLiteral("level"));
+        groups = m.groups();
+        QCOMPARE(groups.size(), 2);   // nivel 1 e nivel 2
+        QVERIFY(groups.first().title.contains(QStringLiteral("Nível 1")));
+        m.setGrouping(QStringLiteral("none"));
+        QCOMPARE(m.groups().size(), 1);
+        QCOMPARE(m.groups().first().rows.size(), 6);
+    }
+
+    void summaryOfARowHasStateAndMainCause()
+    {
+        const auto m = makeModel();
+        const auto rows = m.rows();
+        const auto s = m.summary(rows.at(3));   // ligacao 4: nao verificavel
+        QVERIFY(s.state.contains(QStringLiteral("não verificável")));
+        QVERIFY2(s.cause.contains(QStringLiteral("PERFIL INCOMPATÍVEL")), qPrintable(s.cause));
+        QVERIFY(s.canOpenSheet && s.canShowInModel);
+        const auto proposal = m.summary(rows.at(4));
+        QVERIFY(!proposal.canOpenSheet);   // proposta: ainda nao ha ficha
+        QVERIFY(proposal.canShowInModel);
+        QVERIFY(proposal.cause.contains(QStringLiteral("sem ligação")));
+    }
+
+    void exportTableIsCsvWithHeaderAndTheVisibleRows()
+    {
+        auto m = makeModel();
+        m.setFilter(QStringLiteral("fails"));
+        const QString csv = m.exportCsv();
+        const QStringList lines = csv.split(QChar(10), Qt::SkipEmptyParts);
+        QCOMPARE(lines.size(), 2);   // cabecalho + 1 linha
+        QVERIFY(lines.first().startsWith(QStringLiteral("ID;Nó;Par;Tipologia;Requerido;Resistência;Resposta mecânica;Ao requerido;Alterada")));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("2;10;")));
+        // campos com ponto e virgula/aspas sao protegidos
+        QVERIFY(ConnectionManagerModel::csvField(QStringLiteral("a;b\"c")).startsWith(QChar('"')));
+    }
+
+    void navigationFollowsTheVisibleOrder()
+    {
+        auto m = makeModel();
+        m.setFilter(QStringLiteral("all"));
+        QCOMPARE(m.neighbourOf(1, -1), 0);   // primeira: sem anterior
+        QCOMPARE(m.neighbourOf(1, +1), 2);
+        QCOMPARE(m.neighbourOf(4, +1), 0);   // ultima ligacao (as propostas nao entram na navegacao): sem proxima
+        QCOMPARE(m.neighbourOf(3, -1), 2);
+        m.setFilter(QStringLiteral("passes"));   // so a 1 e a 3? a 3 esta desatualizada: so a 1
+        QCOMPARE(m.neighbourOf(1, +1), 0);
+    }
+};
+
+QTEST_APPLESS_MAIN(TestConnectionManagerModel)
+#include "TestConnectionManagerModel.moc"
