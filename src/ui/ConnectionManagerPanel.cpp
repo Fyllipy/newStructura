@@ -250,11 +250,13 @@ qint64 ConnectionManagerPanel::verifyAll()
     m_states.clear();
     m_inputsFn = inputs;
     for (const auto &c : m_connections) {
+        // os esforcos primeiro: pedir esforcos pode rodar a analise e mudar a impressao digital da analise; o contexto do estado e montado DEPOIS (1a)
+        const auto computedForces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
         StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
         if (!in.context.lookup) {
             in.context.lookup = m_cb.modelMember;
         }
-        in.forces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
+        in.forces = computedForces;
         in.withMechanical = false;   // proposta A: o lote calcula so resistencia e impressao digital; resposta mecanica e requerido ficam "nao calculado" ate abrir/selecionar
         const auto state = ConnectionStateService::compute(c, in);
         m_states.insert(c.id, state);
@@ -465,11 +467,12 @@ void ConnectionManagerPanel::completeSelectedState()
     if (!m_inputsFn) {
         m_inputsFn = m_cb.stateInputsFactory();
     }
+    const auto computedForces = m_cb.forces ? m_cb.forces(connection, m_connections) : std::nullopt;   // esforcos antes do contexto (1a)
     StateInputs in = m_inputsFn(connection, m_connections);
     if (!in.context.lookup) {
         in.context.lookup = m_cb.modelMember;
     }
-    in.forces = m_cb.forces ? m_cb.forces(connection, m_connections) : std::nullopt;
+    in.forces = computedForces;
     in.withMechanical = true;
     const auto state = ConnectionStateService::compute(connection, in);
     m_states.insert(connection.id, state);
@@ -739,11 +742,13 @@ ConnectionManagerPanel::BatchReport ConnectionManagerPanel::runBatch(const QList
         if (!connection) {
             continue;
         }
+        // os esforcos primeiro: pedir esforcos pode rodar a analise e mudar a impressao digital da analise; o contexto do estado e montado DEPOIS (1a)
+        const auto computedForces = m_cb.forces ? m_cb.forces(*connection, m_connections) : std::nullopt;
         StateInputs in = m_inputsFn ? m_inputsFn(*connection, m_connections) : StateInputs {};
         if (!in.context.lookup) {
             in.context.lookup = m_cb.modelMember;
         }
-        in.forces = m_cb.forces ? m_cb.forces(*connection, m_connections) : std::nullopt;
+        in.forces = computedForces;
         in.withMechanical = full;
         const auto state = ConnectionStateService::compute(*connection, in);
         m_states.insert(id, state);

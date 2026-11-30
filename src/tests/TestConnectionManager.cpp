@@ -710,6 +710,48 @@ private slots:
         QVERIFY2(verifyMs < 2000, "o lote de resistencia de 1.000 ligacoes deve ficar abaixo de 2 s");
     }
 
+    // 1a: logo apos o primeiro "Verificar todas" as ligacoes ficavam "desatualizada" sem alteracao do usuario. Causa: o primeiro pedido de esforcos RODA A ANALISE
+    // (muda a impressao digital da analise) e o contexto do estado tinha sido capturado ANTES disso. O estado deve ser montado depois dos esforcos.
+    void a1_firstVerifyAllDoesNotLeaveConnectionsOutdated()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        QString analysis;   // vazio = analise ainda nao rodou; o primeiro pedido de esforcos a executa
+        auto cb = h.callbacks();
+        auto forces = cb.forces;
+        cb.forces = [&analysis, forces](const NodeConnection &c, const QVector<NodeConnection> &all) {
+            if (analysis.isEmpty()) {
+                analysis = QStringLiteral("Combo 1 (Critica)");   // a analise rodou: a impressao digital passa de vazia a preenchida
+            }
+            return forces(c, all);
+        };
+        cb.stateInputsFactory = [&analysis]() {
+            return [&analysis](const NodeConnection &c, const QVector<NodeConnection> &all) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                in.context.analysisFingerprint = analysis;
+                for (const auto &other : all) {
+                    if (other.nodeId == c.nodeId && other.id != c.id) {
+                        in.context.sameNode.append(other);
+                    }
+                }
+                in.youngMPa = 200000.0;
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.verifyAll();
+        panel.reload();   // o MainWindow recarrega o gerenciador depois da verificacao
+        for (const auto &c : h.connections) {
+            const auto state = panel.stateOf(c.id);
+            QVERIFY(state.has_value());
+            QVERIFY2(state->freshness == Freshness::Current, qPrintable(QStringLiteral("ligacao %1 ficou desatualizada sem alteracao").arg(c.id)));
+        }
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            QVERIFY2(!panel.cellText(row, 4).contains(QStringLiteral("desatualizada")), qPrintable(panel.cellText(row, 4)));
+        }
+    }
+
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.
     void p6_opensAgainstTheSideAndRemembersTheLastPosition()
     {
