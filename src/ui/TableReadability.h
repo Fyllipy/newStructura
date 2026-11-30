@@ -60,7 +60,7 @@ private:
 
 /// `wrapColumns`: colunas de texto longo (Stretch + quebra de linha). As demais: ResizeToContents (cabecalho e valor completos).
 /// `leadingColumns`: colunas LOGICAS que aparecem primeiro (ordem visual) - os estados ficam visiveis sem rolar para o lado; os indices logicos nao mudam.
-inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns, const QList<int> &leadingColumns = {})
+inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns, const QList<int> &leadingColumns = {}, int minimumWrapWidth = 150)
 {
     table->setWordWrap(true);
     table->setTextElideMode(Qt::ElideNone);
@@ -73,7 +73,7 @@ inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns
         header->setSectionResizeMode(col, wrapColumns.contains(col) ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
     }
     // o cabecalho nao quebra linha: a largura minima das colunas de texto longo e a do maior cabecalho entre elas
-    int minimum = 150;
+    int minimum = minimumWrapWidth;
     for (const int col : wrapColumns) {
         minimum = std::max(minimum, header->sectionSizeHint(col));
     }

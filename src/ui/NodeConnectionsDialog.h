@@ -78,6 +78,8 @@ private:
     /// Ligacao NAO VERIFICAVEL (bloqueio de perfil, dominio, divergencia, dados): a proposta automatica nao enxerga o bloqueio e nao pode "melhorar" o que nao e verificavel.
     [[nodiscard]] bool proposalBlocked() const;
     void refreshForces();
+    void fitCauseHeight();
+    void resizeEvent(QResizeEvent *event) override;
     /// Estado C0 da ligacao `index` com os esforcos dados (nao altera a ligacao). Guarda em m_states e avisa `stateChanged`.
     Structura::App::Services::ConnectionState computeState(int index, const std::optional<Structura::App::Services::ConnectionService::Forces> &forces, bool withMechanical);
     void computeAllStates();

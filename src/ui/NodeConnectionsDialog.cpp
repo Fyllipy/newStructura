@@ -27,6 +27,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSplitter>
+#include <QTimer>
 #include <QIcon>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -208,8 +209,10 @@ NodeConnectionsDialog::NodeConnectionsDialog(const QVector<NodeConnection> &conn
     connect(m_oneRow, &QPushButton::clicked, this, [this]() { useOneRow(); });
 
     m_table = new QTableWidget(0, 5);
-    m_table->setHorizontalHeaderLabels({tr("Verificação"), tr("Item NBR"), tr("Solicitação / valor"), tr("Resistência / limite"), tr("Razão")});
-    makeTableReadable(m_table, {0, 1});   // P4: nome e item da norma quebram linha; valores e razao mostram o texto inteiro
+    m_table->setHorizontalHeaderLabels({tr("Verificação"), tr("Item NBR"), tr("Solicitação"), tr("Resistência"), tr("Razão")});
+    m_table->horizontalHeaderItem(2)->setToolTip(tr("Solicitação de cálculo ou valor adotado"));
+    m_table->horizontalHeaderItem(3)->setToolTip(tr("Resistência de cálculo ou limite"));
+    makeTableReadable(m_table, {0, 1, 4}, {}, 110);   // P4: nome e item da norma quebram linha; valores e razao mostram o texto inteiro
     m_table->verticalHeader()->hide();
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->setMinimumHeight(190);
@@ -912,6 +915,27 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
     }
     m_cause->setText(causes.join(QStringLiteral("<br>")));
     m_cause->setVisible(!causes.isEmpty());
+    fitCauseHeight();
+}
+
+void NodeConnectionsDialog::fitCauseHeight()
+{
+    // QLabel com quebra de linha dentro de area de rolagem pode ficar com altura menor que a do texto: fixa a altura pela largura atual (A2)
+    if (!m_cause || !m_cause->isVisible()) {
+        return;
+    }
+    m_cause->setMinimumHeight(m_cause->heightForWidth(std::max(10, m_cause->width())));
+    QTimer::singleShot(0, this, [this]() {
+        if (m_cause && m_cause->isVisible()) {
+            m_cause->setMinimumHeight(m_cause->heightForWidth(std::max(10, m_cause->width())));
+        }
+    });
+}
+
+void NodeConnectionsDialog::resizeEvent(QResizeEvent *event)
+{
+    QDialog::resizeEvent(event);
+    fitCauseHeight();
 }
 
 void NodeConnectionsDialog::updateRowsGuidance()

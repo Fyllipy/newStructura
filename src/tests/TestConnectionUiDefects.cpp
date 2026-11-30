@@ -1385,6 +1385,82 @@ private slots:
         }
     }
 
+    static std::unique_ptr<NodeConnectionsDialog> blockedT143Dialog(const QSize &size)
+    {
+        NodeConnection c = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        auto cb = stateCallbacks();
+        cb.modelMember = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId != 14) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.family = "U";
+            return b;
+        };
+        auto dlg = std::make_unique<NodeConnectionsDialog>(QVector<NodeConnection> {c}, cb);
+        dlg->resize(size);
+        dlg->show();
+        QTest::qWait(150);
+        return dlg;
+    }
+
+    // A1: coluna Razao cortada ("R") e "NAO VERIFICAVEL —" truncado: a tabela de verificacoes cabe na largura sem rolagem horizontal, com a coluna Razao inteira.
+    void a1_verificationTableFitsWithoutHorizontalScrollAndShowsTheWholeRatio()
+    {
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            auto dlg = blockedT143Dialog(size);
+            QTableWidget *table = nullptr;
+            for (auto *t : dlg->findChildren<QTableWidget *>()) {
+                if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() == QStringLiteral("Verificação")) {
+                    table = t;
+                }
+            }
+            QVERIFY(table && table->rowCount() > 0);
+            QVERIFY2(!table->horizontalScrollBar()->isVisible(), qPrintable(QStringLiteral("rolagem horizontal na tabela em %1x%2").arg(size.width()).arg(size.height())));
+            const int ratio = 4;
+            QVERIFY2(table->horizontalHeaderItem(ratio)->text().startsWith(QStringLiteral("Razão")), "cabecalho da coluna Razao inteiro");
+            QVERIFY2(table->columnWidth(ratio) >= table->horizontalHeader()->sectionSizeHint(ratio), "coluna Razao mais estreita que o cabecalho");
+            QVERIFY2(table->columnViewportPosition(ratio) >= 0 && table->columnViewportPosition(ratio) + table->columnWidth(ratio) <= table->viewport()->width() + 1, "coluna Razao fora da area visivel");
+            QVERIFY2(unreadableCell(table).isEmpty(), qPrintable(unreadableCell(table)));
+        }
+    }
+
+    // A2: o quadro de causas mostrava 2 de 3 causas (a terceira cortada, sem rolagem).
+    void a2_causeBoxShowsAllCauses()
+    {
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            auto dlg = blockedT143Dialog(size);
+            const NodeConnection c = dlg->connections().first();
+            auto cb = stateCallbacks();
+            cb.modelMember = [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+                if (memberId != 14) {
+                    return std::nullopt;
+                }
+                auto b = ipe300();
+                b.family = "U";
+                return b;
+            };
+            const auto e = ConnectionService::evaluate(c, someForces(), cb.modelMember);
+            int expected = 0;
+            for (const auto &check : e.checks) {
+                expected += check.status == Structura::Design::Connections::CheckStatus::Unverifiable ? 1 : 0;
+            }
+            QVERIFY2(expected >= 1, "cenario deve ter causas");
+            QLabel *cause = nullptr;
+            for (auto *l : dlg->findChildren<QLabel *>()) {
+                if (l->isVisible() && l->text().contains(QStringLiteral("⊘"))) {
+                    cause = l;
+                }
+            }
+            QVERIFY(cause);
+            QCOMPARE(static_cast<int>(cause->text().count(QStringLiteral("⊘"))), std::min(expected, 6));
+            QVERIFY2(cause->height() + 1 >= cause->heightForWidth(cause->width()), qPrintable(QStringLiteral("quadro de causas cortado: %1 < %2").arg(cause->height()).arg(cause->heightForWidth(cause->width()))));
+        }
+    }
+
     // P5: o botao bloqueado tinha folha de estilo propria sem estado "desabilitado" e parecia habilitado; a razao ficava so na dica.
     void p5_blockedProposeButtonLooksDisabledAndExplainsWhy()
     {
