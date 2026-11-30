@@ -99,7 +99,7 @@ Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o te
 | Limpeza (placement) | **feito** (`6f17f0c`) |
 | P1/P11 lista revisada + impacto | **entregue** (`9614872`); NÃO implementada, aguarda aprovação |
 | A1 estrutura (splitter no `MainWindow`) | **feito** (`3c8c4c2`) |
-| A1 interface (tabela 9 colunas, busca, filtros salvos, agrupar, propostas, resumo, exportar, câmera) | **feito** (`d1f6b3d`), conferência de tela pendente |
+| A1 interface (tabela 9 colunas, busca, filtros salvos, agrupar, propostas, resumo, exportar, câmera) | `d1f6b3d`; **a ordem das colunas estava ERRADA na tela** (a regra "colunas de estado primeiro" do P4 anterior continuava ativa) e o plano marcou "feito" sem conferir; corrigida em `54c76f6` com teste da ordem |
 | A2 ficha (cabeçalho, chips, ◂ Gerenciador, ◂ ▸, Histórico desabilitado) | **feito** (`28eae1a`), conferência de tela pendente |
 | A3, A4, A5, A6, A7 | **NÃO feitos** (aguardam a conferência da A1/A2) |
 | 3B (P4, P5, P7, P8, P9, F9, F2-3, P12, P14) | **NÃO feitos** |
@@ -129,3 +129,19 @@ Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o te
 | 04 | verificações em tabela com barras, memorial expansível | — | A4 pendente |
 | 05 | cartões, gráfico com limites, sobreposição, componentes | — | A5 pendente |
 | 06 | ribbon | — | A6 pendente |
+
+## Estado da execução (rodada 4)
+
+| Item | Estado |
+|---|---|
+| Ajustes 1–5 da conferência (ordem das colunas + larguras estáveis; filtros em uma linha; resumo com bloco Estado e causa; topo com metade da altura; destaque da seleção) | **feito** (`54c76f6`), conferência de tela pendente |
+| Ajuste 6 (chips pequenos, rodapé fixo Editar/Aplicar/Reverter/Desfazer) | **feito** (`6cb0aa9`), conferência de tela pendente |
+| Ajuste 7 (mutação da navegação e do resumo) | **feito**: 10 mutações, 10 detectadas (a do chip sobreviveu e foi reforçada) |
+| A3 geometria (grupos recolhíveis, legenda dimensionada, tabela, divergência no campo) | **feito** (`6cb0aa9`), conferência pendente; **desenho dimensionado = legenda de dimensões ao lado do desenho; cotas desenhadas SOBRE o desenho não foram feitas** |
+| A4 verificações em tabela | **feito** (`6cb0aa9`), conferência pendente |
+| P1/P11 mecanismo (grupo 1: tipos 0–4, 6, 7) | **feito, regra DESLIGADA no produto** (`6426ea4`): aguarda autorização para atualizar 3 testes/arquivos de referência (ver `P1_IMPACTO_ARQUIVOS.md`) |
+| P1/P11 grupo 2 (catálogo 101…192) e tubular (5) | **não feitos** |
+| `weldFw` como material com origem "padrão do projeto" | **não feito** |
+
+### Tabela "mockup × tela implementada": atualização
+Tudo que esta tabela marca "feito" acima para A1 e A2 passa a **"implementado, conferido na tela pelo responsável"** exceto os pontos apontados nos ajustes 1–6 (já corrigidos e **"implementados, não conferidos"**). A3 e A4: **"implementado, não conferido"**. A5, A6 e A7: pendentes.
