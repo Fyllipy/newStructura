@@ -1,464 +1,2785 @@
-# P1 — Lista de chaves OBRIGATÓRIAS por tipologia (para a sua revisão)
+# P1 — Lista de chaves OBRIGATÓRIAS por tipologia (REVISADA, para a sua aprovação)
+
+**Status: aguardando a sua aprovação. Nada foi implementado** (P1 e P11 param aqui).
+
+A regra (opção a para aço, dimensão e geometria; neutro só onde o valor presumido não muda o cálculo) está aprovada. Esta revisão aplica as suas correções à classificação automática anterior (que tinha erros). O inventário bruto continua o mesmo (58 tipologias); mudou a **classe revisada** e a coluna **pode vir do modelo**.
+
+Regra de leitura: chave ausente no arquivo + barra no modelo + dimensão que o `MemberLookup` entrega → usa o modelo, com a origem visível. Só vira **NÃO VERIFICÁVEL "Dados ausentes"** quando nem o arquivo nem o modelo têm o valor.
+
+## Correções aplicadas
+
+- **`weldFw`** (resistência do eletrodo) é material: tratada como o aço do projeto (origem visível "padrão do projeto"; aviso quando ausente). Deixou de ser geometria.
+- **Base de pilar** (tipos 4, 172, 173): `fck` e `mu` obrigatórios; `gammaC` neutro.
+- **Escolhas que mudam o cálculo** (`supType`, `supEnd`, `kindT`, `braceKind`, `hidden`, `mode`, `cParallel`, `cTwo`, `cSalient`, `cont`, `weldEnd`): obrigatórias. As demais escolhas (`b1on`…, `cm*`, `flFillet`, `machined`, `panelStiff`, `rot`, `supWeldKind`, `cFour`) também alteram o cálculo e estão como "obrigatória (a confirmar)": preciso do seu aval uma a uma. Só `supConfirmed` é apresentação (neutra).
+- **Neutros que não são neutros** (seção abaixo): `fillers`, `bothSides`, `supLb`, `skew`, `thread`.
+
+## Valores presumidos contra a segurança
+
+| Chave | Valor presumido hoje | Efeito | Proposta |
+|---|---|---|---|
+| `fillers` | 0 = nenhuma ou uma chapa de enchimento (Ce = 1,0) | Se há duas ou mais, a resistência ao deslizamento/contato cai a 0,85: o cálculo superestima | **Obrigatória** |
+| `bothSides` | 0 = só uma viga no pilar | Com viga dos dois lados (momentos de mesmo sentido) a demanda na alma do pilar sobe: subestima | **Obrigatória** |
+| `supLb` | 0 = mesas do apoio contidas (dispensa 5.7.5) | A flambagem lateral da alma sob compressão localizada deixa de ser verificada | **Obrigatória** (0 é aceito se declarado) |
+| `skew` | 0° = barra normal à face | Esforços no plano da face (N cos α + V sen α) e ângulo de solda mudam; presumir 0 subestima em banzos inclinados | **Obrigatória; pode vir do modelo** (a inclinação já é calculada do modelo) |
+| `thread` | 1 = plano de corte pela rosca (0,4) | É o valor **conservador**: presumi-lo nunca superestima | **Neutra com aviso visível** ("corte pela rosca presumido") |
+
+## Tabela por tipologia
+
+Colunas: chave · classe automática anterior · **classe revisada** · pode vir do modelo · observação.
+
+### Tipo 0 — Chapa de cisalhamento (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `setback` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamDepth` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 1 — Cantoneira dupla (38 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `angleFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `angleFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `gaugeWeb` | dimensão | obrigatória | não |  |
+| `gaugeSupport` | dimensão | obrigatória | não |  |
+| `webEnd` | dimensão | obrigatória | não |  |
+| `supEdge` | dimensão | obrigatória | não |  |
+| `angleT` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamDepth` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 2 — Chapa de nó (gusset) (46 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `barFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `barFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `endLeg` | dimensão | obrigatória | não |  |
+| `edgeLeg` | dimensão | obrigatória | não |  |
+| `endG` | dimensão | obrigatória | não |  |
+| `edgeG` | dimensão | obrigatória | não |  |
+| `barArea` | dimensão | obrigatória | sim: MemberLookup |  |
+| `legT` | dimensão | obrigatória | não |  |
+| `ec` | dimensão | obrigatória | não |  |
+| `gT` | dimensão | obrigatória | não |  |
+| `gWidth` | dimensão | obrigatória | não |  |
+| `freeL` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `bars` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldAngle` | geometria | obrigatória | não |  |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 3 — Emenda de viga (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamArea` | dimensão | obrigatória | sim: MemberLookup |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `fPitch` | dimensão | obrigatória | não |  |
+| `fGauge` | dimensão | obrigatória | não |  |
+| `fEnd` | dimensão | obrigatória | não |  |
+| `fEdge` | dimensão | obrigatória | não |  |
+| `opW` | dimensão | obrigatória | não |  |
+| `opT` | dimensão | obrigatória | não |  |
+| `ipT` | dimensão | obrigatória | não |  |
+| `ipW` | dimensão | obrigatória | não |  |
+| `wPitch` | dimensão | obrigatória | não |  |
+| `wGauge` | dimensão | obrigatória | não |  |
+| `wEdgeH` | dimensão | obrigatória | não |  |
+| `wEdgeV` | dimensão | obrigatória | não |  |
+| `wpT` | dimensão | obrigatória | não |  |
+| `fRows` | geometria | obrigatória | não |  |
+| `fLines` | geometria | obrigatória | não |  |
+| `wRows` | geometria | obrigatória | não |  |
+| `wCols` | geometria | obrigatória | não |  |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 4 — Base de pilar (19 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `colFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `anchorFub` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `anchorD` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `blockN` | dimensão | obrigatória | não |  |
+| `blockB` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `anchors` | geometria | obrigatória | não |  |
+| `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
+| `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+
+### Tipo 5 — Ligação tubular (CHS) (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 6 — Perfil formado a frio (NBR 14762) (36 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fub` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `d` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `end1` | dimensão | obrigatória | não |  |
+| `end2` | dimensão | obrigatória | não |  |
+| `edge` | dimensão | obrigatória | não |  |
+| `dh` | dimensão | obrigatória | não |  |
+| `dw` | dimensão | obrigatória | não |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `leg` | dimensão | obrigatória | não |  |
+| `lLong` | dimensão | obrigatória | não |  |
+| `lTrans` | dimensão | obrigatória | não |  |
+| `cRe` | dimensão | obrigatória | não |  |
+| `cW1` | dimensão | obrigatória | não |  |
+| `cW2` | dimensão | obrigatória | não |  |
+| `cH` | dimensão | obrigatória | não |  |
+| `memberNRd` | geometria | obrigatória | não |  |
+| `n` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `planes` | geometria | obrigatória | não |  |
+| `fss` | geometria | obrigatória | não |  |
+| `fts` | geometria | obrigatória | não |  |
+| `tens` | geometria | obrigatória | não |  |
+| `fw` | geometria | obrigatória | não |  |
+| `mode` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cParallel` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cTwo` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cSalient` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+
+### Tipo 7 — Ligação rígida viga–pilar (chapa de extremidade) (45 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `firstRow` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `plateW` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldF` | dimensão | obrigatória | não |  |
+| `weldW` | dimensão | obrigatória | não |  |
+| `contT` | dimensão | obrigatória | não |  |
+| `contW` | dimensão | obrigatória | não |  |
+| `doubler` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tRows` | geometria | obrigatória | não |  |
+| `sRows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `cont` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `supConfirmed` | neutro | neutra | não | apresentação/confirmação de interface |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 101 — Viga–viga soldada com tala simples de alma (28 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `copeC` | dimensão | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 102 — Viga–viga parafusada com tala simples de alma (44 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `copeC` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 103 — Viga–pilar parafusada com tala simples (alma do pilar) (43 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 104 — Viga–pilar parafusada com tala simples (mesa do pilar) (43 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 105 — Viga–pilar soldada com tala simples (alma do pilar) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 106 — Viga–pilar soldada com tala simples (mesa do pilar) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 111 — Viga–viga parafusada com dupla tala de alma (44 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `copeC` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 112 — Viga–viga soldada com dupla tala de alma (28 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `copeC` | dimensão | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 113 — Viga–pilar parafusada com dupla tala (mesa do pilar) (43 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 114 — Viga–pilar parafusada com dupla tala (alma do pilar) (43 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 115 — Viga–pilar soldada com dupla tala (mesa do pilar) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 116 — Viga–pilar soldada com dupla tala (alma do pilar) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `plateL` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 107 — Viga–pilar com chapa de extremidade flexível (mesa do pilar) (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 108 — Viga–pilar com chapa de extremidade flexível (alma do pilar) (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 161 — Ligação mista com pilar de apoio: chapa de extremidade de altura total (95 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateH` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `weldWeb` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmStiffA` | dimensão | obrigatória | não |  |
+| `cmFw` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmCjp` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 162 — Ligação mista com pilar de apoio: cantoneiras na alma e na mesa inferior (104 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `angleFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `angleFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `gaugeWeb` | dimensão | obrigatória | não |  |
+| `gaugeSupport` | dimensão | obrigatória | não |  |
+| `webEnd` | dimensão | obrigatória | não |  |
+| `supEdge` | dimensão | obrigatória | não |  |
+| `angleT` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamDepth` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmStiffA` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 163 — Ligação mista com viga de apoio: cantoneiras na alma e na mesa inferior (102 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `angleFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `angleFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `gaugeWeb` | dimensão | obrigatória | não |  |
+| `gaugeSupport` | dimensão | obrigatória | não |  |
+| `webEnd` | dimensão | obrigatória | não |  |
+| `supEdge` | dimensão | obrigatória | não |  |
+| `angleT` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamDepth` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 164 — Ligação mista com pilar de apoio: chapa simples na alma e cantoneira na mesa inferior (111 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmStiffA` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmSlot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmPre` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 165 — Ligação mista com viga de apoio: chapa simples na alma e cantoneira na mesa inferior (110 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `copeC` | dimensão | obrigatória | não |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmSlot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmPre` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 166 — Ligação mista com pilar de apoio: cantoneira apenas na mesa inferior (66 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmStiffA` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 167 — Ligação mista com viga de apoio: cantoneira apenas na mesa inferior (64 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `cmFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmFys` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmStudFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmAFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `cmD` | dimensão | obrigatória | não |  |
+| `cmBf` | dimensão | obrigatória | não |  |
+| `cmTf` | dimensão | obrigatória | não |  |
+| `cmTw` | dimensão | obrigatória | não |  |
+| `cmR` | dimensão | obrigatória | não |  |
+| `cmA` | dimensão | obrigatória | não |  |
+| `cmWeld` | dimensão | obrigatória | não |  |
+| `cmTc` | dimensão | obrigatória | não |  |
+| `cmHf` | dimensão | obrigatória | não |  |
+| `cmRibW` | dimensão | obrigatória | não |  |
+| `cmSpan` | dimensão | obrigatória | não |  |
+| `cmLSpan` | dimensão | obrigatória | não |  |
+| `cmRSpan` | dimensão | obrigatória | não |  |
+| `cmLSp` | dimensão | obrigatória | não |  |
+| `cmRSp` | dimensão | obrigatória | não |  |
+| `cmPhi` | dimensão | obrigatória | não |  |
+| `cmSbar` | dimensão | obrigatória | não |  |
+| `cmY` | dimensão | obrigatória | não |  |
+| `cmTrans` | dimensão | obrigatória | não |  |
+| `cmStudD` | dimensão | obrigatória | não |  |
+| `cmStudEmh` | dimensão | obrigatória | não |  |
+| `cmSstud` | dimensão | obrigatória | não |  |
+| `cmKr` | dimensão | obrigatória | não |  |
+| `cmHa` | dimensão | obrigatória | não |  |
+| `cmBc` | dimensão | obrigatória | não |  |
+| `cmA1` | dimensão | obrigatória | não |  |
+| `cmDb` | dimensão | obrigatória | não |  |
+| `cmS` | dimensão | obrigatória | não |  |
+| `cmGauge` | dimensão | obrigatória | não |  |
+| `cmEnd` | dimensão | obrigatória | não |  |
+| `cmLegH` | dimensão | obrigatória | não |  |
+| `cmLegV` | dimensão | obrigatória | não |  |
+| `cmT` | dimensão | obrigatória | não |  |
+| `cmLever` | dimensão | obrigatória | não |  |
+| `cmSpos` | dimensão | obrigatória | não |  |
+| `cmIa` | geometria | obrigatória | não |  |
+| `cmFck` | geometria | obrigatória | não |  |
+| `cmBars` | geometria | obrigatória | não |  |
+| `cmEpsSu` | geometria | obrigatória | não |  |
+| `cmStudRows` | geometria | obrigatória | não |  |
+| `cmStudRib` | geometria | obrigatória | não |  |
+| `cmN` | geometria | obrigatória | não |  |
+| `cmRowsL` | geometria | obrigatória | não |  |
+| `cmVBolts` | geometria | obrigatória | não |  |
+| `cmBeta` | geometria | obrigatória | não |  |
+| `cmMpos` | geometria | obrigatória | não |  |
+| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 191 — Chapa ligada por pino – corte duplo (entre duas chapas) (21 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `pinFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `pinFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateB` | dimensão | obrigatória | não |  |
+| `plateA` | dimensão | obrigatória | não |  |
+| `pinD` | dimensão | obrigatória | não |  |
+| `holeD` | dimensão | obrigatória | não |  |
+| `otherT` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `rot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `machined` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 192 — Chapa ligada por pino – corte simples (21 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `pinFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `pinFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `plateB` | dimensão | obrigatória | não |  |
+| `plateA` | dimensão | obrigatória | não |  |
+| `pinD` | dimensão | obrigatória | não |  |
+| `holeD` | dimensão | obrigatória | não |  |
+| `otherT` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `rot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `machined` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 148 — Viga–pilar com talas fora do nó (44 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamArea` | dimensão | obrigatória | sim: MemberLookup |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `fPitch` | dimensão | obrigatória | não |  |
+| `fGauge` | dimensão | obrigatória | não |  |
+| `fEnd` | dimensão | obrigatória | não |  |
+| `fEdge` | dimensão | obrigatória | não |  |
+| `opW` | dimensão | obrigatória | não |  |
+| `opT` | dimensão | obrigatória | não |  |
+| `ipT` | dimensão | obrigatória | não |  |
+| `ipW` | dimensão | obrigatória | não |  |
+| `wPitch` | dimensão | obrigatória | não |  |
+| `wGauge` | dimensão | obrigatória | não |  |
+| `wEdgeH` | dimensão | obrigatória | não |  |
+| `wEdgeV` | dimensão | obrigatória | não |  |
+| `wpT` | dimensão | obrigatória | não |  |
+| `outDist` | dimensão | obrigatória | não |  |
+| `supWeldLegF` | dimensão | obrigatória | não |  |
+| `supWeldLegW` | dimensão | obrigatória | não |  |
+| `fRows` | geometria | obrigatória | não |  |
+| `fLines` | geometria | obrigatória | não |  |
+| `wRows` | geometria | obrigatória | não |  |
+| `wCols` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supWeldKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 152 — Viga–viga flexível com cantoneiras (38 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `angleFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `angleFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `gaugeWeb` | dimensão | obrigatória | não |  |
+| `gaugeSupport` | dimensão | obrigatória | não |  |
+| `webEnd` | dimensão | obrigatória | não |  |
+| `supEdge` | dimensão | obrigatória | não |  |
+| `angleT` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamDepth` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `rows` | geometria | obrigatória | não |  |
+| `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 172 — Base de pilar rígida com chapa de enrijecimento (24 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `colFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `anchorFub` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `anchorD` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `blockN` | dimensão | obrigatória | não |  |
+| `blockB` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `ribT` | dimensão | obrigatória | não |  |
+| `ribH` | dimensão | obrigatória | não |  |
+| `ribL` | dimensão | obrigatória | não |  |
+| `ribW` | dimensão | obrigatória | não |  |
+| `anchors` | geometria | obrigatória | não |  |
+| `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
+| `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `ribs` | geometria | obrigatória | não |  |
+
+### Tipo 173 — Base de pilar engastada (24 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `colFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `anchorFub` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `colD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `colTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `anchorD` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `blockN` | dimensão | obrigatória | não |  |
+| `blockB` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `ribT` | dimensão | obrigatória | não |  |
+| `ribH` | dimensão | obrigatória | não |  |
+| `ribL` | dimensão | obrigatória | não |  |
+| `ribW` | dimensão | obrigatória | não |  |
+| `anchors` | geometria | obrigatória | não |  |
+| `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
+| `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `ribs` | geometria | obrigatória | não |  |
+
+### Tipo 143 — Viga–pilar rígida com perfis T (e tala de alma) (51 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `stF` | dimensão | obrigatória | não |  |
+| `stT` | dimensão | obrigatória | não |  |
+| `stW` | dimensão | obrigatória | não |  |
+| `stPitch` | dimensão | obrigatória | não |  |
+| `stGauge` | dimensão | obrigatória | não |  |
+| `stB` | dimensão | obrigatória | não |  |
+| `stA` | dimensão | obrigatória | não |  |
+| `stBeamP` | dimensão | obrigatória | não |  |
+| `stBeamE` | dimensão | obrigatória | não |  |
+| `stBeamG` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `doubler` | dimensão | obrigatória | não |  |
+| `stCols` | geometria | obrigatória | não |  |
+| `stRows` | geometria | obrigatória | não |  |
+| `stBeam` | geometria | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `colN` | geometria | obrigatória | não |  |
+| `colV` | geometria | obrigatória | não |  |
+| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 144 — Viga–pilar soldada (mesas e alma) (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `flWeld` | dimensão | obrigatória | não |  |
+| `webWeldLeg` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `doubler` | dimensão | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `colN` | geometria | obrigatória | não |  |
+| `colV` | geometria | obrigatória | não |  |
+| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 145 — Viga–pilar rígida com simples tala de alma (38 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `flWeld` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `doubler` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `colN` | geometria | obrigatória | não |  |
+| `colV` | geometria | obrigatória | não |  |
+| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 146 — Viga–pilar rígida com dupla tala de alma (38 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `webFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `flWeld` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `edgeH` | dimensão | obrigatória | não |  |
+| `a` | dimensão | obrigatória | não |  |
+| `weldSup` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamBf` | dimensão | obrigatória | não |  |
+| `beamTf` | dimensão | obrigatória | não |  |
+| `webT` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamR` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `doubler` | dimensão | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `colN` | geometria | obrigatória | não |  |
+| `colV` | geometria | obrigatória | não |  |
+| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 132 — Emenda de perfis à tração (chapas com cobrejuntas duplas) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `barFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `barFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `area` | dimensão | obrigatória | não |  |
+| `bw` | dimensão | obrigatória | não |  |
+| `t` | dimensão | obrigatória | não |  |
+| `covT` | dimensão | obrigatória | não |  |
+| `covW` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `endD` | dimensão | obrigatória | não |  |
+| `edgeD` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `covN` | geometria | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 137 — Emenda entre chapas (cobrejunta simples) (27 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `barFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `barFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `area` | dimensão | obrigatória | não |  |
+| `bw` | dimensão | obrigatória | não |  |
+| `t` | dimensão | obrigatória | não |  |
+| `covT` | dimensão | obrigatória | não |  |
+| `covW` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `endD` | dimensão | obrigatória | não |  |
+| `edgeD` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `covN` | geometria | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 133 — Emenda entre cantoneiras (28 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `barFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `barFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `covFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `area` | dimensão | obrigatória | não |  |
+| `bw` | dimensão | obrigatória | não |  |
+| `t` | dimensão | obrigatória | não |  |
+| `ec` | dimensão | obrigatória | não |  |
+| `covT` | dimensão | obrigatória | não |  |
+| `covW` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `endD` | dimensão | obrigatória | não |  |
+| `edgeD` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `covN` | geometria | obrigatória | não |  |
+| `rows` | geometria | obrigatória | não |  |
+| `lines` | geometria | obrigatória | não |  |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 134 — Emenda entre tubos (chapas de extremidade parafusadas) (22 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `tubeFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `tubeFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `tubeD` | dimensão | obrigatória | não |  |
+| `tubeT` | dimensão | obrigatória | não |  |
+| `plateD` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `bc` | dimensão | obrigatória | não |  |
+| `weldLeg` | dimensão | obrigatória | não |  |
+| `nb` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 135 — Emenda de vigas I com chapa de topo (38 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `firstRow` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `plateW` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldF` | dimensão | obrigatória | não |  |
+| `weldW` | dimensão | obrigatória | não |  |
+| `tRows` | geometria | obrigatória | não |  |
+| `sRows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 147 — Viga–pilar flangeada fora do nó (43 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `outDist` | dimensão | obrigatória | não |  |
+| `supWeldLegF` | dimensão | obrigatória | não |  |
+| `supWeldLegW` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `pitch` | dimensão | obrigatória | não |  |
+| `gauge` | dimensão | obrigatória | não |  |
+| `firstRow` | dimensão | obrigatória | não |  |
+| `edgeV` | dimensão | obrigatória | não |  |
+| `plateW` | dimensão | obrigatória | não |  |
+| `plateT` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `weldF` | dimensão | obrigatória | não |  |
+| `weldW` | dimensão | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `tRows` | geometria | obrigatória | não |  |
+| `sRows` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `supWeldKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 121 — Nó de treliça soldado: peças soldadas direto no banzo (50 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `b1fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1area` | dimensão | obrigatória | não |  |
+| `b1b` | dimensão | obrigatória | não |  |
+| `b1t` | dimensão | obrigatória | não |  |
+| `b1ec` | dimensão | obrigatória | não |  |
+| `b1w` | dimensão | obrigatória | não |  |
+| `b1lh` | dimensão | obrigatória | não |  |
+| `b1lt` | dimensão | obrigatória | não |  |
+| `b2area` | dimensão | obrigatória | não |  |
+| `b2b` | dimensão | obrigatória | não |  |
+| `b2t` | dimensão | obrigatória | não |  |
+| `b2ec` | dimensão | obrigatória | não |  |
+| `b2w` | dimensão | obrigatória | não |  |
+| `b2lh` | dimensão | obrigatória | não |  |
+| `b2lt` | dimensão | obrigatória | não |  |
+| `b3area` | dimensão | obrigatória | não |  |
+| `b3b` | dimensão | obrigatória | não |  |
+| `b3t` | dimensão | obrigatória | não |  |
+| `b3ec` | dimensão | obrigatória | não |  |
+| `b3w` | dimensão | obrigatória | não |  |
+| `b3lh` | dimensão | obrigatória | não |  |
+| `b3lt` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `b1ang` | geometria | obrigatória | não |  |
+| `b1n` | geometria | obrigatória | não |  |
+| `b2ang` | geometria | obrigatória | não |  |
+| `b2n` | geometria | obrigatória | não |  |
+| `b3ang` | geometria | obrigatória | não |  |
+| `b3n` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 122 — Nó de treliça soldado: gousset com solda de topo no banzo (58 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `b1fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1area` | dimensão | obrigatória | não |  |
+| `b1b` | dimensão | obrigatória | não |  |
+| `b1t` | dimensão | obrigatória | não |  |
+| `b1ec` | dimensão | obrigatória | não |  |
+| `b1w` | dimensão | obrigatória | não |  |
+| `b1lh` | dimensão | obrigatória | não |  |
+| `b1lt` | dimensão | obrigatória | não |  |
+| `b2area` | dimensão | obrigatória | não |  |
+| `b2b` | dimensão | obrigatória | não |  |
+| `b2t` | dimensão | obrigatória | não |  |
+| `b2ec` | dimensão | obrigatória | não |  |
+| `b2w` | dimensão | obrigatória | não |  |
+| `b2lh` | dimensão | obrigatória | não |  |
+| `b2lt` | dimensão | obrigatória | não |  |
+| `b3area` | dimensão | obrigatória | não |  |
+| `b3b` | dimensão | obrigatória | não |  |
+| `b3t` | dimensão | obrigatória | não |  |
+| `b3ec` | dimensão | obrigatória | não |  |
+| `b3w` | dimensão | obrigatória | não |  |
+| `b3lh` | dimensão | obrigatória | não |  |
+| `b3lt` | dimensão | obrigatória | não |  |
+| `gT` | dimensão | obrigatória | não |  |
+| `gW` | dimensão | obrigatória | não |  |
+| `gH` | dimensão | obrigatória | não |  |
+| `freeL` | dimensão | obrigatória | não |  |
+| `ex` | dimensão | obrigatória | não |  |
+| `ey` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `b1ang` | geometria | obrigatória | não |  |
+| `b1n` | geometria | obrigatória | não |  |
+| `b2ang` | geometria | obrigatória | não |  |
+| `b2n` | geometria | obrigatória | não |  |
+| `b3ang` | geometria | obrigatória | não |  |
+| `b3n` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 123 — Nó de treliça soldado: gousset com filetes no banzo (60 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `b1fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1area` | dimensão | obrigatória | não |  |
+| `b1b` | dimensão | obrigatória | não |  |
+| `b1t` | dimensão | obrigatória | não |  |
+| `b1ec` | dimensão | obrigatória | não |  |
+| `b1w` | dimensão | obrigatória | não |  |
+| `b1lh` | dimensão | obrigatória | não |  |
+| `b1lt` | dimensão | obrigatória | não |  |
+| `b2area` | dimensão | obrigatória | não |  |
+| `b2b` | dimensão | obrigatória | não |  |
+| `b2t` | dimensão | obrigatória | não |  |
+| `b2ec` | dimensão | obrigatória | não |  |
+| `b2w` | dimensão | obrigatória | não |  |
+| `b2lh` | dimensão | obrigatória | não |  |
+| `b2lt` | dimensão | obrigatória | não |  |
+| `b3area` | dimensão | obrigatória | não |  |
+| `b3b` | dimensão | obrigatória | não |  |
+| `b3t` | dimensão | obrigatória | não |  |
+| `b3ec` | dimensão | obrigatória | não |  |
+| `b3w` | dimensão | obrigatória | não |  |
+| `b3lh` | dimensão | obrigatória | não |  |
+| `b3lt` | dimensão | obrigatória | não |  |
+| `gT` | dimensão | obrigatória | não |  |
+| `gW` | dimensão | obrigatória | não |  |
+| `gH` | dimensão | obrigatória | não |  |
+| `freeL` | dimensão | obrigatória | não |  |
+| `cWeld` | dimensão | obrigatória | não |  |
+| `ex` | dimensão | obrigatória | não |  |
+| `ey` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `b1ang` | geometria | obrigatória | não |  |
+| `b1n` | geometria | obrigatória | não |  |
+| `b2ang` | geometria | obrigatória | não |  |
+| `b2n` | geometria | obrigatória | não |  |
+| `b3ang` | geometria | obrigatória | não |  |
+| `b3n` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cFour` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+
+### Tipo 124 — Nó de treliça parafusado: gousset com solda de topo no banzo (77 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `b1fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1area` | dimensão | obrigatória | não |  |
+| `b1b` | dimensão | obrigatória | não |  |
+| `b1t` | dimensão | obrigatória | não |  |
+| `b1ec` | dimensão | obrigatória | não |  |
+| `b1pitch` | dimensão | obrigatória | não |  |
+| `b1gauge` | dimensão | obrigatória | não |  |
+| `b1end` | dimensão | obrigatória | não |  |
+| `b1edge` | dimensão | obrigatória | não |  |
+| `b2area` | dimensão | obrigatória | não |  |
+| `b2b` | dimensão | obrigatória | não |  |
+| `b2t` | dimensão | obrigatória | não |  |
+| `b2ec` | dimensão | obrigatória | não |  |
+| `b2pitch` | dimensão | obrigatória | não |  |
+| `b2gauge` | dimensão | obrigatória | não |  |
+| `b2end` | dimensão | obrigatória | não |  |
+| `b2edge` | dimensão | obrigatória | não |  |
+| `b3area` | dimensão | obrigatória | não |  |
+| `b3b` | dimensão | obrigatória | não |  |
+| `b3t` | dimensão | obrigatória | não |  |
+| `b3ec` | dimensão | obrigatória | não |  |
+| `b3pitch` | dimensão | obrigatória | não |  |
+| `b3gauge` | dimensão | obrigatória | não |  |
+| `b3end` | dimensão | obrigatória | não |  |
+| `b3edge` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `gT` | dimensão | obrigatória | não |  |
+| `gW` | dimensão | obrigatória | não |  |
+| `gH` | dimensão | obrigatória | não |  |
+| `freeL` | dimensão | obrigatória | não |  |
+| `ex` | dimensão | obrigatória | não |  |
+| `ey` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `b1ang` | geometria | obrigatória | não |  |
+| `b1n` | geometria | obrigatória | não |  |
+| `b1rows` | geometria | obrigatória | não |  |
+| `b1lines` | geometria | obrigatória | não |  |
+| `b2ang` | geometria | obrigatória | não |  |
+| `b2n` | geometria | obrigatória | não |  |
+| `b2rows` | geometria | obrigatória | não |  |
+| `b2lines` | geometria | obrigatória | não |  |
+| `b3ang` | geometria | obrigatória | não |  |
+| `b3n` | geometria | obrigatória | não |  |
+| `b3rows` | geometria | obrigatória | não |  |
+| `b3lines` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 125 — Nó de treliça parafusado: gousset parafusado ao banzo (80 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `b1fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b2fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b3fu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `gFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `supFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `b1area` | dimensão | obrigatória | não |  |
+| `b1b` | dimensão | obrigatória | não |  |
+| `b1t` | dimensão | obrigatória | não |  |
+| `b1ec` | dimensão | obrigatória | não |  |
+| `b1pitch` | dimensão | obrigatória | não |  |
+| `b1gauge` | dimensão | obrigatória | não |  |
+| `b1end` | dimensão | obrigatória | não |  |
+| `b1edge` | dimensão | obrigatória | não |  |
+| `b2area` | dimensão | obrigatória | não |  |
+| `b2b` | dimensão | obrigatória | não |  |
+| `b2t` | dimensão | obrigatória | não |  |
+| `b2ec` | dimensão | obrigatória | não |  |
+| `b2pitch` | dimensão | obrigatória | não |  |
+| `b2gauge` | dimensão | obrigatória | não |  |
+| `b2end` | dimensão | obrigatória | não |  |
+| `b2edge` | dimensão | obrigatória | não |  |
+| `b3area` | dimensão | obrigatória | não |  |
+| `b3b` | dimensão | obrigatória | não |  |
+| `b3t` | dimensão | obrigatória | não |  |
+| `b3ec` | dimensão | obrigatória | não |  |
+| `b3pitch` | dimensão | obrigatória | não |  |
+| `b3gauge` | dimensão | obrigatória | não |  |
+| `b3end` | dimensão | obrigatória | não |  |
+| `b3edge` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `gT` | dimensão | obrigatória | não |  |
+| `gW` | dimensão | obrigatória | não |  |
+| `gH` | dimensão | obrigatória | não |  |
+| `freeL` | dimensão | obrigatória | não |  |
+| `db` | dimensão | obrigatória | não |  |
+| `cPitch` | dimensão | obrigatória | não |  |
+| `ex` | dimensão | obrigatória | não |  |
+| `ey` | dimensão | obrigatória | não |  |
+| `supT` | dimensão | obrigatória | não |  |
+| `supD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supBf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `supR` | dimensão | obrigatória | sim: MemberLookup |  |
+| `b1ang` | geometria | obrigatória | não |  |
+| `b1n` | geometria | obrigatória | não |  |
+| `b1rows` | geometria | obrigatória | não |  |
+| `b1lines` | geometria | obrigatória | não |  |
+| `b2ang` | geometria | obrigatória | não |  |
+| `b2n` | geometria | obrigatória | não |  |
+| `b2rows` | geometria | obrigatória | não |  |
+| `b2lines` | geometria | obrigatória | não |  |
+| `b3ang` | geometria | obrigatória | não |  |
+| `b3n` | geometria | obrigatória | não |  |
+| `b3rows` | geometria | obrigatória | não |  |
+| `b3lines` | geometria | obrigatória | não |  |
+| `cBolts` | geometria | obrigatória | não |  |
+| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
+| `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 181 — Reticulado tubular: diagonal–diagonal (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 182 — Reticulado tubular: diagonal–diagonal com afastamento (gap) (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 183 — Reticulado tubular: diagonal–diagonal com sobreposição (overlap) (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 184 — Reticulado tubular: diagonal–montante–diagonal (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 185 — Reticulado tubular: diagonal–diagonal (tipo knee) (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 186 — Reticulado tubular: diagonal–banzo (18 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `fy0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fu0` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy1` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `fy2` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `d0` | dimensão | obrigatória | não |  |
+| `t0` | dimensão | obrigatória | não |  |
+| `d1` | dimensão | obrigatória | não |  |
+| `t1` | dimensão | obrigatória | não |  |
+| `d2` | dimensão | obrigatória | não |  |
+| `t2` | dimensão | obrigatória | não |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `ecc` | dimensão | obrigatória | não |  |
+| `th1` | geometria | obrigatória | não |  |
+| `th2` | geometria | obrigatória | não |  |
+| `overlap` | geometria | obrigatória | não |  |
+| `kindT` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `braceKind` | escolha | obrigatória | não | escolha que muda o cálculo |
+| `hidden` | escolha | obrigatória | não | escolha que muda o cálculo |
+
+### Tipo 131 — Emenda entre perfis U (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamArea` | dimensão | obrigatória | sim: MemberLookup |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `fPitch` | dimensão | obrigatória | não |  |
+| `fGauge` | dimensão | obrigatória | não |  |
+| `fEnd` | dimensão | obrigatória | não |  |
+| `fEdge` | dimensão | obrigatória | não |  |
+| `opW` | dimensão | obrigatória | não |  |
+| `opT` | dimensão | obrigatória | não |  |
+| `ipT` | dimensão | obrigatória | não |  |
+| `ipW` | dimensão | obrigatória | não |  |
+| `wPitch` | dimensão | obrigatória | não |  |
+| `wGauge` | dimensão | obrigatória | não |  |
+| `wEdgeH` | dimensão | obrigatória | não |  |
+| `wEdgeV` | dimensão | obrigatória | não |  |
+| `wpT` | dimensão | obrigatória | não |  |
+| `fRows` | geometria | obrigatória | não |  |
+| `fLines` | geometria | obrigatória | não |  |
+| `wRows` | geometria | obrigatória | não |  |
+| `wCols` | geometria | obrigatória | não |  |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+### Tipo 136 — Emenda de pilares (39 chaves)
+
+| Chave | Antes | Revisada | Pode vir do modelo | Obs. |
+|---|---|---|---|---|
+| `beamFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `beamFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFy` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `plateFu` | aço | obrigatória | sim: aço da barra ou padrão do projeto |  |
+| `db` | dimensão | obrigatória | não |  |
+| `beamD` | dimensão | obrigatória | sim: MemberLookup |  |
+| `bfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tfl` | dimensão | obrigatória | sim: MemberLookup |  |
+| `tw` | dimensão | obrigatória | sim: MemberLookup |  |
+| `beamArea` | dimensão | obrigatória | sim: MemberLookup |  |
+| `gap` | dimensão | obrigatória | não |  |
+| `fPitch` | dimensão | obrigatória | não |  |
+| `fGauge` | dimensão | obrigatória | não |  |
+| `fEnd` | dimensão | obrigatória | não |  |
+| `fEdge` | dimensão | obrigatória | não |  |
+| `opW` | dimensão | obrigatória | não |  |
+| `opT` | dimensão | obrigatória | não |  |
+| `ipT` | dimensão | obrigatória | não |  |
+| `ipW` | dimensão | obrigatória | não |  |
+| `wPitch` | dimensão | obrigatória | não |  |
+| `wGauge` | dimensão | obrigatória | não |  |
+| `wEdgeH` | dimensão | obrigatória | não |  |
+| `wEdgeV` | dimensão | obrigatória | não |  |
+| `wpT` | dimensão | obrigatória | não |  |
+| `fRows` | geometria | obrigatória | não |  |
+| `fLines` | geometria | obrigatória | não |  |
+| `wRows` | geometria | obrigatória | não |  |
+| `wCols` | geometria | obrigatória | não |  |
+| `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
+| `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatBolts` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPitch` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatPreload` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatStress` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+| `fatCase` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
+
+## Impacto nos arquivos existentes
+
+Método: leitura da seção `[CONNECTIONS]` de cada `.dat` do repositório (fora `ref_perfis`) e comparação das chaves gravadas com as obrigatórias da lista revisada, sem alterar nenhum arquivo. "Mudariam para Dados ausentes" = falta alguma chave obrigatória que o modelo não entrega; "usariam o modelo" = faltam só chaves que o modelo entrega (estado não muda, origem visível).
+
+Os exemplos de distribuição (`dist/Structura/Examples/*.dat`) **não contêm ligações**; as ligações do repositório estão nos 9 projetos de `docs/architecture/joint_engine/visual/`.
+
+| Projeto | Ligações | Mudariam para Dados ausentes | Usariam o modelo |
+|---|---|---|---|
+| `docs/architecture/joint_engine/visual/inc3_anteriores/fluxo_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc4_anteriores/inc4_declarado_1fileira_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc4_anteriores/inc4_sem_declaracao_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc5_anteriores/inc5_atende_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc5_anteriores/inc5_basico_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc5_anteriores/inc5_declara_e_nao_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc5_anteriores/inc5_emenda_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc6_t143_projeto.dat` | 1 | 0 | 0 |
+| `docs/architecture/joint_engine/visual/inc6_t147_projeto.dat` | 1 | 0 | 0 |
+| **Total** | 9 | 0 | 0 |
 
-**Status: aguardando a sua aprovação. Nada foi implementado** (a P1 e a P11 param aqui, como você pediu).
-
-Regra proposta (opção a): para a classe **dimensão / aço / geometria**, chave ausente no `.dat` = **NÃO VERIFICÁVEL "Dados ausentes"** (nenhum valor presumido). Para a classe **neutra** (opção b), vale o valor de hoje e a ausência só é avisada. As classes abaixo foram derivadas **automaticamente** de `ConnectionService::fields(tipo)` (todo o formulário da tipologia, `ConnectionCatalog::entries()` + 0–7): **revise cada linha**.
-
-Classificação automática: **aço** = chave de fy/fu; **dimensão** = campo em mm; **geometria** = demais numéricos (contagens, fileiras, ângulos, razões); **escolha** = lista (o índice 0 vale hoje; proposta: tratar como obrigatória quando muda o cálculo, neutra quando é só apresentação); **neutro** = fadiga (`fat*`), `skew`, `bothSides`, `slip*`, `fillers`, `supLb`, `thread`, `supConfirmed`.
-
-
-## Tipo 0 — Chapa de cisalhamento (39 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (16):** `db`, `pitch`, `edgeV`, `edgeH`, `a`, `setback`, `plateT`, `weldLeg`, `webT`, `beamDepth`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (2):** `rows`, `weldFw`
-- **escolha (2):** `supType`, `supEnd`
-- **neutro (13):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 1 — Cantoneira dupla (38 chaves)
-
-- **aço (6):** `angleFy`, `angleFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (16):** `db`, `pitch`, `edgeV`, `gaugeWeb`, `gaugeSupport`, `webEnd`, `supEdge`, `angleT`, `webT`, `beamDepth`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `rows`
-- **escolha (2):** `supType`, `supEnd`
-- **neutro (13):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 2 — Chapa de nó (gusset) (46 chaves)
-
-- **aço (6):** `barFy`, `barFu`, `gFy`, `gFu`, `supFy`, `supFu`
-- **dimensão (20):** `db`, `pitch`, `gauge`, `endLeg`, `edgeLeg`, `endG`, `edgeG`, `barArea`, `legT`, `ec`, `gT`, `gWidth`, `freeL`, `weldLeg`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (5):** `rows`, `lines`, `bars`, `weldFw`, `weldAngle`
-- **escolha (2):** `supType`, `supEnd`
-- **neutro (13):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 3 — Emenda de viga (39 chaves)
-
-- **aço (4):** `beamFy`, `beamFu`, `plateFy`, `plateFu`
-- **dimensão (20):** `db`, `beamD`, `bfl`, `tfl`, `tw`, `beamArea`, `gap`, `fPitch`, `fGauge`, `fEnd`, `fEdge`, `opW`, `opT`, `ipT`, `ipW`, `wPitch`, `wGauge`, `wEdgeH`, `wEdgeV`, `wpT`
-- **geometria (4):** `fRows`, `fLines`, `wRows`, `wCols`
-- **neutro (11):** `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 4 — Base de pilar (19 chaves)
-
-- **aço (5):** `colFy`, `colFu`, `anchorFub`, `plateFy`, `plateFu`
-- **dimensão (9):** `colD`, `colBf`, `colTw`, `colTf`, `anchorD`, `plateT`, `blockN`, `blockB`, `weldLeg`
-- **geometria (5):** `anchors`, `fck`, `gammaC`, `mu`, `weldFw`
-
-## Tipo 5 — Ligação tubular (CHS) (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 6 — Perfil formado a frio (NBR 14762) (36 chaves)
-
-- **aço (5):** `fy1`, `fu1`, `fy2`, `fu2`, `fub`
-- **dimensão (18):** `t1`, `t2`, `d`, `pitch`, `gauge`, `end1`, `end2`, `edge`, `dh`, `dw`, `tw`, `leg`, `lLong`, `lTrans`, `cRe`, `cW1`, `cW2`, `cH`
-- **geometria (8):** `memberNRd`, `n`, `lines`, `planes`, `fss`, `fts`, `tens`, `fw`
-- **escolha (4):** `mode`, `cParallel`, `cTwo`, `cSalient`
-- **neutro (1):** `thread`
-
-## Tipo 7 — Ligação rígida viga–pilar (chapa de extremidade) (45 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `beamFy`, `beamFu`, `supFy`, `supFu`
-- **dimensão (21):** `db`, `pitch`, `gauge`, `firstRow`, `edgeV`, `plateW`, `plateT`, `beamD`, `bfl`, `tfl`, `tw`, `weldF`, `weldW`, `contT`, `contW`, `doubler`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (3):** `tRows`, `sRows`, `weldFw`
-- **escolha (3):** `cont`, `supType`, `supEnd`
-- **neutro (12):** `bothSides`, `skew`, `supLb`, `supConfirmed`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 101 — Viga–viga soldada com tala simples de alma (28 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (18):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `copeC`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 102 — Viga–viga parafusada com tala simples de alma (44 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (21):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `copeC`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 103 — Viga–pilar parafusada com tala simples (alma do pilar) (43 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 104 — Viga–pilar parafusada com tala simples (mesa do pilar) (43 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 105 — Viga–pilar soldada com tala simples (alma do pilar) (27 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (17):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 106 — Viga–pilar soldada com tala simples (mesa do pilar) (27 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (17):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 111 — Viga–viga parafusada com dupla tala de alma (44 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (21):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `copeC`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 112 — Viga–viga soldada com dupla tala de alma (28 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (18):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `copeC`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 113 — Viga–pilar parafusada com dupla tala (mesa do pilar) (43 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 114 — Viga–pilar parafusada com dupla tala (alma do pilar) (43 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (3):** `rows`, `lines`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (13):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 115 — Viga–pilar soldada com dupla tala (mesa do pilar) (27 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (17):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 116 — Viga–pilar soldada com dupla tala (alma do pilar) (27 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (17):** `plateT`, `plateH`, `plateL`, `weldWeb`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `weldFw`
-- **escolha (2):** `weldEnd`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 107 — Viga–pilar com chapa de extremidade flexível (mesa do pilar) (39 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `plateH`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `weldWeb`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (2):** `rows`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (10):** `thread`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 108 — Viga–pilar com chapa de extremidade flexível (alma do pilar) (39 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (20):** `plateT`, `plateH`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `weldWeb`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (2):** `rows`, `weldFw`
-- **escolha (1):** `supEnd`
-- **neutro (10):** `thread`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 161 — Ligação mista com pilar de apoio: chapa de extremidade de altura total (95 chaves)
-
-- **aço (10):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`, `cmFy`, `cmFu`, `cmFys`, `cmStudFu`
-- **dimensão (49):** `plateT`, `plateH`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `weldWeb`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmStiffA`, `cmFw`, `cmSpos`
-- **geometria (11):** `rows`, `weldFw`, `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmBeta`, `cmMpos`
-- **escolha (7):** `supEnd`, `cmWelded`, `cmKind`, `cmStiff`, `cmCjp`, `cmLoad`, `cmShored`
-- **neutro (18):** `thread`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 162 — Ligação mista com pilar de apoio: cantoneiras na alma e na mesa inferior (104 chaves)
-
-- **aço (12):** `angleFy`, `angleFu`, `webFy`, `webFu`, `supFy`, `supFu`, `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (52):** `db`, `pitch`, `edgeV`, `gaugeWeb`, `gaugeSupport`, `webEnd`, `supEdge`, `angleT`, `webT`, `beamDepth`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmStiffA`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (12):** `rows`, `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (7):** `supType`, `supEnd`, `cmWelded`, `cmKind`, `cmStiff`, `cmLoad`, `cmShored`
-- **neutro (21):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 163 — Ligação mista com viga de apoio: cantoneiras na alma e na mesa inferior (102 chaves)
-
-- **aço (12):** `angleFy`, `angleFu`, `webFy`, `webFu`, `supFy`, `supFu`, `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (51):** `db`, `pitch`, `edgeV`, `gaugeWeb`, `gaugeSupport`, `webEnd`, `supEdge`, `angleT`, `webT`, `beamDepth`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (12):** `rows`, `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (6):** `supType`, `supEnd`, `cmWelded`, `cmKind`, `cmLoad`, `cmShored`
-- **neutro (21):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 164 — Ligação mista com pilar de apoio: chapa simples na alma e cantoneira na mesa inferior (111 chaves)
-
-- **aço (12):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`, `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (56):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmStiffA`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (14):** `rows`, `lines`, `weldFw`, `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (8):** `supEnd`, `cmWelded`, `cmKind`, `cmStiff`, `cmSlot`, `cmPre`, `cmLoad`, `cmShored`
-- **neutro (21):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 165 — Ligação mista com viga de apoio: chapa simples na alma e cantoneira na mesa inferior (110 chaves)
-
-- **aço (12):** `plateFy`, `plateFu`, `webFy`, `webFu`, `supFy`, `supFu`, `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (56):** `plateT`, `db`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`, `copeC`, `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (14):** `rows`, `lines`, `weldFw`, `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (7):** `supEnd`, `cmWelded`, `cmKind`, `cmSlot`, `cmPre`, `cmLoad`, `cmShored`
-- **neutro (21):** `thread`, `supLb`, `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 166 — Ligação mista com pilar de apoio: cantoneira apenas na mesa inferior (66 chaves)
-
-- **aço (6):** `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (36):** `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmStiffA`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (11):** `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (5):** `cmWelded`, `cmKind`, `cmStiff`, `cmLoad`, `cmShored`
-- **neutro (8):** `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 167 — Ligação mista com viga de apoio: cantoneira apenas na mesa inferior (64 chaves)
-
-- **aço (6):** `cmFy`, `cmFu`, `cmFys`, `cmStudFu`, `cmAFy`, `cmAFu`
-- **dimensão (35):** `cmD`, `cmBf`, `cmTf`, `cmTw`, `cmR`, `cmA`, `cmWeld`, `cmTc`, `cmHf`, `cmRibW`, `cmSpan`, `cmLSpan`, `cmRSpan`, `cmLSp`, `cmRSp`, `cmPhi`, `cmSbar`, `cmY`, `cmTrans`, `cmStudD`, `cmStudEmh`, `cmSstud`, `cmKr`, `cmHa`, `cmBc`, `cmA1`, `cmDb`, `cmS`, `cmGauge`, `cmEnd`, `cmLegH`, `cmLegV`, `cmT`, `cmLever`, `cmSpos`
-- **geometria (11):** `cmIa`, `cmFck`, `cmBars`, `cmEpsSu`, `cmStudRows`, `cmStudRib`, `cmN`, `cmRowsL`, `cmVBolts`, `cmBeta`, `cmMpos`
-- **escolha (4):** `cmWelded`, `cmKind`, `cmLoad`, `cmShored`
-- **neutro (8):** `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 191 — Chapa ligada por pino – corte duplo (entre duas chapas) (21 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `pinFy`, `pinFu`
-- **dimensão (7):** `plateT`, `plateB`, `plateA`, `pinD`, `holeD`, `otherT`, `gap`
-- **escolha (2):** `rot`, `machined`
-- **neutro (8):** `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 192 — Chapa ligada por pino – corte simples (21 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `pinFy`, `pinFu`
-- **dimensão (7):** `plateT`, `plateB`, `plateA`, `pinD`, `holeD`, `otherT`, `gap`
-- **escolha (2):** `rot`, `machined`
-- **neutro (8):** `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 148 — Viga–pilar com talas fora do nó (44 chaves)
-
-- **aço (4):** `beamFy`, `beamFu`, `plateFy`, `plateFu`
-- **dimensão (23):** `db`, `beamD`, `bfl`, `tfl`, `tw`, `beamArea`, `gap`, `fPitch`, `fGauge`, `fEnd`, `fEdge`, `opW`, `opT`, `ipT`, `ipW`, `wPitch`, `wGauge`, `wEdgeH`, `wEdgeV`, `wpT`, `outDist`, `supWeldLegF`, `supWeldLegW`
-- **geometria (5):** `fRows`, `fLines`, `wRows`, `wCols`, `weldFw`
-- **escolha (1):** `supWeldKind`
-- **neutro (11):** `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 152 — Viga–viga flexível com cantoneiras (38 chaves)
-
-- **aço (6):** `angleFy`, `angleFu`, `webFy`, `webFu`, `supFy`, `supFu`
-- **dimensão (16):** `db`, `pitch`, `edgeV`, `gaugeWeb`, `gaugeSupport`, `webEnd`, `supEdge`, `angleT`, `webT`, `beamDepth`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (1):** `rows`
-- **escolha (2):** `supType`, `supEnd`
-- **neutro (13):** `slip`, `slipClass`, `fillers`, `skew`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 172 — Base de pilar rígida com chapa de enrijecimento (24 chaves)
-
-- **aço (5):** `colFy`, `colFu`, `anchorFub`, `plateFy`, `plateFu`
-- **dimensão (13):** `colD`, `colBf`, `colTw`, `colTf`, `anchorD`, `plateT`, `blockN`, `blockB`, `weldLeg`, `ribT`, `ribH`, `ribL`, `ribW`
-- **geometria (6):** `anchors`, `fck`, `gammaC`, `mu`, `weldFw`, `ribs`
-
-## Tipo 173 — Base de pilar engastada (24 chaves)
-
-- **aço (5):** `colFy`, `colFu`, `anchorFub`, `plateFy`, `plateFu`
-- **dimensão (13):** `colD`, `colBf`, `colTw`, `colTf`, `anchorD`, `plateT`, `blockN`, `blockB`, `weldLeg`, `ribT`, `ribH`, `ribL`, `ribW`
-- **geometria (6):** `anchors`, `fck`, `gammaC`, `mu`, `weldFw`, `ribs`
-
-## Tipo 143 — Viga–pilar rígida com perfis T (e tala de alma) (51 chaves)
-
-- **aço (6):** `plateFy`, `plateFu`, `plateFy`, `plateFu`, `webFy`, `webFu`
-- **dimensão (25):** `stF`, `stT`, `stW`, `stPitch`, `stGauge`, `stB`, `stA`, `stBeamP`, `stBeamE`, `stBeamG`, `plateT`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `db`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `doubler`
-- **geometria (8):** `stCols`, `stRows`, `stBeam`, `rows`, `lines`, `weldFw`, `colN`, `colV`
-- **escolha (1):** `panelStiff`
-- **neutro (11):** `thread`, `bothSides`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 144 — Viga–pilar soldada (mesas e alma) (18 chaves)
-
-- **aço (2):** `webFy`, `webFu`
-- **dimensão (9):** `flWeld`, `webWeldLeg`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `doubler`
-- **geometria (3):** `weldFw`, `colN`, `colV`
-- **escolha (2):** `flFillet`, `panelStiff`
-- **neutro (2):** `bothSides`, `supLb`
-
-## Tipo 145 — Viga–pilar rígida com simples tala de alma (38 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `webFy`, `webFu`
-- **dimensão (16):** `flWeld`, `plateT`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `db`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `doubler`
-- **geometria (5):** `rows`, `lines`, `weldFw`, `colN`, `colV`
-- **escolha (2):** `flFillet`, `panelStiff`
-- **neutro (11):** `thread`, `bothSides`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 146 — Viga–pilar rígida com dupla tala de alma (38 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `webFy`, `webFu`
-- **dimensão (16):** `flWeld`, `plateT`, `pitch`, `gauge`, `edgeV`, `edgeH`, `a`, `weldSup`, `db`, `beamD`, `beamBf`, `beamTf`, `webT`, `beamR`, `gap`, `doubler`
-- **geometria (5):** `rows`, `lines`, `weldFw`, `colN`, `colV`
-- **escolha (2):** `flFillet`, `panelStiff`
-- **neutro (11):** `thread`, `bothSides`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 132 — Emenda de perfis à tração (chapas com cobrejuntas duplas) (27 chaves)
-
-- **aço (4):** `barFy`, `barFu`, `covFy`, `covFu`
-- **dimensão (11):** `area`, `bw`, `t`, `covT`, `covW`, `db`, `pitch`, `gauge`, `endD`, `edgeD`, `gap`
-- **geometria (3):** `covN`, `rows`, `lines`
-- **neutro (9):** `thread`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 137 — Emenda entre chapas (cobrejunta simples) (27 chaves)
-
-- **aço (4):** `barFy`, `barFu`, `covFy`, `covFu`
-- **dimensão (11):** `area`, `bw`, `t`, `covT`, `covW`, `db`, `pitch`, `gauge`, `endD`, `edgeD`, `gap`
-- **geometria (3):** `covN`, `rows`, `lines`
-- **neutro (9):** `thread`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 133 — Emenda entre cantoneiras (28 chaves)
-
-- **aço (4):** `barFy`, `barFu`, `covFy`, `covFu`
-- **dimensão (12):** `area`, `bw`, `t`, `ec`, `covT`, `covW`, `db`, `pitch`, `gauge`, `endD`, `edgeD`, `gap`
-- **geometria (3):** `covN`, `rows`, `lines`
-- **neutro (9):** `thread`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 134 — Emenda entre tubos (chapas de extremidade parafusadas) (22 chaves)
-
-- **aço (4):** `tubeFy`, `tubeFu`, `plateFy`, `plateFu`
-- **dimensão (7):** `tubeD`, `tubeT`, `plateD`, `plateT`, `db`, `bc`, `weldLeg`
-- **geometria (2):** `nb`, `weldFw`
-- **neutro (9):** `thread`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 135 — Emenda de vigas I com chapa de topo (38 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `beamFy`, `beamFu`
-- **dimensão (13):** `db`, `pitch`, `gauge`, `firstRow`, `edgeV`, `plateW`, `plateT`, `beamD`, `bfl`, `tfl`, `tw`, `weldF`, `weldW`
-- **geometria (3):** `tRows`, `sRows`, `weldFw`
-- **neutro (18):** `bothSides`, `skew`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 147 — Viga–pilar flangeada fora do nó (43 chaves)
-
-- **aço (4):** `plateFy`, `plateFu`, `beamFy`, `beamFu`
-- **dimensão (16):** `outDist`, `supWeldLegF`, `supWeldLegW`, `db`, `pitch`, `gauge`, `firstRow`, `edgeV`, `plateW`, `plateT`, `beamD`, `bfl`, `tfl`, `tw`, `weldF`, `weldW`
-- **geometria (4):** `weldFw`, `tRows`, `sRows`, `weldFw`
-- **escolha (1):** `supWeldKind`
-- **neutro (18):** `bothSides`, `skew`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 121 — Nó de treliça soldado: peças soldadas direto no banzo (50 chaves)
-
-- **aço (8):** `b1fy`, `b1fu`, `b2fy`, `b2fu`, `b3fy`, `b3fu`, `supFy`, `supFu`
-- **dimensão (27):** `b1area`, `b1b`, `b1t`, `b1ec`, `b1w`, `b1lh`, `b1lt`, `b2area`, `b2b`, `b2t`, `b2ec`, `b2w`, `b2lh`, `b2lt`, `b3area`, `b3b`, `b3t`, `b3ec`, `b3w`, `b3lh`, `b3lt`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (7):** `b1ang`, `b1n`, `b2ang`, `b2n`, `b3ang`, `b3n`, `weldFw`
-- **escolha (7):** `b1on`, `b1right`, `b2on`, `b2right`, `b3on`, `b3right`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 122 — Nó de treliça soldado: gousset com solda de topo no banzo (58 chaves)
-
-- **aço (10):** `b1fy`, `b1fu`, `b2fy`, `b2fu`, `b3fy`, `b3fu`, `gFy`, `gFu`, `supFy`, `supFu`
-- **dimensão (33):** `b1area`, `b1b`, `b1t`, `b1ec`, `b1w`, `b1lh`, `b1lt`, `b2area`, `b2b`, `b2t`, `b2ec`, `b2w`, `b2lh`, `b2lt`, `b3area`, `b3b`, `b3t`, `b3ec`, `b3w`, `b3lh`, `b3lt`, `gT`, `gW`, `gH`, `freeL`, `ex`, `ey`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (7):** `b1ang`, `b1n`, `b2ang`, `b2n`, `b3ang`, `b3n`, `weldFw`
-- **escolha (7):** `b1on`, `b1right`, `b2on`, `b2right`, `b3on`, `b3right`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 123 — Nó de treliça soldado: gousset com filetes no banzo (60 chaves)
-
-- **aço (10):** `b1fy`, `b1fu`, `b2fy`, `b2fu`, `b3fy`, `b3fu`, `gFy`, `gFu`, `supFy`, `supFu`
-- **dimensão (34):** `b1area`, `b1b`, `b1t`, `b1ec`, `b1w`, `b1lh`, `b1lt`, `b2area`, `b2b`, `b2t`, `b2ec`, `b2w`, `b2lh`, `b2lt`, `b3area`, `b3b`, `b3t`, `b3ec`, `b3w`, `b3lh`, `b3lt`, `gT`, `gW`, `gH`, `freeL`, `cWeld`, `ex`, `ey`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (7):** `b1ang`, `b1n`, `b2ang`, `b2n`, `b3ang`, `b3n`, `weldFw`
-- **escolha (8):** `b1on`, `b1right`, `b2on`, `b2right`, `b3on`, `b3right`, `cFour`, `supEnd`
-- **neutro (1):** `supLb`
-
-## Tipo 124 — Nó de treliça parafusado: gousset com solda de topo no banzo (77 chaves)
-
-- **aço (10):** `b1fy`, `b1fu`, `b2fy`, `b2fu`, `b3fy`, `b3fu`, `gFy`, `gFu`, `supFy`, `supFu`
-- **dimensão (37):** `b1area`, `b1b`, `b1t`, `b1ec`, `b1pitch`, `b1gauge`, `b1end`, `b1edge`, `b2area`, `b2b`, `b2t`, `b2ec`, `b2pitch`, `b2gauge`, `b2end`, `b2edge`, `b3area`, `b3b`, `b3t`, `b3ec`, `b3pitch`, `b3gauge`, `b3end`, `b3edge`, `db`, `gT`, `gW`, `gH`, `freeL`, `ex`, `ey`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (13):** `b1ang`, `b1n`, `b1rows`, `b1lines`, `b2ang`, `b2n`, `b2rows`, `b2lines`, `b3ang`, `b3n`, `b3rows`, `b3lines`, `weldFw`
-- **escolha (7):** `b1on`, `b1right`, `b2on`, `b2right`, `b3on`, `b3right`, `supEnd`
-- **neutro (10):** `thread`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 125 — Nó de treliça parafusado: gousset parafusado ao banzo (80 chaves)
-
-- **aço (10):** `b1fy`, `b1fu`, `b2fy`, `b2fu`, `b3fy`, `b3fu`, `gFy`, `gFu`, `supFy`, `supFu`
-- **dimensão (39):** `b1area`, `b1b`, `b1t`, `b1ec`, `b1pitch`, `b1gauge`, `b1end`, `b1edge`, `b2area`, `b2b`, `b2t`, `b2ec`, `b2pitch`, `b2gauge`, `b2end`, `b2edge`, `b3area`, `b3b`, `b3t`, `b3ec`, `b3pitch`, `b3gauge`, `b3end`, `b3edge`, `db`, `gT`, `gW`, `gH`, `freeL`, `db`, `cPitch`, `ex`, `ey`, `supT`, `supD`, `supBf`, `supTf`, `supTw`, `supR`
-- **geometria (14):** `b1ang`, `b1n`, `b1rows`, `b1lines`, `b2ang`, `b2n`, `b2rows`, `b2lines`, `b3ang`, `b3n`, `b3rows`, `b3lines`, `cBolts`, `weldFw`
-- **escolha (7):** `b1on`, `b1right`, `b2on`, `b2right`, `b3on`, `b3right`, `supEnd`
-- **neutro (10):** `thread`, `supLb`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 181 — Reticulado tubular: diagonal–diagonal (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 182 — Reticulado tubular: diagonal–diagonal com afastamento (gap) (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 183 — Reticulado tubular: diagonal–diagonal com sobreposição (overlap) (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 184 — Reticulado tubular: diagonal–montante–diagonal (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 185 — Reticulado tubular: diagonal–diagonal (tipo knee) (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 186 — Reticulado tubular: diagonal–banzo (18 chaves)
-
-- **aço (4):** `fy0`, `fu0`, `fy1`, `fy2`
-- **dimensão (8):** `d0`, `t0`, `d1`, `t1`, `d2`, `t2`, `gap`, `ecc`
-- **geometria (3):** `th1`, `th2`, `overlap`
-- **escolha (3):** `kindT`, `braceKind`, `hidden`
-
-## Tipo 131 — Emenda entre perfis U (39 chaves)
-
-- **aço (4):** `beamFy`, `beamFu`, `plateFy`, `plateFu`
-- **dimensão (20):** `db`, `beamD`, `bfl`, `tfl`, `tw`, `beamArea`, `gap`, `fPitch`, `fGauge`, `fEnd`, `fEdge`, `opW`, `opT`, `ipT`, `ipW`, `wPitch`, `wGauge`, `wEdgeH`, `wEdgeV`, `wpT`
-- **geometria (4):** `fRows`, `fLines`, `wRows`, `wCols`
-- **neutro (11):** `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Tipo 136 — Emenda de pilares (39 chaves)
-
-- **aço (4):** `beamFy`, `beamFu`, `plateFy`, `plateFu`
-- **dimensão (20):** `db`, `beamD`, `bfl`, `tfl`, `tw`, `beamArea`, `gap`, `fPitch`, `fGauge`, `fEnd`, `fEdge`, `opW`, `opT`, `ipT`, `ipW`, `wPitch`, `wGauge`, `wEdgeH`, `wEdgeV`, `wpT`
-- **geometria (4):** `fRows`, `fLines`, `wRows`, `wCols`
-- **neutro (11):** `slip`, `slipClass`, `fillers`, `fatOn`, `fatCycles`, `fatRange`, `fatBolts`, `fatPitch`, `fatPreload`, `fatStress`, `fatCase`
-
-## Totais (soma sobre as 58 tipologias)
-
-- aço: 344
-- dimensão: 1202
-- geometria: 275
-- escolha: 149
-- neutro: 477
-
-## O que você precisa decidir
-
-1. A classificação de cada chave (principalmente **escolha** e **geometria**: contagem de parafusos/fileiras, ângulos).
-2. Se `supConfirmed`/`supLb`/`thread` (hoje neutros) devem ser obrigatórios.
-3. Para as chaves obrigatórias ausentes em `.dat` antigos, a mensagem "Dados ausentes" é a única consequência; **nenhum arquivo é alterado** (o `.dat` é preservado).
-4. P11 (padrões que ficaram: `legT` 6,35, `t` 2,0, `bf≥150`, `tw` 6, barras do nó de treliça) acompanha esta lista: cada um é uma chave obrigatória (dimensão) ou um valor inicial de formulário (aceitável).
