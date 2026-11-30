@@ -55,6 +55,11 @@ QUuid MainWindow::sectionForCandidate(const Structura::App::ProjectData::Section
 void MainWindow::fillDesignReportInput(Structura::App::Services::ReportService::Input &) {}
 void MainWindow::addConnectionQuantities(Structura::App::Services::QuantityService::Summary &) const {}
 void MainWindow::onCheckConnections() {}
+// ligacoes (gerenciador/ficha): a Demonstrativa nao compila esses arquivos; os pontos de entrada chamados pela interface compartilhada ficam vazios
+void MainWindow::warnConnectionModelDivergences() {}
+void MainWindow::onConnectionProjectReplaced() {}
+void MainWindow::notifyConnectionSheets() {}
+bool MainWindow::confirmDiscardConnectionDrafts() { return true; }
 void MainWindow::onOpenConnectionCalculator() {}
 void MainWindow::onCopyConnections() {}
 void MainWindow::onJointMomentRotation() {}
