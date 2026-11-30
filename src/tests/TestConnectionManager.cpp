@@ -4,6 +4,8 @@
 #include "app/services/ConnectionStateService.h"
 #include "ui/ConnectionManagerPanel.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFontMetrics>
@@ -86,6 +88,9 @@ struct Harness {
     int lastSheetId {0};
     bool lastSheetEdit {false};
     int selectedNode {0};
+    QPair<int, int> lastProgress {0, 0};
+    int cancelAfter {0};
+    QList<int> appliedTo;
     int copyCount {0};
     int createCount {0};
     QVector<NodeConnection> deleted;
@@ -166,6 +171,29 @@ struct Harness {
             return confirmAnswer;
         };
         cb.copyConnections = [this]() { ++copyCount; };
+        cb.progress = [this](int done, int total) {
+            lastProgress = {done, total};
+            return !(cancelAfter > 0 && done >= cancelAfter);   // false = cancelar
+        };
+        cb.applyModelDimensionsTo = [this](const QList<int> &ids) {
+            appliedTo = ids;
+            return ids;   // todas mudaram
+        };
+        cb.removeConnections = [this](const QList<int> &ids) {
+            for (const int id : ids) {
+                for (int i = 0; i < connections.size(); ++i) {
+                    if (connections.at(i).id == id) {
+                        deleted.append(connections.at(i));
+                        connections.removeAt(i);
+                        break;
+                    }
+                }
+            }
+            return ids.size();
+        };
+        cb.memorial = [](const NodeConnection &c, const ConnectionState &s) {
+            return QStringLiteral("MEMORIAL %1 %2").arg(c.id).arg(ConnectionStateService::visualSymbol(ConnectionStateService::visualState(s)));
+        };
         cb.createConnection = [this]() {
             ++createCount;
             NodeConnection fresh = shearTab(900 + createCount, 77);
@@ -533,6 +561,153 @@ private slots:
         QCOMPARE(h.lastSheetId, 901);
         QVERIFY(h.lastSheetEdit);
         QCOMPARE(panel.totalCount(), 5);   // a lista ja inclui a nova
+    }
+
+    // C5: acoes em lote sobre a SELECAO ou o FILTRO, com confirmacao, progresso, cancelamento e relatorio de quem mudou de estado.
+    void c5_batchActionsOnSelectionAndFilter()
+    {
+        Harness h;
+        h.connections = makeSet(12);
+        auto cb = h.callbacks();
+        cb.stateInputsFactory = []() {
+            return [](const NodeConnection &c, const QVector<NodeConnection> &all) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                for (const auto &other : all) {
+                    if (other.nodeId == c.nodeId && other.id != c.id) {
+                        in.context.sameNode.append(other);
+                    }
+                }
+                in.youngMPa = 200000.0;
+                in.requirement = [](const ConnectionMechanicalBoth &) {
+                    Structura::Design::JointEngine::DirectionalComparison d;
+                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::Meets;
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+                };
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.verifyAll();
+        // selecao multipla: as linhas visiveis do filtro
+        panel.setStateFilter(QStringLiteral("passes"));
+        const int passing = panel.visibleRowCount();
+        QVERIFY(passing > 1);
+        panel.selectAllVisible();
+        QCOMPARE(panel.selectedIds().size(), passing);
+        // calcular requerido e resposta mecanica das selecionadas, com progresso e relatorio
+        const auto report = panel.computeFullForSelected();
+        QVERIFY(!report.cancelled);
+        QCOMPARE(report.total, passing);
+        QCOMPARE(h.lastProgress.second, passing);
+        QVERIFY2(report.changed > 0 && !report.lines.isEmpty(), "relatorio: quantas mudaram de estado e quais");
+        for (const int id : panel.selectedIds()) {
+            QVERIFY(panel.stateOf(id)->mechanical != MechanicalStatus::NotComputed);
+        }
+        QVERIFY(report.lines.first().contains(QStringLiteral("→")));
+        // cancelamento: para no meio, sem estado inconsistente
+        Harness h2;
+        h2.connections = makeSet(12);
+        h2.cancelAfter = 2;
+        auto cb2 = h2.callbacks();
+        cb2.stateInputsFactory = cb.stateInputsFactory;
+        ConnectionManagerPanel panel2(cb2);
+        panel2.verifyAll();
+        panel2.setStateFilter(QStringLiteral("all"));
+        panel2.selectAllVisible();
+        const auto cancelled = panel2.computeFullForSelected();
+        QVERIFY(cancelled.cancelled);
+        QVERIFY2(cancelled.processed >= 2 && cancelled.processed < cancelled.total, "cancelou antes de terminar");
+        // reverificar so as desatualizadas
+        h.connections[0].values["plateT"] = h.connections[0].values.value("plateT", 10.0) + 1.0;
+        h.connections[0].values["tp"] = 21.0;
+        panel.setStateFilter(QStringLiteral("all"));
+        panel.reload();
+        const auto stale = panel.reverifyStale();
+        QVERIFY(stale.total >= 1);
+        QVERIFY(panel.stateOf(h.connections.at(0).id)->freshness == Freshness::Current);
+        // usar as dimensoes do modelo nas selecionadas (so elas), com confirmacao
+        panel.selectRow(2);
+        h.confirmAnswer = false;
+        QCOMPARE(panel.useModelDimensionsOnSelected(), -1);   // recusou
+        QVERIFY(h.appliedTo.isEmpty());
+        h.confirmAnswer = true;
+        QCOMPARE(panel.useModelDimensionsOnSelected(), 1);
+        QCOMPARE(h.appliedTo.size(), 1);
+        QCOMPARE(h.appliedTo.first(), panel.selectedConnectionId());
+        // copiar memorial das selecionadas
+        panel.setStateFilter(QStringLiteral("all"));
+        panel.selectAllVisible();
+        const QString memorials = panel.copyMemorialOfSelected();
+        QCOMPARE(memorials.count(QStringLiteral("MEMORIAL")), panel.selectedIds().size());
+        QVERIFY(QApplication::clipboard()->text() == memorials);
+        // excluir selecionadas: confirmacao, e o desfazer devolve o grupo
+        panel.selectAllVisible();
+        const int before = h.connections.size();
+        const int selectedCount = panel.selectedIds().size();
+        h.confirmAnswer = false;
+        QCOMPARE(panel.removeSelectedMany(), -1);
+        QCOMPARE(h.connections.size(), before);
+        h.confirmAnswer = true;
+        QCOMPARE(panel.removeSelectedMany(), selectedCount);
+        QCOMPARE(h.connections.size(), before - selectedCount);
+    }
+
+    // C5: tempos dos lotes (1.000 ligacoes). Resistencia ("Verificar todas"/reverificar) e rapida; requerido + resposta mecanica por ligacao e o que passa de 2 s:
+    // roda com progresso e cancelamento (cb.progress), nunca em silencio.
+    void c5_batchTimings()
+    {
+        Harness h;
+        h.connections = makeSet(1000);
+        auto cb = h.callbacks();
+        int progressCalls = 0;
+        cb.progress = [&progressCalls](int, int) {
+            ++progressCalls;
+            QCoreApplication::processEvents();   // a interface continua respondendo durante o lote
+            return true;
+        };
+        cb.stateInputsFactory = []() {
+            return [](const NodeConnection &c, const QVector<NodeConnection> &all) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                for (const auto &other : all) {
+                    if (other.nodeId == c.nodeId && other.id != c.id) {
+                        in.context.sameNode.append(other);
+                    }
+                }
+                in.youngMPa = 200000.0;
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        const qint64 verifyMs = panel.verifyAll();
+        const auto stale = panel.reverifyStale();   // nada desatualizado: so as nao calculadas (nenhuma)
+        panel.selectAllVisible();
+        const auto verifySelected = panel.verifySelected();
+        // requerido + resposta mecanica de 200 selecionadas (extrapola para 1.000)
+        Harness h200;
+        h200.connections = makeSet(200);
+        auto cb200 = h200.callbacks();
+        cb200.stateInputsFactory = cb.stateInputsFactory;
+        cb200.progress = cb.progress;
+        ConnectionManagerPanel panel200(cb200);
+        panel200.verifyAll();
+        panel200.selectAllVisible();
+        const int selected = static_cast<int>(panel200.selectedIds().size());
+        const auto full = panel200.computeFullForSelected();
+        QVERIFY(progressCalls > 0);
+        QStringList lines;
+        lines << QStringLiteral("Verificar todas (1.000): %1 ms").arg(verifyMs);
+        lines << QStringLiteral("Reverificar desatualizadas: %1 ms (%2 itens)").arg(stale.ms).arg(stale.total);
+        lines << QStringLiteral("Verificar selecionadas (%1): %2 ms").arg(verifySelected.total).arg(verifySelected.ms);
+        lines << QStringLiteral("Requerido + resposta mecanica (%1 selecionadas, %2 por ligacao): %3 ms; extrapolado para 1.000: %4 ms").arg(full.total).arg(full.total > 0 ? static_cast<double>(full.ms) / full.total : 0.0, 0, 'f', 1).arg(full.ms).arg(full.total > 0 ? full.ms * 1000 / full.total : 0);
+        Q_UNUSED(selected)
+        qInfo().noquote() << lines.join(QStringLiteral(" | "));
+        QFile out(QStringLiteral("connection_batch_timings.txt"));
+        if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream(&out) << lines.join(QChar(10)) << QChar(10);
+        }
+        QVERIFY2(verifyMs < 2000, "o lote de resistencia de 1.000 ligacoes deve ficar abaixo de 2 s");
     }
 
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.

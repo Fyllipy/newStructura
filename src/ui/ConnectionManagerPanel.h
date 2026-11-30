@@ -50,6 +50,11 @@ public:
         std::function<bool(const QString &)> confirm;             ///< confirmacao (excluir/substituir)
         std::function<void()> copyConnections;                    ///< fluxo "Copiar ligacoes" existente
         std::function<int()> createConnection;                    ///< fluxo de criacao existente (escolhe tipologia e seleciona no modelo); devolve o id da nova ligacao (0 = cancelado)
+        std::function<bool(int done, int total)> progress;        ///< progresso do lote; false = o usuario cancelou
+        std::function<QList<int>(const QList<int> &ids)> applyModelDimensionsTo;   ///< usar as dimensoes do modelo nas selecionadas (uma entrada no desfazer); devolve as que mudaram
+        std::function<int(const QList<int> &ids)> removeConnections;               ///< exclui varias (um grupo para Desfazer exclusao)
+        std::function<QString(const NodeConnection &, const Structura::App::Services::ConnectionState &)> memorial;   ///< memorial de uma ligacao
+        std::function<void(const QList<int> &visibleIds, bool filtering)> filterChanged;   ///< o 3D destaca as ligacoes filtradas
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
@@ -87,6 +92,26 @@ public:
     void openSheetForSelected(bool edit);
     /// "Editar a partir do no": abre em EDICAO a ligacao existente do no selecionado no modelo (mesmo id; nada e recriado). false se o no nao tem ligacao.
     bool editFromSelectedNode();
+
+    /// Relatorio de uma acao em lote: quantas mudaram de estado e quais.
+    struct BatchReport {
+        int total {0};
+        int processed {0};
+        int changed {0};
+        bool cancelled {false};
+        QStringList lines;   ///< "Ligacao N: A -> B (palavra)"
+        qint64 ms {0};
+    };
+    void selectAllVisible();
+    [[nodiscard]] QList<int> selectedIds() const;
+    BatchReport computeFullForSelected();   ///< requerido e resposta mecanica das selecionadas, com progresso e cancelamento
+    BatchReport reverifyStale();            ///< resistencia das desatualizadas e das nao calculadas
+    BatchReport verifySelected();           ///< resistencia das selecionadas
+    int useModelDimensionsOnSelected();     ///< -1 = recusado; senao quantas mudaram
+    int removeSelectedMany();               ///< -1 = recusado; senao quantas excluiu
+    QString copyMemorialOfSelected();       ///< junta o memorial das selecionadas e copia
+    [[nodiscard]] BatchReport lastBatchReport() const { return m_lastReport; }
+    [[nodiscard]] QList<int> visibleIds() const;   ///< ids exibidos (filtro): o 3D destaca estes
     bool removeSelected();      ///< Excluir (confirma; diz que Desfazer devolve a ligacao com o mesmo numero)
     bool restoreRemoved();
     [[nodiscard]] bool undoRemoveEnabled() const;
@@ -119,6 +144,7 @@ private:
     QPushButton *m_goTo {nullptr};
     QPushButton *m_open {nullptr};
     QPushButton *m_useModel {nullptr};
+    QPushButton *m_batch {nullptr};
     QPushButton *m_sheet {nullptr};
     QPushButton *m_edit {nullptr};
     QPushButton *m_editFromNode {nullptr};
@@ -127,7 +153,10 @@ private:
     QPushButton *m_replace {nullptr};
     QPushButton *m_copy {nullptr};
     QPushButton *m_create {nullptr};
-    bool m_syncing {false};   ///< evita o laco modelo <-> painel
+    bool m_syncing {false};
+    BatchReport m_lastReport;
+    BatchReport runBatch(const QList<int> &ids, bool full);
+    [[nodiscard]] QString stateSummary(int id) const;   ///< evita o laco modelo <-> painel
 };
 
 } // namespace Structura::UI

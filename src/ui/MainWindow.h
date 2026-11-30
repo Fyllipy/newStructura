@@ -528,6 +528,9 @@ private:
     bool confirmDiscardConnectionDrafts();   ///< A4
     void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
     QList<QPointer<QDialog>> m_connectionSheetWindows;
+    QVector<int> m_removedGroups;   ///< tamanho de cada grupo excluido (lote volta inteiro)
+    QSet<int> m_connectionHighlightIds;   ///< ligacoes dentro do filtro do gerenciador (o 3D apaga as demais)
+    bool m_connectionHighlightActive {false};
     QVector<QPair<int, Structura::App::ProjectData::NodeConnection>> m_removedConnections;   ///< pilha de exclusoes (posicao e ligacao com o mesmo id) para "Desfazer exclusao"
     void openConnectionSheet(int connectionId, bool edit);   ///< C4: ficha da ligacao (leitura ou edicao), janela nao modal
     QLabel *m_connectionLegend {nullptr};   ///< legenda do glifo 3D (cor + simbolo + palavra)

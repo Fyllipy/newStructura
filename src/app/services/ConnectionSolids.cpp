@@ -424,6 +424,9 @@ std::array<unsigned char, 3> ConnectionSolids::color(Role role, double eta)
     case Role::Member: return {{150, 160, 176}};
     case Role::Plate:
     case Role::Marker:
+        if (eta < -3.5) {   // fora do filtro do gerenciador: apagada
+            return {{205, 210, 215}};
+        }
         if (eta < 0.0) {   // estados sem resultado: -1 = nao calculado (cinza), -2 = nao verificavel (roxo); iguais a legenda
             return eta > -1.5 ? std::array<unsigned char, 3> {{150, 160, 176}} : eta > -2.5 ? std::array<unsigned char, 3> {{140, 90, 180}} : std::array<unsigned char, 3> {{224, 123, 57}};   // -3 = indeterminado (laranja)
         }

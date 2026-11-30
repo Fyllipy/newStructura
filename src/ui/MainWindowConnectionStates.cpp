@@ -18,7 +18,9 @@
 #include "viz/SceneController.h"
 
 #include <QDialog>
+#include <QCoreApplication>
 #include <QInputDialog>
+#include <QProgressDialog>
 #include <QMessageBox>
 #include <QDockWidget>
 #include <QVBoxLayout>
@@ -254,11 +256,79 @@ void MainWindow::onConnectionManager()
         }
     };
     cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
+    // ---- C5: lote ----
+    cb.removeConnections = [this](const QList<int> &ids) {
+        StateGuard guard(this, tr("Excluir ligações"));
+        int removed = 0;
+        for (const int id : ids) {
+            for (int i = 0; i < m_extras.connections.size(); ++i) {
+                if (m_extras.connections.at(i).id == id) {
+                    m_removedConnections.append({i, m_extras.connections.at(i)});
+                    m_extras.connections.removeAt(i);
+                    m_connectionStates.remove(id);
+                    ++removed;
+                    break;
+                }
+            }
+        }
+        if (removed > 0) {
+            m_removedGroups.append(removed);
+            syncConnectionVisuals();
+            syncSolidVisuals();
+        }
+        return removed;
+    };
+    cb.applyModelDimensionsTo = [this](const QList<int> &ids) {
+        StateGuard guard(this, tr("Usar as dimensões do modelo nas ligações selecionadas"));
+        QList<int> changed;
+        for (auto &c : m_extras.connections) {
+            if (ids.contains(c.id) && ConnectionService::applyModelDimensions(c, [this](int memberId) { return connectionModelMember(memberId); }) > 0) {
+                changed.append(c.id);
+                m_connectionStates.remove(c.id);
+            }
+        }
+        if (!changed.isEmpty()) {
+            syncConnectionVisuals();
+        }
+        return changed;
+    };
+    cb.memorial = [this](const NodeConnection &c, const ConnectionState &state) {
+        const auto forces = connectionForcesFor(c, m_extras.connections);
+        const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), [this](int memberId) { return connectionModelMember(memberId); });
+        return ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state));
+    };
+    cb.progress = [this](int done, int total) {
+        // lote longo: barra de progresso com Cancelar; o resto da interface continua respondendo (processEvents)
+        static QPointer<QProgressDialog> dialog;
+        if (!dialog) {
+            dialog = new QProgressDialog(tr("Calculando ligações…"), tr("Cancelar"), 0, std::max(1, total), this);
+            dialog->setWindowModality(Qt::NonModal);
+            dialog->setMinimumDuration(400);   // so aparece se o lote passar de ~0,4 s
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+        }
+        dialog->setMaximum(std::max(1, total));
+        dialog->setValue(done);
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::ExcludeSocketNotifiers);
+        QCoreApplication::processEvents();
+        const bool canceled = dialog && dialog->wasCanceled();
+        if (done >= total || canceled) {
+            if (dialog) {
+                dialog->close();
+            }
+        }
+        return !canceled;
+    };
+    cb.filterChanged = [this](const QList<int> &visibleIds, bool filtering) {
+        m_connectionHighlightIds = QSet<int>(visibleIds.begin(), visibleIds.end());
+        m_connectionHighlightActive = filtering;
+        syncConnectionVisuals();   // filtros do gerenciador refletidos no 3D: as nao filtradas ficam apagadas
+    };
     cb.removeConnection = [this](int id) {
         StateGuard guard(this, tr("Excluir ligação"));
         for (int i = 0; i < m_extras.connections.size(); ++i) {
             if (m_extras.connections.at(i).id == id) {
                 m_removedConnections.append({i, m_extras.connections.at(i)});   // guarda para "Desfazer exclusao" (mesmo id)
+                m_removedGroups.append(1);
                 m_extras.connections.removeAt(i);
                 m_connectionStates.remove(id);
                 syncConnectionVisuals();
@@ -274,8 +344,11 @@ void MainWindow::onConnectionManager()
             return false;
         }
         StateGuard guard(this, tr("Desfazer exclusão de ligação"));
-        const auto last = m_removedConnections.takeLast();
-        m_extras.connections.insert(std::min(last.first, static_cast<int>(m_extras.connections.size())), last.second);
+        const int groupSize = m_removedGroups.isEmpty() ? 1 : m_removedGroups.takeLast();   // exclusao em lote volta inteira
+        for (int n = 0; n < groupSize && !m_removedConnections.isEmpty(); ++n) {
+            const auto last = m_removedConnections.takeLast();
+            m_extras.connections.insert(std::min(last.first, static_cast<int>(m_extras.connections.size())), last.second);
+        }
         syncConnectionVisuals();
         syncSolidVisuals();
         return true;
@@ -480,6 +553,9 @@ void MainWindow::onConnectionProjectReplaced()
 {
     m_connectionStates.clear();
     m_removedConnections.clear();
+    m_removedGroups.clear();
+    m_connectionHighlightActive = false;
+    m_connectionHighlightIds.clear();
     m_connectionRun.reset();
     m_connectionRunFingerprint.clear();
     for (auto &window : m_connectionSheetWindows) {

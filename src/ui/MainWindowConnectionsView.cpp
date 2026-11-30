@@ -238,6 +238,9 @@ void MainWindow::syncConnectionVisuals()
                      || !Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty())) {
             glyph = std::max(connection.eta, 1e-6);   // so o resultado de resistencia guardado (requerido nao avaliado nesta sessao): escala de aproveitamento de sempre
         }
+        if (m_connectionHighlightActive && !m_connectionHighlightIds.contains(connection.id)) {
+            glyph = -4.0;   // fora do filtro do gerenciador: apagada (cinza claro)
+        }
         ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, glyph);
     }
     Structura::Visualization::ConnectionRenderer::Mesh out;

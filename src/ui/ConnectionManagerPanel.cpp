@@ -1,12 +1,15 @@
 #include "ConnectionManagerPanel.h"
 #include "TableReadability.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QElapsedTimer>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSet>
@@ -52,7 +55,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_table->setHorizontalHeaderLabels({tr("Nó"), tr("Viga"), tr("Tipologia"), tr("η"), tr("Resistência"), tr("Requerido"), tr("Resposta mecânica"), tr("Causa")});
     m_table->verticalHeader()->hide();
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_table->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);   // C5: acoes em lote sobre a selecao
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
     makeTableReadable(m_table, {kType, kResistance, kRequirement, kMechanical, kCause}, {kResistance, kRequirement});   // P4: texto longo quebra linha; nada e cortado
     root->addWidget(m_table, 1);
@@ -74,12 +77,30 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_replace = new QPushButton(tr("Substituir tipologia…"));
     m_copy = new QPushButton(tr("Copiar ligações…"));
     m_create = new QPushButton(tr("Nova ligação…"));
+    m_batch = new QPushButton(tr("Ações em lote ▾"));
+    m_batch->setToolTip(tr("Agem sobre a seleção (Ctrl/Shift) ou sobre as linhas do filtro (Selecionar todas). Nada é alterado sem confirmação e as alterações entram no desfazer."));
+    {
+        auto *menu = new QMenu(m_batch);
+        auto report = [this](const BatchReport &r) {
+            QMessageBox::information(this, tr("Relatório do lote"),
+                                     tr("%1 de %2 ligação(ões) processada(s)%3; %4 mudaram de estado.\n\n%5").arg(r.processed).arg(r.total).arg(r.cancelled ? tr(" (CANCELADO)") : QString()).arg(r.changed).arg(r.lines.join(QStringLiteral("\n"))));
+        };
+        menu->addAction(tr("Selecionar todas as exibidas"), this, [this]() { selectAllVisible(); });
+        menu->addAction(tr("Reverificar as desatualizadas / não calculadas"), this, [this, report]() { report(reverifyStale()); });
+        menu->addAction(tr("Verificar as selecionadas (resistência)"), this, [this, report]() { report(verifySelected()); });
+        menu->addAction(tr("Calcular requerido e resposta mecânica das selecionadas"), this, [this, report]() { report(computeFullForSelected()); });
+        menu->addSeparator();
+        menu->addAction(tr("Usar as dimensões do modelo nas selecionadas"), this, [this]() { useModelDimensionsOnSelected(); });
+        menu->addAction(tr("Excluir as selecionadas…"), this, [this]() { removeSelectedMany(); });
+        menu->addAction(tr("Copiar memorial das selecionadas"), this, [this]() { copyMemorialOfSelected(); });
+        m_batch->setMenu(menu);
+    }
     m_open = new QPushButton(tr("Abrir ligação…"));
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
     m_useModel->setToolTip(tr("Grava, em todas as ligações que divergem, as dimensões e o aço (fy/fu) das seções do modelo. As demais verificações continuam valendo."));
     {
         int index = 0;
-        for (auto *b : {m_verifyAll, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_create, m_remove, m_undoRemove, m_replace, m_copy, m_useModel}) {
+        for (auto *b : {m_verifyAll, m_batch, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_create, m_remove, m_undoRemove, m_replace, m_copy, m_useModel}) {
             buttons->addWidget(b, index / 3, index % 3);
             ++index;
         }
@@ -335,6 +356,9 @@ void ConnectionManagerPanel::rebuildTable()
     refitTableRows(m_table);
     m_summary->setText(summaryText());
     updateUndoRemoveButton();
+    if (m_cb.filterChanged) {
+        m_cb.filterChanged(visibleIds(), m_stateFilter != QLatin1String("all") || m_typeFilter >= 0);
+    }
 }
 
 QString ConnectionManagerPanel::summaryText() const
@@ -619,6 +643,191 @@ bool ConnectionManagerPanel::undoRemoveEnabled() const
 void ConnectionManagerPanel::updateUndoRemoveButton()
 {
     m_undoRemove->setEnabled(m_cb.canRestore && m_cb.canRestore());
+}
+
+void ConnectionManagerPanel::selectAllVisible()
+{
+    m_table->selectAll();
+}
+
+QList<int> ConnectionManagerPanel::selectedIds() const
+{
+    QList<int> ids;
+    const auto rows = m_table->selectionModel() ? m_table->selectionModel()->selectedRows() : QModelIndexList {};
+    for (const auto &index : rows) {
+        if (index.row() >= 0 && index.row() < m_visible.size()) {
+            ids.append(m_connections.at(m_visible.at(index.row())).id);
+        }
+    }
+    return ids;
+}
+
+QList<int> ConnectionManagerPanel::visibleIds() const
+{
+    QList<int> ids;
+    for (const int index : m_visible) {
+        ids.append(m_connections.at(index).id);
+    }
+    return ids;
+}
+
+QString ConnectionManagerPanel::stateSummary(int id) const
+{
+    const auto it = m_states.constFind(id);
+    if (it == m_states.constEnd()) {
+        return QStringLiteral("○");
+    }
+    return ConnectionStateService::visualSymbol(ConnectionStateService::visualState(it.value()));
+}
+
+ConnectionManagerPanel::BatchReport ConnectionManagerPanel::runBatch(const QList<int> &ids, bool full)
+{
+    BatchReport report;
+    report.total = ids.size();
+    QElapsedTimer timer;
+    timer.start();
+    if (!m_inputsFn && m_cb.stateInputsFactory) {
+        m_inputsFn = m_cb.stateInputsFactory();   // o modelo e montado uma vez para o lote
+    }
+    QHash<int, QString> before;
+    for (const int id : ids) {
+        before.insert(id, stateSummary(id));
+    }
+    int done = 0;
+    for (const int id : ids) {
+        if (m_cb.progress && !m_cb.progress(done, report.total)) {
+            report.cancelled = true;   // o lote para aqui: o que ja foi calculado fica (cada estado e completo por ligacao)
+            break;
+        }
+        const NodeConnection *connection = nullptr;
+        for (const auto &c : m_connections) {
+            if (c.id == id) {
+                connection = &c;
+                break;
+            }
+        }
+        if (!connection) {
+            continue;
+        }
+        StateInputs in = m_inputsFn ? m_inputsFn(*connection, m_connections) : StateInputs {};
+        if (!in.context.lookup) {
+            in.context.lookup = m_cb.modelMember;
+        }
+        in.forces = m_cb.forces ? m_cb.forces(*connection, m_connections) : std::nullopt;
+        in.withMechanical = full;
+        const auto state = ConnectionStateService::compute(*connection, in);
+        m_states.insert(id, state);
+        if (m_cb.stateChanged) {
+            m_cb.stateChanged(state);
+        }
+        ++done;
+        ++report.processed;
+    }
+    if (m_cb.progress && !report.cancelled) {
+        m_cb.progress(report.total, report.total);
+    }
+    for (const int id : ids) {
+        const QString after = stateSummary(id);
+        if (after != before.value(id)) {
+            ++report.changed;
+            const auto it = m_states.constFind(id);
+            report.lines << tr("Ligação %1: %2 → %3 (%4)").arg(id).arg(before.value(id), after, it == m_states.constEnd() ? QString() : ConnectionStateService::visualWord(ConnectionStateService::visualState(it.value())));
+        }
+    }
+    report.ms = timer.elapsed();
+    m_lastReport = report;
+    const QList<int> keep = selectedIds();
+    rebuildTable();
+    m_table->blockSignals(true);
+    for (int row = 0; row < m_visible.size(); ++row) {
+        if (keep.contains(m_connections.at(m_visible.at(row)).id)) {
+            m_table->selectRow(row);   // ExtendedSelection acumula
+        }
+    }
+    m_table->blockSignals(false);
+    m_summary->setText(summaryText() + QStringLiteral("  |  ") + tr("Lote: %1 de %2 processada(s), %3 mudaram de estado%4 (%5 ms)").arg(report.processed).arg(report.total).arg(report.changed).arg(report.cancelled ? tr(", CANCELADO") : QString()).arg(report.ms));
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return report;
+}
+
+ConnectionManagerPanel::BatchReport ConnectionManagerPanel::computeFullForSelected()
+{
+    return runBatch(selectedIds(), true);
+}
+
+ConnectionManagerPanel::BatchReport ConnectionManagerPanel::verifySelected()
+{
+    return runBatch(selectedIds(), false);
+}
+
+ConnectionManagerPanel::BatchReport ConnectionManagerPanel::reverifyStale()
+{
+    QList<int> ids;
+    for (const auto &c : m_connections) {
+        const auto it = m_states.constFind(c.id);
+        if (it == m_states.constEnd() || it->freshness == Freshness::Stale || it->resistance == ResistanceStatus::NotRun) {
+            ids.append(c.id);
+        }
+    }
+    return runBatch(ids, false);
+}
+
+int ConnectionManagerPanel::useModelDimensionsOnSelected()
+{
+    const QList<int> ids = selectedIds();
+    if (ids.isEmpty() || !m_cb.applyModelDimensionsTo) {
+        return 0;
+    }
+    if (m_cb.confirm && !m_cb.confirm(tr("Aplicar as dimensões e o aço das seções do modelo nas %1 ligação(ões) selecionada(s) que divergem? A alteração entra no desfazer.").arg(ids.size()))) {
+        return -1;
+    }
+    const QList<int> changed = m_cb.applyModelDimensionsTo(ids);
+    for (const int id : changed) {
+        m_states.remove(id);   // as ligacoes mudaram: estados antigos descartados ate verificar
+    }
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return changed.size();
+}
+
+int ConnectionManagerPanel::removeSelectedMany()
+{
+    const QList<int> ids = selectedIds();
+    if (ids.isEmpty() || !m_cb.removeConnections) {
+        return 0;
+    }
+    if (m_cb.confirm && !m_cb.confirm(tr("Excluir %1 ligação(ões) selecionada(s)? \"Desfazer exclusão\" devolve o grupo com os mesmos números.").arg(ids.size()))) {
+        return -1;
+    }
+    const int removed = m_cb.removeConnections(ids);
+    for (const int id : ids) {
+        m_states.remove(id);
+    }
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return removed;
+}
+
+QString ConnectionManagerPanel::copyMemorialOfSelected()
+{
+    QStringList parts;
+    for (const int id : selectedIds()) {
+        for (const auto &c : m_connections) {
+            if (c.id == id && m_cb.memorial) {
+                const auto it = m_states.constFind(id);
+                parts << m_cb.memorial(c, it == m_states.constEnd() ? ConnectionState {} : it.value());
+            }
+        }
+    }
+    const QString text = parts.join(QStringLiteral("\n\n----------------------------------------\n\n"));
+    QApplication::clipboard()->setText(text);
+    return text;
 }
 
 void ConnectionManagerPanel::goToSelected()
