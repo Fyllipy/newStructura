@@ -1,5 +1,8 @@
 // C0/C2/C3 (Proposta C): ponte entre o MainWindow e o servico de estado da ligacao. Uma unica fonte de entradas (contexto, esforcos, comparacao com o requerido)
 // para o dialogo de ligacoes, o gerenciador e o glifo 3D: nao ha dois calculos de estado.
+#include <QLabel>
+#include <QSplitter>
+#include <QStackedWidget>
 #include "MainWindow.h"
 
 #include "ConnectionForces.h"
@@ -50,24 +53,6 @@ struct StateSession {
     Structura::App::Services::AnalysisService::BuildResult build;
     double forceToKn {1.0};
     QHash<int, Structura::Design::JointEngine::RequiredBehaviorAssessment> assessments;
-};
-
-/// P6: lembra a ultima posicao/tamanho do painel flutuante (QSettings) quando o usuario o move ou redimensiona.
-class GeometryRemember final : public QObject
-{
-public:
-    using QObject::QObject;
-
-protected:
-    bool eventFilter(QObject *watched, QEvent *event) override
-    {
-        if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
-            if (auto *dock = qobject_cast<QDockWidget *>(watched); dock && dock->isVisible() && dock->isFloating()) {
-                QSettings().setValue(QStringLiteral("connectionManager/geometry"), dock->geometry());
-            }
-        }
-        return QObject::eventFilter(watched, event);
-    }
 };
 
 } // namespace
@@ -256,9 +241,8 @@ void MainWindow::onNewConnectionFromPending()
 
 void MainWindow::onConnectionManager()
 {
-    if (m_connectionManagerDock) {
-        m_connectionManagerDock->show();
-        m_connectionManagerDock->raise();
+    if (m_connectionManagerPanel) {
+        showWorkPage(0);
         refreshConnectionManager();
         return;
     }
@@ -456,20 +440,7 @@ void MainWindow::onConnectionManager()
     };
     cb.finished = [this]() { syncConnectionVisuals(); };
     m_connectionManagerPanel = new ConnectionManagerPanel(cb);
-    m_connectionManagerDock = new QDockWidget(tr("Gerenciador de ligações"), this);
-    m_connectionManagerDock->setObjectName(QStringLiteral("connectionManagerDock"));
-    m_connectionManagerDock->setWidget(m_connectionManagerPanel);
-    m_connectionManagerDock->setAllowedAreas(Qt::RightDockWidgetArea | Qt::LeftDockWidgetArea);
-    addDockWidget(Qt::RightDockWidgetArea, m_connectionManagerDock);
-    m_connectionManagerDock->setFloating(true);   // flutuante e nao modal; o conteudo nao depende do conteiner
-    const QScreen *screen = windowHandle() && windowHandle()->screen() ? windowHandle()->screen() : QGuiApplication::primaryScreen();
-    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
-    const QSize size(std::min(640, static_cast<int>(avail.width() * 0.6)), std::min(460, static_cast<int>(avail.height() * 0.6)));
-    // P6: encostado na lateral (nao no centro) e na ultima posicao usada, se ainda cabe na tela
-    const QRect saved = QSettings().value(QStringLiteral("connectionManager/geometry")).toRect();
-    const auto restored = ConnectionManagerPanel::restorePlacement(saved, avail);
-    m_connectionManagerDock->setGeometry(restored ? *restored : ConnectionManagerPanel::defaultPlacement(frameGeometry(), size, avail));
-    m_connectionManagerDock->installEventFilter(new GeometryRemember(m_connectionManagerDock));
+    m_workStack->insertWidget(0, m_connectionManagerPanel);   // A1: area de trabalho no topo do splitter (o modelo continua embaixo)
     // modelo -> gerenciador: a selecao de uma barra ou de um no no modelo seleciona a linha correspondente
     connect(m_selectionModel, &Structura::SelectionModel::selectionChanged, m_connectionManagerPanel, [this](const QSet<QUuid> &nodes, const QSet<QUuid> &bars) {
         if (!m_connectionManagerPanel || !m_sceneController) {
@@ -491,8 +462,30 @@ void MainWindow::onConnectionManager()
         }
         m_connectionManagerPanel->syncFromModel(memberIds, nodeId);
     });
-    m_connectionManagerDock->show();
+    showWorkPage(0);
     refreshConnectionManager();
+}
+
+void MainWindow::showWorkPage(int page)
+{
+    if (!m_workTop || !m_workStack) {
+        return;
+    }
+    m_workStack->setCurrentIndex(std::min(page, static_cast<int>(m_workStack->count()) - 1));
+    m_workTitle->setText(page == 0 ? tr("Gerenciador de ligações") : tr("Ficha da ligação"));
+    if (!m_workTop->isVisible()) {
+        m_workTop->show();
+        const int total = std::max(400, m_workSplitter->height());
+        const int top = static_cast<int>(total * 0.42);
+        m_workSplitter->setSizes({top, total - top});
+    }
+}
+
+void MainWindow::hideWorkTop()
+{
+    if (m_workTop) {
+        m_workTop->hide();
+    }
 }
 
 void MainWindow::openConnectionSheet(int connectionId, bool edit)
@@ -551,22 +544,19 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
         }
         return false;
     };
-    auto *sheet = new ConnectionSheet(cb);
-    auto *window = new QDialog(this);
-    window->setAttribute(Qt::WA_DeleteOnClose);
-    window->setModal(false);
-    window->setWindowTitle(tr("Ficha da ligação %1").arg(connectionId));
-    m_connectionSheetWindows.append(QPointer<QDialog>(window));
-    auto *layout = new QVBoxLayout(window);
-    layout->addWidget(sheet);
-    const QScreen *screen = QGuiApplication::primaryScreen();
-    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1366, 768);
-    window->resize(std::min(760, static_cast<int>(avail.width() * 0.6)), std::min(640, static_cast<int>(avail.height() * 0.85)));
-    sheet->showConnection(*found);
-    if (edit) {
-        sheet->beginEdit();
+    if (!m_connectionSheet) {
+        m_connectionSheet = new ConnectionSheet(cb);
+        m_workStack->insertWidget(1, m_connectionSheet);
+    } else if (!ConnectionSheet::confirmDiscard({m_connectionSheet.data()}, [this](const QString &text) {
+                   return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+               })) {
+        return;   // rascunho alterado e o usuario nao quis descartar
     }
-    window->show();
+    m_connectionSheet->showConnection(*found);
+    if (edit) {
+        m_connectionSheet->beginEdit();
+    }
+    showWorkPage(1);
 }
 
 void MainWindow::onConnectionProjectReplaced()
@@ -578,12 +568,13 @@ void MainWindow::onConnectionProjectReplaced()
     m_connectionHighlightIds.clear();
     m_connectionRun.reset();
     m_connectionRunFingerprint.clear();
-    for (auto &window : m_connectionSheetWindows) {
-        if (window) {
-            window->close();   // uma ficha de outro projeto nao pode ficar aberta (WA_DeleteOnClose)
-        }
+    if (m_connectionSheet) {
+        m_connectionSheet->deleteLater();   // uma ficha de outro projeto nao pode ficar aberta
+        m_connectionSheet = nullptr;
     }
-    m_connectionSheetWindows.clear();
+    if (m_workStack && m_workStack->currentIndex() == 1) {
+        showWorkPage(0);
+    }
     if (m_connectionManagerPanel) {
         m_connectionManagerPanel->reset();
     }
@@ -593,12 +584,8 @@ void MainWindow::onConnectionProjectReplaced()
 bool MainWindow::confirmDiscardConnectionDrafts()
 {
     QList<Structura::UI::ConnectionSheet *> sheets;
-    for (const auto &window : m_connectionSheetWindows) {
-        if (window) {
-            if (auto *sheet = window->findChild<Structura::UI::ConnectionSheet *>()) {
-                sheets.append(sheet);
-            }
-        }
+    if (m_connectionSheet) {
+        sheets.append(m_connectionSheet.data());
     }
     return Structura::UI::ConnectionSheet::confirmDiscard(sheets, [this](const QString &text) {
         return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
@@ -607,12 +594,8 @@ bool MainWindow::confirmDiscardConnectionDrafts()
 
 void MainWindow::notifyConnectionSheets()
 {
-    for (auto &window : m_connectionSheetWindows) {
-        if (window) {
-            if (auto *sheet = window->findChild<Structura::UI::ConnectionSheet *>()) {
-                sheet->modelMayHaveChanged();
-            }
-        }
+    if (m_connectionSheet) {
+        m_connectionSheet->modelMayHaveChanged();
     }
 }
 

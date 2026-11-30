@@ -11,6 +11,8 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QStackedWidget>
+#include <QSplitter>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QStyle>
@@ -192,7 +194,34 @@ void MainWindow::setupCentralLayouts()
     m_contentLayout->setSpacing(0);
 
     m_vtkWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    m_contentLayout->addWidget(m_vtkWidget, 1);
+    // A1: area central = QSplitter vertical criado JA NA CONSTRUCAO (o widget VTK nasce nele e nunca e movido: o contexto OpenGL nao e recriado).
+    m_workSplitter = new QSplitter(Qt::Vertical, contentWidget);
+    m_workSplitter->setChildrenCollapsible(false);
+    m_workTop = new QWidget(m_workSplitter);
+    auto *topLayout = new QVBoxLayout(m_workTop);
+    topLayout->setContentsMargins(0, 0, 0, 0);
+    topLayout->setSpacing(0);
+    auto *topBar = new QWidget(m_workTop);
+    auto *topBarLayout = new QHBoxLayout(topBar);
+    topBarLayout->setContentsMargins(8, 3, 8, 3);
+    m_workTitle = new QLabel(topBar);
+    m_workTitle->setStyleSheet(QStringLiteral("font-weight:700;"));
+    auto *hideButton = new QToolButton(topBar);
+    hideButton->setText(tr("✕ Ocultar"));
+    hideButton->setToolTip(tr("Oculta a área de trabalho das ligações e devolve toda a altura ao modelo."));
+    topBarLayout->addWidget(m_workTitle, 1);
+    topBarLayout->addWidget(hideButton);
+    m_workStack = new QStackedWidget(m_workTop);
+    topLayout->addWidget(topBar);
+    topLayout->addWidget(m_workStack, 1);
+    connect(hideButton, &QToolButton::clicked, this, [this]() { hideWorkTop(); });
+    m_workTop->setMinimumHeight(220);
+    m_workSplitter->addWidget(m_workTop);
+    m_workSplitter->addWidget(m_vtkWidget);
+    m_workSplitter->setStretchFactor(0, 0);
+    m_workSplitter->setStretchFactor(1, 1);
+    m_workTop->hide();   // oculto por padrao
+    m_contentLayout->addWidget(m_workSplitter, 1);
 
     ensurePropertiesPanel();
 

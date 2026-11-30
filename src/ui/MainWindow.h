@@ -54,7 +54,7 @@ class QTabWidget;
 class QToolButton;
 class QVTKOpenGLNativeWidget;
 class SceneController;
-namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; class ConnectionMarks; }
+namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; class ConnectionMarks; class ConnectionSheet; }
 struct DesignRunData;
 class QDockWidget;
 class QCheckBox;
@@ -533,7 +533,7 @@ private:
     class Structura::UI::ConnectionMarks *m_connectionMarks {nullptr};
     bool m_connectionMarksVisible {true};
     void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
-    QList<QPointer<QDialog>> m_connectionSheetWindows;
+    QPointer<Structura::UI::ConnectionSheet> m_connectionSheet;   ///< A1/A2: a ficha vive na area de trabalho (topo do splitter), nao numa janela
     QVector<int> m_removedGroups;   ///< tamanho de cada grupo excluido (lote volta inteiro)
     QSet<int> m_connectionHighlightIds;   ///< ligacoes dentro do filtro do gerenciador (o 3D apaga as demais)
     bool m_connectionHighlightActive {false};
@@ -543,7 +543,12 @@ private:
     QHash<int, Structura::App::Services::ConnectionState> m_connectionStates;   ///< estado C0 mais recente por id de ligacao (em memoria; o 3D le daqui)
     std::shared_ptr<DesignRunData> m_connectionRun;
     QString m_connectionRunFingerprint;
-    class QDockWidget *m_connectionManagerDock {nullptr};
+    class QSplitter *m_workSplitter {nullptr};   ///< A1: area central = splitter vertical (topo: gerenciador/ficha; base: o widget VTK, sem recriar o contexto)
+    QWidget *m_workTop {nullptr};
+    class QStackedWidget *m_workStack {nullptr};   ///< pagina 0 = gerenciador, 1 = ficha
+    class QLabel *m_workTitle {nullptr};
+    void showWorkPage(int page);
+    void hideWorkTop();
     Structura::UI::ConnectionManagerPanel *m_connectionManagerPanel {nullptr};
     std::optional<std::array<std::array<double, 3>, 3>> connectionBarAxes(const Structura::App::SceneBarInfo &bar) const;
     Structura::App::Services::ConnectionService::BeamInfo connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const;
