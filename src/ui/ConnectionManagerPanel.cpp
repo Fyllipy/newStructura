@@ -106,11 +106,14 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         m_batch->setMenu(menu);
     }
     m_open = new QPushButton(tr("Abrir ligação…"));
+    m_open->setVisible(static_cast<bool>(m_cb.openDialog));   // o dialogo antigo foi retirado da interface
+    m_calculator = new QPushButton(tr("Calculadora avulsa…"));
+    m_calculator->setToolTip(tr("Verifica uma ligação fora do modelo (janela própria)."));
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo (todas)"));
     m_useModel->setToolTip(tr("Grava, em todas as ligações que divergem, as dimensões e o aço (fy/fu) das seções do modelo. As demais verificações continuam valendo."));
     {
         int index = 0;
-        for (auto *b : {m_verifyAll, m_batch, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_create, m_remove, m_undoRemove, m_replace, m_copy, m_useModel}) {
+        for (auto *b : {m_verifyAll, m_batch, m_goTo, m_sheet, m_edit, m_editFromNode, m_open, m_create, m_remove, m_undoRemove, m_replace, m_copy, m_calculator, m_useModel}) {
             buttons->addWidget(b, index / 3, index % 3);
             ++index;
         }
@@ -123,6 +126,11 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     connect(m_goTo, &QPushButton::clicked, this, [this]() { goToSelected(); });
     connect(m_open, &QPushButton::clicked, this, [this]() { openSelected(); });
     connect(m_sheet, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
+    connect(m_calculator, &QPushButton::clicked, this, [this]() {
+        if (m_cb.calculator) {
+            m_cb.calculator();
+        }
+    });
     connect(m_remove, &QPushButton::clicked, this, [this]() { removeSelected(); });
     connect(m_undoRemove, &QPushButton::clicked, this, [this]() { restoreRemoved(); });
     connect(m_replace, &QPushButton::clicked, this, [this]() { replaceSelected(); });

@@ -521,6 +521,8 @@ private:
     std::optional<Structura::App::Services::ConnectionService::Forces> connectionForcesFor(const Structura::App::ProjectData::NodeConnection &connection, const QVector<Structura::App::ProjectData::NodeConnection> &all);
     /// Fabrica das entradas do estado da ligacao (C0): contexto do modelo, E do aco e comparacao com o requerido. O modelo e montado uma vez por fabrica.
     std::function<Structura::App::Services::StateInputs(const Structura::App::ProjectData::NodeConnection &, const QVector<Structura::App::ProjectData::NodeConnection> &)> connectionStateInputsFactory();
+    int createAndAddConnection(int type);   ///< cria pelo fluxo atual, valida (no, viga) e adiciona; devolve o id (0 = cancelado)
+    void onNewConnectionFromPending();      ///< pedido da janela do no: cria e abre a ficha em edicao
     void onConnectionManager();        ///< C3: gerenciador de ligacoes (painel flutuante, somente leitura)
     void refreshConnectionManager();
     /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.

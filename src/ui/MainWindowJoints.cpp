@@ -238,7 +238,7 @@ void MainWindow::onJointMomentRotation()
         return JointComponentService::evaluatePreliminary(pm, settings);
     };
     hooks.edit = [this, best]() -> ComponentResult {
-        onCheckConnections();   // editor existente do modulo de ligacoes
+        onConnectionManager();   // gerenciador/ficha (o dialogo antigo foi retirado da interface)
         return best();
     };
     hooks.reevaluate = best;
@@ -397,7 +397,7 @@ void MainWindow::onNodeRequiredBehavior()
                 }
             }
             m_pendingConnection = Structura::UI::PendingConnectionRequest::make(request.nodeId, request.beamId, request.otherId, request.type);
-            onCheckConnections();
+            onNewConnectionFromPending();
             continue;   // volta a janela do no com as ligacoes atualizadas
         }
         if (dialog.declareRequested()) {

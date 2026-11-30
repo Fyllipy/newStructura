@@ -56,6 +56,7 @@ public:
         std::function<QString(const NodeConnection &, const Structura::App::Services::ConnectionState &)> memorial;   ///< memorial de uma ligacao
         std::function<void(const QList<int> &visibleIds, bool filtering)> filterChanged;   ///< o 3D destaca as ligacoes filtradas
         std::function<void(bool visible)> marksVisibleChanged;   ///< mostrar/ocultar as marcas no 3D
+        std::function<void()> calculator;   ///< Calculadora avulsa (continua como janela propria)
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
@@ -147,6 +148,7 @@ private:
     QPushButton *m_open {nullptr};
     QPushButton *m_useModel {nullptr};
     QPushButton *m_batch {nullptr};
+    QPushButton *m_calculator {nullptr};
     QPushButton *m_sheet {nullptr};
     QPushButton *m_edit {nullptr};
     QPushButton *m_editFromNode {nullptr};

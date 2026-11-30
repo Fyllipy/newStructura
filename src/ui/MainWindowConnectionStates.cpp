@@ -207,6 +207,57 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
     };
 }
 
+int MainWindow::createAndAddConnection(int type)
+{
+    using Structura::App::ProjectData::NodeConnection;
+    using Structura::App::Services::ConnectionService;
+StateGuard guard(this, tr("Nova ligação"));
+    NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
+    if (fresh.memberId <= 0) {
+        return 0;
+    }
+    // uma ligacao por (no, viga): como no dialogo antigo, pergunta antes de substituir (a nova herda o numero da existente)
+    const int existing = ConnectionService::duplicateOf(m_extras.connections, fresh.nodeId, fresh.memberId);
+    if (existing > 0) {
+        if (QMessageBox::question(this, tr("Ligações"), tr("Já existe a ligação %1 nesse nó para essa viga. Substituir (a nova herda o número %1)?").arg(existing)) != QMessageBox::Yes) {
+            return 0;
+        }
+        for (auto &c : m_extras.connections) {
+            if (c.id == existing) {
+                fresh.id = existing;
+                c = fresh;
+            }
+        }
+        m_connectionStates.remove(existing);
+        syncConnectionVisuals();
+        syncSolidVisuals();
+        return existing;
+    }
+    int next = 1;
+    for (const auto &c : m_extras.connections) {
+        next = std::max(next, c.id + 1);
+    }
+    fresh.id = next;
+    m_extras.connections.append(fresh);
+    syncConnectionVisuals();
+    syncSolidVisuals();
+    return fresh.id;
+}
+
+void MainWindow::onNewConnectionFromPending()
+{
+    // pedido da janela "Comportamento requerido do no": cria pelo fluxo atual (no, viga, apoio e tipologia ja escolhidos) e abre a ficha em edicao
+    const bool starts = m_pendingConnection.startsNewConnection();
+    const int type = m_pendingConnection.type;
+    const int id = starts ? createAndAddConnection(type) : 0;
+    m_pendingConnection = {};
+    onConnectionManager();
+    refreshConnectionManager();
+    if (id > 0) {
+        openConnectionSheet(id, true);
+    }
+}
+
 void MainWindow::onConnectionManager()
 {
     if (m_connectionManagerDock) {
@@ -230,15 +281,8 @@ void MainWindow::onConnectionManager()
             }
         }
     };
-    cb.openDialog = [this](const NodeConnection &c) {
-        for (const auto &bar : m_sceneController->bars()) {
-            if (bar.externalId == c.memberId) {
-                m_selectionModel->selectBars({bar.id});
-                break;
-            }
-        }
-        onCheckConnections();
-    };
+    // o dialogo antigo foi retirado da interface: "Abrir ligacao" abre a ficha
+    cb.openDialog = nullptr;
     cb.applyModelDimensions = [this]() {
         // acao em lote (decisao 5): grava as dimensoes e o aco das secoes do modelo nas ligacoes que divergem; o resto continua valendo
         int changed = 0;
@@ -392,42 +436,10 @@ void MainWindow::onConnectionManager()
     cb.pickType = pickTypeFn;
     cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
     cb.copyConnections = [this]() { onCopyConnections(); };
+    cb.calculator = [this]() { onOpenConnectionCalculator(); };
     cb.createConnection = [this, pickTypeFn]() -> int {
         const int type = pickTypeFn();
-        if (type < 0) {
-            return 0;
-        }
-        StateGuard guard(this, tr("Nova ligação"));
-        NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
-        if (fresh.memberId <= 0) {
-            return 0;
-        }
-        // uma ligacao por (no, viga): como no dialogo antigo, pergunta antes de substituir (a nova herda o numero da existente)
-        const int existing = ConnectionService::duplicateOf(m_extras.connections, fresh.nodeId, fresh.memberId);
-        if (existing > 0) {
-            if (QMessageBox::question(this, tr("Ligações"), tr("Já existe a ligação %1 nesse nó para essa viga. Substituir (a nova herda o número %1)?").arg(existing)) != QMessageBox::Yes) {
-                return 0;
-            }
-            for (auto &c : m_extras.connections) {
-                if (c.id == existing) {
-                    fresh.id = existing;
-                    c = fresh;
-                }
-            }
-            m_connectionStates.remove(existing);
-            syncConnectionVisuals();
-            syncSolidVisuals();
-            return existing;
-        }
-        int next = 1;
-        for (const auto &c : m_extras.connections) {
-            next = std::max(next, c.id + 1);
-        }
-        fresh.id = next;
-        m_extras.connections.append(fresh);
-        syncConnectionVisuals();
-        syncSolidVisuals();
-        return fresh.id;
+        return type < 0 ? 0 : createAndAddConnection(type);
     };
     cb.selectedNodeId = [this]() {
         const auto selected = m_selectionModel ? m_selectionModel->selectedNodes() : QSet<QUuid> {};

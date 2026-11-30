@@ -23,7 +23,7 @@ void MainWindow::createCommercialActions()
     m_connectionsAction = new QAction(tr("Ligacoes"), this);
     m_connectionsAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
     m_connectionsAction->setToolTip(tr("Verifica grupos de parafusos e filetes de solda (NBR 8800:2024, 6.2 e 6.3), com esforços da barra selecionada"));
-    connect(m_connectionsAction, &QAction::triggered, this, &MainWindow::onCheckConnections);
+    connect(m_connectionsAction, &QAction::triggered, this, &MainWindow::onConnectionManager);   // o dialogo antigo foi retirado da interface (codigo mantido): Ligacoes abre o gerenciador
     m_connectionManagerAction = new QAction(tr("Gerenciador de\nligações"), this);
     m_connectionManagerAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
     m_connectionManagerAction->setToolTip(tr("Lista todas as ligações do modelo com o estado de cada uma (resistência, requerido, resposta mecânica), filtros e \"ir para\"; somente leitura"));
