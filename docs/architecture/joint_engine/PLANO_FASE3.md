@@ -162,3 +162,17 @@ Desvios encontrados na conferência e corrigidos (build recompilado; **conferên
 | 0.6 | Tabela mockup × tela | esta seção | — |
 
 Pendente de conferência na tela: tudo da tabela acima.
+
+## Estado da execução (fim da rodada 5)
+
+| Item | Estado |
+|---|---|
+| P1/P11 grupo 1 (tipos 0–4, 6, 7) ligada no produto | **feito** (`750ca04`) |
+| P1/P11 grupo 2 (catálogo 101–192, tubulares 181–186 com regra própria), weldFw como material com aviso, avisos de presumidos na ficha | **feito** (`6e18f0b`, commit feito pelo usuário) |
+| Impacto com `StructuraDatAudit` | **feito** (`a7f8256`): 11 ligações, 0 mudam; arquivo sem chaves = "Dados ausentes" |
+| Ajustes 0.1–0.5 da conferência | **feitos** (`fba91c2`, `d327a11`, `a1903e7`, `c1e6dc8`, `aa591d8`); **aguardam conferência na tela** |
+| A3 cotas (tipos 7, 0, 1) | **NÃO feito**: exige um desenho de elevação 2D novo com a geometria de cada tipologia; não vou chutar as chaves sem conferir com você |
+| A5, A6, A7 | **NÃO feitos** |
+| 3B restante (P4, P5, P7, P8, P9, F9, F2-3, P12, P14) | **NÃO feito** |
+
+Tabela mockup × tela: A1–A4 "conferido na tela em 30/11 (15:12)"; as correções 0.1–0.5, a P1 ligada e os avisos de presumidos: **implementados, não conferidos**.
