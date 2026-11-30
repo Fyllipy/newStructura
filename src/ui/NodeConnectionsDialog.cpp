@@ -885,14 +885,8 @@ void NodeConnectionsDialog::showEvaluation(const ConnectionService::Evaluation &
             m_verdict->setText(text);
         }
     }
-    QStringList parts;
-    double mass = 0.0;
-    for (const auto &p : e.parts) {
-        parts << QStringLiteral("%1 × %2").arg(p.quantity).arg(QString::fromStdString(p.description));
-        mass += p.totalMass();
-    }
     updateRowsGuidance();
-    m_parts->setText(tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1)));
+    m_parts->setText(ConnectionService::partsText(e));
     // causas SEM depender de dica: cada verificacao reprovada ou nao verificavel com a sua razao (a tabela corta textos longos)
     QStringList causes;
     int more = 0;

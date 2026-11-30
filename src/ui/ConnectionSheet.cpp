@@ -306,6 +306,7 @@ QString ConnectionSheet::overviewText() const
     } else {
         lines << tr("Esforços de cálculo: indisponíveis (rode a análise)");
     }
+    lines << ConnectionService::partsText(m_evaluation);
     lines << tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
     lines << tr("Requerido: %1").arg(ConnectionStateService::requirementText(m_state));
     lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));

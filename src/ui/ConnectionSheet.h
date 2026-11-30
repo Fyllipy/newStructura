@@ -59,6 +59,7 @@ public:
     [[nodiscard]] QString mechanicalText() const;
     [[nodiscard]] QString verificationsText() const;   ///< o memorial (ConnectionService::memorialText)
     [[nodiscard]] QString classificationText() const;
+    [[nodiscard]] QString partsText() const { return Structura::App::Services::ConnectionService::partsText(m_evaluation); }
     [[nodiscard]] bool hasMechanicalChart() const { return m_chart != nullptr; }
     /// Texto do grafico M-teta para o sentido sem curva ("SO RESISTENCIA ..." x "INDISPONIVEL"); vazio com curva.
     [[nodiscard]] QString chartStatusText(bool positive) const;

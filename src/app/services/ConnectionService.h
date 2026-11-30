@@ -266,6 +266,8 @@ public:
     /// Memorial de calculo em texto (o que "Copiar memorial" copia): ligacao, esforcos, resultado, causas e cada verificacao com formulas. UM texto para o dialogo e a ficha.
     /// Comportamento requerido (NBR 8800:2024, 6.1.2) como entra no memorial: SEPARADO da resistencia. Sem informacao = NotCalculated (nunca presumido atendido).
     enum class RequirementVerdict { NotCalculated, Meets, DoesNotMeet, Indeterminate, NotApplicable };
+    /// "Pecas: 2 × Chapa …; …. Massa aproximada: X kg." (lista de pecas do dialogo e da ficha).
+    static QString partsText(const Evaluation &evaluation);
     static QString memorialText(const Structura::App::ProjectData::NodeConnection &connection, const std::optional<Forces> &forces, const Evaluation &evaluation,
                                 RequirementVerdict requirement = RequirementVerdict::NotCalculated);
 

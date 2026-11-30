@@ -8,6 +8,11 @@
 #include "ui/NodeConnectionsDialog.h"
 
 #include <QApplication>
+#include <QMessageBox>
+#include <QTimer>
+#include <QTextStream>
+#include <QFile>
+#include <QClipboard>
 #include <QPushButton>
 #include <QLabel>
 #include <QSignalSpy>
@@ -583,6 +588,174 @@ private slots:
         ConnectionSheet sheet3(m3.callbacks());
         sheet3.showConnection(tab);
         QVERIFY2(sheet3.chartStatusText(true).contains(QStringLiteral("INDISPONÍVEL")), qPrintable(sheet3.chartStatusText(true)));
+    }
+
+    // PARIDADE: para cada familia (legadas 0-7 e todo o catalogo), a MESMA ligacao da na ficha e no dialogo antigo as mesmas verificacoes e razoes, estados, memorial,
+    // lista de pecas e proposta "mais leve".
+    void parityBetweenSheetAndOldDialogForEveryFamily()
+    {
+        QVector<int> types;
+        for (int legacy = 0; legacy <= 7; ++legacy) {
+            types << legacy;
+        }
+        for (const auto &entry : ConnectionCatalog::entries()) {
+            if (!types.contains(entry.id)) {
+                types << entry.id;
+            }
+        }
+        // caixas modais do dialogo antigo (ex.: "nenhuma combinacao atende") fecham sozinhas e contam como diferenca
+        int modalCount = 0;
+        QTimer closer;
+        connect(&closer, &QTimer::timeout, &closer, [&modalCount]() {
+            if (auto *w = QApplication::activeModalWidget()) {
+                ++modalCount;
+                w->close();
+            }
+        });
+        closer.start(30);
+        QStringList differences;
+        QStringList report;
+        int compared = 0, proposals = 0;
+        for (const int type : types) {
+            Model m;
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            // normaliza como o formulario do dialogo: chave ausente aparece com o MINIMO do campo e "Propor" a grava (readForm). A ficha nao grava em silencio; para comparar
+            // resultados, ambos partem da ligacao com todas as chaves presentes (ver R3-1 em PENDENCIAS).
+            for (const auto &def : ConnectionService::fields(c.type)) {
+                if (def.options.isEmpty() && !c.values.contains(def.key)) {
+                    c.values[def.key] = def.min;
+                }
+            }
+            for (const auto &def : ConnectionService::fields(c.type)) {
+                if (!def.options.isEmpty() && !c.values.contains(def.key)) {
+                    c.values[def.key] = 0.0;   // lista: indice 0
+                }
+            }
+            if (ConnectionService::usesBolts(c.type)) {
+                if (!c.values.contains(QStringLiteral("thread"))) {
+                    c.values[QStringLiteral("thread")] = 1.0;   // o formulario mostra a rosca marcada
+                }
+                bool known = false;
+                for (const auto &g : Structura::Design::Connections::boltGrades()) {
+                    known = known || QString::fromStdString(g.name) == c.grade;
+                }
+                if (!known) {
+                    c.grade = QString::fromStdString(Structura::Design::Connections::boltGrades().at(2).name);   // o formulario escolhe o 3o parafuso da lista
+                }
+            }
+            m.stored = c;
+            // ficha
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(c);
+            // dialogo antigo (mesmos esforcos, mesmo modelo)
+            NodeConnectionsDialog::Callbacks dcb;
+            dcb.forces = [&m](const NodeConnection &conn, const QVector<NodeConnection> &) { return m.callbacks().forces(conn); };
+            dcb.modelMember = Model::lookup();
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, dcb);
+            dlg.show();
+            QApplication::processEvents();
+            QPushButton *copy = nullptr;
+            QPushButton *propose = nullptr;
+            for (auto *p : dlg.findChildren<QPushButton *>()) {
+                if (p->text() == QStringLiteral("Copiar memorial")) {
+                    copy = p;
+                }
+                if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                    propose = p;
+                }
+            }
+            if (!copy) {
+                differences << QStringLiteral("tipo %1: dialogo sem botao Copiar memorial").arg(type);
+                continue;
+            }
+            QApplication::clipboard()->clear();
+            copy->click();
+            const QString dialogMemorial = QApplication::clipboard()->text();
+            const QString sheetMemorial = sheet.verificationsText();
+            ++compared;
+            if (dialogMemorial != sheetMemorial) {
+                // localiza a primeira linha diferente
+                const QStringList a = dialogMemorial.split(QChar(10)), b = sheetMemorial.split(QChar(10));
+                int line = 0;
+                while (line < a.size() && line < b.size() && a.at(line) == b.at(line)) {
+                    ++line;
+                }
+                differences << QStringLiteral("tipo %1: memorial difere na linha %2 (dialogo: \"%3\" | ficha: \"%4\")").arg(type).arg(line).arg(line < a.size() ? a.at(line).left(80) : QString(), line < b.size() ? b.at(line).left(80) : QString());
+            }
+            // estados: resistencia e requerido iguais
+            const auto dialogState = dlg.stateOf(c.id);
+            if (!dialogState || dialogState->resistance != sheet.state().resistance || dialogState->requirement != sheet.state().requirement || dialogState->category != sheet.state().category
+                || dialogState->failedCount != sheet.state().failedCount || dialogState->unverifiableCount != sheet.state().unverifiableCount || std::abs(dialogState->eta - sheet.state().eta) > 1e-9) {
+                differences << QStringLiteral("tipo %1: estado difere").arg(type);
+            }
+            // lista de pecas
+            const auto eval = ConnectionService::evaluate(c, m.callbacks().forces(c).value_or(ConnectionService::Forces {}), Model::lookup());
+            QString dialogParts;
+            for (auto *l : dlg.findChildren<QLabel *>()) {
+                if (l->text().startsWith(QStringLiteral("Peças:"))) {
+                    dialogParts = l->text();
+                }
+            }
+            if (dialogParts != ConnectionService::partsText(eval) || sheet.partsText() != ConnectionService::partsText(eval)) {
+                differences << QStringLiteral("tipo %1: lista de pecas difere").arg(type);
+            }
+            // proposta "mais leve"
+            if (ConnectionService::hasProposal(c.type) && propose && propose->isEnabled()) {
+                const int modalBefore = modalCount;
+                propose->click();   // dialogo primeiro (a ordem nao pode importar)
+                QTest::qWait(60);
+                sheet.beginEdit();
+                const bool sheetOk = sheet.proposeLighter();
+                const bool dialogProposed = modalCount == modalBefore;   // o dialogo avisa "nenhuma combinacao atende" quando nao ha proposta
+                if (sheetOk != dialogProposed) {
+                    differences << QStringLiteral("tipo %1: proposta existe so em um dos dois (ficha %2, dialogo %3)").arg(type).arg(sheetOk).arg(dialogProposed);
+                }
+                const NodeConnection old = dlg.connections().first();
+                if (sheetOk && dialogProposed) {
+                    ++proposals;
+                    for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
+                        if (old.values.contains(it.key()) && std::abs(old.values.value(it.key()) - it.value()) > 1e-9) {
+                            differences << QStringLiteral("tipo %1: proposta difere em %2 (ficha %3, dialogo %4)").arg(type).arg(it.key()).arg(it.value()).arg(old.values.value(it.key()));
+                            break;
+                        }
+                    }
+                    if (old.grade != sheet.draft().grade) {
+                        differences << QStringLiteral("tipo %1: proposta difere no parafuso").arg(type);
+                    }
+                }
+            }
+            report << QStringLiteral("%1: %2").arg(type).arg(differences.isEmpty() || !differences.last().startsWith(QStringLiteral("tipo %1:").arg(type)) ? QStringLiteral("paridade") : QStringLiteral("DIFERENTE"));
+        }
+        QFile out(QStringLiteral("parity_report.txt"));
+        if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream(&out) << report.join(QStringLiteral("\n")) << "\n" << differences.join(QStringLiteral("\n")) << "\n";
+        }
+        QVERIFY(compared > 20);
+        QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QStringLiteral("; "))));
+        QVERIFY(proposals > 0);
+    }
+
+    // diagnostico: ConnectionService::propose deve ser deterministico (mesma entrada, mesmo resultado, em qualquer ordem)
+    void proposeIsDeterministic()
+    {
+        for (const int type : {4, 172, 173, static_cast<int>(NodeConnection::kShearTab)}) {
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 1;
+            c.nodeId = 10;
+            c.memberId = 14;
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.moment = 20.0e6;
+            NodeConnection a = c, b = c, d = c;
+            const bool first = ConnectionService::propose(a, f);
+            const bool second = ConnectionService::propose(b, f);
+            const bool third = ConnectionService::propose(d, f);
+            QVERIFY2(first == second && second == third, qPrintable(QStringLiteral("tipo %1: %2 %3 %4").arg(type).arg(first).arg(second).arg(third)));
+            QVERIFY2(a.values == b.values && b.values == d.values && a.grade == b.grade, qPrintable(QStringLiteral("tipo %1: resultados diferentes").arg(type)));
+        }
     }
 
     void proposeLighterIsDisabledWhenBlocked()

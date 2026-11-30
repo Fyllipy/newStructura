@@ -2118,6 +2118,17 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
     return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
 }
 
+QString ConnectionService::partsText(const Evaluation &e)
+{
+    QStringList parts;
+    double mass = 0.0;
+    for (const auto &p : e.parts) {
+        parts << QStringLiteral("%1 × %2").arg(p.quantity).arg(QString::fromStdString(p.description));
+        mass += p.totalMass();
+    }
+    return QObject::tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1));
+}
+
 QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation, RequirementVerdict requirement)
 {
     QString text = QObject::tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
