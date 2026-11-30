@@ -145,3 +145,20 @@ Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o te
 
 ### Tabela "mockup × tela implementada": atualização
 Tudo que esta tabela marca "feito" acima para A1 e A2 passa a **"implementado, conferido na tela pelo responsável"** exceto os pontos apontados nos ajustes 1–6 (já corrigidos e **"implementados, não conferidos"**). A3 e A4: **"implementado, não conferido"**. A5, A6 e A7: pendentes.
+
+## Conferência de 30/11 (15:12) e correções (rodada 5)
+
+**A1, A2, A3 e A4: conferido na tela em 30/11 (15:12)** pelo responsável. Corretos: ordem das colunas, filtros, destaque da seleção, chips, rodapé, tabela de verificações com barras.
+
+Desvios encontrados na conferência e corrigidos (build recompilado; **conferência de tela das correções pendente**):
+
+| # | Desvio | Correção | Commit |
+|---|---|---|---|
+| 0.1 | "Causa principal" dizia "Sem pendência" com requerido não atendido | a causa considera resistência, requerido (não atende / indeterminado), desatualizada e não calculada, com o texto do cálculo; teste cobre todos os estados | `fba91c2` |
+| 0.2 | Geometria só editável depois de "Editar" | campos sempre visíveis e editáveis em grupos recolhíveis; mexer num campo abre o rascunho (só vale ao Aplicar); tabela de verificações com altura mínima de 160 px | `d327a11` |
+| 0.3 | Topo do splitter com grande vazio | altura ajustada ao conteúdo (gerenciador 35–60 %, ficha até 65 %); divisão lembrada por página | `a1903e7` |
+| 0.4 | Coluna "Alterada" vazia | data (hoje / ontem / dd/mm) da última alteração; **não havia dado persistente**: passou a ser gravado `modifiedAt` ao criar, editar, substituir e usar dimensões do modelo. Ligações antigas sem registro mostram "—" de propósito | `c1e6dc8` |
+| 0.5 | Resumo sem hierarquia, linha de estado repetida | blocos Estado / Causa principal (a linha de estado geral não se repete), painel de 236 px | `aa591d8` |
+| 0.6 | Tabela mockup × tela | esta seção | — |
+
+Pendente de conferência na tela: tudo da tabela acima.
