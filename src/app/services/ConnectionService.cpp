@@ -2073,6 +2073,18 @@ QString ConnectionService::Evaluation::statusText() const
     return category.isEmpty() ? QString::fromStdString(s.label()) : QObject::tr("NÃO VERIFICÁVEL — %1").arg(category);
 }
 
+QString ConnectionService::Evaluation::resistanceLabel() const
+{
+    const auto s = summary();
+    if (s.status == D::Summary::Approved) {
+        return QObject::tr("ATENDE");
+    }
+    if (s.status == D::Summary::Failed) {
+        return s.unverifiable > 0 ? QObject::tr("NÃO ATENDE (+%1 NÃO VERIFICÁVEL)").arg(s.unverifiable) : QObject::tr("NÃO ATENDE");
+    }
+    return statusText();
+}
+
 QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
 {
     int total = 0;
@@ -2120,7 +2132,7 @@ QString ConnectionService::memorialText(const NodeConnection &c, const std::opti
                                   : requirement == RequirementVerdict::DoesNotMeet ? QObject::tr("NÃO atende")
                                   : requirement == RequirementVerdict::Indeterminate ? QObject::tr("indeterminado") : QObject::tr("não calculado");
     const bool requirementOk = requirement == RequirementVerdict::Meets || requirement == RequirementVerdict::NotApplicable;
-    text += QObject::tr("RESISTÊNCIA (NBR 8800:2024): %1\n").arg(evaluation.statusText());
+    text += QObject::tr("RESISTÊNCIA (NBR 8800:2024): %1\n").arg(evaluation.resistanceLabel());
     text += QObject::tr("COMPORTAMENTO REQUERIDO (NBR 8800:2024, 6.1.2): %1\n").arg(requirementText);
     if (evaluation.approved() && requirementOk) {
         text += QObject::tr("SITUAÇÃO GERAL: APROVADA (resistência e comportamento requerido atendem)\n");

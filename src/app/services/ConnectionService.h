@@ -116,6 +116,8 @@ public:
         [[nodiscard]] bool incomplete() const { return summary().status == Structura::Design::Connections::Summary::Incomplete; }
         /// Rotulo do resultado: APROVADA / REPROVADA (+N nao verificaveis) / NAO VERIFICAVEL com a categoria real. "DADOS INSUFICIENTES" so quando a causa e dado ausente.
         [[nodiscard]] QString statusText() const;
+        /// So o eixo da RESISTENCIA: ATENDE / NAO ATENDE (+N nao verificaveis) / NAO VERIFICAVEL — categoria. Nunca "aprovada": isso so existe na situacao geral (com o requerido).
+        [[nodiscard]] QString resistanceLabel() const;
         /// Razoes pelas quais a ligacao nao pode ser apresentada como integralmente aprovada (verificacoes nao verificaveis, nenhuma verificacao).
         [[nodiscard]] QStringList problems() const
         {

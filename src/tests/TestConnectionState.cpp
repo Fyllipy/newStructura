@@ -378,6 +378,13 @@ private slots:
         const QString doesNot = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval, RV::DoesNotMeet);
         QVERIFY2(doesNot.contains(QStringLiteral("RESISTÊNCIA")) && doesNot.contains(QStringLiteral("COMPORTAMENTO REQUERIDO")) && doesNot.contains(QStringLiteral("NÃO atende")), qPrintable(doesNot));
         QVERIFY2(doesNot.contains(QStringLiteral("NÃO APROVADA")), qPrintable(doesNot));
+        // A6: o eixo da resistencia diz "ATENDE"; "APROVADA" so aparece na SITUACAO GERAL
+        QVERIFY2(doesNot.contains(QStringLiteral("RESISTÊNCIA (NBR 8800:2024): ATENDE")), qPrintable(doesNot));
+        for (const QString &line : doesNot.split(QChar(10))) {
+            if (line.contains(QStringLiteral("APROVADA")) && !line.startsWith(QStringLiteral("SITUAÇÃO GERAL"))) {
+                QFAIL(qPrintable(QStringLiteral("APROVADA fora da situacao geral: ") + line));
+            }
+        }
         QVERIFY2(!doesNot.contains(QStringLiteral("RESULTADO DA LIGAÇÃO: APROVADA")) && !doesNot.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), "nunca aprovada sem o requerido");
         const QString notCalculated = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval);
         QVERIFY2(notCalculated.contains(QStringLiteral("não calculado")) && notCalculated.contains(QStringLiteral("NÃO APROVADA")), qPrintable(notCalculated));
