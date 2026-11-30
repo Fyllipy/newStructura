@@ -99,7 +99,32 @@ void MainWindow::onCheckConnections()
         }
         return false;
     };
-    callbacks.create = [this, barsAtNode, sectionInfoOf, memberInfo, chooseSupport](int catalogType) -> NodeConnection {
+    callbacks.create = [this](int catalogType) -> NodeConnection { return createConnectionFlow(catalogType); };
+
+    StateGuard guard(this, tr("Ligações"));
+    NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
+    if (m_pendingConnection.startsNewConnection()) {   // tipo 0 (chapa de cisalhamento) e valido: nao usar "type > 0" como sentinela
+        const int pendingType = m_pendingConnection.type;
+        QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
+    }
+    const int dialogResult = dialog.exec();
+    m_pendingConnection = {};
+    if (dialogResult != QDialog::Accepted) {
+        return;
+    }
+    m_extras.connections = dialog.connections();
+    if (!m_extras.connections.isEmpty() && m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
+        m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);   // mostra as ligacoes recem aplicadas
+        applyViewOption(Structura::UI::ViewOptionsBar::kConnections, true);
+    }
+    syncConnectionVisuals();
+    syncSolidVisuals();   // as barras se recuam ate a face do apoio
+    showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
+}
+
+Structura::App::ProjectData::NodeConnection MainWindow::createConnectionFlow(int catalogType)
+{
+    using Structura::App::ProjectData::NodeConnection;
         NodeConnection none;
         const int type = Structura::App::Services::ConnectionCatalog::baseType(catalogType);   // tipologia de calculo das variantes
         const auto selected = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
@@ -170,8 +195,8 @@ void MainWindow::onCheckConnections()
                 const QString choice = chooser.textValue();
                 atEnd = ends.indexOf(choice) == 1;
             }
-            const auto section = sectionInfoOf(bar.sectionId);
-            const ConnectionService::BeamInfo beam = memberInfo(section, bar.externalId);
+            const auto section = connectionSectionInfo(bar.sectionId);
+            const ConnectionService::BeamInfo beam = connectionBeamInfo(section, bar.externalId);
             const auto defaultSteel = Structura::App::Services::MaterialLibrary::findSteel(m_extras.design.defaultSteel);
             const double plateFy = defaultSteel ? defaultSteel->fy : 250.0, plateFu = defaultSteel ? defaultSteel->fu : 400.0;
             const int nodeId = nodeExternal.value(atEnd ? bar.endNodeId : bar.startNodeId);
@@ -183,7 +208,7 @@ void MainWindow::onCheckConnections()
                 connection = ConnectionService::makeDefault(catalogType, beam, plateFy, plateFu);
                 if (type == NodeConnection::kShearTab || type == NodeConnection::kDoubleAngle || type == NodeConnection::kGusset || type == NodeConnection::kEndPlate
                     || Structura::App::Services::ConnectionCatalog::find(type) != nullptr) {
-                    if (!chooseSupport(connection, bar, nodeId)) {
+                    if (!chooseSupportOn(connection, bar, nodeId)) {
                         return none;
                     }
                 }
@@ -195,27 +220,6 @@ void MainWindow::onCheckConnections()
             return connection;
         }
         return none;
-    };
-
-    StateGuard guard(this, tr("Ligações"));
-    NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
-    if (m_pendingConnection.startsNewConnection()) {   // tipo 0 (chapa de cisalhamento) e valido: nao usar "type > 0" como sentinela
-        const int pendingType = m_pendingConnection.type;
-        QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
-    }
-    const int dialogResult = dialog.exec();
-    m_pendingConnection = {};
-    if (dialogResult != QDialog::Accepted) {
-        return;
-    }
-    m_extras.connections = dialog.connections();
-    if (!m_extras.connections.isEmpty() && m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
-        m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);   // mostra as ligacoes recem aplicadas
-        applyViewOption(Structura::UI::ViewOptionsBar::kConnections, true);
-    }
-    syncConnectionVisuals();
-    syncSolidVisuals();   // as barras se recuam ate a face do apoio
-    showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
 }
 
 bool MainWindow::chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId)

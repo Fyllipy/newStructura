@@ -593,8 +593,21 @@ void ConnectionManagerPanel::copyRequested()
 
 void ConnectionManagerPanel::createRequested()
 {
-    if (m_cb.createConnection) {
-        m_cb.createConnection();
+    if (!m_cb.createConnection) {
+        return;
+    }
+    const int id = m_cb.createConnection();
+    if (id <= 0) {
+        return;   // cancelado
+    }
+    reload();
+    for (const auto &c : m_connections) {
+        if (c.id == id) {
+            if (m_cb.openSheet) {
+                m_cb.openSheet(c, true);   // a ficha da nova ligacao abre em edicao
+            }
+            break;
+        }
     }
 }
 

@@ -509,6 +509,8 @@ private:
     };
     std::vector<ConnectionEndRef> connectionBarsAtNode(int nodeExternalId) const;
     /// Pergunta a barra de apoio entre as que chegam ao no (realce no modelo) e a grava na ligacao; false = cancelado. Usada pelo dialogo e pela ficha.
+    /// Fluxo de criacao (tipologia ja escolhida): exige barra selecionada no modelo, pergunta a extremidade e a barra de apoio. id 0 = cancelado. Usado pelo dialogo e pelo gerenciador.
+    Structura::App::ProjectData::NodeConnection createConnectionFlow(int catalogType);
     bool chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId);
     Structura::App::ProjectData::SectionInfo connectionSectionInfo(const QUuid &sectionId) const;
     /// Secao atual da barra no modelo (para comparar com as dimensoes gravadas nas ligacoes); vazio se a barra nao existe.

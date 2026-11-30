@@ -166,7 +166,12 @@ struct Harness {
             return confirmAnswer;
         };
         cb.copyConnections = [this]() { ++copyCount; };
-        cb.createConnection = [this]() { ++createCount; };
+        cb.createConnection = [this]() {
+            ++createCount;
+            NodeConnection fresh = shearTab(900 + createCount, 77);
+            connections.append(fresh);
+            return fresh.id;   // D3: devolve o id da nova ligacao (0 = cancelado)
+        };
         cb.applyModelDimensions = [this]() {
             ++appliedBatch;
             return 3;
@@ -524,6 +529,10 @@ private slots:
         panel.createRequested();
         QCOMPARE(h.copyCount, 1);
         QCOMPARE(h.createCount, 1);
+        // D3: "Nova ligacao" escolhe a tipologia, seleciona no modelo (fluxos atuais) e ABRE A FICHA da nova ligacao em edicao
+        QCOMPARE(h.lastSheetId, 901);
+        QVERIFY(h.lastSheetEdit);
+        QCOMPARE(panel.totalCount(), 5);   // a lista ja inclui a nova
     }
 
     // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.

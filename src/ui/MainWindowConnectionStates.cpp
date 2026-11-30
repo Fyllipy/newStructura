@@ -255,6 +255,7 @@ void MainWindow::onConnectionManager()
     };
     cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
     cb.removeConnection = [this](int id) {
+        StateGuard guard(this, tr("Excluir ligação"));
         for (int i = 0; i < m_extras.connections.size(); ++i) {
             if (m_extras.connections.at(i).id == id) {
                 m_removedConnections.append({i, m_extras.connections.at(i)});   // guarda para "Desfazer exclusao" (mesmo id)
@@ -272,6 +273,7 @@ void MainWindow::onConnectionManager()
         if (m_removedConnections.isEmpty()) {
             return false;
         }
+        StateGuard guard(this, tr("Desfazer exclusão de ligação"));
         const auto last = m_removedConnections.takeLast();
         m_extras.connections.insert(std::min(last.first, static_cast<int>(m_extras.connections.size())), last.second);
         syncConnectionVisuals();
@@ -279,6 +281,7 @@ void MainWindow::onConnectionManager()
         return true;
     };
     cb.replaceConnection = [this](int id, int type) {
+        StateGuard guard(this, tr("Substituir tipologia da ligação"));
         for (auto &c : m_extras.connections) {
             if (c.id != id) {
                 continue;
@@ -303,7 +306,7 @@ void MainWindow::onConnectionManager()
         }
         return false;
     };
-    cb.pickType = [this]() -> int {
+    auto pickTypeFn = [this]() -> int {
         QStringList names;
         QVector<int> ids;
         for (int legacy = 0; legacy <= 7; ++legacy) {
@@ -320,9 +323,29 @@ void MainWindow::onConnectionManager()
         const QString choice = QInputDialog::getItem(this, tr("Substituir tipologia"), tr("Nova tipologia:"), names, 0, false, &ok);
         return ok ? ids.value(names.indexOf(choice), -1) : -1;
     };
+    cb.pickType = pickTypeFn;
     cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
     cb.copyConnections = [this]() { onCopyConnections(); };
-    cb.createConnection = [this]() { onCheckConnections(); };   // a criacao continua no dialogo de ligacoes (Nova ligacao…)
+    cb.createConnection = [this, pickTypeFn]() -> int {
+        const int type = pickTypeFn();
+        if (type < 0) {
+            return 0;
+        }
+        StateGuard guard(this, tr("Nova ligação"));
+        NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
+        if (fresh.memberId <= 0) {
+            return 0;
+        }
+        int next = 1;
+        for (const auto &c : m_extras.connections) {
+            next = std::max(next, c.id + 1);
+        }
+        fresh.id = next;
+        m_extras.connections.append(fresh);
+        syncConnectionVisuals();
+        syncSolidVisuals();
+        return fresh.id;
+    };
     cb.selectedNodeId = [this]() {
         const auto selected = m_selectionModel ? m_selectionModel->selectedNodes() : QSet<QUuid> {};
         if (selected.size() != 1) {
@@ -397,6 +420,7 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
     cb.stateInputs = [this](const NodeConnection &c) { return connectionStateInputsFactory()(c, m_extras.connections); };
     cb.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
     cb.apply = [this](const NodeConnection &updated) {
+        StateGuard guard(this, tr("Editar ligação"));
         for (auto &c : m_extras.connections) {
             if (c.id == updated.id) {
                 c = updated;   // MESMO id

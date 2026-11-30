@@ -49,7 +49,7 @@ public:
         std::function<int()> pickType;                            ///< escolha da nova tipologia (0 = cancelado... nao: devolve o tipo; -1 = cancelado)
         std::function<bool(const QString &)> confirm;             ///< confirmacao (excluir/substituir)
         std::function<void()> copyConnections;                    ///< fluxo "Copiar ligacoes" existente
-        std::function<void()> createConnection;                   ///< fluxo de criacao existente (dialogo de ligacoes)
+        std::function<int()> createConnection;                    ///< fluxo de criacao existente (escolhe tipologia e seleciona no modelo); devolve o id da nova ligacao (0 = cancelado)
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
