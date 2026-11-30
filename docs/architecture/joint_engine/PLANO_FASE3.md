@@ -1,0 +1,76 @@
+# Plano da Fase 3 — interface fiel aos mockups da Proposta C (3A) e pendências de cálculo (3B)
+
+Branch: `fase3-pendencias` (a partir de `implantacao_dll`, tag `v0.9.3`). Referência de interface (somente leitura, fora do commit): `docs/architecture/joint_engine/ux_audit/proposals/proposal_C_connection_object/` (HTML 01–06 e `preview/`). Valores dos mockups são ilustrativos: copiar estrutura, hierarquia, textos e comportamento; nunca os números. Estilo visual do Structura. **Nenhum número de cálculo muda (golden intocado)**; um commit por item; teste que falhe antes; ctest antes de cada commit.
+
+## Estado de partida (v0.9.3)
+
+Gerenciador = painel flutuante pequeno (`ConnectionManagerPanel`); ficha = janela de ~430×380 (`ConnectionSheet`) com abas e edição por "Editar"; selos 3D (`ConnectionMarks`); estado único (`ConnectionStateService`); diálogo antigo retirado da interface (código mantido).
+
+## 3A — Interface
+
+### Questão de viabilidade (A1) — **decidir antes de implementar**
+A vista 3D embutida no gerenciador exige um **segundo** `QVTKOpenGLNativeWidget` com renderer próprio (a janela principal tem um único widget VTK ligado ao `SceneController`). Duas saídas viáveis; a recomendada é a (1):
+1. **Segundo widget VTK somente leitura** (renderer/ator próprios) alimentado com a malha da ligação selecionada (`ConnectionSolids::build/append`, já independente do `SceneController`) mais as barras vizinhas como contexto. Custo: um contexto OpenGL a mais; sem edição de câmera compartilhada. Risco: contexto GL extra em máquinas fracas.
+2. **Miniatura 2D/isométrica** (`ConnectionPreview`, o desenho que a ficha já usa) na posição da "vista 3D": sem GL extra, porém não é o 3D do modelo.
+3. Reaproveitar o widget VTK principal (mover o widget entre a área central e o gerenciador): rejeitada — quebra a vista do modelo enquanto o gerenciador está aberto.
+**Pare e confirme a alternativa antes do item A1 (vista 3D).** Os demais itens de A1 (tabela, filtros, agrupamento, resumo, exportar) não dependem dela.
+
+### Itens
+
+| # | Item | Arquivos | Testes | Critério de aceite |
+|---|---|---|---|---|
+| A1 | Gerenciador como área de trabalho central: busca; tabela (ID, Nó, Par, Tipologia, Requerido, Resistência, Resposta mecânica, Ao requerido, Alterada); filtros salvos com contagens; "Agrupar por" (Nenhum, Nó, Tipologia, Pórtico/nível); linhas "proposta" para pares sem ligação; vista 3D da selecionada; resumo à direita (imagem, estado, causa principal, "Abrir ficha", "Mostrar no modelo"); "Exportar quadro"; todas as ações atuais | `ConnectionManagerPanel.*` (conteúdo reaproveitado em widget central), `MainWindow*.cpp` (QStackedWidget na área central), novo `ConnectionManagerModel` (filtro/agrupamento/proposta) | busca, filtros salvos e contagens, agrupamento, linhas "proposta", exportar (CSV), seleção sincronizada | cabe em 1366×768 sem cortes; ações do painel atual preservadas; estados iguais aos da lista |
+| A2 | Ficha em área de trabalho com cabeçalho (título; "nó · barra → apoio · requerido"; chips Resistência e Ao requerido), "◂ Gerenciador", ◂ anterior / próxima ▸; aba Histórico desabilitada ("disponível na Fase 4") | `ConnectionSheet.*` | navegação anterior/próxima na ordem do gerenciador; chips = estado C0; Histórico desabilitada | sem janela flutuante; rascunho preservado ao navegar (pergunta se alterado) |
+| A3 | Geometria editável à esquerda (grupos: dados da viga usados no cálculo, chapa, parafusos, soldas, pilar e apoio, fadiga; seções recolhíveis), desenho dimensionado à direita que acompanha o rascunho, tabela de verificações ordenada pela razão embaixo; Reverter/Aplicar fixos no rodapé; aviso de divergência no próprio campo | `ConnectionSheet.*`, `ConnectionPreview.*` (cotas), `ConnectionService::fields` (grupos) | grupos por tipologia, desenho acompanha rascunho, rodapé fixo, divergência no campo | mantém rascunho, regra "o modelo mudou" e validações atuais |
+| A4 | Verificações: tabela (verificação, norma, solicitação/adotado, resistência/limite, razão com barra) ordenada pela razão; memorial como detalhe expansível | `ConnectionSheet.*` | ordenação por razão estável; memorial expansível; números iguais ao memorial | nenhum número muda |
+| A5 | Resposta mecânica: cartões Sj,ini (+/−), Mj,Rd (+/−), meta rígida, componente que limita; gráfico M–θ com limites rígido/rotulado; desenho com o componente limitante destacado; "Sobrepor com outra ligação" do mesmo nó; tabela de componentes agrupada (painel e alma, fileiras) com k, participação na flexibilidade e F,Rd | `ConnectionSheet.*`, `MechanicalCurveWidget.h`, `ConnectionMechanicalResponseService` (só leitura dos dados) | cartões = resultado do serviço; sobreposição; agrupamento | nenhum número muda |
+| A6 | Ribbon: Gerenciador, Nova, Replicar, Verificar todas. "Comportamento do nó" e "Gráfico momento-rotação": verificar se servem; se não, remover da faixa e registrar (código fica) | `MainWindowRibbon.cpp`, `MainWindowCommercialActions.cpp` | habilitação (nó selecionado / duas barras) | decisão registrada na tabela |
+| A7 | Cobertura que a conferência não fez: lote com progresso e cancelamento; excluir e desfazer; nova ligação do zero; descartar rascunho; mudança do modelo na edição; escala 150%/200%; 1366×768 | testes + roteiro | resultado de cada um registrado | tabela de resultados |
+
+Tabela final "mockup × tela implementada" no fim deste arquivo (a preencher na 3A).
+
+## 3B — Pendências de cálculo
+
+Agrupamento (ver `PENDENCIAS_POS_FASE1.md`): ver a seção "Fase 3B" ali. Os técnicos sem decisão são implementados; os de engenharia **não** são implementados até a sua decisão (opções e recomendação na seção).
+
+### Agrupamento das pendências (PENDENCIAS_POS_FASE1.md: P1–P14, C2-4/C2-5, F9, R1/R2, F2-1–F2-7)
+
+**Contra a segurança**
+- P1 chaves obrigatórias por tipologia (valor presumido para dimensão ausente) — *decisão de engenharia*.
+- P4 clamp que força 2 fileiras (a ligação gerada tem mais fileiras do que a pedida) — *decisão* (domínio de `rows`).
+- P5 I laminado nas ligações que dependem das mesas — *decisão*.
+- P7 modo Direct: o banzo não é verificado como peça — *decisão*.
+- P8 filete barra–chapa sem `fu` / ruptura (6.5.5) — *decisão*.
+- P9 flexão local da mesa do banzo/placa — *decisão*.
+- P11 substitutos de chave ausente (legT 6,35, t 2,0, bf≥150, `tw` 6 …) — *decisão* (parte da regra 2).
+- C2-4 / F9 material com fy/fu vazios cai no aço padrão sem aviso (o material é lido e ignorado) — *decisão* (material da barra no aço).
+
+**Decisão de engenharia sua (conservadores, mas mudam o que a norma/tipologia permite)**
+- P2 banzo 2L/T no nó de treliça; P3 torção em viga U; P6 chapas de enchimento (2L com espaçamento ≠ tg); P10 compressão normal pela 6.5.3 em vez da 6.5.4.
+
+**Técnico, sem decisão**
+- F2-3 lote de requerido e resposta mecânica em segundo plano real (hoje na thread da interface, com progresso e cancelamento).
+- P12 rótulo "modelo: X mm" que não se atualiza durante a edição.
+- P14 testes que nasceram sem fase vermelha (oneConnectionPerNodeAndBeam, selos, v1…, D1 etc.).
+- F2-2 conferência visual dos selos (projeção VTK) e F2-6 escalas reais do Windows — verificações, não código.
+- C2-5 "DADOS INSUFICIENTES" na lista (resolvido na C2; só confirmar) e P13 itens informativos.
+
+### Opções e recomendação para as decisões de engenharia (**nenhuma será implementada antes da sua resposta**)
+
+| Pendência | Opções | Recomendação |
+|---|---|---|
+| P1 chaves obrigatórias por tipologia | (a) lista obrigatória por tipologia → chave ausente de dimensão/aço/geometria = NÃO VERIFICÁVEL ("Dados ausentes"); (b) manter o valor padrão só onde reproduz o cálculo antigo (neutro) e avisar | (a) para dimensão, aço e geometria; (b) só para parâmetros neutros (coeficientes). Exige lista por tipologia revista por você. |
+| P4 fileiras (`rows`) | (a) remover o clamp e bloquear fora do domínio [2; 12]; (b) manter o clamp com aviso visível | (a): nunca gerar mais fileiras do que o pedido. |
+| P5 I laminado | (a) aceitar só nas tipologias de alma; (b) aceitar nas de mesa com raio de concordância no cálculo; (c) recusar | (a) agora, (b) depois com a tabela de raios. |
+| P7 modo Direct (banzo) | (a) verificar o banzo como peça no Direct; (b) NÃO VERIFICÁVEL "banzo não verificado" no veredito | (b) já (barato, seguro); (a) como etapa de cálculo. |
+| P8 fu no filete barra–chapa | (a) acrescentar ruptura 6.5.5 com fu/γa2; (b) avisar quando fu/γa2 < fy/γa1 | (a): fecha a lacuna sem mudar A36/MR250 (escoamento governa). |
+| P9 flexão local da mesa | (a) implementar a verificação de flexão local (chapa de ligação sobre mesa esbelta); (b) NÃO VERIFICÁVEL para mesa esbelta | (b) até (a) existir; exige o item da norma que você indicar. |
+| P11 substitutos | tratar cada um conforme a regra 2 (P1) | junto com P1. |
+| P2 banzo 2L/T | (a) T só T-alma, T-mesa NÃO VERIFICÁVEL; 2L com e≠tg NÃO VERIFICÁVEL; (b) implementar excentricidade (tg+tw)/2 | (a) como já decidido; (b) depois da C2. |
+| P3 torção em viga U | (a) manter bloqueio; (b) verificar torção pelo centro de cisalhamento | (a). |
+| P6 chapas de enchimento | (a) manter NÃO VERIFICÁVEL; (b) implementar o item de enchimento (NBR 8800:2024) | (a) até você apontar o item. |
+| P10 compressão normal | (a) manter 6.5.3 (conservador); (b) 6.5.4 | (a). |
+| F9 / material da barra no aço | (a) o material (fy/fu) passa a mandar em barras **e** ligações; (b) manter DEFAULT_STEEL/aço da barra e **avisar** quando o material tem fy/fu diferentes | (b) agora (sem mudar resultados); (a) só com sua decisão (muda o dimensionamento das barras). |
+
+## Tabela "mockup × tela implementada"
+*A preencher no fim da 3A (itens ainda não implementados nesta data).*
