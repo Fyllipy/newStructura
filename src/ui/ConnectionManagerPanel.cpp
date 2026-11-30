@@ -128,7 +128,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         auto *header = m_table->horizontalHeader();
         const QFontMetrics fm(m_table->font());
         const QList<QPair<int, QString>> fixed {{kId, QStringLiteral("99999")}, {kNode, QStringLiteral("99999")}, {kPair, QStringLiteral("99999 → 99999")},
-                                                 {kRequiredKind, QStringLiteral("Semirrígida")}, {kChanged, QStringLiteral("⟳ desatualizada")}};
+                                                 {kRequiredKind, QStringLiteral("Semirrígida")}, {kChanged, QStringLiteral("30/12 · ⟳ desatualizada")}};
         for (const auto &f : fixed) {
             header->setSectionResizeMode(f.first, QHeaderView::Fixed);
             header->resizeSection(f.first, std::max(header->sectionSizeHint(f.first), fm.horizontalAdvance(f.second) + 18));

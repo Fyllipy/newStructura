@@ -2,6 +2,7 @@
 // para pares sem ligacao e exportacao do quadro.
 #include "ui/ConnectionManagerModel.h"
 
+#include <QDateTime>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -55,6 +56,28 @@ class TestConnectionManagerModel : public QObject
     Q_OBJECT
 
 private slots:
+    // Ajuste 0.4: coluna "Alterada" = data da ultima alteracao conhecida (hoje / ontem / dd/mm); "—" de proposito quando nao ha registro
+    void changedColumnShowsTheLastKnownChange()
+    {
+        ConnectionManagerModel m;
+        QVector<NodeConnection> list = {conn(1, 10, 14, NodeConnection::kEndPlate), conn(2, 10, 15, NodeConnection::kShearTab), conn(3, 11, 16, NodeConnection::kEndPlate), conn(4, 12, 17, NodeConnection::kEndPlate)};
+        const QDateTime now = QDateTime::currentDateTime();
+        list[0].values["modifiedAt"] = static_cast<double>(now.toSecsSinceEpoch());
+        list[1].values["modifiedAt"] = static_cast<double>(now.addDays(-1).toSecsSinceEpoch());
+        list[2].values["modifiedAt"] = static_cast<double>(now.addDays(-20).toSecsSinceEpoch());
+        QHash<int, ConnectionState> states;
+        states.insert(1, st(ResistanceStatus::Passes, RequirementStatus::Meets));
+        states.insert(2, st(ResistanceStatus::Passes, RequirementStatus::Meets));
+        states.insert(3, st(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Stale));
+        m.setData(list, states, {}, nullptr);
+        const auto rows = m.rows();
+        QCOMPARE(m.cell(rows.at(0), 8), QStringLiteral("hoje"));
+        QCOMPARE(m.cell(rows.at(1), 8), QStringLiteral("ontem"));
+        QCOMPARE(m.cell(rows.at(2), 8).left(5), now.addDays(-20).toString(QStringLiteral("dd/MM")));
+        QVERIFY2(m.cell(rows.at(2), 8).contains(QStringLiteral("desatualizada")), "a marca de desatualizada continua junto da data");
+        QCOMPARE(m.cell(rows.at(3), 8), QStringLiteral("—"));   // sem registro: traco de proposito
+    }
+
     // Ajuste 0.1 da conferencia: a causa principal considera TODOS os eixos; "sem pendencia" so quando de fato nao ha nenhuma
     void summaryCauseNeverSaysNoPendingWhenSomethingIsPending()
     {
@@ -112,7 +135,7 @@ private slots:
         QCOMPARE(m.cell(first, 4), QStringLiteral("Rígida"));
         QVERIFY(m.cell(first, 5).contains(QStringLiteral("✔")));
         QVERIFY(m.cell(first, 7).contains(QStringLiteral("✔")));
-        QCOMPARE(m.cell(first, 8), QString());   // atual: "Alterada" vazio
+        QCOMPARE(m.cell(first, 8), QStringLiteral("—"));   // sem registro de alteracao: traco de proposito (ajuste 0.4)   // atual: "Alterada" vazio
         QVERIFY2(m.cell(rows.at(2), 8).contains(QStringLiteral("⟳")), "desatualizada = Alterada");
     }
 

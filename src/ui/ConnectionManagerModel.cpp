@@ -2,6 +2,8 @@
 
 #include "app/services/ConnectionService.h"
 
+#include <QDate>
+#include <QDateTime>
 #include <QMap>
 #include <QObject>
 #include <QSet>
@@ -32,6 +34,7 @@ void ConnectionManagerModel::setData(const QVector<NodeConnection> &connections,
             row.state.freshness = Freshness::Current;   // sem estado calculado: "nao calculada"
         }
         row.level = levelOf ? levelOf(c.nodeId) : QString();
+        row.modifiedAt = static_cast<qint64>(c.values.value(QStringLiteral("modifiedAt"), 0.0));
         covered.insert({c.nodeId, c.memberId});
         m_all.append(row);
     }
@@ -99,7 +102,21 @@ QString ConnectionManagerModel::cell(const Row &row, int column) const
     case 5: return row.proposal ? QStringLiteral("—") : ConnectionStateService::resistanceText(s);
     case 6: return row.proposal ? QStringLiteral("—") : ConnectionStateService::mechanicalText(s);
     case 7: return row.proposal ? QStringLiteral("—") : ConnectionStateService::requirementText(s);
-    case 8: return !row.proposal && s.freshness == Freshness::Stale && !s.fingerprint.isEmpty() ? ConnectionStateService::freshnessText(Freshness::Stale) : QString();
+    case 8: {
+        if (row.proposal) {
+            return QString();
+        }
+        QString text = QStringLiteral("—");   // sem registro persistente: traco de proposito
+        if (row.modifiedAt > 0) {
+            const QDate day = QDateTime::fromSecsSinceEpoch(row.modifiedAt).date();
+            const qint64 age = day.daysTo(QDate::currentDate());
+            text = age <= 0 ? QObject::tr("hoje") : age == 1 ? QObject::tr("ontem") : day.toString(QStringLiteral("dd/MM"));
+        }
+        if (s.freshness == Freshness::Stale && !s.fingerprint.isEmpty()) {
+            text += (row.modifiedAt > 0 ? QStringLiteral(" · ") : QStringLiteral(" ")) + ConnectionStateService::freshnessText(Freshness::Stale);
+        }
+        return text;
+    }
     default: break;
     }
     return {};

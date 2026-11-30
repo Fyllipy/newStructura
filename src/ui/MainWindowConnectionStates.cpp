@@ -1,5 +1,6 @@
 // C0/C2/C3 (Proposta C): ponte entre o MainWindow e o servico de estado da ligacao. Uma unica fonte de entradas (contexto, esforcos, comparacao com o requerido)
 // para o dialogo de ligacoes, o gerenciador e o glifo 3D: nao ha dois calculos de estado.
+#include <QDateTime>
 #include <QLabel>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -210,6 +211,7 @@ StateGuard guard(this, tr("Nova ligação"));
         for (auto &c : m_extras.connections) {
             if (c.id == existing) {
                 fresh.id = existing;
+                fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
                 c = fresh;
             }
         }
@@ -219,6 +221,7 @@ StateGuard guard(this, tr("Nova ligação"));
         return existing;
     }
     fresh.id = m_extras.allocateConnectionId();   // C1: id nunca reutilizado (contador NEXT_ID)
+    fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());   // coluna "Alterada"
     m_extras.connections.append(fresh);
     syncConnectionVisuals();
     syncSolidVisuals();
@@ -365,6 +368,7 @@ void MainWindow::onConnectionManager()
         for (auto &c : m_extras.connections) {
             if (ids.contains(c.id) && ConnectionService::applyModelDimensions(c, [this](int memberId) { return connectionModelMember(memberId); }) > 0) {
                 changed.append(c.id);
+                c.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
                 m_connectionStates.remove(c.id);
             }
         }
@@ -459,6 +463,7 @@ void MainWindow::onConnectionManager()
                     fresh.values[it.key()] = it.value();   // barra de apoio e dimensoes dela
                 }
             }
+            fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
             c = fresh;
             m_connectionStates.remove(id);
             syncConnectionVisuals();
@@ -563,6 +568,7 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
         for (auto &c : m_extras.connections) {
             if (c.id == updated.id) {
                 c = updated;   // MESMO id
+                c.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
             }
         }
         m_connectionStates.remove(updated.id);

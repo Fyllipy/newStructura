@@ -33,6 +33,7 @@ public:
         bool proposal {false};
         Structura::App::Services::ConnectionState state;
         QString level;
+        qint64 modifiedAt {0};   ///< ultima alteracao conhecida (segundos desde 1970); 0 = sem registro
     };
     struct Group {
         QString title;
