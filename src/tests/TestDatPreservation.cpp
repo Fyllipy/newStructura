@@ -464,6 +464,70 @@ private slots:
         QVERIFY(!text.contains(QStringLiteral("[CONNECTIONS]")));
     }
 
+    // C1: contador NEXT_ID em [CONNECTIONS]: um id excluido nunca e reutilizado (excluir, salvar, reabrir e criar), gravado mesmo sem ligacoes; arquivos antigos abrem.
+    void nextConnectionIdIsNeverReused()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string base = "[MATERIALS]__N__1 2.1e11 8.1e10__N__[SECTIONS]__N__1 0.01 1e-4 1e-4 1e-4__N__[NODES]__N__1 0 0 0 1 1 1 1 1 1__N__2 3 0 0 0 0 0 0 0 0__N__[MEMBERS]__N__1 1 2 1 1__N__";
+        auto text = [&](const std::string &connections) {
+            std::string s = base + connections;
+            for (std::size_t pos = s.find("__N__"); pos != std::string::npos; pos = s.find("__N__", pos)) {
+                s.replace(pos, 5, "__NEWLINE__");
+            }
+            for (std::size_t pos = s.find("__NEWLINE__"); pos != std::string::npos; pos = s.find("__NEWLINE__", pos)) {
+                s.replace(pos, 11, std::string(1, char(10)));
+            }
+            return s;
+        };
+        const std::string old = text("[CONNECTIONS]__N__1 0 2 1 1 0.55 1 ASTM_A325 Governante bolts=4 tp=9.5__N__2 0 2 1 1 0.55 1 ASTM_A325 Governante bolts=4 tp=9.5__N__3 0 2 1 1 0.55 1 ASTM_A325 Governante bolts=4 tp=9.5__N__");
+        const QString oldPath = writeProject(dir, QStringLiteral("antigo.dat"), old.c_str());
+        DatModelIoService commercial(true);
+        Loaded a;
+        QVERIFY(load(commercial, oldPath, a));   // arquivo antigo (sem NEXT_ID) abre
+        QCOMPARE(a.extras.connections.size(), 3);
+        QCOMPARE(a.extras.nextConnectionId, 4);   // sem a linha: maior id + 1
+        // cria a 4 e exclui (a de maior id): o contador nao volta
+        QCOMPARE(a.extras.allocateConnectionId(), 4);
+        QCOMPARE(a.extras.nextConnectionId, 5);
+        a.extras.noteConnectionRemoved(4);
+        const QString saved = dir.filePath(QStringLiteral("salvo.dat"));
+        QVERIFY(resave(commercial, oldPath, saved, [](Loaded &l) {
+            l.extras.nextConnectionId = 5;   // o que o programa tinha na memoria
+        }));
+        const QString written = readAll(saved);
+        QVERIFY2(written.contains(QStringLiteral("NEXT_ID 5")), qPrintable(written));
+        Loaded b;
+        QVERIFY(load(commercial, saved, b));
+        QCOMPARE(b.extras.nextConnectionId, 5);
+        QCOMPARE(b.extras.allocateConnectionId(), 5);   // nao reutiliza o 4
+        // NEXT_ID menor que maior id + 1 (arquivo editado a mao): vale o maior
+        const std::string lowNext = text("[CONNECTIONS]__N__NEXT_ID 2__N__1 0 2 1 1 0.55 1 ASTM_A325 Governante bolts=4 tp=9.5__N__7 0 2 1 1 0.55 1 ASTM_A325 Governante bolts=4 tp=9.5__N__");
+        const QString lowPath = writeProject(dir, QStringLiteral("baixo.dat"), lowNext.c_str());
+        Loaded c;
+        QVERIFY(load(commercial, lowPath, c));
+        QCOMPARE(c.extras.nextConnectionId, 8);
+        // sem ligacoes mas com contador: a secao e gravada e o contador sobrevive
+        const QString emptyPath = dir.filePath(QStringLiteral("vazio.dat"));
+        QVERIFY(resave(commercial, oldPath, emptyPath, [](Loaded &l) {
+            l.extras.connections.clear();
+            l.extras.nextConnectionId = 9;
+        }));
+        QVERIFY(readAll(emptyPath).contains(QStringLiteral("NEXT_ID 9")));
+        Loaded d;
+        QVERIFY(load(commercial, emptyPath, d));
+        QCOMPARE(d.extras.connections.size(), 0);
+        QCOMPARE(d.extras.nextConnectionId, 9);
+        // projeto sem ligacoes e sem contador: nada e gravado
+        const std::string none = text("");
+        const QString nonePath = writeProject(dir, QStringLiteral("nenhuma.dat"), none.c_str());
+        const QString noneSaved = dir.filePath(QStringLiteral("nenhuma2.dat"));
+        QVERIFY(resave(commercial, nonePath, noneSaved));
+        QVERIFY(!readAll(noneSaved).contains(QStringLiteral("[CONNECTIONS]")));
+        // o formato antigo ignora a linha: tem 2 campos (< 9) e e lida como comentario de dados desconhecidos
+        QVERIFY(written.contains(QStringLiteral("NEXT_ID 5")) && written.indexOf(QStringLiteral("NEXT_ID 5")) < written.indexOf(QStringLiteral("1 0 2 1 1")));
+    }
+
     void declaredDefaultSteelIsRememberedEvenWhenItIsTheInitialValue()
     {
         QTemporaryDir dir;

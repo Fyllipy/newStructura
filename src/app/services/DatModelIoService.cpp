@@ -251,6 +251,7 @@ bool DatModelIoService::load(const QString &filePath,
     QVector<Structura::App::ProjectData::AreaLoadPanel> areaLoadsTmp;
     Structura::App::ProjectData::StoredResults resultsTmp;
     QVector<Structura::App::ProjectData::NodeConnection> connectionsTmp;
+    int nextConnectionIdTmp {0};
     Structura::App::ProjectData::TitleBlockSettings titleBlockTmp;
     QVector<Structura::App::ProjectData::SavedView3D> views3dTmp;
     QVector<Structura::App::ProjectData::SheetLayoutDef> sheetLayoutsTmp;
@@ -849,6 +850,10 @@ bool DatModelIoService::load(const QString &filePath,
             break;
         }
         case Section::Connections: {
+            if (parts.size() == 2 && parts[0] == QLatin1String("NEXT_ID")) {
+                nextConnectionIdTmp = toInt(parts[1], &ok);   // C1: contador de ids (versoes anteriores ignoram a linha: menos de 9 campos)
+                break;
+            }
             if (parts.size() < 9) {
                 break;
             }
@@ -1629,6 +1634,14 @@ bool DatModelIoService::load(const QString &filePath,
     extras.areaLoads = areaLoadsTmp;
     extras.results = resultsTmp;
     extras.connections = connectionsTmp;
+    {
+        // C1: contador = max(NEXT_ID gravado, maior id + 1); arquivo sem a linha: maior id + 1 (0 se nao ha ligacoes)
+        int next = nextConnectionIdTmp;
+        for (const auto &c : extras.connections) {
+            next = std::max(next, c.id + 1);
+        }
+        extras.nextConnectionId = next;
+    }
     extras.titleBlock = titleBlockTmp;
     extras.views3d = views3dTmp;
     extras.sheetLayouts = sheetLayoutsTmp;
@@ -2466,8 +2479,14 @@ bool DatModelIoService::save(const QString &filePath,
             stream << "SHEET " << enc(it.key()) << ' ' << enc(it.value()) << "\n";
         }
     }
-    if (!extras.connections.isEmpty()) {
+    if (!extras.connections.isEmpty() || extras.nextConnectionId > 1) {
+        int nextId = extras.nextConnectionId;
+        for (const auto &c : extras.connections) {
+            nextId = std::max(nextId, c.id + 1);
+        }
         stream << "\n[CONNECTIONS]\n";
+        stream << "# NEXT_ID n: contador de ids (um id excluido nunca e reutilizado). Versoes anteriores ignoram esta linha e, ao salvar, a descartam.\n";
+        stream << "NEXT_ID " << nextId << "\n";
         stream << "# ID tipo(0=chapa de cisalhamento,1=cantoneira dupla) no viga extremidade_final(0/1) aproveitamento verificada(0/1) parafuso governante chave=valor...\n";
         for (const auto &c : extras.connections) {
             stream << c.id << ' ' << c.type << ' ' << c.nodeId << ' ' << c.memberId << ' ' << (c.atEnd ? 1 : 0) << ' ' << QString::number(c.eta, 'g', 8) << ' '

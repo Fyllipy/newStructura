@@ -828,6 +828,21 @@ struct ProjectExtras {
     QVector<AreaLoadPanel> areaLoads;
     StoredResults results;
     QVector<NodeConnection> connections;
+    /// C1: contador de ids de ligacao (`NEXT_ID` em [CONNECTIONS]). Um id nunca e reutilizado: excluir, salvar, reabrir e criar nao devolve o id excluido.
+    /// 0 = projeto sem ligacoes e sem contador gravado.
+    int nextConnectionId {0};
+    /// Proximo id livre: o maior entre o contador e (maior id existente + 1); avanca o contador.
+    int allocateConnectionId()
+    {
+        int next = std::max(1, nextConnectionId);
+        for (const auto &c : connections) {
+            next = std::max(next, c.id + 1);
+        }
+        nextConnectionId = next + 1;
+        return next;
+    }
+    /// Uma ligacao foi excluida: o contador passa a ser, no minimo, id + 1 (o id nao volta).
+    void noteConnectionRemoved(int id) { nextConnectionId = std::max(nextConnectionId, id + 1); }
     TitleBlockSettings titleBlock;
     QVector<SavedView3D> views3d;
     QVector<SheetLayoutDef> sheetLayouts;   ///< folhas compostas das pranchas

@@ -233,11 +233,7 @@ StateGuard guard(this, tr("Nova ligação"));
         syncSolidVisuals();
         return existing;
     }
-    int next = 1;
-    for (const auto &c : m_extras.connections) {
-        next = std::max(next, c.id + 1);
-    }
-    fresh.id = next;
+    fresh.id = m_extras.allocateConnectionId();   // C1: id nunca reutilizado (contador NEXT_ID)
     m_extras.connections.append(fresh);
     syncConnectionVisuals();
     syncSolidVisuals();
@@ -311,6 +307,7 @@ void MainWindow::onConnectionManager()
             for (int i = 0; i < m_extras.connections.size(); ++i) {
                 if (m_extras.connections.at(i).id == id) {
                     m_removedConnections.append({i, m_extras.connections.at(i)});
+                m_extras.noteConnectionRemoved(id);
                     m_extras.connections.removeAt(i);
                     m_connectionStates.remove(id);
                     ++removed;
@@ -380,7 +377,8 @@ void MainWindow::onConnectionManager()
         StateGuard guard(this, tr("Excluir ligação"));
         for (int i = 0; i < m_extras.connections.size(); ++i) {
             if (m_extras.connections.at(i).id == id) {
-                m_removedConnections.append({i, m_extras.connections.at(i)});   // guarda para "Desfazer exclusao" (mesmo id)
+                m_removedConnections.append({i, m_extras.connections.at(i)});
+                m_extras.noteConnectionRemoved(id);   // guarda para "Desfazer exclusao" (mesmo id)
                 m_removedGroups.append(1);
                 m_extras.connections.removeAt(i);
                 m_connectionStates.remove(id);
