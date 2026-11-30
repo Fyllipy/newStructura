@@ -86,7 +86,7 @@ std::vector<Check> checkGusset(const GussetInput &in)
         const double ag = in.barArea * bars;
         const double an = ag - bars * lines * hole * in.barLegThickness;
         const double ae = ct * an;
-        const double rd = std::min(ag * in.bar.fy / g1, ae * in.bar.fu / g2);
+        const double rd = detail::netAreaRd(an, std::min(ag * in.bar.fy / g1, ae * in.bar.fu / g2));
         Check c = ratioN("Diagonal: tracao (escoamento e ruptura da secao liquida efetiva)", "5.2.2 / 5.2.5", in.tension, rd);
         c.lines.push_back(fmtn("Ct = 1 - ec/lc = 1 - %.1f/%.1f = %.3f (limitado a 0,9)", in.barEccentricity, lc, ct));
         c.lines.push_back(fmtn("An = Ag - n furos (dh + 2) t = %.0f - %.0f = %.0f mm2; Ae = Ct An = %.0f mm2", ag, ag - an, an, ae));
@@ -149,6 +149,7 @@ std::vector<Check> checkGusset(const GussetInput &in)
         WeldInput w;
         w.leg = in.weldLeg;
         w.length = 2.0 * std::max(0.0, in.gussetWidth > 0.0 ? in.gussetWidth : lwFull);
+        w.pieces = {{"chapa de no", in.gussetThickness, in.gusset.fy, in.gusset.fu, 2}, {"apoio", in.supportThickness, in.support.fy, in.support.fu, 1}};   // chapa: filetes nas duas faces (divide)
         w.fw = in.weldFw;
         w.angleDeg = in.weldAngleDeg;
         w.plateThickness = std::min(in.gussetThickness, in.supportThickness);
@@ -308,7 +309,7 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         const double ag = agOuter + agInner;
         const double an = ag - fLines * hole * (in.outerPlateThickness + (innerPlates ? in.innerPlateThickness : 0.0));
         const double anEff = std::min(an, 0.85 * ag);
-        const double tensionRd = std::min(ag * in.plates.fy / g1, anEff * in.plates.fu / g2);
+        const double tensionRd = detail::netAreaRd(anEff, std::min(ag * in.plates.fy / g1, anEff * in.plates.fu / g2));
         Check t = ratioN("Talas de mesa: tracao", "5.2.2 / 6.5.2", std::max(0.0, fTension), tensionRd);
         t.lines.push_back(fmtn("Ag = %.0f mm2; An = Ag - %d furos (dh+2) t = %.0f mm2; Ae = min(An ; 0,85 Ag) = %.0f mm2", ag, fLines, an, anEff));
         t.lines.push_back(fmtn("Nt,Rd = min(Ag fy/ga1 = %.2f ; Ae fu/ga2 = %.2f) kN", ag * in.plates.fy / g1 / 1000.0, anEff * in.plates.fu / g2 / 1000.0));
@@ -325,7 +326,7 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         const double ag = flangeArea;
         const double an = ag - fLines * hole * in.flangeThickness;
         const double anEff = std::min(an, 0.85 * ag);
-        const double rd = std::min(ag * in.beam.fy / g1, anEff * in.beam.fu / g2);
+        const double rd = detail::netAreaRd(anEff, std::min(ag * in.beam.fy / g1, anEff * in.beam.fu / g2));
         Check c = ratioN("Mesa da viga: tracao na secao liquida", "5.2.2", std::max(0.0, fTension), rd);
         c.lines.push_back(fmtn("An = %.0f mm2; Nt,Rd = min(%.2f ; %.2f) kN", an, ag * in.beam.fy / g1 / 1000.0, anEff * in.beam.fu / g2 / 1000.0));
         checks.push_back(c);
@@ -361,7 +362,7 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         const double nPlates = std::clamp(in.webPlates, 1, 2);
         const double agv = nPlates * in.webPlateThickness * h;
         const double anv = nPlates * in.webPlateThickness * (h - wRows * hole);
-        const double rd = std::min(0.6 * agv * in.plates.fy / g1, 0.6 * anv * in.plates.fu / g2);
+        const double rd = detail::netAreaRd(anv, std::min(0.6 * agv * in.plates.fy / g1, 0.6 * anv * in.plates.fu / g2));
         Check c = ratioN("Talas de alma: cisalhamento", "5.4.3 / 6.5.5", std::abs(in.shear), rd);
         c.lines.push_back(fmtn("talas %.1f x %.0f mm: Agv = %.0f, Anv = %.0f mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = %.2f kN", in.webPlateThickness, h, agv, anv, rd / 1000.0));
         checks.push_back(c);

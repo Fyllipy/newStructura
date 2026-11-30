@@ -1,0 +1,142 @@
+#pragma once
+
+// C0 (Proposta C) — ESTADO DA LIGACAO, calculado em memoria e nunca persistido. Um unico servico responde, por ligacao:
+//   resistencia (atende / reprova / nao verificavel com categoria e causa / nao calculada),
+//   resposta mecanica (curva M-teta, so resistencia, indisponivel, nao calculada),
+//   comparacao com o comportamento requerido (por sentido e global),
+//   atualizacao (atual / desatualizada), por impressao digital das ENTRADAS (ver `StateContext`).
+// Lista, veredito, copia, integridade e glifo 3D leem daqui: nao ha dois calculos de estado. Resistencia e requisito NUNCA viram um unico "OK".
+
+#include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionMechanicalResponseService.h"
+#include "app/services/ConnectionService.h"
+#include "design/jointengine/RealVsRequired.h"
+
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+#include <functional>
+#include <optional>
+
+namespace Structura::App::Services {
+
+enum class ResistanceStatus { NotRun, Passes, Fails, Unverifiable };
+enum class MechanicalStatus { NotComputed, Unavailable, ResistanceOnly, Curve };
+enum class RequirementStatus { NotAssessed, Meets, DoesNotMeet, Indeterminate, NotApplicable };
+enum class Freshness { Current, Stale };
+
+/// Selo de uma barra do modelo que entra no calculo (secao, material, aco, comprimento).
+struct MemberStamp {
+    int memberId {0};
+    QString section;                       ///< nome + geometria da secao (o que a ligacao enxerga)
+    QString material;                      ///< nome do material
+    double youngMPa {0.0};
+    double fy {0.0};
+    double fu {0.0};
+    QString steelName;                     ///< aco efetivo usado pelas ligacoes (do projeto ou da barra)
+    double lengthMm {0.0};                 ///< vao / altura do andar (entra em E.I/L e nos limites de rigidez)
+    bool continuousAtNode {false};         ///< continuidade da barra no no (apoio continuo)
+    double skewDeg {0.0};                  ///< inclinacao em relacao a face do apoio
+};
+
+/// TODAS as entradas, alem de `NodeConnection`, de que o estado depende (plano, secao 3). A impressao digital cobre cada uma.
+struct StateContext {
+    QVector<MemberStamp> members;          ///< viga e apoio da ligacao
+    QVector<MemberStamp> storeyMembers;    ///< pilares e vigas do andar do no (Kv/Kp): so entram na impressao digital
+    QVector<Structura::App::ProjectData::NodeConnection> sameNode;   ///< demais ligacoes do mesmo no (somam demanda no apoio)
+    int structuralSystem {0};              ///< declaracoes do projeto
+    int bracingCondition {0};
+    QString defaultSteel;
+    bool defaultSteelDeclared {false};
+    QString analysisFingerprint;           ///< esforcos da analise e combinacoes
+    QString standardEdition {QStringLiteral("NBR 8800:2024")};   ///< norma e coeficientes
+    QString engineVersion {QStringLiteral("1")};                  ///< versao do calculo
+    ConnectionService::MemberLookup lookup;   ///< secoes do modelo (divergencias, familias)
+};
+
+/// Vocabulario unico: simbolo + palavra, nunca so cor.
+struct ConnectionState {
+    int connectionId {0};
+
+    // resistencia
+    ResistanceStatus resistance {ResistanceStatus::NotRun};
+    QString category;                      ///< categoria real do NAO VERIFICAVEL ("PERFIL INCOMPATIVEL +1"); vazia se nao ha
+    QString cause;                         ///< causa legivel (1a verificacao reprovada ou nao verificavel)
+    int failedCount {0};
+    int unverifiableCount {0};
+    double eta {0.0};                      ///< aproveitamento (so se Passes ou Fails)
+    bool dataMissing {false};              ///< a causa e dado ausente (unico caso em que "DADOS INSUFICIENTES" e correto)
+
+    // resposta mecanica
+    MechanicalStatus mechanical {MechanicalStatus::NotComputed};
+    QString mechanicalNote;
+    double mjRdKnm {0.0};
+
+    // requerido
+    RequirementStatus requirement {RequirementStatus::NotAssessed};
+    QString requirementSummary;
+    QString positiveClass;                 ///< "rotulada" | "semirrígida" | "rígida" | ""
+    QString negativeClass;
+
+    // atualizacao
+    Freshness freshness {Freshness::Stale};
+    QString fingerprint;                   ///< das entradas no momento do calculo
+
+    /// Resistencia E comportamento requerido: so "atende" quando os dois eixos atendem. Um eixo reprovado/nao verificavel nunca aparece aprovado.
+    [[nodiscard]] bool fullyApproved() const
+    {
+        return resistance == ResistanceStatus::Passes && (requirement == RequirementStatus::Meets || requirement == RequirementStatus::NotApplicable) && freshness == Freshness::Current;
+    }
+};
+
+/// Entradas de um calculo de estado (o que a interface ja tem a mao).
+struct StateInputs {
+    StateContext context;
+    std::optional<ConnectionService::Forces> forces;     ///< sem esforcos: a resistencia fica "nao calculada"
+    double youngMPa {0.0};                              ///< E do aco da viga (0 = desconhecido: resposta mecanica indisponivel)
+    /// Comparacao com o requerido, a partir das duas respostas mecanicas; vazio = requerido nao avaliado.
+    std::function<std::optional<Structura::Design::JointEngine::DirectionalComparison>(const ConnectionMechanicalBoth &)> requirement;
+    bool withMechanical {true};
+};
+
+class ConnectionStateService
+{
+public:
+    /// Estado completo. Os numeros da resistencia sao os de `ConnectionService::evaluate` (nada e recalculado por outro caminho).
+    [[nodiscard]] static ConnectionState compute(const Structura::App::ProjectData::NodeConnection &connection, const StateInputs &inputs);
+    /// Somente a resistencia (resultado ja avaliado): categoria, causa, contagens.
+    [[nodiscard]] static ConnectionState fromEvaluation(const Structura::App::ProjectData::NodeConnection &connection, const ConnectionService::Evaluation &evaluation);
+    /// Impressao digital das entradas (secao 3 do plano). Muda quando QUALQUER entrada listada muda.
+    [[nodiscard]] static QString fingerprint(const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
+    /// Atual se a impressao digital guardada coincide com a das entradas de agora.
+    [[nodiscard]] static Freshness freshness(const ConnectionState &state, const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
+
+    // vocabulario (simbolo + palavra)
+    [[nodiscard]] static QString resistanceText(const ConnectionState &state);       ///< "✔ atende" | "✖ reprova (+N não verificáveis)" | "▲ não verificável — CATEGORIA" | "○ não calculada"
+    [[nodiscard]] static QString mechanicalText(const ConnectionState &state);       ///< "◐ só resistência (Mj,Rd …)" | "● curva M–θ" | "— indisponível" | "○ não calculada"
+    [[nodiscard]] static QString requirementText(const ConnectionState &state);      ///< "✔ atende ao requerido" | "✖ não atende ao requerido" | "▲ indeterminado" | "—"
+    [[nodiscard]] static QString freshnessText(Freshness freshness);                 ///< "⟳ desatualizada" | "" (atual)
+    /// Rotulo geral da ligacao (lista, statusText, 3D): nunca "aprovada" se algum eixo nao atende.
+    [[nodiscard]] static QString overallText(const ConnectionState &state);
+    /// ESTADO VISUAL unico (lista, gerenciador, 3D e legenda): um simbolo, uma cor e uma palavra por estado.
+    enum class VisualState { Meets, Attention, Fails, Unverifiable, NotCalculated, Stale, Indeterminate };
+    [[nodiscard]] static VisualState visualState(const ConnectionState &state);
+    [[nodiscard]] static QString visualSymbol(VisualState v);      ///< ✔ ▲ ✖ ⊘ ○ ⟳
+    [[nodiscard]] static QString visualColorHex(VisualState v);    ///< #3caa5a #e6b428 #cd3232 #8c5ab4 #96a0b0 #4678be
+    [[nodiscard]] static QString visualColorName(VisualState v);
+    [[nodiscard]] static QString visualWord(VisualState v);
+    /// Valor do glifo 3D na escala de ConnectionSolids (CO1): 0 = cinza (nao verificavel, nao calculada ou desatualizada: nunca vermelho), 0,85 = ambar (atende a
+    /// resistencia mas NAO ao requerido, ou requerido indeterminado: nunca verde), aproveitamento real (<= 1) quando atende aos dois, > 1 (vermelho) so se REPROVA.
+    [[nodiscard]] static double glyphValue(const ConnectionState &state);
+    /// Legenda do glifo 3D (HTML): cor + simbolo + palavra para cada estado. As cores sao as de `ConnectionSolids::color`.
+    [[nodiscard]] static QString legendHtml();
+    /// Simbolo do estado geral para legendas e listas: ✔ atende, ✖ reprova, ▲ nao verificavel / nao atende ao requerido, ○ nao calculada, ⟳ desatualizada.
+    [[nodiscard]] static QString glyphSymbol(const ConnectionState &state);
+    /// Veredito do requerido para o memorial (separado da resistencia).
+    [[nodiscard]] static ConnectionService::RequirementVerdict requirementVerdict(const ConnectionState &state);
+    /// "DADOS INSUFICIENTES" so quando a causa e dado ausente.
+    [[nodiscard]] static QString unverifiableLabel(const ConnectionState &state);
+};
+
+} // namespace Structura::App::Services

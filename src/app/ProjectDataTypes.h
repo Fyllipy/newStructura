@@ -566,6 +566,7 @@ struct DesignMemberParams {
 /// Opcoes globais do dimensionamento do projeto.
 struct DesignSettings {
     QString defaultSteel {QStringLiteral("MR250")};
+    bool defaultSteelDeclared {false};   ///< o projeto DECLAROU o aco padrao (DEFAULT_STEEL no arquivo ou escolha no dialogo); false = MR250 e so o valor inicial
     QString rectTubeStandard {QStringLiteral("AUTO")};   ///< Norma dos tubulares retangulares: AUTO (reconhece laminado x formado a frio pela serie), NBR14762 ou NBR8800
     bool amplifyB1 {true};
     bool slendernessGoverns {true};
@@ -612,7 +613,7 @@ struct DesignSettings {
     [[nodiscard]] bool hasImperfectionVariants() const { return notionalActive() || geometricActive(); }
     [[nodiscard]] bool isDefault() const
     {
-        return members.isEmpty() && defaultSteel == QLatin1String("MR250") && rectTubeStandard == QLatin1String("AUTO")
+        return members.isEmpty() && !defaultSteelDeclared && defaultSteel == QLatin1String("MR250") && rectTubeStandard == QLatin1String("AUTO")
             && amplifyB1 && slendernessGoverns && !secondOrder && !stabilityFunctions && !shearDeformation && !vonMises && !fireCheck && fireTrrf == 60.0 && !warpingTorsion && loadSteps == 0 && rigidZoneFactor == 0.0 && stiffnessReduction == 0.8 && autoB2 && rs == 0.85 && !singleStorey && structuralSystem == 0 && bracingCondition == 0 && !notionalLoads && !geometricImperfection && imperfectionRatio == 1.0 / 333.0 && notionalFactor == 0.003 && !groupByFamily && targetEta == 1.0
             && combinations.isEmpty() && defaults == DesignMemberParams {};
     }
@@ -827,6 +828,21 @@ struct ProjectExtras {
     QVector<AreaLoadPanel> areaLoads;
     StoredResults results;
     QVector<NodeConnection> connections;
+    /// C1: contador de ids de ligacao (`NEXT_ID` em [CONNECTIONS]). Um id nunca e reutilizado: excluir, salvar, reabrir e criar nao devolve o id excluido.
+    /// 0 = projeto sem ligacoes e sem contador gravado.
+    int nextConnectionId {0};
+    /// Proximo id livre: o maior entre o contador e (maior id existente + 1); avanca o contador.
+    int allocateConnectionId()
+    {
+        int next = std::max(1, nextConnectionId);
+        for (const auto &c : connections) {
+            next = std::max(next, c.id + 1);
+        }
+        nextConnectionId = next + 1;
+        return next;
+    }
+    /// Uma ligacao foi excluida: o contador passa a ser, no minimo, id + 1 (o id nao volta).
+    void noteConnectionRemoved(int id) { nextConnectionId = std::max(nextConnectionId, id + 1); }
     TitleBlockSettings titleBlock;
     QVector<SavedView3D> views3d;
     QVector<SheetLayoutDef> sheetLayouts;   ///< folhas compostas das pranchas

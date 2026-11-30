@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QDialog>
 #include <QPointer>
 #include <QVector>
 #include <QUuid>
@@ -13,6 +14,7 @@
 #include <QPair>
 #include "app/SceneDataTypes.h"
 #include "SelectionFilterDialog.h"
+#include "PendingConnectionRequest.h"
 #include "viz/structure/ElementAppearance.h"
 #include <functional>
 #include <QMap>
@@ -23,6 +25,8 @@
 #include "app/services/ModelCheckService.h"
 #include "app/services/QuantityService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include <QHash>
 #include "app/services/SheetBuilder.h"
 #include "shell/ShellMesh.h"
 #include "shell/ShellSelection.h"
@@ -50,7 +54,7 @@ class QTabWidget;
 class QToolButton;
 class QVTKOpenGLNativeWidget;
 class SceneController;
-namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; }
+namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; class ConnectionMarks; }
 struct DesignRunData;
 class QDockWidget;
 class QCheckBox;
@@ -504,7 +508,43 @@ private:
         double dx {0.0}, dy {0.0}, dz {0.0};
     };
     std::vector<ConnectionEndRef> connectionBarsAtNode(int nodeExternalId) const;
+    /// Pergunta a barra de apoio entre as que chegam ao no (realce no modelo) e a grava na ligacao; false = cancelado. Usada pelo dialogo e pela ficha.
+    /// Fluxo de criacao (tipologia ja escolhida): exige barra selecionada no modelo, pergunta a extremidade e a barra de apoio. id 0 = cancelado. Usado pelo dialogo e pelo gerenciador.
+    Structura::App::ProjectData::NodeConnection createConnectionFlow(int catalogType);
+    bool chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId);
     Structura::App::ProjectData::SectionInfo connectionSectionInfo(const QUuid &sectionId) const;
+    /// Secao atual da barra no modelo (para comparar com as dimensoes gravadas nas ligacoes); vazio se a barra nao existe.
+    std::optional<Structura::App::Services::ConnectionService::BeamInfo> connectionModelMember(int memberId) const;
+    /// Ao abrir um projeto: avisa (sem corrigir) as ligacoes cujas dimensoes gravadas divergem da secao do modelo.
+    void warnConnectionModelDivergences();
+    /// Esforcos de calculo da ligacao (analise reaproveitada enquanto o modelo analisado nao muda).
+    std::optional<Structura::App::Services::ConnectionService::Forces> connectionForcesFor(const Structura::App::ProjectData::NodeConnection &connection, const QVector<Structura::App::ProjectData::NodeConnection> &all);
+    /// Fabrica das entradas do estado da ligacao (C0): contexto do modelo, E do aco e comparacao com o requerido. O modelo e montado uma vez por fabrica.
+    std::function<Structura::App::Services::StateInputs(const Structura::App::ProjectData::NodeConnection &, const QVector<Structura::App::ProjectData::NodeConnection> &)> connectionStateInputsFactory();
+    int createAndAddConnection(int type);   ///< cria pelo fluxo atual, valida (no, viga) e adiciona; devolve o id (0 = cancelado)
+    void onNewConnectionFromPending();      ///< pedido da janela do no: cria e abre a ficha em edicao
+    void onConnectionManager();        ///< C3: gerenciador de ligacoes (painel flutuante, somente leitura)
+    void refreshConnectionManager();
+    /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.
+    void onConnectionProjectReplaced();
+    bool confirmDiscardConnectionDrafts();   ///< A4
+    void updateConnectionMarks();       ///< C5: marcas com simbolo sobre o 3D
+    void repositionConnectionMarks();
+    class Structura::UI::ConnectionMarks *m_connectionMarks {nullptr};
+    bool m_connectionMarksVisible {true};
+    void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
+    QList<QPointer<QDialog>> m_connectionSheetWindows;
+    QVector<int> m_removedGroups;   ///< tamanho de cada grupo excluido (lote volta inteiro)
+    QSet<int> m_connectionHighlightIds;   ///< ligacoes dentro do filtro do gerenciador (o 3D apaga as demais)
+    bool m_connectionHighlightActive {false};
+    QVector<QPair<int, Structura::App::ProjectData::NodeConnection>> m_removedConnections;   ///< pilha de exclusoes (posicao e ligacao com o mesmo id) para "Desfazer exclusao"
+    void openConnectionSheet(int connectionId, bool edit);   ///< C4: ficha da ligacao (leitura ou edicao), janela nao modal
+    QLabel *m_connectionLegend {nullptr};   ///< legenda do glifo 3D (cor + simbolo + palavra)
+    QHash<int, Structura::App::Services::ConnectionState> m_connectionStates;   ///< estado C0 mais recente por id de ligacao (em memoria; o 3D le daqui)
+    std::shared_ptr<DesignRunData> m_connectionRun;
+    QString m_connectionRunFingerprint;
+    class QDockWidget *m_connectionManagerDock {nullptr};
+    Structura::UI::ConnectionManagerPanel *m_connectionManagerPanel {nullptr};
     std::optional<std::array<std::array<double, 3>, 3>> connectionBarAxes(const Structura::App::SceneBarInfo &bar) const;
     Structura::App::Services::ConnectionService::BeamInfo connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const;
     /// Grava na ligacao a barra de apoio escolhida: face (mesa ou alma), dimensoes do perfil e o numero da barra (supMember = 0 remove o apoio).
@@ -599,6 +639,7 @@ private:
     QAction *m_dynamicsAction {nullptr};
     QAction *m_modalAction {nullptr};
     QAction *m_connectionsAction {nullptr};
+    QAction *m_connectionManagerAction {nullptr};
     QAction *m_compositeAction {nullptr};
     QAction *m_shellAction {nullptr};
     QPointer<Structura::UI::ShellDialog> m_shellDialog;
@@ -618,13 +659,7 @@ private:
     QAction *m_jointMomentRotationAction {nullptr};
     QAction *m_nodeBehaviorAction {nullptr};
     /// Pedido vindo da janela "Comportamento requerido do no": o configurador de ligacoes existente o usa para nao perguntar de novo a viga, a extremidade e o apoio.
-    struct PendingConnectionRequest {
-        int nodeId {0};
-        int beamId {0};
-        int supportId {0};
-        int type {0};
-    };
-    PendingConnectionRequest m_pendingConnection;
+    Structura::UI::PendingConnectionRequest m_pendingConnection;
     QString m_nodeBehaviorShotPrefix;
     std::map<QString, Structura::Design::JointClass::JointBehavior> m_jointBehaviors;   ///< dados de ligacao informados na sessao (no:barraA:barraB)
     QAction *m_generateTrussAction {nullptr};

@@ -56,14 +56,15 @@ void bolts(const ColdFormedInput &in, double force, std::vector<Check> &out)
         Check c = detail::minimumRule("Distancia livre entre furos", "NBR 14762:2010, 10.3.3.1", std::min(in.pitch, in.lines > 1 ? in.gauge : in.pitch) - dh, 2.0 * in.d);
         c.lines.push_back(fmtn("Distancia livre = s - dh = %.1f mm >= 2 d = %.1f mm (dh = %.1f mm, Tab. 15).", c.demand, c.resistance, dh));
         if (in.n > 1 || in.lines > 1) {
-            out.push_back(std::move(c));
+            // decisao 2: distancia livre <= 0 = furos sobrepostos => NAO VERIFICAVEL; livre > 0 mas < 2 d = reprovacao
+            out.push_back(c.demand <= 0.0 ? holeDoesNotFitCheck(c, fmtn("distância livre entre furos = %.1f mm <= 0 (os furos se sobrepõem)", c.demand)) : std::move(c));
         }
     }
     {
         const double edgeMin = std::min({in.end1, in.end2, in.edge}) - dh / 2.0;
         Check c = detail::minimumRule("Distancia do furo a borda", "NBR 14762:2010, 10.3.3.1", edgeMin, in.d);
         c.lines.push_back(fmtn("Borda do furo a extremidade = e - dh/2 = %.1f mm >= d = %.1f mm.", edgeMin, in.d));
-        out.push_back(std::move(c));
+        out.push_back(edgeMin <= 0.0 ? holeDoesNotFitCheck(c, fmtn("borda do furo = e - dh/2 = %.1f mm <= 0 (o furo rompe a borda)", edgeMin)) : std::move(c));
     }
 
     // 10.3.7 cisalhamento do parafuso
@@ -111,7 +112,7 @@ void bolts(const ColdFormedInput &in, double force, std::vector<Check> &out)
         const double ant = std::max(0.0, lt - (in.lines - 1) * dh) * in.t1;
         const double a = (0.6 * in.fu1 * anv + in.fu1 * ant) / 1.65;
         const double b = (0.6 * in.fy1 * agv + in.fu1 * ant) / 1.65;
-        const double rd = std::min(a, b);
+        const double rd = anv <= 0.0 ? kInvalidResistance : std::min(a, b);   // comprimento liquido de cisalhamento <= 0: geometria impossivel
         Check c = ratioN("Colapso por rasgamento do perfil", "NBR 14762:2010, 10.4", force, rd);
         c.lines.push_back(fmtn("Agv = %.0f, Anv = %.0f, Ant = %.0f mm2; F_Rd = min[(0,6 fu Anv + fu Ant) ; (0,6 fy Agv + fu Ant)]/1,65 = %.1f kN", agv, anv, ant, rd / 1e3));
         if (in.lines >= 2) {
@@ -211,12 +212,13 @@ void screws(const ColdFormedInput &in, double force, std::vector<Check> &out)
         Check c = detail::minimumRule("Distancia entre centros", "NBR 14762:2010, 10.5.1", std::min(in.pitch, in.lines > 1 ? in.gauge : in.pitch), 3.0 * in.d);
         c.lines.push_back(fmtn("s = %.1f mm >= 3 d = %.1f mm", c.demand, c.resistance));
         if (count > 1) {
-            out.push_back(std::move(c));
+            // decisao 2 (criterio fisico do parafuso sem furo previo): s <= d = hastes se sobrepoem => NAO VERIFICAVEL; s > d mas < 3 d = reprovacao
+            out.push_back(c.demand <= in.d ? holeDoesNotFitCheck(c, fmtn("espaçamento entre centros = %.1f mm <= d = %.1f mm (as hastes se sobrepõem)", c.demand, in.d)) : std::move(c));
         }
         const double edgeMin = std::min({in.end1, in.end2, in.edge});
         Check e = detail::minimumRule("Distancia do centro a borda", "NBR 14762:2010, 10.5.1", edgeMin, 1.5 * in.d);
         e.lines.push_back(fmtn("e = %.1f mm >= 1,5 d = %.1f mm", edgeMin, 1.5 * in.d));
-        out.push_back(std::move(e));
+        out.push_back(edgeMin <= in.d / 2.0 ? holeDoesNotFitCheck(e, fmtn("distância do centro à borda = %.1f mm <= d/2 = %.1f mm (a haste rompe a borda)", edgeMin, in.d / 2.0)) : std::move(e));
     }
     // 10.5.2.1 metal-base (t1 em contato com a cabeca; t2 o outro elemento)
     const double ratioT = in.t2 / in.t1;

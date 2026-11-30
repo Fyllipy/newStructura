@@ -35,7 +35,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         const double clear = in.beamDepth - 2.0 * in.beamTf - 2.0 * in.beamFillet;
         Check c = detail::rangeMax("Altura da chapa <= trecho reto da alma da viga", "NBR 8800:2024, 6.2.6 (disposicao)", hp, clear, "mm");
         c.lines.push_back(fmtn("hp = %.0f mm; alma reta = d - 2 tf - 2 r = %.0f mm", hp, clear));
-        out.push_back(c);
+        out.push_back(physicalFit(c));   // chapa mais alta que o trecho reto da alma: impossibilidade fisica
     }
 
     // parafusos no apoio: duas colunas simetricas em relacao a alma (cortante concentrico), tracao axial dividida igualmente
@@ -80,7 +80,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         c.lines.push_back(fmtn("Rd = 0,6 fy Agv/ga1 = 0,6 x %.0f x %.0f x %.1f /%.2f = %.1f kN", in.plate.fy, hp, in.plateThickness, in.gammaA1, vyield / 1000.0));
         out.push_back(c);
         const double anv = (hp - rows * dh) * in.plateThickness;
-        const double vrupt = 0.6 * in.plate.fu * anv / in.gammaA2;
+        const double vrupt = detail::netAreaRd(anv, 0.6 * in.plate.fu * anv / in.gammaA2);
         Check r = ratioN("Chapa: ruptura por cisalhamento na linha de furos (cada metade, V/2)", "NBR 8800:2024, 6.5.5", halfShear, vrupt);
         r.lines.push_back(fmtn("Anv = (hp - n dh) t = (%.0f - %d x %.1f) x %.1f = %.0f mm2; Rd = 0,6 fu Anv/ga2 = %.1f kN", hp, rows, dh, in.plateThickness, anv, vrupt / 1000.0));
         out.push_back(r);
@@ -107,6 +107,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         WeldInput w;
         w.leg = in.weldLeg;
         w.length = 2.0 * hp;
+        w.pieces = {{"alma da viga", in.webThickness, in.web.fy, in.web.fu, 2}, {"chapa", in.plateThickness, in.plate.fy, in.plate.fu, 1}};   // alma: filetes nas duas faces (divide)
         w.fw = in.weldFw;
         w.force = std::hypot(V, std::max(N, 0.0));
         w.angleDeg = std::atan2(std::max(N, 0.0), std::max(V, 1e-9)) * 180.0 / kPi;   // carga axial e transversal ao eixo dos filetes

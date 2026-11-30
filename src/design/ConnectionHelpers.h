@@ -120,7 +120,18 @@ inline BlockShearResult blockShearRd(double t, double fy, double fu, double shea
     const double a = (0.6 * fu * r.anv + fu * r.ant) / ga2;
     const double b = (0.6 * fy * r.agv + fu * r.ant) / ga2;
     r.rd = std::min(a, b);
+    // comprimento LIQUIDO <= 0 (os furos consomem o plano): geometria impossivel => resistencia indefinida (NAO VERIFICAVEL). Comprimento de tracao 0 SEM furos e legitimo.
+    if (shearLength - shearHoles * holeWidth <= 0.0 || (tensionHoles > 0.0 && tensionLength - tensionHoles * holeWidth <= 0.0)) {
+        r.rd = kInvalidResistance;
+    }
     return r;
+}
+
+/// Resistencia que depende de uma area LIQUIDA: area liquida <= 0 (os furos consomem a secao; inclui o zero exato, que daria resistencia 0 e passaria com demanda 0)
+/// e geometria impossivel => resistencia indefinida (NAO VERIFICAVEL), nunca zero nem reprovacao.
+inline double netAreaRd(double netArea, double rd)
+{
+    return netArea <= 0.0 ? kInvalidResistance : rd;
 }
 
 /// Coeficiente de reducao por flambagem (8800:2024, 5.3.3) para o indice de esbeltez reduzido lambda0.

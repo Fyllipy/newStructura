@@ -23,6 +23,10 @@ class TestInputValidation : public QObject
     static ConnectionService::BeamInfo beam()
     {
         ConnectionService::BeamInfo b;
+        b.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        b.fu = 400.0;
+        b.tw = 6.0;
+        b.tf = 10.0;
         b.name = "IPE300";
         b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
         b.depth = 300.0;
@@ -55,7 +59,7 @@ private slots:
     void noSupportAndNoManualGeometry()
     {
         NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, beam(), 250.0, 400.0);
-        const auto e = ConnectionService::evaluate(c, loads());
+        const auto e = ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel());
         QVERIFY(e.incomplete());
         QVERIFY(!e.approved());
         QVERIFY(e.maxRatio >= D::kUnverifiableRatio);
@@ -80,10 +84,10 @@ private slots:
         c.values["supFu"] = 400.0;
         c.values["supType"] = 1.0;
         c.values["tRows"] = 1.0;   // A2: a alavanca da mesa do pilar so e verificada (NBR) com 1 fileira; com mais, a ligacao e NAO VERIFICAVEL
-        auto e = ConnectionService::evaluate(c, loads());
+        auto e = ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel());
         QVERIFY(e.incomplete());   // informada mas nao confirmada
         c.values["supConfirmed"] = 1.0;
-        e = ConnectionService::evaluate(c, loads());
+        e = ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel());
         QVERIFY(!e.incomplete());
         QVERIFY(e.maxRatio < D::kUnverifiableRatio);
         bool shown = false;
@@ -111,9 +115,9 @@ private slots:
         c.values["supConfirmed"] = 1.0;
         c.values["tRows"] = 1.0;
         c.values["supConfirmedSig"] = ConnectionService::columnSignature(c);
-        QVERIFY(!ConnectionService::evaluate(c, loads()).incomplete());
+        QVERIFY(!ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel()).incomplete());
         c.values["supTf"] = 6.0;   // dimensao alterada depois da confirmacao
-        const auto e = ConnectionService::evaluate(c, loads());
+        const auto e = ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel());
         QVERIFY(e.incomplete());
         QVERIFY(e.problems().join(QLatin1Char(' ')).contains(QStringLiteral("ALTERADA")));
     }
@@ -253,7 +257,7 @@ private slots:
         }
         // ligacao completa sem apoio: tambem nao aprova
         NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, beam(), 250.0, 400.0);
-        QVERIFY(!ConnectionService::evaluate(c, loads()).approved());
+        QVERIFY(!ConnectionService::evaluate(c, loads(), ConnectionService::withoutModel()).approved());
     }
 
     // entradas validas continuam produzindo o mesmo resultado (EndPlateInput com a secao padrao do teste historico)

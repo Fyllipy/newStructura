@@ -236,7 +236,7 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
     if (clear > 0.0) {
         Check h = detail::rangeMax("Altura da tala x alma da viga entre mesas", "detalhamento", H, clear, "mm");
         h.lines.push_back(fmtn("H = %.0f mm <= T = d - 2 tf - 2 r = %.0f mm", H, clear));
-        checks.push_back(h);
+        checks.push_back(physicalFit(h));   // tala maior que a alma reta: impossibilidade fisica
         Check low = detail::rangeMin("Altura minima da tala (>= 0,5 d)", "detalhamento", H, 0.5 * in.beamDepth, "mm");
         checks.push_back(low);
     }
@@ -248,7 +248,9 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         c.lines.push_back(fmtn("recorte %.0f x %.0f mm em %s mesa(s) da viga ligada", cope.length, cope.depth, cope.both ? "ambas as" : "uma"));
         checks.push_back(c);
         if (webHeight > 0.0) {
-            checks.push_back(detail::rangeMin("Altura da alma remanescente >= altura da tala", "detalhamento", webHeight, H, "mm"));
+            Check r = detail::rangeMin("Altura da alma remanescente >= altura da tala", "detalhamento", webHeight, H, "mm");
+            r.lines.push_back(fmtn("alma remanescente = %.0f mm >= H = %.0f mm", webHeight, H));
+            checks.push_back(physicalFit(r));
         }
     }
     if (webHeight > 0.0) {
@@ -261,7 +263,7 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         const double clearWidth = in.supD - 2.0 * in.supTf - 2.0 * in.supFillet;
         Check g = detail::rangeMin("Alma do pilar: largura livre >= mesa da viga + folgas", "detalhamento", clearWidth, in.beamBf + 2.0 * in.copeClearance, "mm");
         g.lines.push_back(fmtn("d - 2 tf - 2 r = %.0f mm >= bf viga + 2 folga = %.0f mm", clearWidth, in.beamBf + 2.0 * in.copeClearance));
-        checks.push_back(g);
+        checks.push_back(physicalFit(g));   // a mesa da viga nao cabe entre as mesas do pilar
     }
     return checks;
 }

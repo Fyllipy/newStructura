@@ -2,6 +2,8 @@
 #include "MainWindow.h"
 
 #include "AxesPanel.h"
+#include "ConnectionManagerPanel.h"
+#include "ConnectionMarks.h"
 #include "SectionPlacementPanel.h"
 #include "PlacementController.h"
 #include "PlacementOverlay.h"
@@ -18,6 +20,10 @@
 #include "viz/LocalCoordinateSystem.h"
 #include "app/services/SectionPropertiesService.h"
 #include <QHash>
+#include <vtkCoordinate.h>
+#include <vtkNew.h>
+#include <vtkRenderer.h>
+#include <QLabel>
 #include <QRegularExpression>
 #include <QVTKOpenGLNativeWidget.h>
 #include <QToolButton>
@@ -85,6 +91,10 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
 
     for (int index = 0; index < m_extras.connections.size(); ++index) {
         const auto &connection = m_extras.connections.at(index);
+        // Perfil incompatível com a tipologia (F6): sem solido da ligacao e sem recuo das barras (o solido desenharia um perfil I que nao existe no modelo)
+        if (!Structura::App::Services::ConnectionService::profileViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()) {
+            continue;
+        }
         const SceneController::BarInfo *bar = nullptr;
         for (const auto &candidate : allBars) {
             if (candidate.externalId == connection.memberId) {
@@ -192,13 +202,89 @@ namespace {
 using Bar = Structura::UI::ViewOptionsBar;
 }
 
+void MainWindow::updateConnectionMarks()
+{
+    // C5: um selo com SIMBOLO por ligacao sobre o 3D (mesma tabela visual da lista e da legenda); dica, clique e duplo clique
+    if (!m_connectionMarks) {
+        m_connectionMarks = new Structura::UI::ConnectionMarks(m_vtkWidget);
+        connect(m_connectionMarks, &Structura::UI::ConnectionMarks::clicked, this, [this](int id) {
+            onConnectionManager();   // abre (ou traz) o gerenciador
+            if (m_connectionManagerPanel) {
+                m_connectionManagerPanel->selectConnectionId(id);
+            }
+        });
+        connect(m_connectionMarks, &Structura::UI::ConnectionMarks::doubleClicked, this, [this](int id) { openConnectionSheet(id, false); });
+        connect(m_sceneController, &SceneController::cameraChanged, this, [this]() { repositionConnectionMarks(); });
+    }
+    QVector<Structura::UI::ConnectionMarks::Mark> marks;
+    const double lengthFactor = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials).second;
+    Q_UNUSED(lengthFactor)
+    for (const auto &info : connectionPlacements()) {
+        const auto &connection = m_extras.connections.at(info.index);
+        Structura::UI::ConnectionMarks::Mark mark;
+        mark.connectionId = connection.id;
+        mark.world = QVector3D(static_cast<float>(info.origin[0]), static_cast<float>(info.origin[1]), static_cast<float>(info.origin[2]));
+        mark.title = tr("Ligação %1 — %2 (nó %3, viga %4)").arg(connection.id).arg(Structura::App::Services::ConnectionService::typeName(connection.type)).arg(connection.nodeId).arg(connection.memberId);
+        const auto it = m_connectionStates.constFind(connection.id);
+        if (it != m_connectionStates.constEnd()) {
+            mark.state = it.value();
+        } else {
+            mark.state.connectionId = connection.id;   // sem estado calculado nesta sessao: ○ nao calculado
+            mark.state.freshness = Structura::App::Services::Freshness::Current;
+        }
+        marks.append(mark);
+    }
+    m_connectionMarks->setMarks(marks);
+    m_connectionMarks->setVisibleIds(m_connectionHighlightIds, m_connectionHighlightActive);
+    m_connectionMarks->setShown(m_connectionMarksVisible && m_viewOptionsBar && m_viewOptionsBar->isChecked(Bar::kConnections));
+    repositionConnectionMarks();
+}
+
+void MainWindow::repositionConnectionMarks()
+{
+    if (!m_connectionMarks || !m_sceneController || !m_sceneController->renderer()) {
+        return;
+    }
+    vtkRenderer *renderer = m_sceneController->renderer();
+    const double ratio = m_vtkWidget->devicePixelRatioF();
+    const int height = m_sceneController->viewportHeight();
+    m_connectionMarks->reposition([renderer, ratio, height](const QVector3D &world) -> std::optional<QPointF> {
+        vtkNew<vtkCoordinate> coordinate;
+        coordinate->SetCoordinateSystemToWorld();
+        coordinate->SetValue(world.x(), world.y(), world.z());
+        const double *display = coordinate->GetComputedDoubleDisplayValue(renderer);
+        if (!display) {
+            return std::nullopt;
+        }
+        return QPointF(display[0] / ratio, (height - 1 - display[1]) / ratio);
+    });
+}
+
 void MainWindow::syncConnectionVisuals()
 {
     using Structura::App::Services::ConnectionSolids;
     if (!m_sceneController || !m_viewOptionsBar || !m_viewOptionsBar->isChecked(Bar::kConnections)) {
+        if (m_connectionLegend) {
+            m_connectionLegend->hide();
+        }
+        if (m_connectionMarks) {
+            m_connectionMarks->setShown(false);
+        }
         return;
     }
     const double lengthFactor = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials).second;
+    // decisao 3: legenda com cor, simbolo e palavra enquanto as ligacoes estao visiveis
+    if (!m_connectionLegend) {
+        m_connectionLegend = new QLabel(m_vtkWidget);
+        m_connectionLegend->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_connectionLegend->setTextFormat(Qt::RichText);
+        m_connectionLegend->setStyleSheet(QStringLiteral("QLabel { background: rgba(255,255,255,235); border: 1px solid #cbd4e2; border-radius: 6px; padding: 6px 8px; color: #1e232b; font-size: 11px; }"));
+        m_connectionLegend->setText(Structura::App::Services::ConnectionStateService::legendHtml());
+    }
+    m_connectionLegend->adjustSize();
+    m_connectionLegend->move(12, std::max(12, m_vtkWidget->height() - m_connectionLegend->height() - 12));
+    m_connectionLegend->setVisible(!m_extras.connections.isEmpty());
+    m_connectionLegend->raise();
     ConnectionSolids::Mesh mesh;
     for (const auto &info : connectionPlacements()) {
         const auto &connection = m_extras.connections.at(info.index);
@@ -208,8 +294,22 @@ void MainWindow::syncConnectionVisuals()
         frame.t = info.t;
         frame.u = info.u;
         frame.scale = 1.0 / lengthFactor;
-        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, connection.verified ? std::max(connection.eta, 1e-6) : 0.0);
+        // CO1: o glifo le o MESMO estado da lista (C0): verde so se resistencia E requerido atendem; ambar se atende a resistencia mas nao ao requerido; vermelho so se reprova;
+        // cinza para nao verificavel, nao calculada ou desatualizada. Sem estado calculado nesta sessao, vale o resultado guardado (so resistencia) e nunca verde por presuncao.
+        double glyph = 0.0;
+        const auto stateIt = m_connectionStates.constFind(connection.id);
+        if (stateIt != m_connectionStates.constEnd()) {
+            glyph = Structura::App::Services::ConnectionStateService::glyphValue(stateIt.value());
+        } else if (!(Structura::App::Services::ConnectionService::resistanceState(connection) == Structura::App::Services::ConnectionService::ResistanceState::Unverifiable || !connection.verified
+                     || !Structura::App::Services::ConnectionService::contextViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty())) {
+            glyph = std::max(connection.eta, 1e-6);   // so o resultado de resistencia guardado (requerido nao avaliado nesta sessao): escala de aproveitamento de sempre
+        }
+        if (m_connectionHighlightActive && !m_connectionHighlightIds.contains(connection.id)) {
+            glyph = -4.0;   // fora do filtro do gerenciador: apagada (cinza claro)
+        }
+        ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, glyph);
     }
+    updateConnectionMarks();
     Structura::Visualization::ConnectionRenderer::Mesh out;
     out.points = std::move(mesh.points);
     out.normals = std::move(mesh.normals);

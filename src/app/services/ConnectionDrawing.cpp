@@ -57,7 +57,8 @@ std::string fmtNum(double v, int decimals = 0)
 /// Aproveitamento para a legenda dos desenhos: razao >= 1e8 e a marca de ligacao NAO VERIFICAVEL (dados insuficientes), nunca um numero.
 std::string etaLabel(double eta)
 {
-    return eta >= 1.0e8 ? std::string("NAO VERIFICAVEL") : fmtNum(eta, 2);
+    // >= 1e8: nao verificavel; >= 1e6 (teto da reprovacao): resistencia nula com demanda; nunca um numero enorme
+    return eta >= 1.0e8 ? std::string("NAO VERIFICAVEL") : (eta >= 1.0e6 ? std::string("SEM RESISTENCIA") : fmtNum(eta, 2));
 }
 
 double val(const NodeConnection &c, const char *key, double fallback = 0.0)
@@ -1874,7 +1875,7 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
 
 std::vector<Structura::Design::Connections::Part> connectionParts(const SheetBuilder::ConnectionDetail &d)
 {
-    return ConnectionService::evaluate(d.connection, {}).parts;
+    return ConnectionService::evaluate(d.connection, {}, ConnectionService::withoutModel()).parts;
 }
 
 void dimension(Sheet &s, int layer, Point p1, Point p2, double offset, const std::string &text, double textHeight)

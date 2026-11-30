@@ -68,7 +68,7 @@ void MainWindow::addConnectionQuantities(Structura::App::Services::QuantityServi
 {
     using Structura::App::Services::QuantityService;
     for (const auto &connection : m_extras.connections) {
-        const auto evaluation = Structura::App::Services::ConnectionService::evaluate(connection, {});
+        const auto evaluation = Structura::App::Services::ConnectionService::evaluate(connection, {}, [this](int memberId) { return connectionModelMember(memberId); });
         for (const auto &part : evaluation.parts) {
             QuantityService::addConnectionPart(summary, QString::fromStdString(part.description), part.quantity, part.massEach, part.length);
         }

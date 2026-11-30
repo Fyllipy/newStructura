@@ -7,6 +7,7 @@
 #include "ConnectionForces.h"
 #include "DesignRunData.h"
 #include "NodeConnectionsDialog.h"
+#include "app/services/ConnectionCopyReport.h"
 #include "SelectionModel.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DesignService.h"
@@ -84,84 +85,12 @@ void MainWindow::onCheckConnections()
         }
     };
     callbacks.calculator = [this]() { onOpenConnectionCalculator(); };
+    callbacks.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
+    callbacks.stateInputs = connectionStateInputsFactory();   // C0: contexto do modelo, E do aco e comparacao com o requerido
+    callbacks.stateChanged = [this](const Structura::App::Services::ConnectionState &state) { m_connectionStates.insert(state.connectionId, state); };
     // Pede ao usuario a barra de apoio entre as que chegam ao no (exceto a propria), destacando-a no modelo enquanto escolhe.
     // Retorna false se cancelado.
-    auto chooseSupport = [this, barsAtNode, sectionInfoOf, attachToSupport](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool {
-        // pedido da janela "Comportamento requerido do no": o apoio ja foi escolhido (o outro elemento do par viga-pilar)
-        if (m_pendingConnection.beamId > 0 && m_pendingConnection.beamId == beamBar.externalId && m_pendingConnection.nodeId == nodeId && m_pendingConnection.supportId > 0) {
-            attachToSupport(connection, beamBar, nodeId, m_pendingConnection.supportId);
-            return true;
-        }
-        const auto refs = barsAtNode(nodeId);
-        struct Candidate {
-            int memberId {0};
-            QUuid barId;
-            QString text;
-        };
-        std::vector<Candidate> candidates;
-        const auto sceneBars = m_sceneController->bars();
-        for (const auto &r : refs) {
-            if (r.memberId == beamBar.externalId) {
-                continue;
-            }
-            QString section;
-            for (const auto &bar : sceneBars) {
-                if (bar.externalId == r.memberId) {
-                    section = sectionInfoOf(bar.sectionId).name;
-                }
-            }
-            candidates.push_back({r.memberId, r.barId, tr("Barra %1 – %2").arg(r.memberId).arg(section.isEmpty() ? tr("sem seção") : section)});
-        }
-        if (candidates.empty()) {
-            QMessageBox::information(this, tr("Barra de apoio"),
-                                     tr("Nenhuma outra barra chega ao nó %1: a ligação fica sem barra de apoio (preencha o apoio à mão).").arg(nodeId));
-            attachToSupport(connection, beamBar, nodeId, 0);
-            return true;
-        }
-        QStringList items;
-        for (const auto &c : candidates) {
-            items << c.text;
-        }
-        const QString none = tr("Nenhuma (definir à mão)");
-        items << none;
-        // a escolha realca a barra no modelo; a selecao original e restaurada ao fechar
-        const QSet<QUuid> previous = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
-        auto highlight = [this, &candidates](const QString &text) {
-            if (!m_selectionModel) {
-                return;
-            }
-            for (const auto &c : candidates) {
-                if (c.text == text) {
-                    m_selectionModel->selectBars({c.barId});
-                    return;
-                }
-            }
-            m_selectionModel->clear();
-        };
-        QInputDialog chooser(this);
-        chooser.setWindowTitle(tr("Barra de apoio da ligação"));
-        chooser.setLabelText(tr("Em qual barra a ligação se apoia? (barras que chegam ao nó %1; a escolhida fica destacada no modelo)").arg(nodeId));
-        chooser.setComboBoxItems(items);
-        chooser.setComboBoxEditable(false);
-        highlight(items.value(0));
-        connect(&chooser, &QInputDialog::textValueChanged, this, highlight);
-        const bool accepted = chooser.exec() == QDialog::Accepted;
-        const QString choice = chooser.textValue();
-        if (m_selectionModel) {
-            m_selectionModel->selectBars(QVector<QUuid>(previous.begin(), previous.end()));
-        }
-        if (!accepted) {
-            return false;
-        }
-        int memberId = 0;
-        for (const auto &c : candidates) {
-            if (c.text == choice) {
-                memberId = c.memberId;
-            }
-        }
-        attachToSupport(connection, beamBar, nodeId, memberId);
-        return true;
-    };
+    auto chooseSupport = [this](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool { return chooseSupportOn(connection, beamBar, nodeId); };
     callbacks.chooseSupport = [this, chooseSupport](NodeConnection &connection) -> bool {
         for (const auto &bar : m_sceneController->bars()) {
             if (bar.externalId == connection.memberId) {
@@ -170,7 +99,32 @@ void MainWindow::onCheckConnections()
         }
         return false;
     };
-    callbacks.create = [this, barsAtNode, sectionInfoOf, memberInfo, chooseSupport](int catalogType) -> NodeConnection {
+    callbacks.create = [this](int catalogType) -> NodeConnection { return createConnectionFlow(catalogType); };
+
+    StateGuard guard(this, tr("Ligações"));
+    NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
+    if (m_pendingConnection.startsNewConnection()) {   // tipo 0 (chapa de cisalhamento) e valido: nao usar "type > 0" como sentinela
+        const int pendingType = m_pendingConnection.type;
+        QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
+    }
+    const int dialogResult = dialog.exec();
+    m_pendingConnection = {};
+    if (dialogResult != QDialog::Accepted) {
+        return;
+    }
+    m_extras.connections = dialog.connections();
+    if (!m_extras.connections.isEmpty() && m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
+        m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);   // mostra as ligacoes recem aplicadas
+        applyViewOption(Structura::UI::ViewOptionsBar::kConnections, true);
+    }
+    syncConnectionVisuals();
+    syncSolidVisuals();   // as barras se recuam ate a face do apoio
+    showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
+}
+
+Structura::App::ProjectData::NodeConnection MainWindow::createConnectionFlow(int catalogType)
+{
+    using Structura::App::ProjectData::NodeConnection;
         NodeConnection none;
         const int type = Structura::App::Services::ConnectionCatalog::baseType(catalogType);   // tipologia de calculo das variantes
         const auto selected = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
@@ -241,8 +195,8 @@ void MainWindow::onCheckConnections()
                 const QString choice = chooser.textValue();
                 atEnd = ends.indexOf(choice) == 1;
             }
-            const auto section = sectionInfoOf(bar.sectionId);
-            const ConnectionService::BeamInfo beam = memberInfo(section, bar.externalId);
+            const auto section = connectionSectionInfo(bar.sectionId);
+            const ConnectionService::BeamInfo beam = connectionBeamInfo(section, bar.externalId);
             const auto defaultSteel = Structura::App::Services::MaterialLibrary::findSteel(m_extras.design.defaultSteel);
             const double plateFy = defaultSteel ? defaultSteel->fy : 250.0, plateFu = defaultSteel ? defaultSteel->fu : 400.0;
             const int nodeId = nodeExternal.value(atEnd ? bar.endNodeId : bar.startNodeId);
@@ -254,7 +208,7 @@ void MainWindow::onCheckConnections()
                 connection = ConnectionService::makeDefault(catalogType, beam, plateFy, plateFu);
                 if (type == NodeConnection::kShearTab || type == NodeConnection::kDoubleAngle || type == NodeConnection::kGusset || type == NodeConnection::kEndPlate
                     || Structura::App::Services::ConnectionCatalog::find(type) != nullptr) {
-                    if (!chooseSupport(connection, bar, nodeId)) {
+                    if (!chooseSupportOn(connection, bar, nodeId)) {
                         return none;
                     }
                 }
@@ -266,27 +220,85 @@ void MainWindow::onCheckConnections()
             return connection;
         }
         return none;
-    };
+}
 
-    StateGuard guard(this, tr("Ligações"));
-    NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
-    if (m_pendingConnection.type > 0) {
-        const int pendingType = m_pendingConnection.type;
-        QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
-    }
-    const int dialogResult = dialog.exec();
-    m_pendingConnection = {};
-    if (dialogResult != QDialog::Accepted) {
-        return;
-    }
-    m_extras.connections = dialog.connections();
-    if (!m_extras.connections.isEmpty() && m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
-        m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);   // mostra as ligacoes recem aplicadas
-        applyViewOption(Structura::UI::ViewOptionsBar::kConnections, true);
-    }
-    syncConnectionVisuals();
-    syncSolidVisuals();   // as barras se recuam ate a face do apoio
-    showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
+bool MainWindow::chooseSupportOn(Structura::App::ProjectData::NodeConnection &connection, const Structura::App::SceneBarInfo &beamBar, int nodeId)
+{
+    using Structura::App::ProjectData::NodeConnection;
+        // pedido da janela "Comportamento requerido do no": o apoio ja foi escolhido (o outro elemento do par viga-pilar)
+        if (m_pendingConnection.beamId > 0 && m_pendingConnection.beamId == beamBar.externalId && m_pendingConnection.nodeId == nodeId && m_pendingConnection.supportId > 0) {
+            attachConnectionToSupport(connection, beamBar, nodeId, m_pendingConnection.supportId);
+            return true;
+        }
+        const auto refs = connectionBarsAtNode(nodeId);
+        struct Candidate {
+            int memberId {0};
+            QUuid barId;
+            QString text;
+        };
+        std::vector<Candidate> candidates;
+        const auto sceneBars = m_sceneController->bars();
+        for (const auto &r : refs) {
+            if (r.memberId == beamBar.externalId) {
+                continue;
+            }
+            QString section;
+            for (const auto &bar : sceneBars) {
+                if (bar.externalId == r.memberId) {
+                    section = connectionSectionInfo(bar.sectionId).name;
+                }
+            }
+            candidates.push_back({r.memberId, r.barId, tr("Barra %1 – %2").arg(r.memberId).arg(section.isEmpty() ? tr("sem seção") : section)});
+        }
+        if (candidates.empty()) {
+            QMessageBox::information(this, tr("Barra de apoio"),
+                                     tr("Nenhuma outra barra chega ao nó %1: a ligação fica sem barra de apoio (preencha o apoio à mão).").arg(nodeId));
+            attachConnectionToSupport(connection, beamBar, nodeId, 0);
+            return true;
+        }
+        QStringList items;
+        for (const auto &c : candidates) {
+            items << c.text;
+        }
+        const QString none = tr("Nenhuma (definir à mão)");
+        items << none;
+        // a escolha realca a barra no modelo; a selecao original e restaurada ao fechar
+        const QSet<QUuid> previous = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
+        auto highlight = [this, &candidates](const QString &text) {
+            if (!m_selectionModel) {
+                return;
+            }
+            for (const auto &c : candidates) {
+                if (c.text == text) {
+                    m_selectionModel->selectBars({c.barId});
+                    return;
+                }
+            }
+            m_selectionModel->clear();
+        };
+        QInputDialog chooser(this);
+        chooser.setWindowTitle(tr("Barra de apoio da ligação"));
+        chooser.setLabelText(tr("Em qual barra a ligação se apoia? (barras que chegam ao nó %1; a escolhida fica destacada no modelo)").arg(nodeId));
+        chooser.setComboBoxItems(items);
+        chooser.setComboBoxEditable(false);
+        highlight(items.value(0));
+        connect(&chooser, &QInputDialog::textValueChanged, this, highlight);
+        const bool accepted = chooser.exec() == QDialog::Accepted;
+        const QString choice = chooser.textValue();
+        if (m_selectionModel) {
+            m_selectionModel->selectBars(QVector<QUuid>(previous.begin(), previous.end()));
+        }
+        if (!accepted) {
+            return false;
+        }
+        int memberId = 0;
+        for (const auto &c : candidates) {
+            if (c.text == choice) {
+                memberId = c.memberId;
+            }
+        }
+        attachConnectionToSupport(connection, beamBar, nodeId, memberId);
+        return true;
 }
 
 std::vector<MainWindow::ConnectionEndRef> MainWindow::connectionBarsAtNode(int nodeExternalId) const
@@ -359,6 +371,55 @@ const auto lcs = Structura::Geometry::rotatedAboutX(provider.computeLCS(*a, *b, 
 return std::array<std::array<double, 3>, 3> {lcs.xPrime, lcs.yPrime, lcs.zPrime};
 }
 
+std::optional<ConnectionService::BeamInfo> MainWindow::connectionModelMember(int memberId) const
+{
+    for (const auto &bar : m_sceneController->bars()) {
+        if (bar.externalId == memberId) {
+            return connectionBeamInfo(connectionSectionInfo(bar.sectionId), memberId);
+        }
+    }
+    return std::nullopt;
+}
+
+void MainWindow::warnConnectionModelDivergences()
+{
+    QStringList lines;
+    int affected = 0;
+    for (const auto &c : m_extras.connections) {
+        const auto divergences = ConnectionService::modelDivergences(c, [this](int memberId) { return connectionModelMember(memberId); });
+        if (divergences.isEmpty()) {
+            continue;
+        }
+        ++affected;
+        if (lines.size() < 12) {
+            lines << tr("Ligação %1 (nó %2, viga %3): %4").arg(c.id).arg(c.nodeId).arg(c.memberId).arg(divergences.first().message() + (divergences.size() > 1 ? tr(" (+%1)").arg(divergences.size() - 1) : QString()));
+        }
+    }
+    // aco padrao nao declarado: as ligacoes sao comparadas com o MR250 inicial (so aviso; nada bloqueia)
+    const bool steelUndeclared = !m_extras.connections.isEmpty() && !m_extras.design.defaultSteelDeclared;
+    if (affected == 0 && steelUndeclared) {
+        showStatusMessage(tr("O projeto não declara o aço padrão: as ligações usam %1 (valor inicial).").arg(m_extras.design.defaultSteel), 15000);
+        auto *note = new QMessageBox(QMessageBox::Information, tr("Ligações"),
+                                     tr("Este projeto não declara o aço padrão (DEFAULT_STEEL). As ligações usam %1 (valor inicial) como aço das barras sem aço próprio. "
+                                        "Nada foi bloqueado; declare o aço em Dimensionamento > Configurações para que o valor passe a fazer parte do projeto.").arg(m_extras.design.defaultSteel),
+                                     QMessageBox::Ok, this);
+        note->setAttribute(Qt::WA_DeleteOnClose);
+        note->open();
+        return;
+    }
+    if (affected == 0) {
+        return;
+    }
+    showStatusMessage(tr("%1 ligação(ões) com dimensões ou aço gravados diferentes do modelo.").arg(affected), 15000);
+    // nao modal (open): nao bloqueia a abertura nem a automacao; nada e corrigido
+    auto *box = new QMessageBox(QMessageBox::Warning, tr("Ligações"),
+                                tr("%1 ligação(ões) gravada(s) neste projeto têm dimensões ou aço (fy/fu) da viga ou do apoio diferentes da seção e do aço atuais no modelo. Os dados gravados foram mantidos, "
+                                   "sem correção; abra \"Ligações\" para ver e decidir.%3\n\n%2").arg(affected).arg(lines.join(QLatin1Char('\n'))).arg(steelUndeclared ? tr(" O projeto também não declara o aço padrão: as ligações usam %1 (valor inicial).").arg(m_extras.design.defaultSteel) : QString()),
+                                QMessageBox::Ok, this);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
+}
+
 ConnectionService::BeamInfo MainWindow::connectionBeamInfo(const Structura::App::ProjectData::SectionInfo &section, int memberId) const
 {
 ConnectionService::BeamInfo beam;
@@ -368,13 +429,14 @@ beam.geometry = section.geometry;
 beam.area = section.area;
 beam.depth = section.geometry.value(QStringLiteral("d"), section.geometry.value(QStringLiteral("D"), 0.0));
 beam.bf = section.geometry.value(QStringLiteral("bf"), section.geometry.value(QStringLiteral("b"), 0.0));
-beam.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 6.0));
-beam.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 10.0));
+beam.tw = section.geometry.value(QStringLiteral("tw"), section.geometry.value(QStringLiteral("t"), 0.0));   // sem tw/t: 0 = nao informado (nao 6 mm)
+beam.tf = section.geometry.value(QStringLiteral("tf"), section.geometry.value(QStringLiteral("t"), 0.0));   // sem tf/t: 0 = nao informado (nao 10 mm)
 const auto params = m_extras.design.paramsFor(memberId);
 const auto steel = Structura::App::Services::MaterialLibrary::findSteel(params.steel.isEmpty() ? m_extras.design.defaultSteel : params.steel);
 if (steel) {
     beam.fy = steel->fy;
     beam.fu = steel->fu;
+    beam.steelOrigin = params.steel.isEmpty() ? tr("padrão do projeto: %1").arg(steel->name) : tr("aço da barra: %1").arg(steel->name);
 }
 return beam;
 }
@@ -456,14 +518,16 @@ v[QStringLiteral("supR")] = g.value(QStringLiteral("r"), g.value(QStringLiteral(
 v[QStringLiteral("supEnd")] = continues ? 0.0 : 1.0;
 v[QStringLiteral("supFy")] = info.fy;
 v[QStringLiteral("supFu")] = info.fu;
-// as verificacoes locais (mesa/alma) so existem para perfis I/H
-if (g.contains(QStringLiteral("tf")) && g.contains(QStringLiteral("tw"))) {
+// as verificacoes locais (mesa/alma) so existem para perfis I/H; a FAMILIA decide (F6), nunca a presenca das chaves tf/tw (U, caixao, T e duplo U tambem as tem).
+// Apoio que nao e I/H nao recebe supType: com barra vinculada a verificacao fica NAO VERIFICAVEL (ConnectionService::contextViolations).
+const auto supportClass = ConnectionService::sectionClass(section.family, g);
+if (supportClass == ConnectionService::SectionClass::IHSymmetric || supportClass == ConnectionService::SectionClass::IRolled) {
     v[QStringLiteral("supType")] = onFlange ? 1.0 : 2.0;
     v[QStringLiteral("supOffset")] = onFlange ? d / 2.0 : tw / 2.0;
     v[QStringLiteral("supT")] = onFlange ? tf : tw;
 } else {
     v[QStringLiteral("supOffset")] = onFlange ? d / 2.0 : bf / 2.0;
-    v[QStringLiteral("supT")] = tf > 0.0 ? tf : 10.0;
+    v[QStringLiteral("supT")] = tf;   // sem tf informado: 0 (NAO VERIFICAVEL); nunca 10 mm presumido
 }
 }
 
@@ -517,7 +581,8 @@ Structura::App::ProjectData::NodeConnection MainWindow::makeBracedConnection(int
                 if (b2.externalId == r.memberId) {
                     const auto sec = connectionSectionInfo(b2.sectionId);
                     brace.d = sec.geometry.value(QStringLiteral("D"), sec.geometry.value(QStringLiteral("d"), 0.0));
-                    brace.t = sec.geometry.value(QStringLiteral("t"), 4.0);
+                    brace.family = sec.family;
+                    brace.t = sec.geometry.value(QStringLiteral("t"), 0.0);   // sem "t" na secao nao ha espessura presumida (4 mm): a diagonal fica sem dado
                     const auto info = connectionBeamInfo(sec, r.memberId);
                     brace.fy = info.fy;
                     brace.fu = info.fu;
@@ -1063,8 +1128,7 @@ void MainWindow::onCopyConnections()
 
     DesignRunData run;
     const bool haveRun = buildDesignRun(run);   // roda a analise se ainda nao houver resultados
-    int failing = 0, unverified = 0;
-    QStringList report;
+    Structura::App::Services::ConnectionCopyReport copyReport;   // reprovadas / NAO VERIFICAVEIS / sem esforcos, nunca misturadas
     for (int i = 0; i < m_extras.connections.size(); ++i) {
         auto &c = m_extras.connections[i];
         const bool isNew = i >= firstNew;
@@ -1072,19 +1136,14 @@ void MainWindow::onCopyConnections()
             continue;   // as existentes so sao reverificadas se dividem o no (a barra de apoio soma a demanda das ligacoes do no)
         }
         const auto forces = haveRun ? Structura::UI::connectionForces(run, c, m_extras.connections) : std::nullopt;
-        const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}));
+        const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), [this](int memberId) { return connectionModelMember(memberId); });
         c.eta = evaluation.maxRatio;
         c.governing = evaluation.governing;
         c.verified = forces.has_value();
         if (!isNew) {
             continue;
         }
-        if (!c.verified) {
-            ++unverified;
-        } else if (c.eta > 1.0 + 1e-9) {
-            ++failing;
-            report << tr("• nó %1, viga %2: η = %3 (%4)").arg(c.nodeId).arg(c.memberId).arg(c.eta, 0, 'f', 2).arg(c.governing);
-        }
+        copyReport.add(c, c.verified, evaluation);
     }
     if (m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
         m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);
@@ -1092,21 +1151,22 @@ void MainWindow::onCopyConnections()
     }
     syncConnectionVisuals();   // as que nao atendem aparecem em vermelho
     syncSolidVisuals();
+    const int failing = copyReport.count(Structura::App::Services::ConnectionCopyReport::Kind::Fails);
+    const int notVerifiable = copyReport.count(Structura::App::Services::ConnectionCopyReport::Kind::NotVerifiable);
     QString summary = tr("%1 ligação(ões) copiada(s).").arg(copies.size());
-    if (!haveRun) {
-        summary += tr(" Não foi possível obter os esforços (rode a análise): as cópias ficam sem verificação.");
-    } else if (failing == 0) {
-        summary += tr(" Todas atendem para os esforços dos nós de destino.");
-    } else {
-        summary += tr(" %1 não atende(m) e fica(m) em vermelho:\n%2").arg(failing).arg(report.join(QLatin1Char('\n')));
+    const QString details = copyReport.details(haveRun);
+    if (!details.isEmpty()) {
+        summary += QStringLiteral("\n\n") + details;
     }
-    if (unverified > 0 && haveRun) {
-        summary += tr("\n%1 sem esforços no nó de destino (barra sem resultado).").arg(unverified);
+    QStringList status {tr("%1 ligação(ões) copiada(s)").arg(copies.size())};
+    if (failing > 0) {
+        status << tr("%1 não atende(m) (em vermelho)").arg(failing);
     }
-    showStatusMessage(failing > 0 ? tr("%1 ligação(ões) copiada(s); %2 não atende(m) (em vermelho).").arg(copies.size()).arg(failing)
-                                  : tr("%1 ligação(ões) copiada(s).").arg(copies.size()),
-                      8000);
-    if (failing > 0 || !haveRun) {
+    if (notVerifiable > 0) {
+        status << tr("%1 NÃO VERIFICÁVEL(is)").arg(notVerifiable);
+    }
+    showStatusMessage(status.join(QStringLiteral("; ")) + QLatin1Char('.'), 8000);
+    if (copyReport.needsAttention(haveRun)) {
         QMessageBox::warning(this, tr("Copiar ligações"), summary);
     }
 }

@@ -857,6 +857,7 @@ void MainWindow::resetModel()
     m_lastDistributedPreset = {};
     syncLoadVisuals();
     refreshPropertiesPanel();
+    onConnectionProjectReplaced();   // G1: gerenciador e fichas nao sobrevivem a troca de projeto
 }
 
 bool MainWindow::loadFromDat(const QString &filePath)
@@ -918,6 +919,8 @@ bool MainWindow::loadFromDat(const QString &filePath)
     updateWindowTitle();
     updateStaleIndicator();
     updateStatus();
+    onConnectionProjectReplaced();
+    warnConnectionModelDivergences();
     return true;
 }
 

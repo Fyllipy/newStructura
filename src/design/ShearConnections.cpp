@@ -55,6 +55,10 @@ BlockShear blockShear(double t, const SteelProps &s, double shearLengthGross, do
     const double a = (0.6 * s.fu * r.anv + 1.0 * s.fu * r.ant) / ga2;
     const double b = (0.6 * s.fy * r.agv + 1.0 * s.fu * r.ant) / ga2;
     r.rd = std::min(a, b);
+    // comprimento liquido <= 0 (geometria impossivel): resistencia indefinida => NAO VERIFICAVEL (ver kInvalidResistance)
+    if (shearLengthGross - shearHoles * holeWidth <= 0.0 || (tensionHoles > 0.0 && tensionLength - tensionHoles * holeWidth <= 0.0)) {
+        r.rd = kInvalidResistance;
+    }
     return r;
 }
 
@@ -179,7 +183,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         Check y = ratio("Chapa - escoamento ao cisalhamento", "6.5.5-a", V, 0.6 * ag * in.plate.fy / in.gammaA1);
         y.lines.push_back(fmt("Ag = t H = %.1f x %.1f = %.0f mm2; VRd = 0,6 Ag fy / ga1 = %.2f kN", in.plateThickness, H, ag, 0.6 * ag * in.plate.fy / in.gammaA1 / 1000.0));
         checks.push_back(y);
-        Check r = ratio("Chapa - ruptura ao cisalhamento", "6.5.5-b", V, 0.6 * an * in.plate.fu / in.gammaA2);
+        Check r = ratio("Chapa - ruptura ao cisalhamento", "6.5.5-b", V, an <= 0.0 ? kInvalidResistance : 0.6 * an * in.plate.fu / in.gammaA2);   // area liquida <= 0: geometria impossivel
         r.lines.push_back(fmt("Anv = t (H - n (dh + 2)) = %.0f mm2; VRd = 0,6 Anv fu / ga2 = %.2f kN", an, 0.6 * an * in.plate.fu / in.gammaA2 / 1000.0));
         checks.push_back(r);
         const BlockShear bs = blockShear(in.plateThickness, in.plate, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, 0.5, hole, in.gammaA2);
@@ -268,7 +272,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         c.demand = in.beamDepth;
         c.resistance = H;
         c.lines.push_back(fmt("H = %.0f mm <= altura da viga = %.0f mm", H, in.beamDepth));
-        checks.push_back(c);
+        checks.push_back(physicalFit(c));   // chapa mais alta que a viga: impossibilidade fisica
     }
     return checks;
 }
@@ -376,7 +380,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         Check y = ratio("Cantoneira - escoamento ao cisalhamento", "6.5.5-a", Vc, 0.6 * ag * in.angle.fy / in.gammaA1);
         y.lines.push_back(fmt("Ag = t L = %.1f x %.1f mm; VRd = %.2f kN (por cantoneira, V/2 = %.2f kN)", in.angleThickness, L, 0.6 * ag * in.angle.fy / in.gammaA1 / 1000.0, Vc / 1000.0));
         checks.push_back(y);
-        Check r = ratio("Cantoneira - ruptura ao cisalhamento", "6.5.5-b", Vc, 0.6 * an * in.angle.fu / in.gammaA2);
+        Check r = ratio("Cantoneira - ruptura ao cisalhamento", "6.5.5-b", Vc, an <= 0.0 ? kInvalidResistance : 0.6 * an * in.angle.fu / in.gammaA2);   // area liquida <= 0: geometria impossivel
         r.lines.push_back(fmt("Anv = %.0f mm2; VRd = 0,6 Anv fu / ga2 = %.2f kN", an, 0.6 * an * in.angle.fu / in.gammaA2 / 1000.0));
         checks.push_back(r);
         const BlockShear bs = blockShear(in.angleThickness, in.angle, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.gaugeWeb, 0.5, hole, in.gammaA2);
@@ -404,7 +408,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         c.demand = in.beamDepth;
         c.resistance = L;
         c.lines.push_back(fmt("L = %.0f mm <= altura da viga = %.0f mm", L, in.beamDepth));
-        checks.push_back(c);
+        checks.push_back(physicalFit(c));   // cantoneira mais longa que a viga: impossibilidade fisica
     }
     return checks;
 }

@@ -1,0 +1,792 @@
+#include "ConnectionSheet.h"
+
+#include "app/services/ConnectionCatalog.h"
+#include "app/services/MaterialLibrary.h"
+#include "ConnectionPreview.h"
+#include "MechanicalCurveWidget.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QTabWidget>
+#include <QTimer>
+#include <QTextEdit>
+#include <QVBoxLayout>
+#include <QWheelEvent>
+
+#include <algorithm>
+#include <cmath>
+
+namespace Structura::UI {
+
+using namespace Structura::App::Services;
+namespace D = Structura::Design::Connections;
+
+namespace {
+
+/// A roda do mouse so altera o campo com foco (P2): sem foco, rola a ficha.
+class WheelSpin final : public QDoubleSpinBox
+{
+public:
+    using QDoubleSpinBox::QDoubleSpinBox;
+
+protected:
+    void wheelEvent(QWheelEvent *event) override
+    {
+        if (!hasFocus()) {
+            event->ignore();
+            return;
+        }
+        QDoubleSpinBox::wheelEvent(event);
+    }
+};
+
+class WheelCombo final : public QComboBox
+{
+public:
+    using QComboBox::QComboBox;
+
+protected:
+    void wheelEvent(QWheelEvent *event) override
+    {
+        if (!hasFocus()) {
+            event->ignore();
+            return;
+        }
+        QComboBox::wheelEvent(event);
+    }
+};
+
+QString number(double v)
+{
+    return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 2).replace(QLatin1Char('.'), QLatin1Char(','));
+}
+
+} // namespace
+
+ConnectionSheet::ConnectionSheet(Callbacks callbacks, QWidget *parent)
+    : QWidget(parent)
+    , m_cb(std::move(callbacks))
+{
+    setObjectName(QStringLiteral("connectionSheet"));
+    buildUi();
+}
+
+void ConnectionSheet::modelMayHaveChanged()
+{
+    if (m_editing && !m_modelChanged) {
+        m_watch->start();   // reinicia: avisos em rajada viram uma unica checagem (a montagem do contexto custa)
+    }
+}
+
+void ConnectionSheet::buildUi()
+{
+    m_watch = new QTimer(this);   // so debounce do aviso do programa: NAO ha verificacao periodica
+    m_watch->setSingleShot(true);
+    m_watch->setInterval(250);
+    connect(m_watch, &QTimer::timeout, this, [this]() {
+        if (m_editing && !m_modelChanged) {
+            checkModelChanged();
+        }
+    });
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(6, 6, 6, 6);
+    m_header = new QLabel;
+    m_header->setWordWrap(true);
+    m_header->setStyleSheet(QStringLiteral("font-weight:700; font-size:11pt;"));
+    root->addWidget(m_header);
+
+    m_banner = new QLabel;
+    m_banner->setWordWrap(true);
+    m_banner->setStyleSheet(QStringLiteral("QLabel { background:#fff4e5; border:1px solid #e0a040; border-radius:4px; padding:6px; color:#7a4b00; font-weight:600; }"));
+    m_banner->hide();
+    root->addWidget(m_banner);
+    auto *bannerButtons = new QHBoxLayout;
+    m_reload = new QPushButton(tr("Recarregar do modelo (descarta o rascunho)"));
+    m_keepOld = new QPushButton(tr("Continuar com o rascunho sobre o modelo atual"));
+    m_reload->hide();
+    m_keepOld->hide();
+    bannerButtons->addWidget(m_reload);
+    bannerButtons->addWidget(m_keepOld);
+    bannerButtons->addStretch(1);
+    root->addLayout(bannerButtons);
+
+    m_tabs = new QTabWidget;
+    auto readOnly = [](QTextEdit *edit) {
+        edit->setReadOnly(true);
+        edit->setLineWrapMode(QTextEdit::WidgetWidth);
+        return edit;
+    };
+    m_overview = readOnly(new QTextEdit);
+    m_mechanical = readOnly(new QTextEdit);
+    m_verifications = readOnly(new QTextEdit);
+    m_classification = readOnly(new QTextEdit);
+    m_geometryPage = new QWidget;
+    auto *geometryLayout = new QVBoxLayout(m_geometryPage);
+    geometryLayout->setContentsMargins(0, 0, 0, 0);
+    m_geometryText = readOnly(new QTextEdit);
+    geometryLayout->addWidget(m_geometryText);
+    auto *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setFrameShape(QFrame::NoFrame);
+    m_editor = new QWidget;
+    m_editorForm = new QFormLayout(m_editor);
+    m_editorForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    m_editorForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    scroll->setWidget(m_editor);
+    scroll->hide();
+    geometryLayout->addWidget(scroll);
+    m_editor->setProperty("scroll", QVariant::fromValue<QObject *>(scroll));
+    auto *overviewPage = new QWidget;
+    auto *overviewLayout = new QHBoxLayout(overviewPage);
+    overviewLayout->setContentsMargins(0, 0, 0, 0);
+    m_preview = new ConnectionPreview;
+    overviewLayout->addWidget(m_preview, 1);
+    overviewLayout->addWidget(m_overview, 1);
+    m_tabs->addTab(overviewPage, tr("Visão geral"));
+    m_tabs->addTab(m_geometryPage, tr("Geometria"));
+    auto *mechanicalPage = new QWidget;
+    auto *mechanicalLayout = new QVBoxLayout(mechanicalPage);
+    mechanicalLayout->setContentsMargins(0, 0, 0, 0);
+    m_chart = new MechanicalCurveWidget(mechanicalPage);
+    mechanicalLayout->addWidget(m_chart, 2);
+    mechanicalLayout->addWidget(m_mechanical, 1);
+    m_tabs->addTab(mechanicalPage, tr("Resposta mecânica"));
+    m_tabs->addTab(m_verifications, tr("Verificações"));
+    m_tabs->addTab(m_classification, tr("Classificação"));
+    root->addWidget(m_tabs, 1);
+
+    auto *buttons = new QGridLayout;
+    m_edit = new QPushButton(tr("Editar"));
+    m_apply = new QPushButton(tr("Aplicar"));
+    m_revert = new QPushButton(tr("Reverter"));
+    m_undoButton = new QPushButton(tr("Desfazer"));
+    m_support = new QPushButton(tr("Barra de apoio…"));
+    m_propose = new QPushButton(tr("Propor mais leve que atende"));
+    m_useModel = new QPushButton(tr("Usar as dimensões do modelo"));
+    m_goTo = new QPushButton(tr("Ir para a viga"));
+    m_copy = new QPushButton(tr("Copiar memorial"));
+    int index = 0;
+    for (auto *b : {m_edit, m_apply, m_revert, m_undoButton, m_support, m_useModel, m_propose, m_goTo, m_copy}) {
+        b->setStyleSheet(QStringLiteral("QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
+        buttons->addWidget(b, index / 4, index % 4);
+        ++index;
+    }
+    root->addLayout(buttons);
+
+    connect(m_edit, &QPushButton::clicked, this, [this]() { beginEdit(); });
+    connect(m_apply, &QPushButton::clicked, this, [this]() { applyEdit(); });
+    connect(m_revert, &QPushButton::clicked, this, [this]() { revertEdit(); });
+    connect(m_undoButton, &QPushButton::clicked, this, [this]() { undo(); });
+    connect(m_support, &QPushButton::clicked, this, [this]() { chooseSupport(); });
+    connect(m_useModel, &QPushButton::clicked, this, [this]() { useModelDimensions(); });
+    connect(m_propose, &QPushButton::clicked, this, [this]() { proposeLighter(); });
+    connect(m_goTo, &QPushButton::clicked, this, [this]() {
+        if (m_cb.focus) {
+            m_cb.focus(m_base);
+        }
+    });
+    connect(m_copy, &QPushButton::clicked, this, [this]() { QApplication::clipboard()->setText(memorial()); });
+    connect(m_reload, &QPushButton::clicked, this, [this]() { reloadFromModel(); });
+    connect(m_keepOld, &QPushButton::clicked, this, [this]() { keepDraftOnCurrentModel(); });
+    m_review = new QPushButton(tr("Conferi o novo estado: liberar Aplicar"));
+    m_review->hide();
+    bannerButtons->addWidget(m_review);
+    connect(m_review, &QPushButton::clicked, this, [this]() { confirmReview(); });
+    refresh();
+}
+
+QStringList ConnectionSheet::tabTitles() const
+{
+    QStringList titles;
+    for (int i = 0; i < m_tabs->count(); ++i) {
+        titles << m_tabs->tabText(i);
+    }
+    return titles;
+}
+
+void ConnectionSheet::showConnection(const NodeConnection &connection)
+{
+    m_base = connection;
+    m_draft = connection;
+    m_editing = false;
+    m_modelChanged = false;
+    m_oldVersion = false;
+    m_reviewPending = false;
+    m_undo.clear();
+    refresh();
+    rebuildEditor();
+}
+
+StateInputs ConnectionSheet::inputs(const NodeConnection &c) const
+{
+    StateInputs in = m_cb.stateInputs ? m_cb.stateInputs(c) : StateInputs {};
+    if (!in.context.lookup) {
+        in.context.lookup = m_cb.modelMember;
+    }
+    return in;
+}
+
+void ConnectionSheet::refresh()
+{
+    const NodeConnection &c = current();
+    m_forces = m_cb.forces ? m_cb.forces(c) : std::nullopt;
+    StateInputs in = inputs(c);
+    in.forces = m_forces;
+    in.withMechanical = true;
+    m_state = ConnectionStateService::compute(c, in);
+    m_evaluation = ConnectionService::evaluate(c, m_forces.value_or(ConnectionService::Forces {}), in.context.lookup);
+
+    m_header->setText(tr("%1 — nó %2, viga %3 (%4)%5").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial"))
+                          .arg(m_editing ? tr("  —  EDIÇÃO (rascunho)") : QString()));
+    m_overview->setPlainText(overviewText());
+    m_geometryText->setPlainText(geometryText());
+    m_mechanical->setPlainText(mechanicalText());
+    m_verifications->setPlainText(verificationsText());
+    m_classification->setPlainText(classificationText());
+
+    // desenho esquematico: o mesmo do dialogo; perfil incompativel nao e desenhado como viga I (o aviso toma o lugar)
+    // grafico M-teta: as duas respostas (cada sentido com o seu modelo; nada e espelhado); sem E, os dois ficam indisponiveis
+    {
+        const double young = in.youngMPa;
+        if (young > 0.0) {
+            const auto both = ConnectionMechanicalResponseService::evaluateBoth(c, young, 40);
+            m_chart->setDual(MechanicalCurveWidget::seriesOf(both.positive), MechanicalCurveWidget::seriesOf(both.negative));
+        } else {
+            MechanicalCurveWidget::Series none;
+            none.message = tr("módulo de elasticidade do aço da viga não informado");
+            m_chart->setDual(none, none);
+        }
+    }
+    m_preview->setConnection(c, m_evaluation.maxRatio);
+    QString notice;
+    for (const auto &check : m_evaluation.checks) {
+        if (check.name == "Perfil incompatível com a tipologia") {
+            notice = tr("Desenho indisponível: o perfil da barra não é compatível com esta tipologia.\n\n%1").arg(QString::fromStdString(check.reason));
+            break;
+        }
+    }
+    m_preview->setNotice(notice);
+    m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
+    m_edit->setEnabled(!m_editing);
+    m_apply->setEnabled(applyEnabled());
+    m_revert->setEnabled(m_editing);
+    m_undoButton->setEnabled(m_editing && canUndo());
+    m_support->setEnabled(m_editing && static_cast<bool>(m_cb.chooseSupport));
+    m_propose->setEnabled(proposalAvailable());
+    m_propose->setToolTip(!m_editing ? tr("Disponível na edição.") : proposalAvailable() ? tr("Procura a combinação mais leve que atende aos esforços.") : tr("Indisponível: a ligação está NÃO VERIFICÁVEL (%1).").arg(ConnectionService::unverifiableCategory(m_evaluation)));
+    m_reload->setVisible(m_modelChanged);
+    m_keepOld->setVisible(m_modelChanged && canKeepDraft());
+    m_review->setVisible(m_reviewPending);
+    m_banner->setVisible(m_modelChanged || m_reviewPending);
+    if (m_modelChanged) {
+        m_banner->setText(tr("O modelo mudou durante a edição (seção, material, aço, comprimento, esforços, declarações ou outra ligação do nó). Aplicar está bloqueado; nada foi gravado."));
+    } else if (m_reviewPending) {
+        m_banner->setText(reviewText());
+    }
+}
+
+QString ConnectionSheet::overviewText() const
+{
+    const NodeConnection &c = current();
+    QStringList lines;
+    lines << tr("%1 — nó %2, viga %3 (%4)").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial"));
+    lines << ConnectionService::describe(c);
+    if (m_forces) {
+        lines << tr("Esforços de cálculo: V = %1 kN, N = %2 kN, M = %3 kN·m").arg(m_forces->shear / 1000.0, 0, 'f', 1).arg(m_forces->axial / 1000.0, 0, 'f', 1).arg(m_forces->moment / 1.0e6, 0, 'f', 1);
+    } else {
+        lines << tr("Esforços de cálculo: indisponíveis (rode a análise)");
+    }
+    lines << ConnectionService::partsText(m_evaluation);
+    lines << tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
+    lines << tr("Requerido: %1").arg(ConnectionStateService::requirementText(m_state));
+    lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));
+    lines << tr("Situação geral: %1").arg(ConnectionStateService::overallText(m_state));
+    if (!m_state.cause.isEmpty()) {
+        lines << tr("Causa: %1").arg(m_state.cause);
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QString ConnectionSheet::geometryText() const
+{
+    const NodeConnection &c = current();
+    QStringList lines;
+    if (ConnectionService::usesBolts(c.type)) {
+        lines << tr("Parafuso: %1").arg(c.grade);
+    }
+    for (const auto &def : ConnectionService::fields(c.type)) {
+        if (!def.options.isEmpty()) {
+            const int index = std::clamp(static_cast<int>(c.values.value(def.key, 0.0) + 0.5), 0, static_cast<int>(def.options.size()) - 1);
+            lines << QStringLiteral("%1: %2").arg(def.label, def.options.at(index));
+            continue;
+        }
+        QString line = QStringLiteral("%1: %2 %3").arg(def.label, number(c.values.value(def.key, def.min)), def.suffix);
+        if (const auto fromModel = ConnectionService::modelDimension(c, def.key, m_cb.modelMember)) {
+            const double stored = c.values.value(def.key);
+            const bool same = std::abs(stored - fromModel->model) <= std::max(0.05, 0.005 * std::abs(fromModel->model));
+            line += same ? tr("  — do modelo") : tr("  — modelo: %1 %2 (DIVERGE)").arg(number(fromModel->model), fromModel->unit);
+        }
+        lines << line;
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QString ConnectionSheet::mechanicalText() const
+{
+    QStringList lines;
+    lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));
+    if (m_state.mjRdKnm > 0.0) {
+        lines << tr("Mj,Rd = %1 kN·m").arg(number(m_state.mjRdKnm));
+    }
+    if (!m_state.mechanicalNote.isEmpty()) {
+        lines << m_state.mechanicalNote;
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QString ConnectionSheet::chartStatusText(bool positive) const
+{
+    return m_chart ? (positive ? m_chart->accessibleDescription() : m_chart->accessibleName()) : QString();
+}
+
+QString ConnectionSheet::verificationsText() const
+{
+    return ConnectionService::memorialText(current(), m_forces, m_evaluation, ConnectionStateService::requirementVerdict(m_state));
+}
+
+QString ConnectionSheet::classificationText() const
+{
+    QStringList lines;
+    lines << tr("Comportamento requerido: %1").arg(ConnectionStateService::requirementText(m_state));
+    lines << tr("Classe da ligação — sentido positivo: %1; sentido negativo: %2").arg(m_state.positiveClass.isEmpty() ? tr("não classificada") : m_state.positiveClass, m_state.negativeClass.isEmpty() ? tr("não classificada") : m_state.negativeClass);
+    if (!m_state.requirementSummary.isEmpty()) {
+        lines << m_state.requirementSummary;
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------- edicao
+
+void ConnectionSheet::beginEdit()
+{
+    if (m_editing) {
+        return;
+    }
+    m_draft = m_base;
+    m_editing = true;
+    m_modelChanged = false;
+    m_oldVersion = false;
+    m_reviewPending = false;
+    m_undo.clear();
+    m_baselineFingerprint = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
+    refresh();
+    rebuildEditor();
+}
+
+bool ConnectionSheet::isFieldLocked(const QString &key) const
+{
+    const NodeConnection &c = current();
+    const auto fromModel = ConnectionService::modelDimension(c, key, m_cb.modelMember);
+    if (!fromModel) {
+        return false;
+    }
+    return std::abs(c.values.value(key) - fromModel->model) <= std::max(0.05, 0.005 * std::abs(fromModel->model));
+}
+
+void ConnectionSheet::pushUndo()
+{
+    m_undo.push_back(m_draft);
+    if (m_undo.size() > 100) {
+        m_undo.erase(m_undo.begin());
+    }
+}
+
+void ConnectionSheet::setDraftValue(const QString &key, double value)
+{
+    if (!m_editing || m_oldVersion || isFieldLocked(key)) {
+        return;
+    }
+    if (std::abs(m_draft.values.value(key) - value) < 1e-12 && m_draft.values.contains(key)) {
+        return;
+    }
+    pushUndo();
+    m_draft.values[key] = value;
+    m_draft.verified = false;
+    refresh();
+}
+
+bool ConnectionSheet::undo()
+{
+    if (!m_editing || m_undo.empty()) {
+        return false;
+    }
+    m_draft = m_undo.back();
+    m_undo.pop_back();
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+void ConnectionSheet::revertEdit()
+{
+    if (!m_editing) {
+        return;
+    }
+    m_draft = m_base;
+    m_undo.clear();
+    refresh();
+    rebuildEditor();
+}
+
+bool ConnectionSheet::checkModelChanged()
+{
+    if (!m_editing || m_oldVersion) {
+        return m_modelChanged;
+    }
+    const QString now = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
+    const bool changed = now != m_baselineFingerprint;
+    if (changed != m_modelChanged) {
+        m_modelChanged = changed;
+        refresh();
+    }
+    return m_modelChanged;
+}
+
+bool ConnectionSheet::confirmDiscard(const QList<ConnectionSheet *> &sheets, const std::function<bool(const QString &)> &ask)
+{
+    QStringList ids;
+    for (const ConnectionSheet *sheet : sheets) {
+        if (sheet && sheet->hasUnsavedDraft()) {
+            ids << QString::number(sheet->m_base.id);
+        }
+    }
+    if (ids.isEmpty()) {
+        return true;
+    }
+    return ask(tr("Há rascunho alterado e não aplicado na ficha da(s) ligação(ões) %1. Descartar o rascunho e continuar?").arg(ids.join(QStringLiteral(", "))));
+}
+
+bool ConnectionSheet::isModified() const
+{
+    return m_editing && (m_draft.values != m_base.values || m_draft.grade != m_base.grade);
+}
+
+bool ConnectionSheet::applyEnabled() const
+{
+    return m_editing && isModified() && !m_modelChanged && !m_oldVersion && !m_reviewPending;
+}
+
+bool ConnectionSheet::applyEdit()
+{
+    if (!m_editing) {
+        return false;
+    }
+    checkModelChanged();   // nenhuma gravacao sobre um modelo que mudou
+    if (!applyEnabled()) {
+        return false;
+    }
+    NodeConnection result = m_draft;
+    result.eta = m_state.resistance == ResistanceStatus::Passes || m_state.resistance == ResistanceStatus::Fails ? m_state.eta : m_evaluation.maxRatio;
+    result.governing = m_evaluation.governing;
+    result.verified = m_forces.has_value();
+    if (m_cb.apply) {
+        m_cb.apply(result);   // MESMO id: a ligacao e atualizada, nunca recriada
+    }
+    m_base = result;
+    m_draft = result;
+    m_editing = false;
+    m_undo.clear();
+    refresh();
+    rebuildEditor();
+    emit applied(result.id);
+    return true;
+}
+
+void ConnectionSheet::reloadFromModel()
+{
+    if (m_cb.reload) {
+        if (const auto fresh = m_cb.reload(m_base.id)) {
+            m_base = *fresh;
+        }
+    }
+    m_draft = m_base;
+    m_editing = false;
+    m_modelChanged = false;
+    m_oldVersion = false;
+    m_reviewPending = false;
+    m_undo.clear();
+    refresh();
+    rebuildEditor();
+}
+
+bool ConnectionSheet::canKeepDraft() const
+{
+    return m_editing && static_cast<bool>(m_cb.forces) && static_cast<bool>(m_cb.stateInputs);
+}
+
+void ConnectionSheet::keepDraftOnCurrentModel()
+{
+    if (!canKeepDraft() || !m_modelChanged) {
+        return;
+    }
+    // reavalia o RASCUNHO com o modelo de agora (secoes, aco, esforcos, outras ligacoes do no) e novo ponto de referencia; Aplicar so apos a conferencia
+    m_baselineFingerprint = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
+    m_modelChanged = false;
+    m_reviewPending = true;
+    refresh();
+    rebuildEditor();
+}
+
+void ConnectionSheet::confirmReview()
+{
+    if (!m_reviewPending) {
+        return;
+    }
+    m_reviewPending = false;
+    refresh();
+}
+
+QString ConnectionSheet::reviewText() const
+{
+    return tr("O modelo mudou e o rascunho foi REAVALIADO com o modelo atual. Novo estado: %1 | Requerido: %2. Confira e libere Aplicar.").arg(ConnectionStateService::resistanceText(m_state), ConnectionStateService::requirementText(m_state));
+}
+
+bool ConnectionSheet::oneRowAvailable() const
+{
+    return m_editing && !m_oldVersion && m_draft.type == NodeConnection::kEndPlate && m_draft.values.value(QStringLiteral("tRows"), 2.0) >= 1.5;
+}
+
+QString ConnectionSheet::oneRowNotice() const
+{
+    const int rows = static_cast<int>(m_draft.values.value(QStringLiteral("tRows"), 2.0) + 0.5);
+    return tr("Limite da verificação NBR da mesa do pilar: o efeito de alavanca (NBR 8800:2024, 6.3.5.4) só está liberado para 1 fileira tracionada. Com %1 fileiras essa "
+              "verificação obrigatória fica NÃO VERIFICÁVEL. \"Usar 1 fileira\" reduz a resistência da ligação.").arg(rows);
+}
+
+bool ConnectionSheet::useOneRow()
+{
+    if (!oneRowAvailable()) {
+        return false;
+    }
+    setDraftValue(QStringLiteral("tRows"), 1.0);
+    rebuildEditor();
+    return true;
+}
+
+QStringList ConnectionSheet::presetSteelNames() const
+{
+    QStringList names;
+    for (const auto &steel : MaterialLibrary::steelGrades()) {
+        names << steel.name;
+    }
+    return names;
+}
+
+bool ConnectionSheet::applyPresetSteel(const QString &name)
+{
+    const auto keys = ConnectionService::steelKeys(m_draft.type);
+    const auto steel = MaterialLibrary::findSteel(name);
+    if (!m_editing || m_oldVersion || keys.first.isEmpty() || !steel) {
+        return false;
+    }
+    pushUndo();
+    m_draft.values[keys.first] = steel->fy;
+    m_draft.values[keys.second] = steel->fu;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+void ConnectionSheet::setThread(bool throughThread)
+{
+    setDraftValue(QStringLiteral("thread"), throughThread ? 1.0 : 0.0);
+}
+
+bool ConnectionSheet::thread() const
+{
+    return current().values.value(QStringLiteral("thread"), 1.0) != 0.0;
+}
+
+bool ConnectionSheet::chooseSupport()
+{
+    if (!m_editing || !m_cb.chooseSupport) {
+        return false;
+    }
+    NodeConnection edited = m_draft;
+    if (!m_cb.chooseSupport(edited)) {
+        return false;
+    }
+    pushUndo();
+    m_draft = edited;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+bool ConnectionSheet::hasModelDivergence() const
+{
+    return !ConnectionService::modelDivergences(current(), m_cb.modelMember).isEmpty();
+}
+
+bool ConnectionSheet::useModelDimensions()
+{
+    if (!m_editing || m_oldVersion || !hasModelDivergence()) {
+        return false;
+    }
+    NodeConnection edited = m_draft;
+    if (ConnectionService::applyModelDimensions(edited, m_cb.modelMember) == 0) {
+        return false;
+    }
+    pushUndo();
+    m_draft = edited;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+bool ConnectionSheet::proposalAvailable() const
+{
+    return m_editing && !m_oldVersion && ConnectionService::hasProposal(m_draft.type) && !ConnectionService::gateBlocked(m_evaluation);
+}
+
+bool ConnectionSheet::proposeLighter()
+{
+    if (!proposalAvailable() || !m_forces) {
+        return false;
+    }
+    NodeConnection proposed = m_draft;
+    if (!ConnectionService::propose(proposed, *m_forces)) {
+        return false;
+    }
+    pushUndo();
+    m_draft = proposed;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+void ConnectionSheet::rebuildEditor()
+{
+    auto *scroll = qobject_cast<QScrollArea *>(m_editor->property("scroll").value<QObject *>());
+    const bool show = m_editing;
+    m_geometryText->setVisible(!show);
+    if (scroll) {
+        scroll->setVisible(show);
+    }
+    while (m_editorForm->rowCount() > 0) {
+        m_editorForm->removeRow(0);
+    }
+    if (!show) {
+        return;
+    }
+    const bool readOnlyResult = m_oldVersion;
+    const NodeConnection &c = m_draft;
+    if (oneRowAvailable()) {
+        auto *notice = new QLabel(oneRowNotice());
+        notice->setWordWrap(true);
+        notice->setStyleSheet(QStringLiteral("QLabel { color:#7a4b00; background:#fff6e0; border-left:4px solid #e0a100; padding:6px 8px; }"));
+        auto *button = new QPushButton(tr("Usar 1 fileira"));
+        connect(button, &QPushButton::clicked, this, [this]() { useOneRow(); });
+        m_editorForm->addRow(notice);
+        m_editorForm->addRow(button);
+    }
+    if (!ConnectionService::steelKeys(c.type).first.isEmpty()) {
+        auto *preset = new WheelCombo;
+        preset->addItem(tr("(escolher para preencher fy/fu da chapa/cantoneira)"), QString());
+        for (const auto &s : MaterialLibrary::steelGrades()) {
+            preset->addItem(QStringLiteral("%1  (fy %2 / fu %3 MPa)").arg(s.name).arg(s.fy).arg(s.fu), s.name);
+        }
+        preset->setEnabled(!readOnlyResult);
+        preset->setFocusPolicy(Qt::StrongFocus);
+        connect(preset, &QComboBox::activated, this, [this, preset](int index) {
+            const QString name = preset->itemData(index).toString();
+            if (!name.isEmpty()) {
+                applyPresetSteel(name);
+            }
+        });
+        m_editorForm->addRow(tr("Aço da chapa / cantoneira"), preset);
+    }
+    if (ConnectionService::usesBolts(c.type)) {
+        auto *thread = new QCheckBox(tr("Plano de corte passa pela rosca"));
+        thread->setChecked(c.values.value(QStringLiteral("thread"), 1.0) != 0.0);
+        thread->setEnabled(!readOnlyResult);
+        connect(thread, &QCheckBox::toggled, this, [this](bool on) { setThread(on); });
+        m_editorForm->addRow(thread);
+    }
+    if (ConnectionService::usesBolts(c.type)) {
+        auto *grade = new WheelCombo;
+        for (const auto &g : D::boltGrades()) {
+            grade->addItem(QString::fromStdString(g.name));
+        }
+        const int idx = grade->findText(c.grade);
+        grade->setCurrentIndex(idx >= 0 ? idx : 2);
+        grade->setEnabled(!readOnlyResult);
+        grade->setFocusPolicy(Qt::StrongFocus);
+        connect(grade, &QComboBox::currentTextChanged, this, [this](const QString &text) {
+            if (m_draft.grade != text) {
+                pushUndo();
+                m_draft.grade = text;
+                refresh();
+            }
+        });
+        m_editorForm->addRow(tr("Parafuso"), grade);
+    }
+    for (const auto &def : ConnectionService::fields(c.type)) {
+        if (!def.options.isEmpty()) {
+            auto *choice = new WheelCombo;
+            choice->addItems(def.options);
+            choice->setCurrentIndex(std::clamp(static_cast<int>(c.values.value(def.key, 0.0) + 0.5), 0, static_cast<int>(def.options.size()) - 1));
+            choice->setEnabled(!readOnlyResult);
+            choice->setFocusPolicy(Qt::StrongFocus);
+            const QString key = def.key;
+            connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { setDraftValue(key, index); });
+            m_editorForm->addRow(def.label, choice);
+            continue;
+        }
+        auto *box = new WheelSpin;
+        const double stored = c.values.value(def.key, def.min);
+        box->setRange(std::min(def.min, stored), std::max(def.max, stored));   // o valor gravado nunca e recortado (F1)
+        box->setDecimals(std::max(def.decimals, std::abs(stored - std::round(stored)) < 1e-9 ? 0 : 2));
+        box->setSuffix(def.suffix);
+        box->setValue(stored);
+        box->setFocusPolicy(Qt::StrongFocus);
+        const bool locked = isFieldLocked(def.key);
+        box->setEnabled(!locked && !readOnlyResult);
+        QString label = def.label;
+        const bool outOfDomain = stored < def.min - 1e-9 || stored > def.max + 1e-9;
+        if (locked) {
+            label += tr(" — do modelo");
+        }
+        if (outOfDomain) {
+            label = QStringLiteral("⚠ %1 — %2").arg(label, tr("fora do domínio [%1; %2]").arg(def.min).arg(def.max));
+        }
+        auto *labelWidget = new QLabel(label);
+        labelWidget->setWordWrap(true);
+        labelWidget->setMinimumWidth(110);
+        labelWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);   // a altura acompanha a largura (heightForWidth): nomes de duas linhas nao sao cortados
+        if (outOfDomain) {
+            labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#c0392b; font-weight:600; }"));
+        }
+        const QString key = def.key;
+        connect(box, &QDoubleSpinBox::valueChanged, this, [this, key](double v) {
+            setDraftValue(key, v);
+            // o rotulo de dominio acompanha o valor; reconstruir o formulario inteiro perderia o foco, entao so a validacao (estado) e atualizada
+        });
+        m_editorForm->addRow(labelWidget, box);
+    }
+}
+
+} // namespace Structura::UI

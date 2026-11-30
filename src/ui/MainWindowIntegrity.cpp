@@ -28,6 +28,7 @@ void MainWindow::onStructuralIntegrity()
     const auto verdicts = DesignService::verifyAll(run->effects, run->refs, run->settings, run->lengthFactor);
 
     IntegrityService::Input base;
+    base.memberLookup = [this](int memberId) { return connectionModelMember(memberId); };
     QSet<int> supported;
     for (const auto &support : m_supports) {
         for (const bool r : support.restraints) {

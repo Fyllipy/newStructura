@@ -1,0 +1,163 @@
+#pragma once
+
+// C4 (Proposta C) — FICHA DA LIGACAO em duas partes: LEITURA (visao geral, geometria, resposta mecanica, verificacoes, classificacao) e EDICAO (rascunho com Aplicar /
+// Reverter / Desfazer, campos do modelo travados, validacao ao vivo). Widget independente do conteiner (hoje uma janela nao modal aberta pelo gerenciador).
+//
+// Regra para mudanca do modelo durante a edicao: a ficha guarda a impressao digital das entradas (ConnectionStateService::fingerprint) no inicio da edicao. Se o modelo
+// mudar, a ficha NAO sobrescreve o modelo nem o rascunho: marca "o modelo mudou", BLOQUEIA Aplicar e oferece "Recarregar do modelo (descarta o rascunho)" ou
+// "Continuar sobre a versao antiga" (so leitura do resultado). Nenhuma gravacao silenciosa.
+
+#include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+
+#include <QWidget>
+
+#include <functional>
+#include <optional>
+#include <vector>
+
+class QLabel;
+class QPushButton;
+class QTabWidget;
+class QTextEdit;
+class QFormLayout;
+
+namespace Structura::UI {
+
+class ConnectionSheet final : public QWidget
+{
+    Q_OBJECT
+
+public:
+    using NodeConnection = Structura::App::ProjectData::NodeConnection;
+
+    struct Callbacks {
+        /// Esforcos de calculo da ligacao (envoltoria das combinacoes ultimas).
+        std::function<std::optional<Structura::App::Services::ConnectionService::Forces>(const NodeConnection &)> forces;
+        /// Contexto ATUAL do modelo (barras, andar, declaracoes, analise), E do aco e comparacao com o requerido.
+        std::function<Structura::App::Services::StateInputs(const NodeConnection &)> stateInputs;
+        Structura::App::Services::ConnectionService::MemberLookup modelMember;
+        /// "Barra de apoio...": escolhe e grava a barra de apoio no rascunho; false = cancelado.
+        std::function<bool(NodeConnection &)> chooseSupport;
+        /// Grava a ligacao no projeto (MESMO id; nenhuma recriacao).
+        std::function<void(const NodeConnection &)> apply;
+        /// Ligacao como esta AGORA no projeto (para Recarregar do modelo); vazio = foi excluida.
+        std::function<std::optional<NodeConnection>(int connectionId)> reload;
+        /// Seleciona a viga no modelo.
+        std::function<void(const NodeConnection &)> focus;
+    };
+
+    explicit ConnectionSheet(Callbacks callbacks, QWidget *parent = nullptr);
+
+    /// Modo LEITURA da ligacao dada (descarta qualquer edicao em curso).
+    void showConnection(const NodeConnection &connection);
+
+    // ---- leitura (textos das abas; tambem usados nos testes) ----
+    [[nodiscard]] QString overviewText() const;
+    [[nodiscard]] QString geometryText() const;
+    [[nodiscard]] QString mechanicalText() const;
+    [[nodiscard]] QString verificationsText() const;   ///< o memorial (ConnectionService::memorialText)
+    [[nodiscard]] QString classificationText() const;
+    [[nodiscard]] QString partsText() const { return Structura::App::Services::ConnectionService::partsText(m_evaluation); }
+    [[nodiscard]] bool hasMechanicalChart() const { return m_chart != nullptr; }
+    /// Texto do grafico M-teta para o sentido sem curva ("SO RESISTENCIA ..." x "INDISPONIVEL"); vazio com curva.
+    [[nodiscard]] QString chartStatusText(bool positive) const;
+    [[nodiscard]] QStringList tabTitles() const;
+    [[nodiscard]] Structura::App::Services::ConnectionState state() const { return m_state; }
+
+    // ---- edicao ----
+    void beginEdit();
+    [[nodiscard]] bool isEditing() const { return m_editing; }
+    void setDraftValue(const QString &key, double value);   ///< altera um campo do rascunho (a interface chama o mesmo caminho)
+    [[nodiscard]] NodeConnection draft() const { return m_draft; }
+    [[nodiscard]] bool isFieldLocked(const QString &key) const;   ///< valor que vem do modelo (travado)
+    [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
+    bool undo();
+    void revertEdit();             ///< descarta o rascunho (volta ao valor do inicio da edicao)
+    bool applyEdit();              ///< grava via callback; false se bloqueado (modelo mudou, nao verificavel por dominio inexistente etc.)
+    [[nodiscard]] bool applyEnabled() const;   ///< edicao, rascunho ALTERADO, modelo inalterado e nao sobre a versao antiga
+    [[nodiscard]] bool isModified() const;
+    [[nodiscard]] bool hasUnsavedDraft() const { return m_editing && isModified(); }
+    /// A4: pergunta (via `ask`) antes de descartar rascunhos alterados; true = pode descartar. Sem rascunho alterado nao pergunta.
+    static bool confirmDiscard(const QList<ConnectionSheet *> &sheets, const std::function<bool(const QString &)> &ask);      ///< o rascunho difere da ligacao no projeto (valores ou parafuso)
+    /// Compara o modelo de agora com o do inicio da edicao; marca "o modelo mudou" e bloqueia Aplicar. Chamado ao exibir, ao focar e antes de aplicar.
+    bool checkModelChanged();
+    [[nodiscard]] bool modelChanged() const { return m_modelChanged; }
+    void reloadFromModel();        ///< descarta o rascunho e recarrega a ligacao do modelo
+    /// Aviso do programa: o modelo pode ter mudado (edicao, desfazer, nova analise). Avisos em rajada viram uma checagem (atraso curto). Sem polling.
+    void modelMayHaveChanged();
+    /// Opcao `continuar com o rascunho`: reavalia o rascunho contra o modelo ATUAL (secoes, aco, esforcos, outras ligacoes do no) e exige a conferencia do novo estado.
+    [[nodiscard]] bool canKeepDraft() const;
+    void keepDraftOnCurrentModel();
+    void confirmReview();
+    [[nodiscard]] bool reviewPending() const { return m_reviewPending; }
+    [[nodiscard]] QString reviewText() const;
+    bool proposeLighter();
+    // D2: recursos que so o dialogo antigo tinha
+    [[nodiscard]] bool oneRowAvailable() const;   ///< chapa de extremidade com 2+ fileiras tracionadas (limite da verificacao de 6.3.5.4)
+    [[nodiscard]] QString oneRowNotice() const;
+    bool useOneRow();
+    [[nodiscard]] QStringList presetSteelNames() const;
+    bool applyPresetSteel(const QString &name);   ///< preenche fy e fu da chapa/cantoneira com o aco da biblioteca
+    void setThread(bool throughThread);           ///< plano de corte passa pela rosca
+    [[nodiscard]] bool thread() const;
+    bool chooseSupport();            ///< "Barra de apoio…" (edicao): escolhe e grava a barra de apoio no rascunho (desfazivel)
+    [[nodiscard]] bool hasModelDivergence() const;   ///< o rascunho diverge das secoes/aco do modelo
+    bool useModelDimensions();       ///< "Usar as dimensoes do modelo" por ligacao (edicao): grava no rascunho as dimensoes e o aco do modelo; false se nada diverge         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
+    [[nodiscard]] bool proposalAvailable() const;
+    [[nodiscard]] QString memorial() const { return verificationsText(); }
+
+signals:
+    void applied(int connectionId);
+
+private:
+    void buildUi();
+    void refresh();                       // recalcula estado e avaliacao e atualiza as abas
+    void rebuildEditor();                 // formulario do rascunho
+    void pushUndo();
+    [[nodiscard]] const NodeConnection &current() const { return m_editing ? m_draft : m_base; }
+    [[nodiscard]] Structura::App::Services::StateInputs inputs(const NodeConnection &c) const;
+
+    Callbacks m_cb;
+    class QTimer *m_watch {nullptr};
+    NodeConnection m_base;     ///< ligacao no projeto (valor do inicio da edicao)
+    NodeConnection m_draft;
+    bool m_editing {false};
+    bool m_modelChanged {false};
+    bool m_oldVersion {false};   ///< (legado, sempre false)
+    bool m_reviewPending {false};   ///< rascunho reavaliado contra o modelo atual: Aplicar so apos conferir o novo estado
+    QString m_baselineFingerprint;
+    std::vector<NodeConnection> m_undo;
+    std::optional<Structura::App::Services::ConnectionService::Forces> m_forces;
+    Structura::App::Services::ConnectionService::Evaluation m_evaluation;
+    Structura::App::Services::ConnectionState m_state;
+
+    QTabWidget *m_tabs {nullptr};
+    QLabel *m_header {nullptr};
+    QLabel *m_banner {nullptr};
+    QTextEdit *m_overview {nullptr};
+    QWidget *m_geometryPage {nullptr};
+    QTextEdit *m_geometryText {nullptr};
+    QWidget *m_editor {nullptr};
+    QFormLayout *m_editorForm {nullptr};
+    QTextEdit *m_mechanical {nullptr};
+    class MechanicalCurveWidget *m_chart {nullptr};   ///< grafico M-teta compartilhado com o dialogo do no
+    QTextEdit *m_verifications {nullptr};
+    QTextEdit *m_classification {nullptr};
+    QPushButton *m_edit {nullptr};
+    QPushButton *m_apply {nullptr};
+    QPushButton *m_revert {nullptr};
+    QPushButton *m_undoButton {nullptr};
+    QPushButton *m_support {nullptr};
+    QPushButton *m_propose {nullptr};
+    QPushButton *m_goTo {nullptr};
+    QPushButton *m_copy {nullptr};
+    QPushButton *m_reload {nullptr};
+    QPushButton *m_keepOld {nullptr};
+    QPushButton *m_useModel {nullptr};
+    class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
+    QPushButton *m_review {nullptr};
+};
+
+} // namespace Structura::UI

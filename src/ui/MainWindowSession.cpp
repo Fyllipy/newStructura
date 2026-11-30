@@ -86,6 +86,7 @@ void MainWindow::markResultsCurrent()
 
 void MainWindow::updateStaleIndicator()
 {
+    notifyConnectionSheets();   // aviso de mudanca do modelo para as fichas em edicao (substitui a verificacao periodica)
     if (Structura::UI::isBusy()) {
         return;   // durante um calculo o estado muda varias vezes; o indicador e atualizado ao final
     }
@@ -121,6 +122,9 @@ void MainWindow::setupSessionServices()
 
 bool MainWindow::maybeSave()
 {
+    if (!confirmDiscardConnectionDrafts()) {
+        return false;   // A4: rascunho alterado de uma ficha de ligacao: pergunta antes de abrir/novo/fechar/sair
+    }
     if (!isModelDirty()) {
         return true;
     }

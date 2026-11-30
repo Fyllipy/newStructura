@@ -37,7 +37,7 @@ void MainWindow::fillDesignReportInput(ReportService::Input &input)
                 const auto forces = Structura::UI::connectionForces(run, connection, m_extras.connections);
                 entry.hasForces = forces.has_value();
                 entry.forces = forces.value_or(Structura::App::Services::ConnectionService::Forces {});
-                entry.evaluation = Structura::App::Services::ConnectionService::evaluate(connection, entry.forces);
+                entry.evaluation = Structura::App::Services::ConnectionService::evaluate(connection, entry.forces, [this](int memberId) { return connectionModelMember(memberId); });
                 input.connections.append(entry);
             }
         }

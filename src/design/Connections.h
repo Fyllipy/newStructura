@@ -22,6 +22,10 @@ double minimumEdgeDistance(double boltDiameter);
 
 /// Razao atribuida a uma verificacao NAO VERIFICAVEL e a uma avaliacao sem nenhuma verificacao executada: nunca e aprovacao.
 constexpr double kUnverifiableRatio = 1.0e9;
+/// Resistencia de calculo INDEFINIDA por geometria impossivel (distancia livre <= 0, comprimento liquido <= 0, fator de pega zerado): as funcoes de resistencia a
+/// devolvem em vez de 0, e `normalizeInvalidResistances` a converte em NAO VERIFICAVEL com a causa. Zero fisico legitimo (atrito com Ft,Sd >= 1,13 FTb; Qf = 0 do
+/// banzo tubular sobrecarregado) NAO usa este valor e continua sendo reprovacao.
+constexpr double kInvalidResistance = -1.0;
 
 /// Estado de uma verificacao. Uma verificacao obrigatoria nunca desaparece da relacao: ou foi avaliada, ou e declarada nao verificavel
 /// (dados insuficientes/invalidos), ou e declarada nao aplicavel COM justificativa. `Information` so registra um dado usado (ex.: secao do pilar).
@@ -52,6 +56,7 @@ struct Check {
     bool minimumRule {false}; ///< true: regra de valor minimo (requisito: valor >= minimo); false: razao demanda/resistencia
     bool rangeRule {false};   ///< faixa de validade/disposicao: razao 0 enquanto atendida, > 1 se violada (demand = valor, resistance = limite)
     bool rangeLower {false};  ///< rangeRule com limite inferior (valor >= limite); senao limite superior (valor <= limite)
+    bool upperLimit {false};  ///< minimumRule que na verdade e um LIMITE SUPERIOR (demand = limite, resistance = valor adotado): so a EXIBICAO troca as colunas (VE3); a conta nao muda
     std::vector<std::string> lines;   ///< memoria: formulas e valores substituidos
     CheckStatus status {CheckStatus::Evaluated};
     std::string reason;               ///< Unverifiable: o que falta ou esta invalido; NotApplicable: justificativa
@@ -82,6 +87,13 @@ struct Check {
 
 /// Verificacao que NAO pode ser realizada (dados obrigatorios ausentes ou invalidos): registra a ocorrencia e a razao e impede a aprovacao global.
 Check unverifiableCheck(const std::string &name, const std::string &clause, const std::string &reason, const std::vector<std::string> &details = {});
+/// Verificacao de DETALHAMENTO que significa impossibilidade fisica (peca maior que o espaco onde deve estar: tala x alma entre mesas, chapa x viga, pino x furo...):
+/// se `fit` nao e atendida, vira NAO VERIFICAVEL ("a peca nao cabe", com a conta); atendida, e devolvida inalterada. Regras de boa pratica que a peca cumpre
+/// fisicamente (0,5 d, 0,2 d, mesa x chapa) NAO passam por aqui e continuam reprovacao.
+Check physicalFit(Check fit, const std::string &cause = {});
+/// Decisao 2 (validacao relacional): o furo/parafuso NAO CABE na peca (sobrepoe o vizinho ou rompe a borda). Devolve a verificacao NAO VERIFICAVEL com a causa;
+/// o chamador so a usa quando a geometria e impossivel. Furo que cabe mas viola o minimo da norma continua reprovacao (nao passa por aqui).
+Check holeDoesNotFitCheck(const Check &check, const std::string &cause);
 /// Verificacao nao aplicavel, SEMPRE com justificativa. Nao pode ser usada para esconder dados invalidos.
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification);
 /// Registro informativo de um dado utilizado (por exemplo, a secao efetiva do pilar).
@@ -104,6 +116,18 @@ struct Summary {
     [[nodiscard]] std::string label() const;   ///< APROVADA, REPROVADA ou NAO VERIFICAVEL - DADOS INSUFICIENTES
 };
 Summary summarize(const std::vector<Check> &checks);
+
+/// Marca de "nao verificavel" em aproveitamentos guardados (eta): >= este valor nunca e um numero de engenharia (os desenhos ja usam 1e8).
+constexpr double kUnverifiableEtaFloor = 1.0e8;
+/// Teto do aproveitamento guardado de uma ligacao REPROVADA: razoes ilimitadas (resistencia nula com demanda = 1e9) sao limitadas a este valor, SEMPRE abaixo de
+/// kUnverifiableEtaFloor. Assim o `eta` guardado (unico dado de resistencia no .dat) distingue "reprovada" (<= teto) de "nao verificavel" (>= piso) sem mudar o formato.
+constexpr double kFailedRatioCap = 1.0e6;
+/// Aproveitamento a guardar/exibir para um conjunto de verificacoes: REPROVACAO TEM PRECEDENCIA (como em summarize: status Failed). Com alguma verificacao reprovada
+/// devolve a maior razao calculada, limitada a kFailedRatioCap; sem reprovacao devolve summarize().worstRatio (1e9 se ha nao verificavel ou nada executado).
+double reportedRatio(const std::vector<Check> &checks);
+/// Uma verificacao calculada com resistencia de calculo NEGATIVA ou nao finita (ex.: area liquida negativa por geometria invalida) nao e reprovacao: e geometria invalida.
+/// Converte essas verificacoes em NAO VERIFICAVEL com a causa (mantendo a memoria) e devolve quantas converteu. Regras de minimo/faixa nao entram (la a "resistencia" guarda o limite).
+int normalizeInvalidResistances(std::vector<Check> &checks);
 
 struct BoltedInput {
     BoltGrade grade;
@@ -170,6 +194,17 @@ double minimumPretension(const BoltGrade &grade, double boltDiameter);
 
 std::vector<Check> checkSlip(const SlipInput &input);
 
+/// Peca ligada pelo filete, verificada no metal-base com a sua espessura e o seu aco (NBR 8800:2024, 6.2.5.1 e Tabela 9 -> 6.5).
+/// `sides` = faces da peca que recebem filete cujo comprimento entra em `WeldInput::length`: 2 quando a peca recebe filete nas DUAS faces (os dois cisalham a
+/// mesma secao t x L, que se divide); 1 quando os filetes ficam em linhas distintas de uma face so (a secao nao se divide).
+struct WeldPiece {
+    std::string name;
+    double thickness {0.0};
+    double fy {250.0};
+    double fu {400.0};
+    int sides {1};
+};
+
 struct WeldInput {
     double leg {6.0};               ///< perna do filete (mm)
     double length {200.0};          ///< comprimento efetivo total dos filetes (mm)
@@ -181,6 +216,7 @@ struct WeldInput {
     double plateFy {250.0};
     double plateFu {400.0};
     double force {0.0};             ///< resultante de calculo (N)
+    std::vector<WeldPiece> pieces;   ///< pecas ligadas; vazio = uma peca so (plateThickness/plateFy/plateFu, t x length). Com pecas, plateThickness so define as pernas minima e maxima (parte mais fina)
     double gammaW2 {1.35};
     double gammaA1 {1.10};
     double gammaA2 {1.35};

@@ -206,8 +206,9 @@ void MainWindow::onJointMomentRotation()
                     continue;
                 }
                 const auto section = connectionSectionInfo(b.sectionId);
-                if (!section.geometry.contains(QStringLiteral("tf")) || !section.geometry.contains(QStringLiteral("tw"))) {
-                    return false;   // nao e perfil I/H
+                // F6: a familia decide (nunca a presenca das chaves tf/tw, que U, caixao, T e duplo U tambem tem). O modelo preliminar usa mesas e alma: so I/H simetrico.
+                if (Structura::App::Services::ConnectionService::sectionClass(section.family, section.geometry) != Structura::App::Services::ConnectionService::SectionClass::IHSymmetric) {
+                    return false;   // nao e perfil I/H (simetrico)
                 }
                 const auto info = connectionBeamInfo(section, memberId);
                 const double radius = section.geometry.value(QStringLiteral("r"), section.geometry.value(QStringLiteral("r1"), 0.0));
@@ -237,7 +238,7 @@ void MainWindow::onJointMomentRotation()
         return JointComponentService::evaluatePreliminary(pm, settings);
     };
     hooks.edit = [this, best]() -> ComponentResult {
-        onCheckConnections();   // editor existente do modulo de ligacoes
+        onConnectionManager();   // gerenciador/ficha (o dialogo antigo foi retirado da interface)
         return best();
     };
     hooks.reevaluate = best;
@@ -395,8 +396,8 @@ void MainWindow::onNodeRequiredBehavior()
                     break;
                 }
             }
-            m_pendingConnection = {request.nodeId, request.beamId, request.otherId, request.type};
-            onCheckConnections();
+            m_pendingConnection = Structura::UI::PendingConnectionRequest::make(request.nodeId, request.beamId, request.otherId, request.type);
+            onNewConnectionFromPending();
             continue;   // volta a janela do no com as ligacoes atualizadas
         }
         if (dialog.declareRequested()) {

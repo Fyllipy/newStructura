@@ -8,6 +8,9 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
+#include <optional>
+
 namespace Structura::App::Services {
 
 /**
@@ -39,17 +42,23 @@ public:
         QMap<QString, double> geometry;
         double depth {0.0};   ///< mm
         double bf {0.0};
-        double tw {6.0};
-        double tf {10.0};
+        double tw {0.0};     ///< 0 = nao informado (nunca presumido)
+        double tf {0.0};     ///< 0 = nao informado (nunca presumido)
         double area {0.0};    ///< mm2
-        double fy {250.0};
-        double fu {400.0};
+        double fy {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 250)
+        double fu {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 400)
+        double youngMPa {0.0};   ///< E do material da barra (0 = nao informado)
+        QString steelOrigin;  ///< de onde vem o aco: "aço da barra: X" ou "padrão do projeto: X" (so informativo)
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).
+    /// Secao ATUAL de uma barra do modelo (por id externo); vazio se a barra nao existe. Contexto do modelo para os bloqueios da avaliacao.
+    using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+
     struct BraceInfo {
         int memberId {0};
         bool atEnd {false};
+        QString family;           ///< familia da secao da diagonal (a ligacao tubular so aceita tubular circular)
         double d {0.0};
         double t {0.0};
         double fy {355.0};
@@ -105,7 +114,10 @@ public:
         [[nodiscard]] Structura::Design::Connections::Summary summary() const { return Structura::Design::Connections::summarize(checks); }
         [[nodiscard]] bool approved() const { return summary().status == Structura::Design::Connections::Summary::Approved; }
         [[nodiscard]] bool incomplete() const { return summary().status == Structura::Design::Connections::Summary::Incomplete; }
-        [[nodiscard]] QString statusText() const { return QString::fromStdString(summary().label()); }
+        /// Rotulo do resultado: APROVADA / REPROVADA (+N nao verificaveis) / NAO VERIFICAVEL com a categoria real. "DADOS INSUFICIENTES" so quando a causa e dado ausente.
+        [[nodiscard]] QString statusText() const;
+        /// So o eixo da RESISTENCIA: ATENDE / NAO ATENDE (+N nao verificaveis) / NAO VERIFICAVEL — categoria. Nunca "aprovada": isso so existe na situacao geral (com o requerido).
+        [[nodiscard]] QString resistanceLabel() const;
         /// Razoes pelas quais a ligacao nao pode ser apresentada como integralmente aprovada (verificacoes nao verificaveis, nenhuma verificacao).
         [[nodiscard]] QStringList problems() const
         {
@@ -124,6 +136,12 @@ public:
     static QVector<FieldDef> fields(int type);
     /// Campos da verificacao de fadiga (NBR 8800:2024, Anexo H, H.5 e H.6) das ligacoes parafusadas e por pino.
     static QVector<FieldDef> fatigueFields();
+    /// Categoria real do NAO VERIFICAVEL para o resumo do veredito: a da primeira verificacao nao verificavel (perfil incompativel, divergencia com o modelo, fora do dominio,
+    /// dados ausentes, peca que nao cabe), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
+    static QString unverifiableCategory(const Evaluation &evaluation);
+    /// A ligacao foi bloqueada pelas condicoes de contexto (perfil, dominio, divergencia, dados ausentes, barra ou modelo indisponiveis): nenhuma verificacao foi executada.
+    /// NAO inclui o NAO VERIFICAVEL de um calculo comum (ex.: sem pilar padrao), onde ainda ha verificacoes executadas e a proposta faz sentido.
+    static bool gateBlocked(const Evaluation &evaluation);
     static QString typeName(int type);
     static QString typeSummary(int type);
     /// A tipologia usa parafusos (grau e plano de corte no formulario).
@@ -138,7 +156,89 @@ public:
 
     /// Verifica a ligacao com os esforcos dados. Ligacoes de NBR 8800 (exceto diagonais/contraventamentos, nos de trelica, tubulares e perfis formados a frio) sao
     /// dimensionadas, no minimo, para 45 kN em qualquer direcao (6.1.5.2): esforcos menores sao elevados proporcionalmente a 45 kN.
-    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// BLOQUEIA (sem numeros) quando algum campo numerico gravado esta fora do dominio [min, max] do formulario da tipologia (`domainViolations`): o resultado e
+    /// NAO VERIFICAVEL com a causa, e o valor gravado e preservado. Os limites dos campos sao do formulario, nao da norma.
+    /// `lookup` e OBRIGATORIO: da o contexto do modelo (familia do perfil, divergencia com a secao, barra inexistente). Quem calcula sem modelo (calculadora
+    /// avulsa, pecas de desenho) declara isso com `withoutModel()`; entao nenhum bloqueio de contexto se aplica.
+    static Evaluation evaluate(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);
+    /// Tipo proprio do "sem modelo" DECLARADO: diferencia-se de uma `MemberLookup` vazia (consulta nao informada por esquecimento), que e NAO VERIFICAVEL
+    /// ("modelo indisponivel"). Nenhuma barra e conhecida e os bloqueios por contexto do modelo nao se aplicam.
+    struct NoModel {
+        std::optional<BeamInfo> operator()(int) const { return std::nullopt; }
+    };
+    static MemberLookup withoutModel() { return NoModel {}; }
+    static bool isModelDeclaredAbsent(const MemberLookup &lookup) { return lookup.template target<NoModel>() != nullptr; }
+    /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
+    static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e
+    /// precedencia da reprovacao no aproveitamento. Para quem precisa dos esforcos exatos (verificacoes de integridade estrutural).
+    static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);
+    /// Bloqueios aplicados a uma avaliacao ja calculada (ver `evaluate` e `evaluateExactGated`).
+    static Evaluation applyGates(const Structura::App::ProjectData::NodeConnection &connection, Evaluation evaluation, const MemberLookup &lookup);
+
+    /// Situacao do ultimo resultado de RESISTENCIA guardado na ligacao (`eta`/`verified`). O aproveitamento >= kUnverifiableEtaFloor nunca e numero: e NAO VERIFICAVEL.
+    enum class ResistanceState { NotRun, Unverifiable, Passes, Fails };
+    static ResistanceState resistanceState(const Structura::App::ProjectData::NodeConnection &connection);
+    static QString resistanceStateText(ResistanceState state);
+
+    /// Campo numerico gravado fora do dominio do formulario da tipologia.
+    struct DomainViolation {
+        QString key;
+        QString label;
+        QString suffix;
+        double value {0.0};
+        double min {0.0};
+        double max {0.0};
+        [[nodiscard]] QString message() const;
+    };
+    /// Campos de `ConnectionService::fields(connection.type)` cujo valor gravado esta fora de [min, max]. Campos ausentes e campos de escolha nao entram.
+    static QVector<DomainViolation> domainViolations(const Structura::App::ProjectData::NodeConnection &connection);
+    /// Dimensao gravada na ligacao que difere da secao da barra no modelo (viga ou apoio). So SINALIZA: o dado gravado nunca e corrigido em silencio.
+    struct ModelDivergence {
+        int connectionId {0};
+        int memberId {0};
+        bool support {false};   ///< true = barra de apoio (pilar / viga principal); false = a viga ligada
+        QString key;            ///< chave gravada na ligacao (ex.: beamD)
+        QString label;          ///< grandeza (ex.: "altura d")
+        double stored {0.0};    ///< mm, gravado na ligacao
+        double model {0.0};     ///< mm, secao da barra no modelo
+        QString unit {QStringLiteral("mm")};   ///< unidade das duas grandezas ("MPa" para fy/fu)
+        [[nodiscard]] QString message() const;
+    };
+    /// Classe da seccao para as ligacoes. I/H aceitos: W Laminado e I Soldado SIMETRICO (bfi/tfi iguais a bf/tf ou 0). I Laminado so em ligacoes que usam a alma.
+    /// I Alma Variavel e I Soldado monossimetrico sao recusados. A familia vem de `BeamInfo::family` (nunca da presenca de chaves tf/tw).
+    enum class SectionClass { IHSymmetric, IRolled, IVariableWeb, IMonosymmetric, Channel, RoundTube, Other, Unknown };
+    static SectionClass sectionClass(const QString &family, const QMap<QString, double> &geometry);
+    static QString sectionClassName(SectionClass sectionClass);
+    /// Como a tipologia usa o perfil da VIGA: Any = nao depende de I/H (treliça, cobrejuntas, pino, gusset, formado a frio); WebOnly = so a alma
+    /// (chapas/cantoneiras de alma); Flanged = depende das mesas e da alma (chapa de extremidade, momento, emendas de viga, base de pilar, mistas);
+    /// RoundTube = ligacao tubular (CHS): so em barra de familia tubular circular (Tubular Circular, Tubo Soldado).
+    enum class ProfileUse { Any, WebOnly, Flanged, RoundTube };
+    static ProfileUse beamProfileUse(int type);
+    /// Causas pelas quais o contexto do modelo bloqueia a verificacao: familia da viga e do apoio vinculado incompativel com a tipologia (F6).
+    /// Vazio sem `lookup`, para tipologias que nao dependem de I/H e para barras inexistentes (nada e presumido).
+    static QStringList profileViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// `profileViolations` + dimensoes gravadas que DIVERGEM da secao do modelo (decisao 5: nao verificavel ate "Usar as dimensoes do modelo").
+    static QStringList contextViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// "Usar as dimensoes do modelo": grava na ligacao as dimensoes da viga e do apoio vindas das secoes atuais (so as que divergem); devolve quantas mudou.
+    /// Depois disso o dominio dos campos e a validacao relacional continuam valendo (a ligacao pode seguir nao verificavel por outro motivo).
+    static int applyModelDimensions(Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// Excentricidade do centro de cisalhamento de um perfil U (mm, a partir do plano da alma, fora da alma); 0 se a geometria nao permite calcular.
+    static double channelShearCenterOffset(const QMap<QString, double> &geometry);
+
+    /// Dimensao de uma barra do MODELO que a ligacao grava sob a chave `key` (ex.: beamD, supTw); vazio se a chave nao e uma dimensao do modelo.
+    struct ModelDimension {
+        int memberId {0};
+        bool support {false};
+        QString label;
+        double model {0.0};   ///< mm, secao atual da barra
+        QString unit {QStringLiteral("mm")};   ///< "MPa" para fy/fu da barra
+        QString origin;   ///< so para fy/fu: origem do aco (BeamInfo::steelOrigin)
+    };
+    static std::optional<ModelDimension> modelDimension(const Structura::App::ProjectData::NodeConnection &connection, const QString &key, const MemberLookup &lookup);
+    /// Compara as dimensoes gravadas (altura, largura e espessuras da mesa e da alma da viga e do apoio vinculado) com a secao atual de cada barra no modelo.
+    /// Tolerancia: 0,05 mm ou 0,5 %. Dimensao ausente na secao do modelo nao e comparada (nenhum valor e presumido).
+    static QVector<ModelDivergence> modelDivergences(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// Idem, sem o minimo de 6.1.5.2 (esforcos usados como informados). Barra inclinada em relacao a face do apoio (`skew` > 0 nos valores da ligacao):
     /// cada verificacao fica com a mais desfavoravel entre os esforcos nos eixos da barra e os resolvidos no plano do apoio (`interfaceForces`).
     static Evaluation evaluateExact(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
@@ -162,6 +262,16 @@ public:
     /// Substitui geometria pela proposta mais leve que atende; false se nenhuma atende (ou a tipologia nao tem proposta automatica).
     static bool propose(Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     static bool hasProposal(int type);
+
+    /// Memorial de calculo em texto (o que "Copiar memorial" copia): ligacao, esforcos, resultado, causas e cada verificacao com formulas. UM texto para o dialogo e a ficha.
+    /// Comportamento requerido (NBR 8800:2024, 6.1.2) como entra no memorial: SEPARADO da resistencia. Sem informacao = NotCalculated (nunca presumido atendido).
+    enum class RequirementVerdict { NotCalculated, Meets, DoesNotMeet, Indeterminate, NotApplicable };
+    /// "Pecas: 2 × Chapa …; …. Massa aproximada: X kg." (lista de pecas do dialogo e da ficha).
+    /// Id da ligacao que ja existe para o par (no, viga); 0 = nenhuma. Regra: uma ligacao por (no, viga).
+    static int duplicateOf(const QVector<Structura::App::ProjectData::NodeConnection> &connections, int nodeId, int memberId);
+    static QString partsText(const Evaluation &evaluation);
+    static QString memorialText(const Structura::App::ProjectData::NodeConnection &connection, const std::optional<Forces> &forces, const Evaluation &evaluation,
+                                RequirementVerdict requirement = RequirementVerdict::NotCalculated);
 
     /// Resumo em uma linha ("Chapa 9,5 mm, 3 parafusos d20 A325, solda 6 mm").
     static QString describe(const Structura::App::ProjectData::NodeConnection &connection);

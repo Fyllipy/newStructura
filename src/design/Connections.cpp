@@ -73,6 +73,20 @@ Check unverifiableCheck(const std::string &name, const std::string &clause, cons
     return c;
 }
 
+Check physicalFit(Check fit, const std::string &cause)
+{
+    if (fit.status != CheckStatus::Evaluated || fit.ok()) {
+        return fit;
+    }
+    const std::string conta = !cause.empty() ? " (" + cause + ")" : fit.lines.empty() ? std::string() : " (" + fit.lines.front() + ")";
+    return unverifiableCheck(fit.name, fit.clause, "Geometria inválida: a peça não cabe" + conta + ". Corrija as dimensões; isto não é reprovação de resistência.", fit.lines);
+}
+
+Check holeDoesNotFitCheck(const Check &check, const std::string &cause)
+{
+    return unverifiableCheck(check.name, check.clause, "Geometria inválida: o furo não cabe na peça: " + cause + ". Corrija o gabarito/espaçamento; isto não é reprovação do mínimo normativo.", check.lines);
+}
+
 Check notApplicableCheck(const std::string &name, const std::string &clause, const std::string &justification)
 {
     Check c;
@@ -139,6 +153,41 @@ Summary summarize(const std::vector<Check> &checks)
     return s;
 }
 
+double reportedRatio(const std::vector<Check> &checks)
+{
+    const Summary s = summarize(checks);
+    if (s.failed == 0) {
+        return s.worstRatio;
+    }
+    double worst = 0.0;
+    for (const Check &c : checks) {
+        if (c.status == CheckStatus::Evaluated) {
+            worst = std::max(worst, c.ratio());
+        }
+    }
+    return std::min(worst, kFailedRatioCap);
+}
+
+int normalizeInvalidResistances(std::vector<Check> &checks)
+{
+    int converted = 0;
+    for (Check &c : checks) {
+        if (c.status != CheckStatus::Evaluated || c.minimumRule || c.rangeRule) {
+            continue;
+        }
+        const bool finite = std::isfinite(c.demand) && std::isfinite(c.resistance);
+        if (finite && c.resistance >= -1e-9) {
+            continue;
+        }
+        const bool shown = finite && std::abs(c.resistance) >= 0.05;   // o marcador kInvalidResistance (em N, convertido) nao e um valor a exibir
+        c.reason = std::string("Geometria inválida: a resistência de cálculo ") + (shown ? "resultou " + detail::fmtn("%.2f", c.resistance) + " " + c.unit + " (negativa)" : std::string("não pôde ser definida")) +
+                   " (seção líquida, comprimento líquido ou distância livre menor ou igual a zero; ou fator de pega zerado). Isto NÃO é reprovação da ligação: corrija a geometria indicada na memória desta verificação.";
+        c.status = CheckStatus::Unverifiable;
+        ++converted;
+    }
+    return converted;
+}
+
 std::string Summary::label() const
 {
     switch (status) {
@@ -192,6 +241,9 @@ double boltShearResistance(const BoltedInput &in)
     const double coef = protectedThread ? 0.56 : 0.45;
     const double excessGrip = in.pretensioned ? 0.0 : std::max(0.0, in.grip - 5.0 * in.db);
     const double gripFactor = std::max(0.0, 1.0 - 0.01 * excessGrip / 1.5);
+    if (gripFactor <= 0.0) {
+        return kInvalidResistance;   // pega - 5 db >= 150 mm: o fator zera; parafuso inadequado a esta pega, nao "resistencia nula"
+    }
     return coef * ab * in.grade.fub / in.gammaA2 * gripFactor;
 }
 
@@ -204,6 +256,9 @@ double boltBearingResistance(const BoltedInput &in)
     const double lfEdge = in.endDistance - dh / 2.0;
     const double lfPitch = pitch < 1e17 ? pitch - dh : 1e18;
     const double lf = std::min(lfEdge, lfPitch);
+    if (lf <= 0.0) {
+        return kInvalidResistance;   // distancia livre <= 0: o furo rompe a borda ou o furo vizinho (geometria impossivel)
+    }
     const double k1 = in.deformationLimit ? 1.2 : 1.5;
     const double k2 = in.deformationLimit ? 2.4 : 3.0;
     return std::max(0.0, std::min(k1 * lf * in.plateThickness * in.plateFu, k2 * in.db * in.plateThickness * in.plateFu) / in.gammaA2);
@@ -285,7 +340,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
     const double k2 = in.deformationLimit ? 2.4 : 3.0;
     const double fcRd = boltBearingResistance(in);
     {
-        Check c = ratioCheck("Pressao de contato / rasgamento", "6.3.3.3", fvSd / 1000.0, std::max(0.0, fcRd) / 1000.0);
+        Check c = ratioCheck("Pressao de contato / rasgamento", "6.3.3.3", fvSd / 1000.0, fcRd / 1000.0);
         c.lines.push_back(fmt("dh = %.1f mm; lf = min(%.1f, %.1f) mm (conservador: aplicado a todos os parafusos)", dh, lfEdge, lfPitch > 1e17 ? 0.0 : lfPitch));
         c.lines.push_back(fmt("Fc,Rd = min(%.1f lf t fu ; %.1f db t fu) / ga2 = %.2f kN", k1, k2, fcRd / 1000.0));
         checks.push_back(c);
@@ -305,27 +360,42 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         checks.push_back(ci);
     }
 
+    // VALIDACAO RELACIONAL (decisao 2): furo que NAO CABE na peca (sobrepoe o vizinho ou rompe a borda) e NAO VERIFICAVEL, com a causa; furo que cabe mas viola o
+    // minimo da norma (6.3.9, 6.3.11 / Tab. 16) e REPROVACAO, com razao.
+    auto doesNotFit = [](const Check &c, const std::string &cause) {
+        return unverifiableCheck(c.name, c.clause, "Geometria inválida: o furo não cabe na peça: " + cause + ". Corrija o gabarito/espaçamento; isto não é reprovação do mínimo normativo.", c.lines);
+    };
     // espacamentos
     if (n > 1) {
         Check c = minimumCheck("Espacamento minimo entre furos", "6.3.9", pitch, 3.0 * in.db);
         c.lines.push_back(fmt("p = %.1f mm >= 3 db = %.1f mm (recomendado 2,7 db)", pitch, 3.0 * in.db));
-        checks.push_back(c);
         Check clear = minimumCheck("Distancia livre entre bordas dos furos", "6.3.9", pitch - dh, in.db);
         clear.lines.push_back(fmt("p - dh = %.1f - %.1f = %.1f mm >= db = %.1f mm", pitch, dh, pitch - dh, in.db));
+        if (pitch - dh <= 0.0) {
+            const std::string cause = fmt("espaçamento p = %.1f mm <= dh = %.1f mm (os furos se sobrepõem)", pitch, dh);
+            c = doesNotFit(c, cause);
+            clear = doesNotFit(clear, cause);
+        }
+        checks.push_back(c);
         checks.push_back(clear);
         const double maxPitch = std::min(24.0 * in.plateThickness, 300.0);
         Check mx = minimumCheck("Espacamento maximo entre parafusos", "6.3.10", maxPitch, pitch);
         mx.lines.push_back(fmt("p = %.1f mm <= min(24 t ; 300) = %.1f mm (elementos pintados ou sem corrosao; 14 t / 180 mm em aco patinavel nao pintado)", pitch, maxPitch));
+        mx.upperLimit = true;
         checks.push_back(mx);
     }
     {
         const double minEdge = minimumEdgeDistance(in.db);
         Check c = minimumCheck("Distancia minima furo-borda", "6.3.11 / Tab. 16", std::min(in.endDistance, in.edgeDistance), minEdge);
         c.lines.push_back(fmt("min(le = %.1f, lt = %.1f) mm >= %.1f mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)", in.endDistance, in.edgeDistance, minEdge));
+        if (std::min(in.endDistance, in.edgeDistance) <= dh / 2.0) {
+            c = doesNotFit(c, fmt("distância do centro do furo à borda = %.1f mm <= dh/2 = %.1f mm (o furo rompe a borda)", std::min(in.endDistance, in.edgeDistance), dh / 2.0));
+        }
         checks.push_back(c);
         const double maxEdge = std::min(12.0 * in.plateThickness, 150.0);
         Check m = minimumCheck("Distancia maxima furo-borda", "6.3.12", maxEdge, std::max(in.endDistance, in.edgeDistance));
         m.lines.push_back(fmt("max(le, lt) = %.1f mm <= min(12 t ; 150) = %.1f mm", std::max(in.endDistance, in.edgeDistance), maxEdge));
+        m.upperLimit = true;
         checks.push_back(m);
     }
     (void)maxX;
@@ -416,7 +486,7 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
             checks.push_back(c);
         }
     }
-    {
+    if (in.pieces.empty()) {
         const double shearArea = in.plateThickness * in.length;
         const double rupture = 0.6 * shearArea * in.plateFu / in.gammaA2;
         const double yielding = 0.6 * shearArea * in.plateFy / in.gammaA1;
@@ -424,6 +494,31 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
         Check c = ratioCheck("Metal-base (cisalhamento)", "6.5", in.force / 1000.0, rd / 1000.0);
         c.lines.push_back(fmt("Escoamento: 0,6 Agv fy / ga1 = %.2f kN; ruptura: 0,6 Anv fu / ga2 = %.2f kN (Agv = Anv = t L)", yielding / 1000.0, rupture / 1000.0));
         checks.push_back(c);
+    } else {
+        // peca por peca (6.2.5.1: AMB = comprimento da solda x espessura da peca; Tabela 9: o metal-base deve atender a 6.5), pela direcao da forca em relacao a solda:
+        // componente paralela -> cisalhamento da peca (6.5.5); componente normal -> tracao da peca (6.5.3). Para compressao normal usa-se tambem 6.5.3 (a favor da seguranca:
+        // 6.5.4-a so tem o escoamento, para Le/r <= 25).
+        const double ang = std::abs(theta);
+        const double fPar = in.force * std::cos(ang), fNor = in.force * std::sin(ang);
+        for (const WeldPiece &p : in.pieces) {
+            const int sides = std::max(1, p.sides);
+            const double area = p.thickness * in.length / sides;   // 2 faces: os dois filetes cisalham a mesma secao t x L, que se divide
+            const std::string how = sides > 1 ? detail::fmtn("t L/%d = %.0f mm2 (filetes nas duas faces da peca)", sides, area) : detail::fmtn("t L = %.0f mm2 (filetes em linhas distintas)", area);
+            if (fPar > 1e-9 || fNor <= 1e-9) {
+                const double rupture = 0.6 * area * p.fu / in.gammaA2, yielding = 0.6 * area * p.fy / in.gammaA1;
+                Check c = ratioCheck("Metal-base (cisalhamento) [" + p.name + "]", "6.5.5", fPar / 1000.0, std::min(rupture, yielding) / 1000.0);
+                c.lines.push_back(detail::fmtn("Peca %s, t = %.1f mm, fy = %.0f, fu = %.0f MPa; Agv = Anv = %s", p.name.c_str(), p.thickness, p.fy, p.fu, how.c_str()));
+                c.lines.push_back(fmt("Escoamento: 0,6 Agv fy / ga1 = %.2f kN; ruptura: 0,6 Anv fu / ga2 = %.2f kN", yielding / 1000.0, rupture / 1000.0));
+                checks.push_back(c);
+            }
+            if (fNor > 1e-9) {
+                const double rupture = area * p.fu / in.gammaA2, yielding = area * p.fy / in.gammaA1;
+                Check c = ratioCheck("Metal-base (tracao) [" + p.name + "]", "6.5.3", fNor / 1000.0, std::min(rupture, yielding) / 1000.0);
+                c.lines.push_back(detail::fmtn("Peca %s, t = %.1f mm, fy = %.0f, fu = %.0f MPa; Ag = Ae = %s (sem furos; Ct = 1)", p.name.c_str(), p.thickness, p.fy, p.fu, how.c_str()));
+                c.lines.push_back(fmt("Escoamento: Ag fy / ga1 = %.2f kN; ruptura: Ae fu / ga2 = %.2f kN", yielding / 1000.0, rupture / 1000.0));
+                checks.push_back(c);
+            }
+        }
     }
     {
         double minLeg = 3.0;
@@ -436,6 +531,7 @@ std::vector<Check> checkFilletWeld(const WeldInput &in)
         const double maxLeg = in.plateThickness < 6.3 ? in.plateThickness : in.plateThickness - 1.5;
         Check m = minimumCheck("Perna maxima ao longo de bordas", "6.2.6.2.2", maxLeg, in.leg);
         m.lines.push_back(fmt("a = %.1f mm <= %.1f mm", in.leg, maxLeg));
+        m.upperLimit = true;
         checks.push_back(m);
         const double minLength = std::max(4.0 * in.leg, 40.0);
         Check l = minimumCheck("Comprimento minimo efetivo", "6.2.6.2.3", in.length, minLength);

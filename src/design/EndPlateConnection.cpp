@@ -119,6 +119,8 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         WeldInput w;
         w.leg = in.weldFlangeLeg;
         w.length = std::max(1.0, 2.0 * in.flangeWidth - in.webThickness);
+        w.angleDeg = 90.0;   // forca da mesa normal aos filetes (a solda e dimensionada sem o fator 6.2.5.2-a)
+        w.pieces = {{"mesa da viga", in.flangeThickness, in.beam.fy, in.beam.fu, 2}, {"chapa de extremidade", in.plateThickness, in.plate.fy, in.plate.fu, 1}};   // mesa: filetes nas duas faces (divide); chapa: linhas distintas
         w.fw = in.weldFw;
         w.force = std::max(ft, fc);
         w.plateThickness = std::min(in.flangeThickness, in.plateThickness);
@@ -139,6 +141,7 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         web.plateFy = in.beam.fy;
         web.plateFu = in.beam.fu;
         web.angleDeg = 0.0;
+        web.pieces = {{"alma da viga", in.webThickness, in.beam.fy, in.beam.fu, 2}, {"chapa de extremidade", in.plateThickness, in.plate.fy, in.plate.fu, 1}};
         auto webChecks = checkFilletWeld(web);
         detail::appendChecks(out, webChecks, "Metal da solda", " - alma da viga");
         detail::appendChecks(out, webChecks, "Perna minima", " - alma");

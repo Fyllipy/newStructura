@@ -34,6 +34,14 @@ void ConnectionPreview::setConnection(const NodeConnection &connection, double e
     update();
 }
 
+void ConnectionPreview::setNotice(const QString &text)
+{
+    if (m_notice != text) {
+        m_notice = text;
+        update();
+    }
+}
+
 void ConnectionPreview::clear()
 {
     m_has = false;
@@ -125,6 +133,12 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
     if (!m_has) {
         painter.setPen(QColor(QStringLiteral("#5a6472")));
         painter.drawText(rect(), Qt::AlignCenter, tr("Selecione uma ligação"));
+        return;
+    }
+    if (!m_notice.isEmpty()) {
+        // perfil incompativel: o desenho de viga I seria falso; o aviso toma o lugar
+        painter.setPen(QColor(QStringLiteral("#b9770e")));
+        painter.drawText(rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap, m_notice);
         return;
     }
     paintConnection(painter, QRectF(rect()).adjusted(6, 6, -6, -6), m_connection, m_eta, m_yaw, m_pitch, m_zoom);

@@ -449,6 +449,7 @@ set(STRUCTURA_DESIGN_SOURCES
     src/app/services/ConnectionMechanicalResponseService.cpp
     src/app/services/ConnectionRequirementService.h
     src/app/services/ConnectionRequirementService.cpp
+    src/app/services/ConnectionStateService.cpp
     src/app/services/JointComponentService.h
     src/app/services/JointComponentService.cpp
     src/app/services/JointTopologyAdapter.h
@@ -459,6 +460,10 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/NodeBehaviorDialog.h
     src/ui/NodeBehaviorDialog.cpp
     src/ui/MainWindowConnectionsView.cpp
+    src/ui/MainWindowConnectionStates.cpp
+    src/ui/ConnectionManagerPanel.cpp
+    src/ui/ConnectionSheet.cpp
+    src/ui/ConnectionMarks.cpp
     src/ui/MainWindowFabrication.cpp
     src/ui/MainWindowAutomation.cpp
     src/ui/ShellDialogDesign.cpp
@@ -566,6 +571,7 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/ConnectionCopyPanel.h
     src/ui/ConnectionCopyPanel.cpp
     src/ui/NodeConnectionsDialog.h
+    src/ui/PendingConnectionRequest.h
     src/ui/NodeConnectionsDialog.cpp
     src/ui/MainWindowModal.cpp
     src/ui/ModalDialog.h
@@ -622,6 +628,8 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/DrawingDialog.cpp
     src/app/services/ConnectionService.h
     src/app/services/ConnectionService.cpp
+    src/app/services/ConnectionCopyReport.h
+    src/app/services/ConnectionCopyReport.cpp
     src/app/services/SheetBuilder.h
     src/app/services/SheetBuilder.cpp
     src/app/services/SheetBuilderInternal.h

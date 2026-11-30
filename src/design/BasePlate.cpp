@@ -382,6 +382,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
         w.length = 4.0 * in.bf - 2.0 * in.tw;
         w.fw = in.weldFw;
         w.angleDeg = 90.0;
+        w.pieces = {{"mesa do pilar", in.tf, in.column.fy, in.column.fu, 2}, {"placa de base", in.plateThickness, in.plate.fy, in.plate.fu, 1}};   // mesa: filetes nas duas faces (divide); placa: linhas distintas
         w.plateThickness = std::min(in.tf, in.plateThickness);
         w.plateFy = std::min(in.column.fy, in.plate.fy);
         w.plateFu = std::min(in.column.fu, in.plate.fu);
@@ -395,6 +396,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
         wv.angleDeg = 0.0;
         wv.plateThickness = std::min(in.tw, in.plateThickness);
         wv.force = V;
+        wv.pieces = {{"alma do pilar", in.tw, in.column.fy, in.column.fu, 2}, {"placa de base", in.plateThickness, in.plate.fy, in.plate.fu, 1}};
         appendChecks(checks, checkFilletWeld(wv), "Metal", " (alma-placa, cortante)");
         appendChecks(checks, checkFilletWeld(w), "Perna", " (solda pilar-placa)");
         appendChecks(checks, checkFilletWeld(w), "Comprimento", " (solda pilar-placa)");

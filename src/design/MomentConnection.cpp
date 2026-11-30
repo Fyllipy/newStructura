@@ -39,6 +39,8 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             WeldInput w;
             w.leg = in.flangeWeldLeg;
             w.length = 2.0 * in.beamBf - in.beamTw;   // filetes dos dois lados da mesa
+            w.angleDeg = 90.0;   // forca da mesa normal aos filetes
+            w.pieces = {{"mesa da viga", in.beamTf, in.beam.fy, in.beam.fu, 2}, {"mesa do pilar", in.colTf, in.column.fy, in.column.fu, 1}};   // mesa da viga: filetes nas duas faces (divide); mesa do pilar: linhas distintas
             w.fw = in.weldFw;
             w.force = fMax;
             w.useAngleFactor = false;   // a resultante e normal ao eixo dos filetes dos dois lados: nao se aplica 6.2.5.2-a
@@ -81,7 +83,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
         {
             const double ag = in.stubWidth * in.stubStemThickness;
             const double an = (in.stubWidth - 2.0 * hole) * in.stubStemThickness;
-            Check stem = ratioN("T: alma tracionada (escoamento da seção bruta e ruptura da seção líquida)", "NBR 8800:2024, 5.2.2", F, std::min(ag * in.stub.fy / in.gammaA1, an * in.stub.fu / in.gammaA2));
+            Check stem = ratioN("T: alma tracionada (escoamento da seção bruta e ruptura da seção líquida)", "NBR 8800:2024, 5.2.2", F, detail::netAreaRd(an, std::min(ag * in.stub.fy / in.gammaA1, an * in.stub.fu / in.gammaA2)));
             stem.lines.push_back(fmtn("Ag = %.0f mm2; An = (b - 2 df) t = %.0f mm2 (Ct = 1,0: a força passa por todos os elementos da seção); Rd = min(Ag fy/ga1 ; An fu/ga2)", ag, an));
             checks.push_back(stem);
             const double shearLen = 2.0 * (in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch);
@@ -90,7 +92,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             b.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2", bs.agv, bs.anv, bs.ant));
             checks.push_back(b);
             const double flAn = (in.beamBf - 2.0 * hole) * in.beamTf;
-            Check fl = ratioN("Mesa da viga: ruptura da seção líquida nos furos do T", "NBR 8800:2024, 5.2.2", F, std::min(in.beamBf * in.beamTf * in.beam.fy / in.gammaA1, flAn * in.beam.fu / in.gammaA2));
+            Check fl = ratioN("Mesa da viga: ruptura da seção líquida nos furos do T", "NBR 8800:2024, 5.2.2", F, detail::netAreaRd(flAn, std::min(in.beamBf * in.beamTf * in.beam.fy / in.gammaA1, flAn * in.beam.fu / in.gammaA2)));
             fl.lines.push_back(fmtn("An = (bf - 2 df) tf = %.0f mm2", flAn));
             checks.push_back(fl);
             const double flShear = 2.0 * (in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch);
@@ -125,6 +127,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
         WeldInput w;
         w.leg = in.webWeldLeg;
         w.length = 2.0 * hw;
+        w.pieces = {{"alma da viga", in.beamTw, in.beam.fy, in.beam.fu, 2}, {"mesa do pilar", in.colTf, in.column.fy, in.column.fu, 1}};
         w.fw = in.weldFw;
         w.force = V;
         // cortante paralelo aos filetes verticais da alma (theta = 0)

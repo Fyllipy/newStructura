@@ -602,6 +602,10 @@ private slots:
         using Structura::App::Services::ConnectionService;
         using Structura::App::Services::JointComponentService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.name = "IPE300";
         beam.family = "W Laminado";
         beam.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
@@ -669,6 +673,10 @@ private slots:
         using Structura::App::ProjectData::NodeConnection;
         using Structura::App::Services::ConnectionService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.name = "IPE300";
         beam.family = "W Laminado";
         beam.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
@@ -1115,6 +1123,10 @@ private slots:
         using Structura::App::Services::ConnectionService;
         using Structura::App::Services::JointComponentService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.name = "IPE300";
         beam.family = "W Laminado";
         beam.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
@@ -1398,6 +1410,10 @@ private slots:
         using Structura::App::Services::ConnectionService;
         using Structura::App::Services::JointComponentService;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.name = "IPE300";
         beam.family = "W Laminado";
         beam.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};

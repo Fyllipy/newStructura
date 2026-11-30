@@ -347,6 +347,44 @@ D::TubularJointInput toTubular(const NodeConnection &c, const ConnectionService:
     return in;
 }
 
+/// Chaves GEOMETRICAS exigidas pela ligacao tubular e ausentes (.dat antigo/editado ou criada por outro caminho): `toTubular` presumiria 114,3x6 etc.
+/// Diagonal 2 so nos tipos K; afastamento so no K com afastamento; sobreposicao so no K com sobreposicao. Aco (fy/fu) fica de fora: nao e geometria.
+QStringList tubularMissingKeys(const NodeConnection &c)
+{
+    QStringList missing;
+    if (ConnectionCatalog::baseType(c.type) != NodeConnection::kTubular) {
+        return missing;
+    }
+    auto need = [&](const char *key) {
+        if (!c.values.contains(QString::fromLatin1(key))) {
+            missing << QString::fromLatin1(key);
+        }
+    };
+    need("kindT");
+    need("d0");
+    need("t0");
+    need("fy0");   // aco do banzo: nao e presumido (antes 355/490)
+    need("fu0");
+    need("d1");
+    need("t1");
+    need("fy1");
+    need("th1");
+    const int kind = static_cast<int>(c.values.value(QStringLiteral("kindT"), 0.0) + 0.5);
+    if (kind == D::TubularJointInput::KGap || kind == D::TubularJointInput::KOverlap) {
+        need("d2");
+        need("t2");
+        need("fy2");
+        need("th2");
+    }
+    if (kind == D::TubularJointInput::KGap) {
+        need("gap");
+    }
+    if (kind == D::TubularJointInput::KOverlap) {
+        need("overlap");
+    }
+    return missing;
+}
+
 // ---- ligacao rigida por chapa de extremidade ------------------------------------------------------------------------
 
 double signatureOf(const NodeConnection &c)
@@ -946,7 +984,7 @@ NodeConnection ConnectionService::makeDefault(int type, const BeamInfo &beam, do
     }
     if (type == NodeConnection::kEndPlate) {
         const double bf = beam.bf > 0 ? beam.bf : 150.0;
-        const double tfl = beam.tf > 0 ? beam.tf : 10.0;
+        const double tfl = beam.tf;   // sem tf informado: 0 (NAO VERIFICAVEL), nunca 10 mm presumido
         const double db = 20.0;
         c.values = {{"db", db}, {"thread", 1.0}, {"tRows", 2.0}, {"sRows", 1.0}, {"pitch", 70.0}, {"gauge", std::max(3.0 * db, std::round(bf * 0.6))}, {"firstRow", 40.0}, {"edgeV", 35.0},
                     {"plateW", std::round(bf + 20.0)}, {"plateT", 22.4}, {"plateFy", plateFy}, {"plateFu", plateFu},
@@ -998,33 +1036,58 @@ NodeConnection ConnectionService::makeTubular(const BeamInfo &chord, const QVect
 {
     NodeConnection c;
     c.type = NodeConnection::kTubular;
-    const double d0 = chord.geometry.value(QStringLiteral("D"), chord.geometry.value(QStringLiteral("d"), chord.depth > 0 ? chord.depth : 114.3));
-    const double t0 = chord.geometry.value(QStringLiteral("t"), 6.0);
+    // NADA e inventado: so entra o que o modelo informa. Chave ausente = NAO VERIFICAVEL (`tubularMissingKeys`).
+    //  - banzo: D e t da propria secao (tubular circular); sem "t" ou sem "D" a chave nao e gravada (nao ha 6 mm nem o "d" de um perfil I como diametro);
+    //  - diagonais: so as que vem do modelo, de familia tubular circular (a leitura do modelo nunca produz diagonal-chapa: braceKind=1 e escolha manual);
+    //    sem diagonal, ou com diagonal que nao e tubo circular, as chaves dela ficam ausentes; a 1a diagonal NUNCA e copiada na 2a.
+    auto circularBrace = [](const BraceInfo &b) { return b.d > 0.0 && b.t > 0.0 && sectionClass(b.family, {}) == SectionClass::RoundTube; };
+    const bool circularChord = sectionClass(chord.family, chord.geometry) == SectionClass::RoundTube;
+    const double d0 = circularChord ? chord.geometry.value(QStringLiteral("D"), 0.0) : 0.0;
+    const double t0 = circularChord ? chord.geometry.value(QStringLiteral("t"), 0.0) : 0.0;
     int kind = D::TubularJointInput::TY;
     if (braces.size() >= 2) {
         kind = braces[1].sameSideAsFirst ? D::TubularJointInput::KGap : D::TubularJointInput::X;
     }
-    BraceInfo b1 = braces.value(0), b2 = braces.value(1);
-    if (b1.d <= 0.0) {
-        b1.d = 60.3;
-        b1.t = 4.0;
-        b1.angleDeg = 90.0;
+    const bool have1 = braces.size() >= 1 && circularBrace(braces[0]);
+    const bool have2 = braces.size() >= 2 && circularBrace(braces[1]);
+    c.values = {{"kindT", kind}, {"braceKind", 0.0}, {"overlap", 50.0}, {"hidden", 0.0}, {"ecc", 0.0}};   // opcoes do formulario (nao sao dimensoes do modelo)
+    if (d0 > 0.0) {
+        c.values["d0"] = d0;
     }
-    if (b2.d <= 0.0) {
-        b2 = b1;
+    if (t0 > 0.0) {
+        c.values["t0"] = t0;
     }
-    double gap = 20.0;
-    if (kind == D::TubularJointInput::KGap) {
+    if (circularChord && chord.fy > 0.0 && chord.fu > 0.0) {
+        c.values["fy0"] = chord.fy;
+        c.values["fu0"] = chord.fu;
+    }
+    if (have1) {
+        c.values["d1"] = braces[0].d;
+        c.values["t1"] = braces[0].t;
+        if (braces[0].fy > 0.0) {
+            c.values["fy1"] = braces[0].fy;   // aco nao informado: chave ausente (NAO VERIFICAVEL), nunca 355
+        }
+        c.values["th1"] = braces[0].angleDeg;
+    }
+    if (have2) {
+        c.values["d2"] = braces[1].d;
+        c.values["t2"] = braces[1].t;
+        if (braces[1].fy > 0.0) {
+            c.values["fy2"] = braces[1].fy;
+        }
+        c.values["th2"] = braces[1].angleDeg;
+    }
+    if (kind == D::TubularJointInput::KGap && have1 && have2 && d0 > 0.0) {
+        const BraceInfo &b1 = braces[0], &b2 = braces[1];
         const double s1 = std::sin(b1.angleDeg * 3.14159265358979 / 180.0), s2 = std::sin(b2.angleDeg * 3.14159265358979 / 180.0);
         const double s12 = std::sin((b1.angleDeg + b2.angleDeg) * 3.14159265358979 / 180.0);
-        gap = (d0 / 2.0) * s1 * s2 / std::max(1e-6, s12) - b1.d / (2.0 * s1) - b2.d / (2.0 * s2);
+        const double gap = (d0 / 2.0) * s1 * s2 / std::max(1e-6, s12) - b1.d / (2.0 * s1) - b2.d / (2.0 * s2);
         if (gap < b1.t + b2.t) {
-            kind = D::TubularJointInput::KOverlap;
+            c.values["kindT"] = D::TubularJointInput::KOverlap;
+        } else {
+            c.values["gap"] = gap;
         }
     }
-    c.values = {{"kindT", kind}, {"braceKind", 0.0}, {"d0", d0}, {"t0", t0}, {"fy0", chord.fy}, {"fu0", chord.fu}, {"d1", b1.d}, {"t1", b1.t}, {"fy1", b1.fy},
-                {"th1", b1.angleDeg}, {"d2", b2.d}, {"t2", b2.t}, {"fy2", b2.fy}, {"th2", b2.angleDeg}, {"gap", std::max(gap, b1.t + b2.t)}, {"overlap", 50.0},
-                {"hidden", 0.0}, {"ecc", 0.0}};
     return c;
 }
 
@@ -1111,7 +1174,449 @@ bool ConnectionService::minimumForceApplies(const NodeConnection &c)
     return true;
 }
 
-ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces)
+QString ConnectionService::DomainViolation::message() const
+{
+    auto num = [this](double v) { return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 2).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    return QObject::tr("%1 = %2%5 está fora do domínio [%3; %4]%5 do formulário desta tipologia (limite da ferramenta, não da norma). O valor gravado foi preservado e a verificação não foi executada: "
+                       "revise o dado (seção da barra no modelo) ou escolha a tipologia adequada.")
+        .arg(label, num(value), num(min), num(max), suffix);
+}
+
+QString ConnectionService::ModelDivergence::message() const
+{
+    auto num = [](double v) { return QString::number(v, 'f', std::abs(v - std::round(v)) < 1e-9 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    return QObject::tr("%1 da barra %2%3: ligação grava %4 %6, o modelo tem %5 %6").arg(label).arg(memberId).arg(support ? QObject::tr(" (apoio)") : QObject::tr(" (viga)"), num(stored), num(model), unit);
+}
+
+namespace {
+
+/// Dimensao da secao de uma barra que a ligacao grava: chaves de gravacao (variam entre familias) e chaves da secao no modelo.
+struct ModelDim {
+    int memberId {0};
+    bool support {false};
+    QStringList keys;
+    QStringList sectionKeys;
+    QString label;
+    int steel {0};   // 0 = dimensao da secao; 1 = fy e 2 = fu da barra (aco do modelo, MPa)
+};
+
+QList<ModelDim> modelDims(const NodeConnection &c)
+{
+    const QString d = QStringLiteral("d"), D = QStringLiteral("D"), bf = QStringLiteral("bf"), b = QStringLiteral("b"), tf = QStringLiteral("tf"), tw = QStringLiteral("tw");
+    QList<ModelDim> out;
+    if (c.memberId > 0) {
+        out.append({c.memberId, false, {QStringLiteral("beamD"), QStringLiteral("beamDepth")}, {d, D}, QObject::tr("Altura")});
+        out.append({c.memberId, false, {QStringLiteral("bfl"), QStringLiteral("beamBf")}, {bf, b}, QObject::tr("Largura da mesa")});
+        out.append({c.memberId, false, {QStringLiteral("tfl"), QStringLiteral("beamTf")}, {tf}, QObject::tr("Espessura da mesa")});
+        out.append({c.memberId, false, {QStringLiteral("tw"), QStringLiteral("webT")}, {tw}, QObject::tr("Espessura da alma")});
+        // aco da viga: o fy/fu gravado vem do aco da barra no modelo (mesma regra das dimensoes: igual = travado e "do modelo"; diferente = sinalizado e NAO VERIFICAVEL)
+        out.append({c.memberId, false, {QStringLiteral("beamFy"), QStringLiteral("webFy")}, {}, QObject::tr("fy da viga"), 1});
+        out.append({c.memberId, false, {QStringLiteral("beamFu"), QStringLiteral("webFu")}, {}, QObject::tr("fu da viga"), 2});
+    }
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0) {
+        out.append({supportMember, true, {QStringLiteral("supD")}, {d, D}, QObject::tr("Altura")});
+        out.append({supportMember, true, {QStringLiteral("supBf")}, {bf, b}, QObject::tr("Largura da mesa")});
+        out.append({supportMember, true, {QStringLiteral("supTf")}, {tf}, QObject::tr("Espessura da mesa")});
+        out.append({supportMember, true, {QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")});
+        out.append({supportMember, true, {QStringLiteral("supFy")}, {}, QObject::tr("fy do apoio"), 1});
+        out.append({supportMember, true, {QStringLiteral("supFu")}, {}, QObject::tr("fu do apoio"), 2});
+    }
+    return out;
+}
+
+/// Valor da dimensao na secao do modelo (a primeira chave presente); vazio se a secao nao a informa (nenhum valor e presumido).
+std::optional<double> sectionValue(const ConnectionService::BeamInfo &info, const ModelDim &dim)
+{
+    if (dim.steel != 0) {
+        const double v = dim.steel == 1 ? info.fy : info.fu;
+        return v > 0.0 ? std::optional<double>(v) : std::nullopt;   // aco nao informado no modelo: nada e comparado (o bloqueio proprio ja cobre)
+    }
+    for (const QString &sk : dim.sectionKeys) {
+        if (info.geometry.contains(sk)) {
+            return info.geometry.value(sk);
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<ConnectionService::ModelDimension> ConnectionService::modelDimension(const NodeConnection &c, const QString &key, const MemberLookup &lookup)
+{
+    if (!lookup) {
+        return std::nullopt;
+    }
+    for (const ModelDim &dim : modelDims(c)) {
+        if (!dim.keys.contains(key)) {
+            continue;
+        }
+        const auto info = lookup(dim.memberId);
+        if (!info) {
+            return std::nullopt;
+        }
+        if (const auto v = sectionValue(*info, dim)) {
+            return ModelDimension {dim.memberId, dim.support, dim.label, *v, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm"), dim.steel != 0 ? info->steelOrigin : QString()};
+        }
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QVector<ModelDivergence> out;
+    if (!lookup) {
+        return out;
+    }
+    for (const ModelDim &dim : modelDims(c)) {
+        const auto info = lookup(dim.memberId);
+        const auto modelValue = info ? sectionValue(*info, dim) : std::nullopt;
+        if (!modelValue) {
+            continue;
+        }
+        for (const QString &key : dim.keys) {
+            if (!c.values.contains(key)) {
+                continue;
+            }
+            const double stored = c.values.value(key);
+            if (std::abs(stored - *modelValue) > std::max(0.05, 0.005 * std::abs(*modelValue))) {
+                out.append({c.id, dim.memberId, dim.support, key, dim.label, stored, *modelValue, dim.steel != 0 ? QStringLiteral("MPa") : QStringLiteral("mm")});
+            }
+            break;   // uma chave de gravacao por grandeza
+        }
+    }
+    return out;
+}
+
+QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList out;
+    // Tubular: chave geometrica ausente nao vira valor presumido; vale mesmo sem modelo (e dado da propria ligacao)
+    for (const QString &key : tubularMissingKeys(c)) {
+        out << QObject::tr("Ligação tubular: a grandeza geométrica \"%1\" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.").arg(key);
+    }
+    // Consulta de barras NAO informada (std::function vazia, por esquecimento): nada do contexto pode ser verificado => NAO VERIFICAVEL.
+    // Quem calcula sem modelo de proposito declara `withoutModel()` (nenhum bloqueio de contexto).
+    if (!lookup) {
+        out << QObject::tr("Modelo indisponível: a consulta das barras do modelo não foi informada a esta verificação; a ligação não pode ser verificada contra as seções. "
+                           "(Quem calcula sem modelo deve declarar isso explicitamente.)");
+        return out;
+    }
+    if (isModelDeclaredAbsent(lookup)) {
+        return out;
+    }
+    // Com o modelo presente, viga ou apoio vinculado que nao existem nele nao podem ser verificados contra nada (antes passavam sem aviso).
+    if (c.memberId > 0 && !lookup(c.memberId)) {
+        out << QObject::tr("Viga: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção ligada.").arg(c.memberId);
+    }
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0 && !lookup(supportMember)) {
+        out << QObject::tr("Apoio: barra %1 não encontrada no modelo; a ligação não pode ser verificada contra a seção do apoio.").arg(supportMember);
+    }
+    // Aco e espessuras da secao: o modelo sem aco informado nao vira 250/400, nem a secao I/H sem tw/tf vira 6/10 (nenhum valor e presumido)
+    auto presumption = [&](int memberId, const QString &role) {
+        const auto info = lookup(memberId);
+        if (!info) {
+            return;
+        }
+        if (info->fy <= 0.0 || info->fu <= 0.0) {
+            out << QObject::tr("%1, barra %2: aço não informado no modelo (fy/fu); nenhum valor é presumido. Defina o aço da barra.").arg(role).arg(memberId);
+        }
+        const SectionClass cls = sectionClass(info->family, info->geometry);
+        if (cls == SectionClass::IHSymmetric || cls == SectionClass::IRolled) {
+            if (info->tw <= 0.0) {
+                out << QObject::tr("%1, barra %2: espessura da alma não informada na seção; nenhum valor é presumido.").arg(role).arg(memberId);
+            }
+            if (info->tf <= 0.0) {
+                out << QObject::tr("%1, barra %2: espessura da mesa não informada na seção; nenhum valor é presumido.").arg(role).arg(memberId);
+            }
+        }
+    };
+    if (c.memberId > 0) {
+        presumption(c.memberId, QObject::tr("Viga"));
+    }
+    if (supportMember > 0) {
+        presumption(supportMember, QObject::tr("Apoio"));
+    }
+    out << profileViolations(c, lookup);
+    // DECISAO 5 (politica 2): dimensao gravada que difere da secao do modelo e NAO VERIFICAVEL ate o usuario acionar "Usar as dimensoes do modelo".
+    // Vale para qualquer tipologia que grave dimensoes da viga/apoio (chaves de `modelDims`); sem `lookup` nada e presumido.
+    for (const ModelDivergence &d : modelDivergences(c, lookup)) {
+        out << QObject::tr("Dimensões gravadas diferem do modelo: %1. Use \"Usar as dimensões do modelo\" para aplicar as da seção; até lá a ligação não é verificável.").arg(d.message());
+    }
+    return out;
+}
+
+int ConnectionService::applyModelDimensions(NodeConnection &c, const MemberLookup &lookup)
+{
+    int changed = 0;
+    bool supportChanged = false;
+    for (const ModelDivergence &d : modelDivergences(c, lookup)) {
+        c.values[d.key] = d.model;
+        ++changed;
+        supportChanged = supportChanged || d.support;
+    }
+    if (supportChanged && c.values.contains(QStringLiteral("supType"))) {
+        // derivados do apoio, como em attachConnectionToSupport: offset do plano da chapa e espessura da peca de apoio
+        const int face = static_cast<int>(value(c, "supType", 0.0) + 0.5);
+        if (face == 1) {
+            c.values[QStringLiteral("supOffset")] = value(c, "supD", 0.0) / 2.0;
+            c.values[QStringLiteral("supT")] = value(c, "supTf", 0.0);
+        } else if (face == 2) {
+            c.values[QStringLiteral("supOffset")] = value(c, "supTw", 0.0) / 2.0;
+            c.values[QStringLiteral("supT")] = value(c, "supTw", 0.0);
+        }
+    }
+    if (changed > 0) {
+        c.verified = false;   // o resultado guardado era das dimensoes antigas
+    }
+    return changed;
+}
+
+QVector<ConnectionService::DomainViolation> ConnectionService::domainViolations(const NodeConnection &c)
+{
+    QVector<DomainViolation> out;
+    for (const FieldDef &def : fields(c.type)) {
+        if (!def.options.isEmpty() || !c.values.contains(def.key)) {
+            continue;
+        }
+        const double v = c.values.value(def.key);
+        const double tol = 1e-9 * std::max(1.0, std::abs(v));
+        if (!std::isfinite(v) || v < def.min - tol || v > def.max + tol) {
+            out.append({def.key, def.label, def.suffix, v, def.min, def.max});
+        }
+    }
+    return out;
+}
+
+ConnectionService::ResistanceState ConnectionService::resistanceState(const NodeConnection &c)
+{
+    if (!c.verified) {
+        return ResistanceState::NotRun;
+    }
+    if (c.eta >= D::kUnverifiableEtaFloor) {
+        return ResistanceState::Unverifiable;
+    }
+    return c.eta <= 1.0 + 1e-9 ? ResistanceState::Passes : ResistanceState::Fails;
+}
+
+QString ConnectionService::resistanceStateText(ResistanceState state)
+{
+    switch (state) {
+    case ResistanceState::NotRun: return QObject::tr("não verificada");
+    case ResistanceState::Unverifiable: return QObject::tr("NÃO VERIFICÁVEL — dados insuficientes ou geometria inválida");
+    case ResistanceState::Passes: return QObject::tr("atende");
+    case ResistanceState::Fails: return QObject::tr("NÃO atende");
+    }
+    return {};
+}
+
+ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
+{
+    return applyGates(c, evaluateUngated(c, forces), lookup);
+}
+
+ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
+{
+    return applyGates(c, evaluateExact(c, forces), lookup);
+}
+
+ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e, const MemberLookup &lookup)
+{
+    // resistencia negativa/nao finita = geometria invalida, nunca reprovacao com numero (F3)
+    const int converted = D::normalizeInvalidResistances(e.checks);
+    const auto summary = D::summarize(e.checks);
+    if (summary.failed > 0 && e.maxRatio >= D::kUnverifiableEtaFloor) {
+        // REPROVACAO TEM PRECEDENCIA (como em summarize): summarize() grava o sentinela de nao verificavel em worstRatio mesmo com falhas; o eta guardado
+        // (unico dado de resistencia do .dat) precisa continuar dizendo "reprovada" (A)
+        e.maxRatio = D::reportedRatio(e.checks);
+        const QString previous = e.governing;
+        double worst = -1.0;
+        for (const auto &check : e.checks) {
+            if (check.status == D::CheckStatus::Evaluated && check.ratio() > worst) {
+                worst = check.ratio();
+                e.governing = QString::fromStdString(check.name);
+            }
+        }
+        if (e.governing != previous) {
+            e.governingCase.clear();   // a combinacao que governava era de outra verificacao
+        }
+    } else if (converted > 0) {
+        e.maxRatio = summary.worstRatio;
+        for (const auto &check : e.checks) {
+            if (check.status == D::CheckStatus::Unverifiable) {
+                e.governing = QString::fromStdString(check.name);
+                break;
+            }
+        }
+        e.governingCase.clear();
+    }
+    const auto violations = domainViolations(c);
+    const QStringList context = contextViolations(c, lookup);
+    if (violations.isEmpty() && context.isEmpty()) {
+        return e;
+    }
+    // BLOQUEIO: nenhuma razao, resistencia ou aprovacao parcial sai de uma geometria fora do dominio nem de um perfil incompativel com a tipologia (F6).
+    // `parts` (desenho) e `description` sao mantidos.
+    e.checks.clear();
+    for (const DomainViolation &v : violations) {
+        e.checks.push_back(D::unverifiableCheck("Geometria fora do domínio da tipologia", "dominio dos campos do modulo de ligacoes (nao e limite normativo)", v.message().toStdString()));
+    }
+    for (const QString &cause : context) {
+        // o nome diz a causa real (antes todas apareciam como "Perfil incompatível")
+        const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
+        const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
+        const bool unavailable = cause.startsWith(QStringLiteral("Modelo indisponível"));
+        const bool divergence = cause.startsWith(QStringLiteral("Dimensões gravadas diferem"));
+        const bool modelData = cause.contains(QStringLiteral("não informad"));   // aço ou espessura da seção ausentes no modelo
+        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : divergence ? "Divergência com o modelo" : modelData ? "Dados do modelo ausentes" : "Perfil incompatível com a tipologia";
+        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : divergence ? "dimensoes gravadas na ligacao x secao da barra no modelo" : modelData ? "aco e espessuras da secao no modelo (nenhum valor presumido)" : "familia da secao no modelo x uso do perfil pela tipologia";
+        e.checks.push_back(D::unverifiableCheck(name, clause, cause.toStdString()));
+    }
+    e.maxRatio = D::kUnverifiableRatio;
+    e.governing = !violations.isEmpty() ? QStringLiteral("Geometria fora do domínio da tipologia") : QString::fromStdString(e.checks.empty() ? std::string() : e.checks.front().name);
+    e.governingCase.clear();
+    return e;
+}
+
+ConnectionService::SectionClass ConnectionService::sectionClass(const QString &family, const QMap<QString, double> &geometry)
+{
+    if (family == QLatin1String("W Laminado")) {
+        return SectionClass::IHSymmetric;
+    }
+    if (family == QLatin1String("I Laminado")) {
+        return SectionClass::IRolled;
+    }
+    if (family == QLatin1String("I Alma Variavel")) {
+        return SectionClass::IVariableWeb;
+    }
+    if (family == QLatin1String("I Soldado")) {
+        auto same = [&](const char *second, const char *first) {
+            const double v2 = geometry.value(QLatin1String(second), 0.0), v1 = geometry.value(QLatin1String(first), 0.0);
+            return v2 <= 0.0 || std::abs(v2 - v1) <= 1e-6 * std::max(1.0, std::abs(v1));
+        };
+        return same("bfi", "bf") && same("tfi", "tf") ? SectionClass::IHSymmetric : SectionClass::IMonosymmetric;
+    }
+    if (family == QLatin1String("U Laminado") || family == QLatin1String("U Inclinado Laminado")) {
+        return SectionClass::Channel;
+    }
+    if (family == QLatin1String("Tubular Circular") || family == QLatin1String("Tubo Soldado")) {
+        return SectionClass::RoundTube;   // mesmas familias do SectionKind::RoundTube (DesignSection)
+    }
+    return family.isEmpty() ? SectionClass::Unknown : SectionClass::Other;
+}
+
+QString ConnectionService::sectionClassName(SectionClass sectionClass)
+{
+    switch (sectionClass) {
+    case SectionClass::IHSymmetric: return QObject::tr("perfil I/H simétrico");
+    case SectionClass::IRolled: return QObject::tr("perfil I laminado");
+    case SectionClass::IVariableWeb: return QObject::tr("perfil I de alma variável");
+    case SectionClass::IMonosymmetric: return QObject::tr("perfil I soldado monossimétrico");
+    case SectionClass::Channel: return QObject::tr("perfil U");
+    case SectionClass::RoundTube: return QObject::tr("tubo circular");
+    case SectionClass::Other: return QObject::tr("perfil que não é I/H");
+    case SectionClass::Unknown: return QObject::tr("perfil sem família definida");
+    }
+    return {};
+}
+
+ConnectionService::ProfileUse ConnectionService::beamProfileUse(int type)
+{
+    const auto *entry = ConnectionCatalog::find(type);
+    if (entry && entry->legacyType < 0) {
+        switch (entry->family) {
+        case ConnectionCatalog::Family::WebShear:
+        case ConnectionCatalog::Family::FlexEndPlate: return ProfileUse::WebOnly;
+        case ConnectionCatalog::Family::Moment:
+        case ConnectionCatalog::Family::EndPlateSplice:
+        case ConnectionCatalog::Family::Composite: return ProfileUse::Flanged;
+        default: return ProfileUse::Any;   // cobrejuntas, tubo, no de trelica, pino: nao dependem de I/H (comportamento inalterado)
+        }
+    }
+    switch (ConnectionCatalog::baseType(type)) {
+    case NodeConnection::kTubular: return ProfileUse::RoundTube;   // inclui os aliases 181-186
+    case NodeConnection::kShearTab:
+    case NodeConnection::kDoubleAngle: return ProfileUse::WebOnly;
+    case NodeConnection::kEndPlate:
+    case NodeConnection::kSplice:
+    case NodeConnection::kBasePlate: return ProfileUse::Flanged;
+    default: return ProfileUse::Any;   // gusset, tubular, formado a frio
+    }
+}
+
+double ConnectionService::channelShearCenterOffset(const QMap<QString, double> &g)
+{
+    // perfil U de paredes finas (linha de centro): e0 = 3 b^2 tf / (h tw + 6 b tf), medida do plano da alma, para fora da alma
+    const double d = g.value(QStringLiteral("d"), 0.0), bf = g.value(QStringLiteral("bf"), 0.0), tf = g.value(QStringLiteral("tf"), 0.0), tw = g.value(QStringLiteral("tw"), 0.0);
+    const double h = d - tf, b = bf - tw / 2.0;
+    const double den = h * tw + 6.0 * b * tf;
+    return d > 0.0 && bf > 0.0 && tf > 0.0 && tw > 0.0 && den > 0.0 ? 3.0 * b * b * tf / den : 0.0;
+}
+
+QStringList ConnectionService::profileViolations(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList out;
+    if (!lookup) {
+        return out;
+    }
+    const ProfileUse use = beamProfileUse(c.type);
+    if (use == ProfileUse::RoundTube) {
+        // ligacao tubular: o BANZO e a barra ligada; so familia tubular circular (os valores d0/t0 da ligacao descrevem o banzo, nao um perfil I/H ou U)
+        if (const auto chord = c.memberId > 0 ? lookup(c.memberId) : std::nullopt) {
+            const SectionClass cls = sectionClass(chord->family, chord->geometry);
+            if (cls != SectionClass::RoundTube) {
+                out << QObject::tr("Banzo, barra %1 (%2, %3): a ligação tubular só se aplica a banzo de perfil tubular circular (Tubular Circular ou Tubo Soldado).")
+                           .arg(c.memberId).arg(chord->family.isEmpty() ? QObject::tr("sem família") : chord->family, sectionClassName(cls));
+            }
+        }
+        return out;
+    }
+    if (use == ProfileUse::Any) {
+        return out;   // a tipologia nao depende de I/H
+    }
+    auto num = [](double v) { return QString::number(v, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    // ---- viga ligada
+    if (const auto beam = c.memberId > 0 ? lookup(c.memberId) : std::nullopt) {
+        const SectionClass cls = sectionClass(beam->family, beam->geometry);
+        const QString who = QObject::tr("Viga %1 (%2, %3)").arg(c.memberId).arg(beam->family.isEmpty() ? QObject::tr("sem família") : beam->family, sectionClassName(cls));
+        const bool channelAllowed = c.type == 131;   // "Emenda entre perfis U"
+        if (cls == SectionClass::IHSymmetric || (cls == SectionClass::Channel && channelAllowed)) {
+            // aceita
+        } else if (cls == SectionClass::IRolled && use == ProfileUse::WebOnly) {
+            // I laminado: so a alma e usada
+        } else if (cls == SectionClass::Channel && use == ProfileUse::WebOnly) {
+            const double e0 = channelShearCenterOffset(beam->geometry);
+            out << QObject::tr("%1 em ligação de alma: a carga não passa pelo centro de cisalhamento (e0 ≈ %2 mm da linha média da alma); a torção na viga e na ligação não é verificada.")
+                       .arg(who, num(e0));
+        } else if (cls == SectionClass::IRolled) {
+            out << QObject::tr("%1: esta tipologia depende das mesas da viga e o perfil I laminado ainda não é verificável por ela (somente ligações de alma o aceitam).").arg(who);
+        } else {
+            out << QObject::tr("%1: esta tipologia é exclusiva de perfil I/H (usa mesas e alma); este perfil não é aceito.").arg(who);
+        }
+    }
+    // ---- barra de apoio VINCULADA: geometria manual so vale sem barra vinculada
+    const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (supportMember > 0) {
+        if (const auto support = lookup(supportMember)) {
+            const SectionClass cls = sectionClass(support->family, support->geometry);
+            const bool onWeb = static_cast<int>(value(c, "supType", 0.0) + 0.5) == 2;
+            const QString who = QObject::tr("Apoio, barra %1 (%2, %3)").arg(supportMember).arg(support->family.isEmpty() ? QObject::tr("sem família") : support->family, sectionClassName(cls));
+            if (cls == SectionClass::IHSymmetric || (cls == SectionClass::IRolled && onWeb)) {
+                // aceita (I laminado so na face da alma)
+            } else if (cls == SectionClass::IRolled) {
+                out << QObject::tr("%1: a verificação local da mesa do apoio ainda não é verificável para perfil I laminado (somente na face da alma).").arg(who);
+            } else {
+                out << QObject::tr("%1: a barra de apoio vinculada não é perfil I/H; as verificações locais de mesa e alma do apoio não se aplicam e a geometria manual não vale com barra vinculada. "
+                                   "Desvincule a barra e informe a geometria do apoio, ou use outra tipologia.").arg(who);
+            }
+        }
+    }
+    return out;
+}
+
+ConnectionService::Evaluation ConnectionService::evaluateUngated(const NodeConnection &c, const Forces &forces)
 {
     if (!minimumForceApplies(c)) {
         return evaluateExact(c, forces);
@@ -1525,11 +2030,168 @@ QString ConnectionService::describe(const NodeConnection &c)
         return QObject::tr("Perfil t = %1 mm e chapa t = %2 mm, %3 %4 d%5").arg(v("t1"), 0, 'f', 2).arg(v("t2"), 0, 'f', 2).arg(total)
             .arg(mode == 2 ? QObject::tr("parafusos autoatarraxantes") : QObject::tr("parafusos comuns")).arg(v("d"), 0, 'f', 1);
     }
-    case NodeConnection::kTubular:
-        return QObject::tr("%1: banzo Ø%2×%3, diagonal Ø%4×%5").arg(kindName(static_cast<int>(v("kindT") + 0.5))).arg(v("d0"), 0, 'f', 1).arg(v("t0"), 0, 'f', 1).arg(v("d1"), 0, 'f', 1).arg(v("t1"), 0, 'f', 1);
+    case NodeConnection::kTubular: {
+        // mostra o que o calculo USA: grandeza ausente aparece como "nao informada" (nunca como 0, nem como o valor presumido que o calculo nao usa mais)
+        auto dim = [&c](const char *key) {
+            const QString k = QString::fromLatin1(key);
+            return c.values.contains(k) ? QString::number(c.values.value(k), 'f', 1) : QObject::tr("(%1 não informado)").arg(k);
+        };
+        const QString kind = c.values.contains(QStringLiteral("kindT")) ? kindName(static_cast<int>(v("kindT") + 0.5)) : QObject::tr("tipo não informado");
+        return QObject::tr("%1: banzo Ø%2×%3, diagonal Ø%4×%5").arg(kind, dim("d0"), dim("t0"), dim("d1"), dim("t1"));
+    }
     default:
         return QObject::tr("Chapa t = %1 mm, %2, solda %3 mm").arg(v("plateT"), 0, 'f', 1).arg(bolts).arg(v("weldLeg"), 0, 'f', 0);
     }
 }
+
+bool ConnectionService::gateBlocked(const Evaluation &evaluation)
+{
+    static const QStringList names {QStringLiteral("Perfil incompatível com a tipologia"), QStringLiteral("Divergência com o modelo"), QStringLiteral("Geometria fora do domínio da tipologia"),
+                                    QStringLiteral("Dados da ligação tubular incompletos"), QStringLiteral("Dados do modelo ausentes"), QStringLiteral("Barra da ligação não encontrada no modelo"),
+                                    QStringLiteral("Modelo indisponível")};
+    for (const D::Check &check : evaluation.checks) {
+        if (check.status == D::CheckStatus::Unverifiable && names.contains(QString::fromStdString(check.name))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString ConnectionService::Evaluation::statusText() const
+{
+    const auto s = summary();
+    if (s.status == D::Summary::Approved) {
+        return QObject::tr("APROVADA");
+    }
+    if (s.status == D::Summary::Failed) {
+        return s.unverifiable > 0 ? QObject::tr("REPROVADA (+%1 NÃO VERIFICÁVEL)").arg(s.unverifiable) : QObject::tr("REPROVADA");
+    }
+    const QString category = ConnectionService::unverifiableCategory(*this);
+    if (category.startsWith(QStringLiteral("DADOS AUSENTES"))) {
+        return QObject::tr("NÃO VERIFICÁVEL — DADOS INSUFICIENTES") + category.mid(QStringLiteral("DADOS AUSENTES").size());
+    }
+    return category.isEmpty() ? QString::fromStdString(s.label()) : QObject::tr("NÃO VERIFICÁVEL — %1").arg(category);
+}
+
+QString ConnectionService::Evaluation::resistanceLabel() const
+{
+    const auto s = summary();
+    if (s.status == D::Summary::Approved) {
+        return QObject::tr("ATENDE");
+    }
+    if (s.status == D::Summary::Failed) {
+        return s.unverifiable > 0 ? QObject::tr("NÃO ATENDE (+%1 NÃO VERIFICÁVEL)").arg(s.unverifiable) : QObject::tr("NÃO ATENDE");
+    }
+    return statusText();
+}
+
+QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
+{
+    int total = 0;
+    const D::Check *first = nullptr;
+    for (const D::Check &check : evaluation.checks) {
+        if (check.status == D::CheckStatus::Unverifiable) {
+            if (!first) {
+                first = &check;
+            }
+            ++total;
+        }
+    }
+    if (!first) {
+        return evaluation.checks.empty() ? QObject::tr("NENHUMA VERIFICAÇÃO EXECUTADA") : QString();
+    }
+    const QString name = QString::fromStdString(first->name), reason = QString::fromStdString(first->reason);
+    QString category;
+    if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
+        category = QObject::tr("PERFIL INCOMPATÍVEL");
+    } else if (name == QStringLiteral("Divergência com o modelo")) {
+        category = QObject::tr("DIVERGÊNCIA COM O MODELO");
+    } else if (name == QStringLiteral("Geometria fora do domínio da tipologia")) {
+        category = QObject::tr("FORA DO DOMÍNIO");
+    } else if (reason.contains(QStringLiteral("a peça não cabe")) || reason.contains(QStringLiteral("o furo não cabe"))) {
+        category = QObject::tr("PEÇA QUE NÃO CABE");
+    } else if (reason.contains(QStringLiteral("ainda nao foi validada")) || reason.contains(QStringLiteral("ainda não foi validada")) || reason.contains(QStringLiteral("metodologia aprovada"))) {
+        category = QObject::tr("LIMITE DO MÉTODO");   // metodo ainda nao liberado para esta configuracao (nao e dado ausente)
+    } else {
+        category = QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
+    }
+    return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
+}
+
+int ConnectionService::duplicateOf(const QVector<NodeConnection> &connections, int nodeId, int memberId)
+{
+    for (const auto &c : connections) {
+        if (c.nodeId == nodeId && c.memberId == memberId) {
+            return c.id;
+        }
+    }
+    return 0;
+}
+
+QString ConnectionService::partsText(const Evaluation &e)
+{
+    QStringList parts;
+    double mass = 0.0;
+    for (const auto &p : e.parts) {
+        parts << QStringLiteral("%1 × %2").arg(p.quantity).arg(QString::fromStdString(p.description));
+        mass += p.totalMass();
+    }
+    return QObject::tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1));
+}
+
+QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation, RequirementVerdict requirement)
+{
+    QString text = QObject::tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
+                       .arg(c.atEnd ? QObject::tr("extremidade final") : QObject::tr("extremidade inicial")).arg(ConnectionService::describe(c));
+    if (forces) {
+        text += QObject::tr("Esforços de cálculo: V = %1 kN, N = %2 kN, M = %3 kN·m\n").arg(forces->shear / 1000.0, 0, 'f', 2).arg(forces->axial / 1000.0, 0, 'f', 2).arg(forces->moment / 1.0e6, 0, 'f', 2);
+    }
+    text += QLatin1Char('\n');
+    // RESISTENCIA e COMPORTAMENTO REQUERIDO sao eixos separados; "APROVADA" so quando os dois atendem
+    const QString requirementText = requirement == RequirementVerdict::Meets ? QObject::tr("atende")
+                                  : requirement == RequirementVerdict::NotApplicable ? QObject::tr("não se aplica")
+                                  : requirement == RequirementVerdict::DoesNotMeet ? QObject::tr("NÃO atende")
+                                  : requirement == RequirementVerdict::Indeterminate ? QObject::tr("indeterminado") : QObject::tr("não calculado");
+    const bool requirementOk = requirement == RequirementVerdict::Meets || requirement == RequirementVerdict::NotApplicable;
+    text += QObject::tr("RESISTÊNCIA (NBR 8800:2024): %1\n").arg(evaluation.resistanceLabel());
+    text += QObject::tr("COMPORTAMENTO REQUERIDO (NBR 8800:2024, 6.1.2): %1\n").arg(requirementText);
+    if (evaluation.approved() && requirementOk) {
+        text += QObject::tr("SITUAÇÃO GERAL: APROVADA (resistência e comportamento requerido atendem)\n");
+    } else {
+        QString why;
+        if (!evaluation.approved()) {
+            why = QObject::tr("a resistência não está aprovada (%1)").arg(evaluation.statusText());
+        } else if (requirement == RequirementVerdict::DoesNotMeet) {
+            why = QObject::tr("não atende ao comportamento requerido");
+        } else if (requirement == RequirementVerdict::Indeterminate) {
+            why = QObject::tr("comportamento requerido indeterminado");
+        } else {
+            why = QObject::tr("comportamento requerido não calculado");
+        }
+        text += QObject::tr("SITUAÇÃO GERAL: NÃO APROVADA — %1\n").arg(why);
+    }
+    for (const QString &problem : evaluation.problems()) {
+        text += QStringLiteral("  ! %1\n").arg(problem);
+    }
+    text += QLatin1Char('\n');
+    for (const auto &check : evaluation.checks) {
+        if (check.status != D::CheckStatus::Evaluated) {
+            text += QStringLiteral("%1 [%2]  %3\n").arg(QString::fromStdString(check.name), QString::fromStdString(check.clause), QString::fromStdString(check.statusLabel()));
+            for (const auto &line : check.lines) {
+                text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
+            }
+            continue;
+        }
+        text += QStringLiteral("%1 [%2]  %3 / %4 %5 = %6  %7\n")
+                    .arg(QString::fromStdString(check.name), QString::fromStdString(check.clause))
+                    .arg(check.demand, 0, 'f', 2).arg(check.resistance, 0, 'f', 2).arg(QString::fromStdString(check.unit))
+                    .arg(check.ratio(), 0, 'f', 3).arg(check.ok() ? QStringLiteral("OK") : QStringLiteral("NAO ATENDE"));
+        for (const auto &line : check.lines) {
+            text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
+        }
+    }
+    return text;
+}
+
 
 } // namespace Structura::App::Services

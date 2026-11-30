@@ -66,23 +66,26 @@ void IntegrityDialog::refresh()
     options.combination = m_combination->currentData().toString();
     const auto rows = m_compute(options);
     m_table->setRowCount(0);
-    int failed = 0, advisories = 0;
+    int failed = 0, advisories = 0, notVerifiable = 0;
     for (const auto &row : rows) {
         const int r = m_table->rowCount();
         m_table->insertRow(r);
         auto number = [](double value) { return value < 0.0 ? QStringLiteral("—") : QString::number(value, 'f', 1); };
-        const QString status = row.ok ? tr("Atende") : (row.advisory ? tr("Recomendação não atendida") : tr("Não atende"));
+        const QString status = !row.verifiable ? tr("Não verificável") : (row.ok ? tr("Atende") : (row.advisory ? tr("Recomendação não atendida") : tr("Não atende")));
         const QStringList cells = {row.clause.section(QLatin1String(", "), 1), row.description, row.location, number(row.demandKn), number(row.resistanceKn),
                                    row.eta < 0.0 ? QStringLiteral("—") : (row.eta > 100.0 ? QStringLiteral("—") : QString::number(row.eta, 'f', 3)), status};
         for (int c = 0; c < cells.size(); ++c) {
             auto *item = new QTableWidgetItem(cells[c]);
             item->setToolTip(row.note);
             if (c == 6) {
-                item->setForeground(row.ok ? QColor(QStringLiteral("#1e6b3a")) : (row.advisory ? QColor(QStringLiteral("#8a5a00")) : QColor(QStringLiteral("#a32a1e"))));
+                item->setForeground(!row.verifiable ? QColor(QStringLiteral("#b9770e"))
+                                    : row.ok ? QColor(QStringLiteral("#1e6b3a")) : (row.advisory ? QColor(QStringLiteral("#8a5a00")) : QColor(QStringLiteral("#a32a1e"))));
             }
             m_table->setItem(r, c, item);
         }
-        if (!row.ok) {
+        if (!row.verifiable) {
+            ++notVerifiable;   // terceiro estado: nem aprovacao nem reprovacao
+        } else if (!row.ok) {
             (row.advisory ? advisories : failed)++;
         }
     }
@@ -91,7 +94,8 @@ void IntegrityDialog::refresh()
     if (rows.isEmpty()) {
         m_summary->setText(tr("<span style='color:#b7791f;'>Nenhum pilar com contenções foi encontrado: verifique se há barras verticais fora dos apoios e se a análise foi feita.</span>"));
     } else {
-        m_summary->setText(tr("<b>%1</b> verificações: <b style='color:#a32a1e;'>%2</b> não atendem, <b style='color:#8a5a00;'>%3</b> recomendações não atendidas.").arg(rows.size()).arg(failed).arg(advisories));
+        m_summary->setText(tr("<b>%1</b> verificações: <b style='color:#a32a1e;'>%2</b> não atendem, <b style='color:#b9770e;'>%4</b> não verificáveis (geometria fora do domínio ou dado ausente), <b style='color:#8a5a00;'>%3</b> recomendações não atendidas.")
+                               .arg(rows.size()).arg(failed).arg(advisories).arg(notVerifiable));
     }
 }
 

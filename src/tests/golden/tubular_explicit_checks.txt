@@ -1,0 +1,41 @@
+chk Banzo: esbeltez d0/t0 | CIDECT 4.1 (validade) | 19.05 50 - 0 010
+   2 gamma = d0/t0 = 19.1 <= 50
+chk Aco: fy <= 460 MPa e fy <= 0,8 fu | CIDECT 1.2.1 | 355 392 MPa 0 010
+   fy0 = 355 MPa; fu0 = 490 MPa
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 1) | CIDECT 4.1 (validade) | 0.527559055118 1 - 0 010
+   beta = d1/d0 = 0.528
+chk Diagonal: angulo >= 30 graus (diagonal 1) | CIDECT 4.1 (validade) | 45 30 graus 0 011
+   theta = 45.0 graus
+chk Diagonal: esbeltez d/t (diagonal 1) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 1) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Diagonal: 0,2 <= d/d0 <= 1,0 (diagonal 2) | CIDECT 4.1 (validade) | 0.527559055118 1 - 0 010
+   beta = d2/d0 = 0.528
+chk Diagonal: angulo >= 30 graus (diagonal 2) | CIDECT 4.1 (validade) | 45 30 graus 0 011
+   theta = 45.0 graus
+chk Diagonal: esbeltez d/t (diagonal 2) | CIDECT 4.1 / 4.2 | 15.075 46 - 0 010
+   d/t = 15.1 <= 46 (compressao: classe 1 ou 2, Tabela 4.2)
+chk Diagonal: t <= t0 e fy <= fy0 (diagonal 2) | CIDECT 4.1 (validade) | 1 1 - 0 010
+   t = 4.0 mm (t0 = 6.0 mm); fy = 355 MPa (fy0 = 355 MPa)
+chk Afastamento g >= t1 + t2 | CIDECT 4.1 (validade) | 20 8 mm 0 011
+   g = 20.0 mm >= t1 + t2 = 8.0 mm
+chk Excentricidade e/d0 <= 0,25 | CIDECT 4.1 (validade) | 0 28.575 mm 0 010
+   |e| = 0.0 mm <= 0,25 d0 = 28.6 mm
+chk Plastificacao da face do banzo (diagonal 1) | CIDECT eq. 4.1 | 80 0 kN 1000000000 000
+   beta = 0.528; gamma = d0/(2 t0) = 9.53; theta = 45.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 15.87
+   n = N0/Npl,0 + M0/Mpl,0 = 4.881; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 1) | CIDECT eq. 4.2 | 80 399.517189015 kN 0.200241697228 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 399.52 kN
+chk Plastificacao da face do banzo (diagonal 2) | CIDECT eq. 4.1 | 60 0 kN 1000000000 000
+   beta = 0.528; gamma = d0/(2 t0) = 9.53; theta = 45.0 graus
+   Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6) = 15.87
+   n = N0/Npl,0 + M0/Mpl,0 = 4.881; Qf = (1 - |n|)^C1 = 0.000
+   N* = Qu Qf fy0 t0^2 / sin(theta) = 0.00 kN
+chk Puncao da parede do banzo (diagonal 2) | CIDECT eq. 4.2 | 60 399.517189015 kN 0.150181272921 000
+   ka = (1 + sin theta)/(2 sin theta) = 1.207; N* = 0,58 fy0 pi d t0 ka / sin theta = 399.52 kN
+chk Cisalhamento do banzo no afastamento | CIDECT eq. 6.2 | 0.0515454456755 1 - 0.0515454456755 000
+   (Ngap,0/Npl,0)^2 + (Vgap,0/Vpl,0)^2 = 0.083^2 + 0.211^2 = 0.052
+   Ngap,0 tomado igual ao esforco axial informado do banzo (conservador).

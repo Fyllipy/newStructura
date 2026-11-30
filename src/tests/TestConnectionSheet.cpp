@@ -1,0 +1,834 @@
+// C4 (Proposta C): ficha da ligacao. Leitura com as 5 abas, edicao com rascunho/Aplicar/Reverter/Desfazer, campos do modelo travados, validacao ao vivo e a regra
+// para mudanca do modelo durante a edicao (bloqueia Aplicar; nenhuma gravacao silenciosa).
+#include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
+#include "app/services/ConnectionCatalog.h"
+#include "app/services/MaterialLibrary.h"
+#include "ui/ConnectionSheet.h"
+#include "ui/NodeConnectionsDialog.h"
+
+#include <QApplication>
+#include <QMessageBox>
+#include <QTimer>
+#include <QTextStream>
+#include <QFile>
+#include <QClipboard>
+#include <QPushButton>
+#include <QLabel>
+#include <QSignalSpy>
+#include <QtTest/QtTest>
+
+using namespace Structura::App::Services;
+using Structura::App::ProjectData::NodeConnection;
+using Structura::UI::ConnectionSheet;
+using Structura::UI::NodeConnectionsDialog;
+
+namespace {
+
+ConnectionService::BeamInfo ipe300()
+{
+    ConnectionService::BeamInfo b;
+    b.fy = 250.0;
+    b.fu = 400.0;
+    b.name = "IPE300";
+    b.family = "W Laminado";
+    b.geometry = {{"d", 300.0}, {"bf", 150.0}, {"tw", 7.1}, {"tf", 10.7}};
+    b.depth = 300.0;
+    b.bf = 150.0;
+    b.tw = 7.1;
+    b.tf = 10.7;
+    return b;
+}
+
+struct Model {
+    QString columnSection {QStringLiteral("HE260")};
+    QVector<NodeConnection> sameNode;
+    NodeConnection stored;
+    int applyCount {0};
+    NodeConnection lastApplied;
+
+    static ConnectionService::MemberLookup lookup()
+    {
+        return [](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            if (memberId == 14) {
+                return ipe300();
+            }
+            if (memberId != 9) {
+                return std::nullopt;
+            }
+            auto b = ipe300();
+            b.name = "HE260";
+            b.geometry = {{"d", 260.0}, {"bf", 146.0}, {"tw", 7.6}, {"tf", 12.7}, {"r", 10.0}};
+            b.depth = 260.0;
+            b.bf = 146.0;
+            b.tw = 7.6;
+            b.tf = 12.7;
+            return b;
+        };
+    }
+
+    ConnectionSheet::Callbacks callbacks()
+    {
+        ConnectionSheet::Callbacks cb;
+        cb.forces = [](const NodeConnection &) {
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.moment = 20.0e6;
+            return std::optional<ConnectionService::Forces>(f);
+        };
+        cb.modelMember = lookup();
+        cb.stateInputs = [this](const NodeConnection &) {
+            StateInputs in;
+            in.context.lookup = lookup();
+            MemberStamp stamp;
+            stamp.memberId = 9;
+            stamp.section = columnSection;
+            in.context.members = {stamp};
+            in.context.sameNode = sameNode;
+            in.youngMPa = 200000.0;
+            return in;
+        };
+        cb.apply = [this](const NodeConnection &c) {
+            ++applyCount;
+            lastApplied = c;
+            stored = c;
+        };
+        cb.reload = [this](int) { return std::optional<NodeConnection>(stored); };
+        return cb;
+    }
+};
+
+NodeConnection endPlate()
+{
+    NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+    c.id = 7;
+    c.nodeId = 10;
+    c.memberId = 14;
+    c.values["tRows"] = 1.0;
+    for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+        c.values[kv.first] = kv.second;
+    }
+    return c;
+}
+
+} // namespace
+
+class TestConnectionSheet : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void readModeHasTheFiveTabsAndTheSharedInformation()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QCOMPARE(sheet.tabTitles(), (QStringList {QStringLiteral("Visão geral"), QStringLiteral("Geometria"), QStringLiteral("Resposta mecânica"), QStringLiteral("Verificações"), QStringLiteral("Classificação")}));
+        QVERIFY(!sheet.isEditing());
+        const QString overview = sheet.overviewText();
+        QVERIFY2(overview.contains(ConnectionService::typeName(NodeConnection::kEndPlate)) && overview.contains(QStringLiteral("nó 10")) && overview.contains(QStringLiteral("Resistência")) && overview.contains(QStringLiteral("Requerido")), qPrintable(overview));
+        QVERIFY2(overview.contains(QStringLiteral("V = ")) && overview.contains(QStringLiteral("N = ")) && overview.contains(QStringLiteral("M = ")), "item 10: a ficha mostra V, N e M");
+        const QString geometry = sheet.geometryText();
+        const auto fields = ConnectionService::fields(NodeConnection::kEndPlate);
+        QVERIFY(!fields.isEmpty());
+        QVERIFY2(geometry.contains(fields.first().label), qPrintable(geometry));
+        QVERIFY2(geometry.contains(QStringLiteral("do modelo")), "dimensoes do modelo identificadas");
+        // memorial identico ao do dialogo (servico unico)
+        const auto forces = m.callbacks().forces(m.stored);
+        const auto evaluation = ConnectionService::evaluate(m.stored, forces.value_or(ConnectionService::Forces {}), Model::lookup());
+        QCOMPARE(sheet.verificationsText(), ConnectionService::memorialText(m.stored, forces, evaluation));
+        QVERIFY(sheet.mechanicalText().contains(QStringLiteral("Resposta mecânica")));
+        QVERIFY(sheet.classificationText().contains(QStringLiteral("requerido"), Qt::CaseInsensitive));
+    }
+
+    void editWithDraftApplyRevertAndUndo()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        const double plateT = m.stored.values.value("plateT");
+        sheet.beginEdit();
+        QVERIFY(sheet.isEditing());
+        QVERIFY(!sheet.canUndo());
+        sheet.setDraftValue("plateT", plateT + 2.0);
+        sheet.setDraftValue("plateT", plateT + 4.0);
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 4.0);
+        QCOMPARE(m.stored.values.value("plateT"), plateT);   // o projeto nao muda ate Aplicar
+        QVERIFY(sheet.canUndo());
+        QVERIFY(sheet.undo());
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);
+        sheet.revertEdit();
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT);
+        QCOMPARE(m.applyCount, 0);
+        sheet.setDraftValue("plateT", plateT + 3.0);
+        QSignalSpy spy(&sheet, &ConnectionSheet::applied);
+        QVERIFY(sheet.applyEdit());
+        QCOMPARE(m.applyCount, 1);
+        QCOMPARE(m.lastApplied.id, 7);   // mesmo id: nada foi recriado
+        QCOMPARE(m.lastApplied.values.value("plateT"), plateT + 3.0);
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(!sheet.isEditing());
+    }
+
+    void modelFieldsAreLockedAndLiveValidationFlagsTheDomain()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(sheet.isFieldLocked("beamD"));
+        const double before = sheet.draft().values.value("beamD");
+        sheet.setDraftValue("beamD", before + 50.0);
+        QCOMPARE(sheet.draft().values.value("beamD"), before);   // travado: so muda alterando a secao da barra
+        sheet.setDraftValue("plateT", 5000.0);   // fora do dominio: validacao ao vivo
+        QCOMPARE(sheet.state().resistance, ResistanceStatus::Unverifiable);
+        QVERIFY2(sheet.state().category.contains(QStringLiteral("FORA DO DOMÍNIO")), qPrintable(sheet.state().category));
+        QVERIFY(sheet.verificationsText().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+    }
+
+    void modelChangeDuringEditBlocksApplyAndNeverWritesSilently()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        const double plateT = m.stored.values.value("plateT");
+        sheet.setDraftValue("plateT", plateT + 2.0);
+        const QString fingerprintBefore = sheet.state().fingerprint;   // estado do rascunho com o modelo ANTIGO
+        QVERIFY(!sheet.checkModelChanged());
+        QVERIFY(sheet.applyEnabled());   // ha alteracao no rascunho
+        m.columnSection = QStringLiteral("HE300");   // o pilar mudou de secao enquanto a ficha estava aberta
+        QVERIFY(sheet.checkModelChanged());
+        QVERIFY(sheet.modelChanged());
+        QVERIFY2(!sheet.applyEnabled(), "Aplicar bloqueado");
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);   // nenhuma gravacao silenciosa
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);   // o rascunho nao foi sobrescrito
+        // item 8: continuar com o rascunho REAVALIA-O contra o modelo atual e mostra o novo estado; Aplicar so libera depois da confirmacao desse novo estado
+        QVERIFY(sheet.canKeepDraft());
+        sheet.keepDraftOnCurrentModel();
+        QVERIFY2(!sheet.modelChanged(), "o rascunho foi reavaliado contra o modelo atual");
+        QVERIFY(sheet.reviewPending());
+        QVERIFY2(sheet.state().fingerprint != fingerprintBefore, "novo estado calculado com o modelo atual");
+        QVERIFY(sheet.reviewText().contains(QStringLiteral("modelo atual")));
+        QVERIFY2(!sheet.applyEnabled(), "Aplicar so libera apos conferir o novo estado");
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT + 2.0);   // o rascunho foi mantido
+        sheet.confirmReview();
+        QVERIFY(!sheet.reviewPending());
+        QVERIFY(sheet.applyEnabled());
+        // outra mudanca do modelo depois disso bloqueia de novo
+        m.columnSection = QStringLiteral("HE340");
+        QVERIFY(sheet.checkModelChanged());
+        QVERIFY(!sheet.applyEnabled());
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        // recarregar do modelo: descarta o rascunho
+        sheet.reloadFromModel();
+        QVERIFY(!sheet.isEditing());
+        QVERIFY(!sheet.modelChanged());
+        sheet.beginEdit();
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT);
+        QVERIFY2(!sheet.applyEnabled(), "sem alteracao: nada a aplicar");
+    }
+
+    // item 8: sem como reavaliar (sem esforcos/contexto), a opcao nao existe
+    void keepDraftIsRemovedWhenItCannotBeReevaluated()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.forces = nullptr;
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.canKeepDraft());
+    }
+
+    void anotherConnectionOfTheSameNodeCountsAsAModelChange()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.checkModelChanged());
+        NodeConnection other = endPlate();
+        other.id = 8;
+        m.sameNode = {other};   // outra ligacao chegou ao mesmo no durante a edicao
+        QVERIFY(sheet.checkModelChanged());
+        QVERIFY(!sheet.applyEnabled());
+    }
+
+    // o modelo e vigiado sozinho enquanto a ficha esta em edicao (sem depender de clique em Aplicar)
+    // item 9: aviso de mudanca do modelo (sinal do programa) no lugar da verificacao a cada 3 s: sem aviso, nada e recalculado; com aviso, a ficha reage (com atraso curto)
+    void modelChangeNoticeReplacesPolling()
+    {
+        Model m;
+        m.stored = endPlate();
+        int contextCalls = 0;
+        auto cb = m.callbacks();
+        auto inner = cb.stateInputs;
+        cb.stateInputs = [&contextCalls, inner](const NodeConnection &c) {
+            ++contextCalls;
+            return inner(c);
+        };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        const int afterBegin = contextCalls;
+        m.columnSection = QStringLiteral("HE320");
+        QTest::qWait(500);
+        QCOMPARE(contextCalls, afterBegin);   // sem polling: nenhuma remontagem do contexto sem aviso
+        QVERIFY(!sheet.modelChanged());
+        sheet.modelMayHaveChanged();          // o programa avisa (edicao do modelo, desfazer, nova analise)
+        sheet.modelMayHaveChanged();          // avisos em rajada viram uma unica checagem
+        QTest::qWait(500);
+        QVERIFY2(sheet.modelChanged(), "a ficha deve reagir ao aviso");
+        QVERIFY2(contextCalls - afterBegin <= 3, qPrintable(QString::number(contextCalls - afterBegin)));
+        QVERIFY(!sheet.applyEnabled());
+        QCOMPARE(m.applyCount, 0);
+    }
+
+    // Item 6b: "Aplicar" so habilita com alteracao no rascunho.
+    void applyIsDisabledWithoutChanges()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(!sheet.isModified());
+        QVERIFY(!sheet.applyEnabled());
+        QVERIFY(!sheet.applyEdit());
+        QCOMPARE(m.applyCount, 0);
+        const double plateT = m.stored.values.value("plateT");
+        sheet.setDraftValue("plateT", plateT + 1.0);
+        QVERIFY(sheet.isModified() && sheet.applyEnabled());
+        sheet.setDraftValue("plateT", plateT);   // voltou ao valor original
+        QVERIFY(!sheet.isModified() && !sheet.applyEnabled());
+        sheet.setDraftValue("plateT", plateT + 1.0);
+        sheet.revertEdit();
+        QVERIFY(!sheet.applyEnabled());
+    }
+
+    // Item 6a: nomes de campo de duas linhas nao podem ficar cortados.
+    void twoLineFieldNamesAreNotCut()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.resize(520, 700);   // estreita: forca quebra de linha nos rotulos
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        sheet.show();
+        QTest::qWait(100);
+        int wrapped = 0;
+        for (auto *label : sheet.findChildren<QLabel *>()) {
+            if (!label->isVisible() || !label->wordWrap() || label->text().isEmpty()) {
+                continue;
+            }
+            const int needed = label->heightForWidth(label->width());
+            QVERIFY2(needed <= label->height() + 1, qPrintable(QStringLiteral("rotulo \"%1\" cortado: precisa de %2 px, tem %3").arg(label->text()).arg(needed).arg(label->height())));
+            wrapped += needed > label->fontMetrics().height() * 3 / 2 ? 1 : 0;
+        }
+        Q_UNUSED(wrapped)
+    }
+
+    // equivalencia: "Barra de apoio…" ligado e "Usar as dimensoes do modelo" por ligacao
+    void supportChoiceAndModelDimensionsPerConnection()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.chooseSupport = [](NodeConnection &c) {
+            c.values["supMember"] = 11.0;   // outra barra escolhida pelo usuario
+            return true;
+        };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        QVERIFY2(!sheet.chooseSupport(), "so na edicao");
+        sheet.beginEdit();
+        QVERIFY(sheet.chooseSupport());
+        QCOMPARE(sheet.draft().values.value("supMember"), 11.0);
+        QVERIFY(sheet.isModified() && sheet.canUndo());
+        QVERIFY(sheet.undo());
+        QCOMPARE(sheet.draft().values.value("supMember"), 9.0);
+        // dimensoes do modelo por ligacao: o rascunho diverge do modelo e o botao grava as do modelo
+        Model other;
+        other.stored = endPlate();
+        other.stored.values["beamD"] = 280.0;   // diverge da secao do modelo (300)
+        ConnectionSheet divergent(other.callbacks());
+        divergent.showConnection(other.stored);
+        divergent.beginEdit();
+        QVERIFY(divergent.hasModelDivergence());
+        QVERIFY2(divergent.state().resistance == ResistanceStatus::Unverifiable, "divergente e NAO VERIFICAVEL");
+        QVERIFY(divergent.useModelDimensions());
+        QCOMPARE(divergent.draft().values.value("beamD"), 300.0);
+        QVERIFY(!divergent.hasModelDivergence());
+        QVERIFY(divergent.isModified() && divergent.canUndo());
+        QVERIFY(!divergent.useModelDimensions());   // nada a aplicar
+    }
+
+    // equivalencia: "Propor mais leve" da ficha = proposta do dialogo antigo (mesmo servico, mesmos esforcos)
+    void proposalEqualsTheOldDialogProposal()
+    {
+        auto shear = []() {
+            NodeConnection c = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            return c;
+        };
+        Model m;
+        m.stored = shear();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(sheet.proposeLighter());
+        NodeConnectionsDialog::Callbacks dcb;
+        dcb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>([]() { ConnectionService::Forces f; f.shear = 20.0e3; f.moment = 20.0e6; return f; }()); };
+        dcb.modelMember = Model::lookup();
+        NodeConnectionsDialog dlg(QVector<NodeConnection> {shear()}, dcb);
+        dlg.show();
+        QApplication::processEvents();
+        QPushButton *propose = nullptr;
+        for (auto *p : dlg.findChildren<QPushButton *>()) {
+            if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                propose = p;
+            }
+        }
+        QVERIFY(propose && propose->isEnabled());
+        propose->click();
+        const NodeConnection old = dlg.connections().first();
+        for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
+            if (old.values.contains(it.key()) && sheet.draft().type == old.type) {
+                QVERIFY2(std::abs(old.values.value(it.key()) - it.value()) < 1e-9, qPrintable(QStringLiteral("%1: ficha %2, dialogo %3").arg(it.key()).arg(it.value()).arg(old.values.value(it.key()))));
+            }
+        }
+        QCOMPARE(sheet.draft().grade, old.grade);
+    }
+
+    // equivalencia: formulario de cada familia abre, edita e verifica (viga-viga, base de pilar, no de trelica, tubular e todas as demais do catalogo)
+    void everyFamilyOpensEditsAndVerifies()
+    {
+        QVector<int> types;
+        for (int legacy = 0; legacy <= 7; ++legacy) {
+            types << legacy;
+        }
+        for (const auto &entry : ConnectionCatalog::entries()) {
+            if (!types.contains(entry.id)) {
+                types << entry.id;
+            }
+        }
+        QVERIFY(types.size() > 20);
+        QStringList failures;
+        int edited = 0;
+        for (const int type : types) {
+            Model m;
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            m.stored = c;
+            const auto fields = ConnectionService::fields(c.type);
+            if (fields.isEmpty()) {
+                failures << QStringLiteral("tipo %1: sem campos").arg(type);
+                continue;
+            }
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(c);
+            const QString geometry = sheet.geometryText();
+            for (const auto &def : fields) {
+                if (!geometry.contains(def.label)) {
+                    failures << QStringLiteral("tipo %1: campo \"%2\" ausente na geometria").arg(type).arg(def.label);
+                    break;
+                }
+            }
+            if (sheet.verificationsText().isEmpty() || sheet.overviewText().isEmpty()) {
+                failures << QStringLiteral("tipo %1: abas vazias").arg(type);
+            }
+            sheet.beginEdit();
+            QString key;
+            for (const auto &def : fields) {
+                if (def.options.isEmpty() && !sheet.isFieldLocked(def.key) && def.max > def.min) {
+                    key = def.key;
+                    break;
+                }
+            }
+            if (key.isEmpty()) {
+                continue;
+            }
+            const auto def = [&]() { for (const auto &d : fields) { if (d.key == key) { return d; } } return fields.first(); }();
+            const double current = sheet.draft().values.value(key, def.min);
+            const double next = current + (def.max - def.min) * 0.01 > def.max ? current - (def.max - def.min) * 0.01 : current + (def.max - def.min) * 0.01;
+            sheet.setDraftValue(key, next);
+            if (!sheet.isModified()) {
+                failures << QStringLiteral("tipo %1: edicao de \"%2\" nao alterou o rascunho").arg(type).arg(key);
+                continue;
+            }
+            if (!sheet.applyEnabled() || !sheet.applyEdit() || m.applyCount != 1 || m.lastApplied.id != 7) {
+                failures << QStringLiteral("tipo %1: Aplicar falhou").arg(type);
+                continue;
+            }
+            ++edited;
+        }
+        QVERIFY2(failures.isEmpty(), qPrintable(failures.join(QStringLiteral("; "))));
+        QVERIFY(edited > 20);
+    }
+
+    // A4: abrir/novo/fechar projeto e sair com rascunho ALTERADO numa ficha pergunta antes de descartar; sem alteracao nao pergunta.
+    void unsavedDraftAsksBeforeBeingDiscarded()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet clean(m.callbacks());
+        clean.showConnection(m.stored);
+        clean.beginEdit();
+        ConnectionSheet dirty(m.callbacks());
+        dirty.showConnection(m.stored);
+        dirty.beginEdit();
+        dirty.setDraftValue("plateT", m.stored.values.value("plateT") + 1.0);
+        QVERIFY(!clean.hasUnsavedDraft());
+        QVERIFY(dirty.hasUnsavedDraft());
+        int asked = 0;
+        QString text;
+        auto ask = [&](const QString &t) {
+            ++asked;
+            text = t;
+            return false;   // o usuario recusa
+        };
+        QVERIFY2(!ConnectionSheet::confirmDiscard({&clean, &dirty}, ask), "recusou: nao descarta");
+        QCOMPARE(asked, 1);
+        QVERIFY2(text.contains(QStringLiteral("7")) && text.contains(QStringLiteral("rascunho")), qPrintable(text));
+        QVERIFY(dirty.isEditing() && dirty.hasUnsavedDraft());   // nada foi descartado
+        asked = 0;
+        QVERIFY(ConnectionSheet::confirmDiscard({&clean}, ask));   // so rascunho sem alteracao: nao pergunta
+        QCOMPARE(asked, 0);
+        auto yes = [&](const QString &) {
+            ++asked;
+            return true;
+        };
+        QVERIFY(ConnectionSheet::confirmDiscard({&clean, &dirty}, yes));
+        QCOMPARE(asked, 1);
+        QVERIFY(ConnectionSheet::confirmDiscard({}, ask));
+    }
+
+    // D2: recursos do dialogo antigo na ficha: aco pre-definido da chapa, plano de corte pela rosca e "Usar 1 fileira" (com o aviso do limite de 6.3.5.4).
+    void d2_presetSteelThreadAndOneRowAreInTheSheet()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.values["tRows"] = 2.0;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY(!sheet.oneRowAvailable());   // so na edicao
+        sheet.beginEdit();
+        QVERIFY2(sheet.oneRowAvailable(), "2 fileiras: oferece Usar 1 fileira");
+        QVERIFY2(sheet.oneRowNotice().contains(QStringLiteral("6.3.5.4")), qPrintable(sheet.oneRowNotice()));
+        QVERIFY(sheet.useOneRow());
+        QCOMPARE(sheet.draft().values.value("tRows"), 1.0);
+        QVERIFY(!sheet.oneRowAvailable());
+        QVERIFY(sheet.canUndo() && sheet.undo());
+        QCOMPARE(sheet.draft().values.value("tRows"), 2.0);
+        // aco pre-definido: preenche fy e fu da chapa
+        const auto keys = ConnectionService::steelKeys(m.stored.type);
+        QVERIFY(!keys.first.isEmpty());
+        QVERIFY(sheet.presetSteelNames().size() > 3);
+        const QString name = sheet.presetSteelNames().at(2);
+        QVERIFY(sheet.applyPresetSteel(name));
+        const auto steel = MaterialLibrary::findSteel(name);
+        QVERIFY(steel.has_value());
+        QCOMPARE(sheet.draft().values.value(keys.first), steel->fy);
+        QCOMPARE(sheet.draft().values.value(keys.second), steel->fu);
+        // rosca
+        sheet.setThread(false);
+        QCOMPARE(sheet.draft().values.value("thread"), 0.0);
+        QVERIFY(sheet.thread() == false);
+        sheet.setThread(true);
+        QCOMPARE(sheet.draft().values.value("thread"), 1.0);
+    }
+
+    // D2: grafico M-teta na ficha (componente compartilhado): curva onde ha, "so resistencia" (Mj,Rd) e "indisponivel" distintos (ES2).
+    void d2_mechanicalChartIsInTheSheet()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(sheet.hasMechanicalChart(), "a aba Resposta mecanica tem o grafico");
+        // viga-pilar com chapa de extremidade tem curva nos dois sentidos: nenhuma mensagem de indisponivel
+        QVERIFY2(sheet.chartStatusText(true).isEmpty() || !sheet.chartStatusText(true).contains(QStringLiteral("INDISPONÍVEL")), qPrintable(sheet.chartStatusText(true)));
+        // perfil T (143): so resistencia, nao indisponivel
+        NodeConnection tStub = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        tStub.id = 9;
+        tStub.nodeId = 10;
+        tStub.memberId = 14;
+        for (const auto &kv : std::vector<std::pair<QString, double>> {{"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}, {"supConfirmed", 1.0}}) {
+            tStub.values[kv.first] = kv.second;
+        }
+        Model m2;
+        m2.stored = tStub;
+        ConnectionSheet sheet2(m2.callbacks());
+        sheet2.showConnection(tStub);
+        const QString text = sheet2.chartStatusText(true);
+        QVERIFY2(text.contains(QStringLiteral("SÓ RESISTÊNCIA")) && !text.contains(QStringLiteral("INDISPONÍVEL")), qPrintable(text));
+        // tipologia sem modelo mecanico: indisponivel
+        NodeConnection tab = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        tab.id = 10;
+        tab.nodeId = 10;
+        tab.memberId = 14;
+        Model m3;
+        m3.stored = tab;
+        ConnectionSheet sheet3(m3.callbacks());
+        sheet3.showConnection(tab);
+        QVERIFY2(sheet3.chartStatusText(true).contains(QStringLiteral("INDISPONÍVEL")), qPrintable(sheet3.chartStatusText(true)));
+    }
+
+    // PARIDADE: para cada familia (legadas 0-7 e todo o catalogo), a MESMA ligacao da na ficha e no dialogo antigo as mesmas verificacoes e razoes, estados, memorial,
+    // lista de pecas e proposta "mais leve".
+    void parityBetweenSheetAndOldDialogForEveryFamily()
+    {
+        QVector<int> types;
+        for (int legacy = 0; legacy <= 7; ++legacy) {
+            types << legacy;
+        }
+        for (const auto &entry : ConnectionCatalog::entries()) {
+            if (!types.contains(entry.id)) {
+                types << entry.id;
+            }
+        }
+        // caixas modais do dialogo antigo (ex.: "nenhuma combinacao atende") fecham sozinhas e contam como diferenca
+        int modalCount = 0;
+        QTimer closer;
+        connect(&closer, &QTimer::timeout, &closer, [&modalCount]() {
+            if (auto *w = QApplication::activeModalWidget()) {
+                ++modalCount;
+                w->close();
+            }
+        });
+        closer.start(30);
+        QStringList differences;
+        QStringList report;
+        int compared = 0, proposals = 0;
+        for (const int type : types) {
+            Model m;
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 7;
+            c.nodeId = 10;
+            c.memberId = 14;
+            // normaliza como o formulario do dialogo: chave ausente aparece com o MINIMO do campo e "Propor" a grava (readForm). A ficha nao grava em silencio; para comparar
+            // resultados, ambos partem da ligacao com todas as chaves presentes (ver R3-1 em PENDENCIAS).
+            for (const auto &def : ConnectionService::fields(c.type)) {
+                if (def.options.isEmpty() && !c.values.contains(def.key)) {
+                    c.values[def.key] = def.min;
+                }
+            }
+            for (const auto &def : ConnectionService::fields(c.type)) {
+                if (!def.options.isEmpty() && !c.values.contains(def.key)) {
+                    c.values[def.key] = 0.0;   // lista: indice 0
+                }
+            }
+            if (ConnectionService::usesBolts(c.type)) {
+                if (!c.values.contains(QStringLiteral("thread"))) {
+                    c.values[QStringLiteral("thread")] = 1.0;   // o formulario mostra a rosca marcada
+                }
+                bool known = false;
+                for (const auto &g : Structura::Design::Connections::boltGrades()) {
+                    known = known || QString::fromStdString(g.name) == c.grade;
+                }
+                if (!known) {
+                    c.grade = QString::fromStdString(Structura::Design::Connections::boltGrades().at(2).name);   // o formulario escolhe o 3o parafuso da lista
+                }
+            }
+            m.stored = c;
+            // ficha
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(c);
+            // dialogo antigo (mesmos esforcos, mesmo modelo)
+            NodeConnectionsDialog::Callbacks dcb;
+            dcb.forces = [&m](const NodeConnection &conn, const QVector<NodeConnection> &) { return m.callbacks().forces(conn); };
+            dcb.modelMember = Model::lookup();
+            NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, dcb);
+            dlg.show();
+            QApplication::processEvents();
+            QPushButton *copy = nullptr;
+            QPushButton *propose = nullptr;
+            for (auto *p : dlg.findChildren<QPushButton *>()) {
+                if (p->text() == QStringLiteral("Copiar memorial")) {
+                    copy = p;
+                }
+                if (p->text() == QStringLiteral("Propor mais leve que atende")) {
+                    propose = p;
+                }
+            }
+            if (!copy) {
+                differences << QStringLiteral("tipo %1: dialogo sem botao Copiar memorial").arg(type);
+                continue;
+            }
+            QApplication::clipboard()->clear();
+            copy->click();
+            const QString dialogMemorial = QApplication::clipboard()->text();
+            const QString sheetMemorial = sheet.verificationsText();
+            ++compared;
+            if (dialogMemorial != sheetMemorial) {
+                // localiza a primeira linha diferente
+                const QStringList a = dialogMemorial.split(QChar(10)), b = sheetMemorial.split(QChar(10));
+                int line = 0;
+                while (line < a.size() && line < b.size() && a.at(line) == b.at(line)) {
+                    ++line;
+                }
+                differences << QStringLiteral("tipo %1: memorial difere na linha %2 (dialogo: \"%3\" | ficha: \"%4\")").arg(type).arg(line).arg(line < a.size() ? a.at(line).left(80) : QString(), line < b.size() ? b.at(line).left(80) : QString());
+            }
+            // estados: resistencia e requerido iguais
+            const auto dialogState = dlg.stateOf(c.id);
+            if (!dialogState || dialogState->resistance != sheet.state().resistance || dialogState->requirement != sheet.state().requirement || dialogState->category != sheet.state().category
+                || dialogState->failedCount != sheet.state().failedCount || dialogState->unverifiableCount != sheet.state().unverifiableCount || std::abs(dialogState->eta - sheet.state().eta) > 1e-9) {
+                differences << QStringLiteral("tipo %1: estado difere").arg(type);
+            }
+            // lista de pecas
+            const auto eval = ConnectionService::evaluate(c, m.callbacks().forces(c).value_or(ConnectionService::Forces {}), Model::lookup());
+            QString dialogParts;
+            for (auto *l : dlg.findChildren<QLabel *>()) {
+                if (l->text().startsWith(QStringLiteral("Peças:"))) {
+                    dialogParts = l->text();
+                }
+            }
+            if (dialogParts != ConnectionService::partsText(eval) || sheet.partsText() != ConnectionService::partsText(eval)) {
+                differences << QStringLiteral("tipo %1: lista de pecas difere").arg(type);
+            }
+            // proposta "mais leve"
+            if (ConnectionService::hasProposal(c.type) && propose && propose->isEnabled()) {
+                const int modalBefore = modalCount;
+                propose->click();   // dialogo primeiro (a ordem nao pode importar)
+                QTest::qWait(60);
+                sheet.beginEdit();
+                const bool sheetOk = sheet.proposeLighter();
+                const bool dialogProposed = modalCount == modalBefore;   // o dialogo avisa "nenhuma combinacao atende" quando nao ha proposta
+                if (sheetOk != dialogProposed) {
+                    differences << QStringLiteral("tipo %1: proposta existe so em um dos dois (ficha %2, dialogo %3)").arg(type).arg(sheetOk).arg(dialogProposed);
+                }
+                const NodeConnection old = dlg.connections().first();
+                if (sheetOk && dialogProposed) {
+                    ++proposals;
+                    for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
+                        if (old.values.contains(it.key()) && std::abs(old.values.value(it.key()) - it.value()) > 1e-9) {
+                            differences << QStringLiteral("tipo %1: proposta difere em %2 (ficha %3, dialogo %4)").arg(type).arg(it.key()).arg(it.value()).arg(old.values.value(it.key()));
+                            break;
+                        }
+                    }
+                    if (old.grade != sheet.draft().grade) {
+                        differences << QStringLiteral("tipo %1: proposta difere no parafuso").arg(type);
+                    }
+                }
+            }
+            report << QStringLiteral("%1: %2").arg(type).arg(differences.isEmpty() || !differences.last().startsWith(QStringLiteral("tipo %1:").arg(type)) ? QStringLiteral("paridade") : QStringLiteral("DIFERENTE"));
+        }
+        QFile out(QStringLiteral("parity_report.txt"));
+        if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream(&out) << report.join(QStringLiteral("\n")) << "\n" << differences.join(QStringLiteral("\n")) << "\n";
+        }
+        QVERIFY(compared > 20);
+        QVERIFY2(differences.isEmpty(), qPrintable(differences.join(QStringLiteral("; "))));
+        QVERIFY(proposals > 0);
+    }
+
+    // diagnostico: ConnectionService::propose deve ser deterministico (mesma entrada, mesmo resultado, em qualquer ordem)
+    void proposeIsDeterministic()
+    {
+        for (const int type : {4, 172, 173, static_cast<int>(NodeConnection::kShearTab)}) {
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 1;
+            c.nodeId = 10;
+            c.memberId = 14;
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.moment = 20.0e6;
+            NodeConnection a = c, b = c, d = c;
+            const bool first = ConnectionService::propose(a, f);
+            const bool second = ConnectionService::propose(b, f);
+            const bool third = ConnectionService::propose(d, f);
+            QVERIFY2(first == second && second == third, qPrintable(QStringLiteral("tipo %1: %2 %3 %4").arg(type).arg(first).arg(second).arg(third)));
+            QVERIFY2(a.values == b.values && b.values == d.values && a.grade == b.grade, qPrintable(QStringLiteral("tipo %1: resultados diferentes").arg(type)));
+        }
+    }
+
+    void proposeLighterIsDisabledWhenBlocked()
+    {
+        Model m;
+        m.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        m.stored.id = 7;
+        m.stored.nodeId = 10;
+        m.stored.memberId = 14;
+        QVERIFY(ConnectionService::hasProposal(m.stored.type));
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(!sheet.proposalAvailable(), "so na edicao");
+        sheet.beginEdit();
+        QVERIFY(sheet.proposalAvailable());
+        const auto fields = ConnectionService::fields(m.stored.type);
+        QString key;
+        for (const auto &def : fields) {
+            if (def.options.isEmpty() && !sheet.isFieldLocked(def.key)) {
+                key = def.key;
+                break;
+            }
+        }
+        QVERIFY(!key.isEmpty());
+        sheet.setDraftValue(key, 1.0e6);   // fora do dominio: bloqueada
+        QVERIFY(!sheet.proposalAvailable());
+        QVERIFY(!sheet.proposeLighter());
+    }
+
+    // validacao final: a ficha cabe e fica legivel em 1366x768 e 1600x900 com escalas 100/150/200 % (emuladas pela fonte; a tela logica = fisica / escala)
+    void sheetIsReadableAtScales()
+    {
+        Model m;
+        m.stored = endPlate();
+        const QFont base = QApplication::font();
+        for (const double scale : {1.0, 1.5, 2.0}) {
+            for (const QSize physical : {QSize(1366, 768), QSize(1600, 900)}) {
+                QFont scaled = base;
+                scaled.setPointSizeF(base.pointSizeF() * scale);
+                QApplication::setFont(scaled);
+                ConnectionSheet sheet(m.callbacks());
+                sheet.showConnection(m.stored);
+                sheet.beginEdit();
+                const QSize logical(static_cast<int>(physical.width() / scale), static_cast<int>(physical.height() / scale));
+                sheet.resize(std::min(900, static_cast<int>(logical.width() * 0.9)), std::min(700, static_cast<int>(logical.height() * 0.9)));
+                sheet.show();
+                QTest::qWait(60);
+                for (auto *label : sheet.findChildren<QLabel *>()) {
+                    if (label->isVisible() && label->wordWrap() && !label->text().isEmpty()) {
+                        QVERIFY2(label->width() >= 40 && label->heightForWidth(label->width()) <= label->height() + 1,
+                                 qPrintable(QStringLiteral("rotulo \"%1\" ilegivel (escala %2, %3x%4)").arg(label->text().left(30)).arg(scale).arg(physical.width()).arg(physical.height())));
+                    }
+                }
+                QApplication::setFont(base);
+            }
+        }
+    }
+
+    void sheetFitsCommonResolutions()
+    {
+        Model m;
+        m.stored = endPlate();
+        for (const QSize size : {QSize(1366, 768), QSize(1600, 900)}) {
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(m.stored);
+            sheet.beginEdit();
+            sheet.resize(std::min(900, static_cast<int>(size.width() * 0.7)), std::min(700, static_cast<int>(size.height() * 0.85)));
+            sheet.show();
+            QApplication::processEvents();
+            QVERIFY2(sheet.minimumSizeHint().width() <= size.width() && sheet.minimumSizeHint().height() <= size.height(), "a ficha deve caber na tela");
+        }
+    }
+};
+
+QTEST_MAIN(TestConnectionSheet)
+#include "TestConnectionSheet.moc"

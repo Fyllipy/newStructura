@@ -24,6 +24,10 @@ namespace {
 CS::BeamInfo beamOf(const char *name, double d, double bf, double tw, double tf)
 {
     CS::BeamInfo b;
+    b.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+    b.fu = 400.0;
+    b.tw = 6.0;
+    b.tf = 10.0;
     b.name = name;
     b.family = "W Laminado";
     b.geometry = {{"d", d}, {"bf", bf}, {"tw", tw}, {"tf", tf}};

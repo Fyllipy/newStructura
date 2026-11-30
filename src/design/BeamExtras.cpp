@@ -62,10 +62,13 @@ double interpolate(const std::vector<double> &x, const std::vector<double> &y, d
 }
 
 /// Resistencia de calculo (N/mm) de um filete de perna `leg` ligando uma parte de espessura `t`: metal da solda (6.2.5) e metal-base ao cisalhamento.
-double filetPerMm(double leg, double fw, double t, double fy, double fu, const BeamExtraContext &c, double *weldMetal = nullptr, double *baseMetal = nullptr)
+double filetPerMm(double leg, double fw, double t, double fy, double fu, const BeamExtraContext &c, double *weldMetal = nullptr, double *baseMetal = nullptr, double baseShare = 1.0, double otherT = 0.0)
 {
     const double metal = 0.60 * 0.707 * leg * fw / c.gammaW2;
-    const double base = std::min(0.60 * t * fy / c.gammaA1, 0.60 * t * fu / c.gammaA2);
+    double base = std::min(0.60 * t * fy / c.gammaA1, 0.60 * t * fu / c.gammaA2) / std::max(baseShare, 1.0);   // AMB (6.2.5.1): filetes em faces opostas da mesma peca dividem a secao t x L
+    if (otherT > 0.0) {
+        base = std::min(base, std::min(0.60 * otherT * fy / c.gammaA1, 0.60 * otherT * fu / c.gammaA2));   // a outra peca (mesa): filetes em linhas distintas, nao divide
+    }
     if (weldMetal) {
         *weldMetal = metal;
     }
@@ -116,14 +119,14 @@ std::vector<CheckResult> beamExtraChecks(const BarDesignInput &in, const BeamExt
         const double w = std::max(0.0, in.flangeLineLoad);
         const double perWeld = std::hypot(q, w) / 2.0;
         double metal = 0.0, base = 0.0;
-        const double fq = filetPerMm(in.webWeldLeg, in.webWeldFw, s.tw, fy, fu, ctx, &metal, &base);
+        const double fq = filetPerMm(in.webWeldLeg, in.webWeldFw, s.tw, fy, fu, ctx, &metal, &base, 2.0, s.tf);   // os dois filetes mesa-alma cisalham a mesma secao tw x L da alma
         CheckResult c = make("web_flange_weld", "Solda mesa-alma do perfil soldado", ctx.clauseTag + ", 5.4.5", perWeld, fq, "N/mm", 1.0);
         c.lines.push_back(fmt("q = V_Sd Q / Ix = %.2f kN x (bf tf (d - tf)/2 = %.0f mm3) / %.4g mm4 = %.2f N/mm (cisalhamento horizontal total da flexao; V_Sd maximo = %.2f kN)",
                               vMax / kKn, s.bf * s.tf * (s.d - s.tf) / 2.0, s.g.Ix, q, vMax / kKn));
         if (w > 0.0) {
             c.lines.push_back(fmt("Forca aplicada diretamente na mesa: w = %.2f N/mm, transmitida a alma pela solda; resultante por mm das duas soldas = sqrt(q^2 + w^2) = %.2f N/mm", w, std::hypot(q, w)));
         }
-        c.lines.push_back(fmt("Por filete (dois filetes): r = %.2f N/mm; resistencia: metal da solda 0,60 (0,707 a) fw / ga_w = 0,60 x 0,707 x %.1f x %.0f / %.2f = %.2f N/mm; metal-base (alma) 0,60 tw min(fy/ga1 ; fu/ga2) = %.2f N/mm",
+        c.lines.push_back(fmt("Por filete (dois filetes): r = %.2f N/mm; resistencia: metal da solda 0,60 (0,707 a) fw / ga_w = 0,60 x 0,707 x %.1f x %.0f / %.2f = %.2f N/mm; metal-base (alma, secao tw x L dividida pelos dois filetes) 0,60 tw min(fy/ga1 ; fu/ga2) / 2 = %.2f N/mm",
                               perWeld, in.webWeldLeg, in.webWeldFw, ctx.gammaW2, metal, base));
         out.push_back(std::move(c));
         // perna minima (Tabela 11) pela parte mais fina

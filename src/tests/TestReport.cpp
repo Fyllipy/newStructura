@@ -90,6 +90,10 @@ private slots:
         for (const auto type : {NC::kShearTab, NC::kDoubleAngle, NC::kGusset, NC::kSplice, NC::kBasePlate, NC::kTubular, NC::kColdFormed, NC::kEndPlate, 101, 104, 111, 114, 147, 148}) {
             SheetBuilder::ConnectionDetail d;
             Structura::App::Services::ConnectionService::BeamInfo beam;
+            beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+            beam.fu = 400.0;
+            beam.tw = 6.0;
+            beam.tf = 10.0;
             beam.depth = 360;
             beam.bf = 171;
             beam.tf = 9.8;
@@ -99,9 +103,12 @@ private slots:
             beam.geometry = {{"b", 64.0}, {"t", 6.35}};
             if (type == NC::kTubular) {
                 beam.geometry = {{"D", 168.3}, {"t", 6.0}};
+                beam.family = QStringLiteral("Tubular Circular");
+                beam.fy = 355.0;
+                beam.fu = 490.0;
                 QVector<Structura::App::Services::ConnectionService::BraceInfo> braces(2);
-                braces[0].d = 88.9; braces[0].t = 4.0; braces[0].angleDeg = 45.0;
-                braces[1].d = 88.9; braces[1].t = 4.0; braces[1].angleDeg = 45.0; braces[1].sameSideAsFirst = true;
+                braces[0].d = 88.9; braces[0].t = 4.0; braces[0].angleDeg = 45.0; braces[0].family = QStringLiteral("Tubular Circular");
+                braces[1].d = 88.9; braces[1].t = 4.0; braces[1].angleDeg = 45.0; braces[1].sameSideAsFirst = true; braces[1].family = QStringLiteral("Tubular Circular");
                 d.connection = Structura::App::Services::ConnectionService::makeTubular(beam, braces);
             } else {
                 d.connection = Structura::App::Services::ConnectionService::makeDefault(type, beam, 250.0, 400.0);

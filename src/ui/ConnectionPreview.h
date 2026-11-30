@@ -16,6 +16,9 @@ public:
     explicit ConnectionPreview(QWidget *parent = nullptr);
     void setConnection(const Structura::App::ProjectData::NodeConnection &connection, double eta = 0.0);
     void clear();
+    /// Aviso que toma o lugar do desenho (ex.: perfil incompativel: a viga nao e uma I). Vazio = desenha normalmente.
+    void setNotice(const QString &text);
+    [[nodiscard]] QString notice() const { return m_notice; }
 
     /// Desenho de exemplo de uma tipologia (para listas e seletores).
     [[nodiscard]] static QPixmap example(int type, const QSize &size);
@@ -33,6 +36,7 @@ private:
 
     Structura::App::ProjectData::NodeConnection m_connection;
     bool m_has {false};
+    QString m_notice;
     double m_eta {0.0};
     double m_yaw {-0.75}, m_pitch {0.45}, m_zoom {1.0};
     QPoint m_last;

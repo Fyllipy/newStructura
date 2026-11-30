@@ -676,8 +676,8 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                 // RESULTADO GLOBAL: APROVADA so com todas as verificacoes obrigatorias executadas e atendidas; caso contrario o motivo e listado
                 const auto summaryOfChecks = entry.evaluation.summary();
                 const bool incomplete = entry.evaluation.incomplete();
-                const QString verdictText = QStringLiteral("Resultado da ligação: %1 (%2 verificação(ões) executada(s), %3 reprovada(s), %4 não verificável(is), %5 não aplicável(is)).")
-                                                .arg(entry.evaluation.statusText()).arg(summaryOfChecks.executed).arg(summaryOfChecks.failed).arg(summaryOfChecks.unverifiable).arg(summaryOfChecks.notApplicable);
+                const QString verdictText = QStringLiteral("Resistência da ligação: %1 (%2 verificação(ões) executada(s), %3 reprovada(s), %4 não verificável(is), %5 não aplicável(is)). Comportamento requerido (6.1.2): não avaliado neste relatório; a ligação só é aprovada com resistência e requerido atendidos (veja a ficha da ligação).")
+                                                .arg(entry.evaluation.resistanceLabel()).arg(summaryOfChecks.executed).arg(summaryOfChecks.failed).arg(summaryOfChecks.unverifiable).arg(summaryOfChecks.notApplicable);
                 doc.blocks.push_back(paragraphOf(S(verdictText), incomplete || summaryOfChecks.failed > 0 ? ParagraphStyle::Fail : ParagraphStyle::Ok, true));
                 if (incomplete) {
                     doc.paragraph("A ligação NÃO pode ser apresentada como aprovada: há verificação obrigatória que não pôde ser realizada por dados insuficientes ou inválidos. Corrija os dados abaixo e reverifique.");

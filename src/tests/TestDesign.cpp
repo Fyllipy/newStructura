@@ -177,6 +177,10 @@ private slots:
         using Services::ConnectionService;
         using Services::ConnectionSolids;
         ConnectionService::BeamInfo beam;
+        beam.fy = 250.0;   // aco e espessuras EXPLICITOS (antes presumidos pelo programa: 250/400 e 6/10)
+        beam.fu = 400.0;
+        beam.tw = 6.0;
+        beam.tf = 10.0;
         beam.depth = 310.0;
         beam.bf = 165.0;
         beam.tf = 9.7;
@@ -1703,7 +1707,7 @@ private slots:
             const double vMax = 4.0 * mMax / 8000.0;
             const double q = vMax * (180.0 * 12.5 * (400.0 - 12.5) / 2.0) / w.g.Ix;
             QVERIFY(std::abs(weld->demand - std::hypot(q, 20.0) / 2.0) < 1e-6);
-            QVERIFY(std::abs(weld->resistance - std::min(0.60 * 0.707 * 5.0 * 485.0 / 1.35, 0.60 * 8.0 * std::min(345.0 / 1.10, 450.0 / 1.35))) < 1e-6);
+            QVERIFY(std::abs(weld->resistance - std::min(0.60 * 0.707 * 5.0 * 485.0 / 1.35, 0.60 * 8.0 * std::min(345.0 / 1.10, 450.0 / 1.35) / 2.0)) < 1e-6);   // F7: os dois filetes cisalham a mesma secao tw x L da alma
             QVERIFY(find(result, "web_flange_weld_min"));
         }
         {

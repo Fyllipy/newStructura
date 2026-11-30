@@ -1,5 +1,6 @@
 #include "app/services/ConnectionMechanicalResponseService.h"
 
+#include "app/services/ConnectionService.h"
 #include "app/services/JointComponentService.h"
 #include "app/services/JointTopologyAdapter.h"
 #include "design/JointComponents.h"
@@ -54,6 +55,10 @@ ConnectionMechanicalResult ConnectionMechanicalResponseService::evaluate(const S
     }
     if (curvePoints < 2) {
         return unavailable(direction, JE::ValidityStatus::InsufficientData, "Número de pontos da curva deve ser informado (>= 2).");
+    }
+    // Geometria gravada fora do dominio do formulario da tipologia: sem resposta mecanica (nada e recortado nem substituido; ver ConnectionService::evaluate).
+    if (const auto violations = ConnectionService::domainViolations(connection); !violations.isEmpty()) {
+        return unavailable(direction, JE::ValidityStatus::OutOfDomain, violations.first().message().toStdString());
     }
     const JointComponentService::Result service = JointComponentService::evaluate(connection, youngModulusMPa, direction);
     if (!service.supported) {

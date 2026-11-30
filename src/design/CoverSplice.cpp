@@ -65,7 +65,7 @@ std::vector<Check> checkCoverSplice(const CoverSpliceInput &in)
     const double ae = ct * an;
     if (tension) {
         const double yield = ag * in.bar.fy / in.gammaA1, rupture = ae * in.bar.fu / in.gammaA2;
-        Check t = ratioN("Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva)", "5.2.2 / 5.2.5", N, std::min(yield, rupture));
+        Check t = ratioN("Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva)", "5.2.2 / 5.2.5", N, detail::netAreaRd(an, std::min(yield, rupture)));
         t.lines.push_back(fmtn("Ag = %.0f mm2; An = Ag - %d dh t = %.0f mm2; Ct = %.2f; Ae = Ct An = %.0f mm2", ag, lines, an, ct, ae));
         t.lines.push_back(fmtn("Nt,Rd = min(Ag fy/ga1 = %.2f kN ; Ae fu/ga2 = %.2f kN)", yield / 1000.0, rupture / 1000.0));
         checks.push_back(t);
@@ -82,7 +82,7 @@ std::vector<Check> checkCoverSplice(const CoverSpliceInput &in)
     const double coverAn = coverAg - planes * lines * hole * in.coverThickness;
     if (tension) {
         const double yield = coverAg * in.cover.fy / in.gammaA1, rupture = std::min(coverAn, 0.85 * coverAg) * in.cover.fu / in.gammaA2;
-        Check t = ratioN("Cobrejuntas: tracao (escoamento e ruptura da secao liquida)", "5.2.2 / 6.5.2", N, std::min(yield, rupture));
+        Check t = ratioN("Cobrejuntas: tracao (escoamento e ruptura da secao liquida)", "5.2.2 / 6.5.2", N, detail::netAreaRd(coverAn, std::min(yield, rupture)));
         t.lines.push_back(fmtn("%d cobrejunta(s) %.1f x %.0f mm: Ag = %.0f mm2; An = %.0f mm2 (<= 0,85 Ag)", planes, in.coverThickness, in.coverWidth, coverAg, coverAn));
         checks.push_back(t);
     } else {
@@ -177,8 +177,16 @@ std::vector<Check> checkTubeFlange(const TubeFlangeInput &in)
     checks.push_back(base);
     checks.push_back(detail::minimumRule("Perna minima do filete", "6.2.6.2.1 / Tab. 11", in.weldLeg, std::min(in.tubeThickness, in.plateThickness) > 12.5 ? 6.0 : 5.0));
     // disposicoes
-    checks.push_back(detail::minimumRule("Distancia do furo a borda da chapa", "6.3.11", (in.plateDiameter - bc) / 2.0, minimumEdgeDistance(in.db)));
-    checks.push_back(detail::minimumRule("Espacamento entre parafusos no circulo (>= 3 db)", "6.3.9", detail::kPi * bc / n, 3.0 * in.db));
+    // decisao 2: furo que nao cabe (rompe a borda / sobrepoe o vizinho) = NAO VERIFICAVEL; cabe mas viola o minimo = reprovacao
+    {
+        const double dh = standardHoleDiameter(in.db);
+        const double edge = (in.plateDiameter - bc) / 2.0;
+        Check e = detail::minimumRule("Distancia do furo a borda da chapa", "6.3.11", edge, minimumEdgeDistance(in.db));
+        checks.push_back(edge <= dh / 2.0 ? holeDoesNotFitCheck(e, fmtn("distância do centro do furo à borda da chapa = %.1f mm <= dh/2 = %.1f mm (o furo rompe a borda)", edge, dh / 2.0)) : e);
+        const double spacing = detail::kPi * bc / n;
+        Check s = detail::minimumRule("Espacamento entre parafusos no circulo (>= 3 db)", "6.3.9", spacing, 3.0 * in.db);
+        checks.push_back(spacing <= dh ? holeDoesNotFitCheck(s, fmtn("espaçamento no círculo = %.1f mm <= dh = %.1f mm (os furos se sobrepõem)", spacing, dh)) : s);
+    }
     // tubo: resistencia da secao
     const double tubeArea = detail::kPi * (in.tubeDiameter - in.tubeThickness) * in.tubeThickness;
     Check s = ratioN("Tubo: tracao na secao bruta junto a emenda", "5.2.2", std::max(in.axial, 0.0), tubeArea * in.tube.fy / in.gammaA1);

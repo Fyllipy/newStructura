@@ -281,7 +281,7 @@ Cat::Evaluation compositeConnEvaluate(const NodeConnection &c, const Cat::Forces
     if (sub >= 0) {
         NodeConnection s = c;
         s.type = sub;
-        e = ConnectionService::evaluate(s, shearOnly);
+        e = ConnectionService::evaluateUngated(s, shearOnly);
         for (auto &check : e.checks) {
             check.name += " [alma, só cortante]";
         }
