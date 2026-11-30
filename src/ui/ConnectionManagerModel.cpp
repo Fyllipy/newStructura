@@ -246,16 +246,34 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
     }
     s.title = QObject::tr("Ligação %1 — %2 (nó %3)").arg(row.id).arg(ConnectionService::typeName(row.type)).arg(row.nodeId);
     s.state = ConnectionStateService::overallText(row.state);
-    const QString label = ConnectionStateService::unverifiableLabel(row.state);
-    s.cause = !label.isEmpty() ? label + (row.state.cause.isEmpty() ? QString() : QStringLiteral(" — ") + row.state.cause) : row.state.cause;
+    // causa principal: TODOS os eixos pendentes, com o texto que o calculo ja produz (nunca \"sem pendencia\" se algo nao atende)
+    {
+        const auto &q = row.state;
+        QStringList causes;
+        const QString label = ConnectionStateService::unverifiableLabel(q);
+        if (q.resistance == ResistanceStatus::Unverifiable) {
+            causes << (!label.isEmpty() ? label + (q.cause.isEmpty() ? QString() : QStringLiteral(" — ") + q.cause) : q.cause);
+        } else if (q.resistance == ResistanceStatus::Fails) {
+            causes << QObject::tr("Resistência: %1").arg(q.cause.isEmpty() ? QObject::tr("não atende") : q.cause);
+        } else if (q.resistance == ResistanceStatus::NotRun) {
+            causes << QObject::tr("Resistência ainda não calculada: use \"Verificar todas\" ou abra a ficha.");
+        }
+        if (q.requirement == RequirementStatus::DoesNotMeet) {
+            causes << QObject::tr("Não atende ao requerido: %1").arg(q.requirementSummary.isEmpty() ? ConnectionStateService::requirementText(q) : q.requirementSummary);
+        } else if (q.requirement == RequirementStatus::Indeterminate) {
+            causes << QObject::tr("Requerido indeterminado: %1").arg(q.requirementSummary.isEmpty() ? ConnectionStateService::requirementText(q) : q.requirementSummary);
+        }
+        if (q.freshness == Freshness::Stale && !q.fingerprint.isEmpty()) {
+            causes << QObject::tr("Desatualizada: as entradas mudaram desde o cálculo; reverifique.");
+        }
+        causes.removeAll(QString());
+        s.cause = causes.isEmpty() ? QObject::tr("Sem pendência: resistência e comportamento requerido atendem e o cálculo está atualizado.") : causes.join(QLatin1Char(10));
+    }
     const auto &st = row.state;
     const QString classes = st.positiveClass.isEmpty() && st.negativeClass.isEmpty() ? QStringLiteral("—")
                             : QObject::tr("positivo: %1 · negativo: %2").arg(st.positiveClass.isEmpty() ? QStringLiteral("—") : st.positiveClass, st.negativeClass.isEmpty() ? QStringLiteral("—") : st.negativeClass);
     s.stateLines = {QObject::tr("Resistência: %1").arg(ConnectionStateService::resistanceText(st)), QObject::tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(st)),
                     QObject::tr("Classificação: %1").arg(classes), QObject::tr("Ao requerido: %1").arg(ConnectionStateService::requirementText(st))};
-    if (s.cause.isEmpty()) {
-        s.cause = QObject::tr("Sem pendência: nenhuma verificação reprovada ou não verificável.");
-    }
     s.canOpenSheet = true;
     return s;
 }

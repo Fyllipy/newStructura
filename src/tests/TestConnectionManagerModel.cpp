@@ -55,6 +55,48 @@ class TestConnectionManagerModel : public QObject
     Q_OBJECT
 
 private slots:
+    // Ajuste 0.1 da conferencia: a causa principal considera TODOS os eixos; "sem pendencia" so quando de fato nao ha nenhuma
+    void summaryCauseNeverSaysNoPendingWhenSomethingIsPending()
+    {
+        auto causeOf = [](const ConnectionState &s) {
+            ConnectionManagerModel m;
+            QVector<NodeConnection> list = {conn(1, 10, 14, NodeConnection::kEndPlate)};
+            QHash<int, ConnectionState> states;
+            states.insert(1, s);
+            m.setData(list, states, {}, nullptr);
+            return m.summary(m.rows().first()).cause;
+        };
+        const QString none = QStringLiteral("Sem pendência");
+        // requerido nao atendido (resistencia ok): usa o texto do calculo
+        ConnectionState req = st(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet);
+        req.requirementSummary = QStringLiteral("Si = 12 kN·m/rad abaixo da meta de 40");
+        QVERIFY2(!causeOf(req).contains(none), qPrintable(causeOf(req)));
+        QVERIFY2(causeOf(req).contains(QStringLiteral("Si = 12")), qPrintable(causeOf(req)));
+        // requerido indeterminado
+        ConnectionState ind = st(ResistanceStatus::Passes, RequirementStatus::Indeterminate);
+        ind.requirementSummary = QStringLiteral("sem resposta mecânica no sentido negativo");
+        QVERIFY2(!causeOf(ind).contains(none) && causeOf(ind).contains(QStringLiteral("sem resposta mecânica")), qPrintable(causeOf(ind)));
+        // reprova
+        ConnectionState fails = st(ResistanceStatus::Fails, RequirementStatus::Meets);
+        fails.cause = QStringLiteral("Cisalhamento no parafuso: razão 1,20");
+        QVERIFY2(!causeOf(fails).contains(none) && causeOf(fails).contains(QStringLiteral("Cisalhamento")), qPrintable(causeOf(fails)));
+        // nao verificavel com categoria
+        ConnectionState unv = st(ResistanceStatus::Unverifiable, RequirementStatus::NotAssessed, Freshness::Current, QStringLiteral("Rígida"), QStringLiteral("PERFIL INCOMPATÍVEL"));
+        unv.cause = QStringLiteral("a viga não é um perfil I");
+        QVERIFY2(!causeOf(unv).contains(none) && causeOf(unv).contains(QStringLiteral("perfil")), qPrintable(causeOf(unv)));
+        // desatualizada
+        QVERIFY2(!causeOf(st(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Stale)).contains(none), "desatualizada tem pendencia: reverificar");
+        // nao calculada
+        QVERIFY2(!causeOf(st(ResistanceStatus::NotRun, RequirementStatus::NotAssessed)).contains(none), "nao calculada tem pendencia: calcular");
+        // resistencia ok e requerido ok e atual: ai sim nao ha pendencia
+        QVERIFY(causeOf(st(ResistanceStatus::Passes, RequirementStatus::Meets)).contains(none));
+        // varias causas juntas aparecem todas
+        ConnectionState both = st(ResistanceStatus::Fails, RequirementStatus::DoesNotMeet);
+        both.cause = QStringLiteral("Cisalhamento: razão 1,20");
+        both.requirementSummary = QStringLiteral("Si abaixo da meta");
+        QVERIFY(causeOf(both).contains(QStringLiteral("Cisalhamento")) && causeOf(both).contains(QStringLiteral("Si abaixo")));
+    }
+
     void columnsFollowTheMockup()
     {
         QCOMPARE(ConnectionManagerModel::columnTitles(),
