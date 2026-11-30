@@ -238,7 +238,7 @@ QString ConnectionStateService::requirementText(const ConnectionState &state)
     case RequirementStatus::DoesNotMeet:
         return QObject::tr("✖ não atende ao requerido");
     case RequirementStatus::Indeterminate:
-        return QObject::tr("▲ indeterminado");
+        return QObject::tr("⁇ indeterminado");
     case RequirementStatus::NotApplicable:
         return QObject::tr("— não aplicável");
     case RequirementStatus::NotAssessed:
@@ -266,7 +266,10 @@ ConnectionStateService::VisualState ConnectionStateService::visualState(const Co
     if (state.requirement == RequirementStatus::Meets || state.requirement == RequirementStatus::NotApplicable) {
         return VisualState::Meets;
     }
-    // atende a resistencia: requerido nao atendido/indeterminado = atencao (ambar); requerido nao calculado = nao calculado (cinza)
+    // atende a resistencia: requerido NAO atendido = atencao (ambar); indeterminado = marca propria; nao calculado = cinza
+    if (state.requirement == RequirementStatus::Indeterminate) {
+        return VisualState::Indeterminate;
+    }
     return state.requirement == RequirementStatus::NotAssessed ? VisualState::NotCalculated : VisualState::Attention;
 }
 
@@ -278,6 +281,7 @@ QString ConnectionStateService::visualSymbol(VisualState v)
     case VisualState::Fails: return QStringLiteral("✖");
     case VisualState::Unverifiable: return QStringLiteral("⊘");
     case VisualState::NotCalculated: return QStringLiteral("○");
+    case VisualState::Indeterminate: return QStringLiteral("⁇");
     case VisualState::Stale: break;
     }
     return QStringLiteral("⟳");
@@ -291,6 +295,7 @@ QString ConnectionStateService::visualColorHex(VisualState v)
     case VisualState::Fails: return QStringLiteral("#cd3232");
     case VisualState::Unverifiable: return QStringLiteral("#8c5ab4");
     case VisualState::NotCalculated: return QStringLiteral("#96a0b0");
+    case VisualState::Indeterminate: return QStringLiteral("#e07b39");
     case VisualState::Stale: break;
     }
     return QStringLiteral("#4678be");
@@ -304,6 +309,7 @@ QString ConnectionStateService::visualColorName(VisualState v)
     case VisualState::Fails: return QObject::tr("vermelho");
     case VisualState::Unverifiable: return QObject::tr("roxo");
     case VisualState::NotCalculated: return QObject::tr("cinza");
+    case VisualState::Indeterminate: return QObject::tr("laranja");
     case VisualState::Stale: break;
     }
     return QObject::tr("azul");
@@ -313,10 +319,11 @@ QString ConnectionStateService::visualWord(VisualState v)
 {
     switch (v) {
     case VisualState::Meets: return QObject::tr("atende (resistência e requerido)");
-    case VisualState::Attention: return QObject::tr("atende à resistência; requerido não atende ou indeterminado");
+    case VisualState::Attention: return QObject::tr("atende à resistência; requerido não atende");
     case VisualState::Fails: return QObject::tr("reprova");
     case VisualState::Unverifiable: return QObject::tr("não verificável");
     case VisualState::NotCalculated: return QObject::tr("não calculado");
+    case VisualState::Indeterminate: return QObject::tr("atende à resistência; requerido indeterminado");
     case VisualState::Stale: break;
     }
     return QObject::tr("desatualizada");
@@ -331,6 +338,7 @@ double ConnectionStateService::glyphValue(const ConnectionState &state)
     case VisualState::Fails: return std::max(state.eta, 1.0 + 1e-6);
     case VisualState::Unverifiable: return -2.0;
     case VisualState::NotCalculated: return -1.0;
+    case VisualState::Indeterminate: return -3.0;
     case VisualState::Stale: break;
     }
     return 0.0;
@@ -340,7 +348,7 @@ QString ConnectionStateService::legendHtml()
 {
     QStringList rows;
     rows << QObject::tr("<b>Ligações no 3D</b>");
-    for (const VisualState v : {VisualState::Meets, VisualState::Attention, VisualState::Fails, VisualState::Unverifiable, VisualState::NotCalculated, VisualState::Stale}) {
+    for (const VisualState v : {VisualState::Meets, VisualState::Attention, VisualState::Fails, VisualState::Unverifiable, VisualState::NotCalculated, VisualState::Stale, VisualState::Indeterminate}) {
         rows << QStringLiteral("<span style='color:%1'>&#9632;</span> %2 <b>%3</b> %4").arg(visualColorHex(v), visualColorName(v), visualSymbol(v), visualWord(v));
     }
     return rows.join(QStringLiteral("<br>"));
@@ -357,9 +365,9 @@ QString ConnectionStateService::overallText(const ConnectionState &state)
     if (state.resistance == ResistanceStatus::Passes && state.requirement == RequirementStatus::DoesNotMeet) {
         text = QObject::tr("▲ atende à resistência, não atende ao requerido");
     } else if (state.resistance == ResistanceStatus::Passes && state.requirement == RequirementStatus::Indeterminate) {
-        text = QObject::tr("▲ atende à resistência; requerido indeterminado");
+        text = QObject::tr("⁇ atende à resistência; requerido indeterminado");
     } else if (state.resistance == ResistanceStatus::Passes && state.requirement == RequirementStatus::NotAssessed) {
-        text = QObject::tr("▲ atende à resistência; requerido não calculado");
+        text = QObject::tr("○ atende à resistência; requerido não calculado");
     } else if (state.resistance == ResistanceStatus::Passes) {
         text = state.requirement == RequirementStatus::Meets ? QObject::tr("✔ atende (resistência e requerido)") : QObject::tr("✔ atende à resistência (requerido não se aplica)");
     } else {

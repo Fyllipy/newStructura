@@ -313,7 +313,7 @@ private slots:
         const auto onlyResistance = make1(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Current, 0.5);
         QVERIFY2(ConnectionStateService::glyphValue(onlyResistance) > 0.7 && ConnectionStateService::glyphValue(onlyResistance) <= 1.0, "ambar: nunca verde");
         QVERIFY(ConnectionStateService::glyphSymbol(onlyResistance) != QStringLiteral("✔"));
-        QVERIFY(ConnectionStateService::glyphValue(make1(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current, 0.5)) > 0.7);
+        QVERIFY(ConnectionStateService::glyphValue(make1(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current, 0.5)) < 0.0);   // marca propria
         const auto fails = make1(ResistanceStatus::Fails, RequirementStatus::Meets, Freshness::Current, 1.4);
         QVERIFY(ConnectionStateService::glyphValue(fails) > 1.0);   // vermelho so para reprovada
         QCOMPARE(ConnectionStateService::glyphSymbol(fails), QStringLiteral("✖"));
@@ -398,15 +398,15 @@ private slots:
         using VS = ConnectionStateService::VisualState;
         QSet<QString> symbols, colors, words;
         const QString legend = ConnectionStateService::legendHtml();
-        for (const VS v : {VS::Meets, VS::Attention, VS::Fails, VS::Unverifiable, VS::NotCalculated, VS::Stale}) {
+        for (const VS v : {VS::Meets, VS::Attention, VS::Fails, VS::Unverifiable, VS::NotCalculated, VS::Stale, VS::Indeterminate}) {
             symbols.insert(ConnectionStateService::visualSymbol(v));
             colors.insert(ConnectionStateService::visualColorHex(v));
             words.insert(ConnectionStateService::visualWord(v));
             QVERIFY2(legend.contains(ConnectionStateService::visualSymbol(v)) && legend.contains(ConnectionStateService::visualColorHex(v), Qt::CaseInsensitive) && legend.contains(ConnectionStateService::visualWord(v)), qPrintable(ConnectionStateService::visualWord(v)));
         }
-        QCOMPARE(symbols.size(), 6);   // nenhum simbolo, cor ou palavra repetido entre estados
-        QCOMPARE(colors.size(), 6);
-        QCOMPARE(words.size(), 6);
+        QCOMPARE(symbols.size(), 7);   // nenhum simbolo, cor ou palavra repetido entre estados (A3: indeterminado tem simbolo proprio)
+        QCOMPARE(colors.size(), 7);
+        QCOMPARE(words.size(), 7);
         auto state = [](ResistanceStatus r, RequirementStatus q, Freshness f) {
             ConnectionState s;
             s.resistance = r;
@@ -418,7 +418,8 @@ private slots:
         };
         QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Meets, Freshness::Current)), VS::Meets);
         QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet, Freshness::Current)), VS::Attention);
-        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current)), VS::Attention);
+        QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current)), VS::Indeterminate);
+        QCOMPARE(ConnectionStateService::requirementText(state(ResistanceStatus::Passes, RequirementStatus::Indeterminate, Freshness::Current)).left(1), ConnectionStateService::visualSymbol(VS::Indeterminate));   // mesma marca na coluna Requerido
         QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Passes, RequirementStatus::NotAssessed, Freshness::Current)), VS::NotCalculated);
         QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::NotRun, RequirementStatus::NotAssessed, Freshness::Current)), VS::NotCalculated);
         QCOMPARE(ConnectionStateService::visualState(state(ResistanceStatus::Fails, RequirementStatus::Meets, Freshness::Current)), VS::Fails);

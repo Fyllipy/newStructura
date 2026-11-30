@@ -37,7 +37,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     const std::pair<const char *, QString> states[] = {
         {"all", tr("Todos os estados")},         {"passes", tr("✔ atende")},      {"fails", tr("✖ reprova")},
         {"unverifiable", tr("⊘ não verificável")}, {"notrun", tr("○ não calculada")}, {"stale", tr("⟳ desatualizada")},
-        {"requirement", tr("▲ não atende ao requerido")}};
+        {"requirement", tr("✖ não atende ao requerido")}, {"indeterminate", tr("⁇ requerido indeterminado")}};
     for (const auto &s : states) {
         m_stateCombo->addItem(s.second, QString::fromLatin1(s.first));
     }
@@ -287,6 +287,9 @@ bool ConnectionManagerPanel::passesFilters(const NodeConnection &c) const
     if (m_stateFilter == QLatin1String("requirement")) {
         return s.requirement == RequirementStatus::DoesNotMeet;
     }
+    if (m_stateFilter == QLatin1String("indeterminate")) {
+        return s.requirement == RequirementStatus::Indeterminate;
+    }
     return true;
 }
 
@@ -365,7 +368,7 @@ QString ConnectionManagerPanel::summaryText() const
             ++approved;
         }
     }
-    QString text = tr("%1 de %2 ligações exibidas. Resistência: ✔ %3 · ✖ %4 · ⊘ %5 · ○ %6 · ⟳ %7. Requerido: ✔ %8 · ✖ %9 · ▲ %10 · ○ %11. Ligações aprovadas (resistência e requerido): %12")
+    QString text = tr("%1 de %2 ligações exibidas. Resistência: ✔ %3 · ✖ %4 · ⊘ %5 · ○ %6 · ⟳ %7. Requerido: ✔ %8 · ✖ %9 · ⁇ %10 · ○ %11. Ligações aprovadas (resistência e requerido): %12")
                        .arg(m_visible.size()).arg(m_connections.size()).arg(passes).arg(fails).arg(unverifiable).arg(notRun).arg(stale).arg(reqMeets).arg(reqNot).arg(reqIndeterminate).arg(reqUnknown).arg(approved);
     if (m_lastMs > 0) {
         text += tr(" — última verificação: %1 ms").arg(m_lastMs);

@@ -120,7 +120,7 @@ public:
     /// Rotulo geral da ligacao (lista, statusText, 3D): nunca "aprovada" se algum eixo nao atende.
     [[nodiscard]] static QString overallText(const ConnectionState &state);
     /// ESTADO VISUAL unico (lista, gerenciador, 3D e legenda): um simbolo, uma cor e uma palavra por estado.
-    enum class VisualState { Meets, Attention, Fails, Unverifiable, NotCalculated, Stale };
+    enum class VisualState { Meets, Attention, Fails, Unverifiable, NotCalculated, Stale, Indeterminate };
     [[nodiscard]] static VisualState visualState(const ConnectionState &state);
     [[nodiscard]] static QString visualSymbol(VisualState v);      ///< ✔ ▲ ✖ ⊘ ○ ⟳
     [[nodiscard]] static QString visualColorHex(VisualState v);    ///< #3caa5a #e6b428 #cd3232 #8c5ab4 #96a0b0 #4678be
