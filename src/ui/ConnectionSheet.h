@@ -46,6 +46,14 @@ public:
         std::function<std::optional<NodeConnection>(int connectionId)> reload;
         /// Seleciona a viga no modelo.
         std::function<void(const NodeConnection &)> focus;
+        /// A2: "◂ Gerenciador": volta a lista (a ficha continua aberta no mesmo lugar do topo do splitter).
+        std::function<void()> back;
+        /// A2: ligacao anterior (-1) ou proxima (+1) na ordem da tabela do gerenciador; 0 = nao ha.
+        std::function<int(int connectionId, int direction)> neighbour;
+        /// A2: abre a ficha da ligacao dada (em leitura).
+        std::function<void(int connectionId)> openConnection;
+        /// A2: pergunta antes de descartar um rascunho alterado ao navegar; true = pode descartar.
+        std::function<bool(const QString &)> confirm;
     };
 
     explicit ConnectionSheet(Callbacks callbacks, QWidget *parent = nullptr);
@@ -65,6 +73,16 @@ public:
     [[nodiscard]] QString chartStatusText(bool positive) const;
     [[nodiscard]] QStringList tabTitles() const;
     [[nodiscard]] Structura::App::Services::ConnectionState state() const { return m_state; }
+    // ---- A2: cabecalho e navegacao ----
+    [[nodiscard]] QString titleText() const;       ///< "Ligacao N — tipologia"
+    [[nodiscard]] QString subtitleText() const;    ///< "no X · viga Y → apoio Z · requerido R"
+    [[nodiscard]] QString resistanceChipText() const;
+    [[nodiscard]] QString requirementChipText() const;
+    [[nodiscard]] bool historyTabEnabled() const;  ///< sempre falso: "disponivel na Fase 4"
+    [[nodiscard]] int currentConnectionId() const { return m_base.id; }
+    bool goBack();                                 ///< "◂ Gerenciador": pergunta antes de descartar rascunho alterado; false = ficou
+    bool navigate(int direction);                  ///< anterior (-1) / proxima (+1); false = nao ha vizinha ou o usuario manteve o rascunho
+    [[nodiscard]] bool canNavigate(int direction) const;
 
     // ---- edicao ----
     void beginEdit();
@@ -135,6 +153,14 @@ private:
 
     QTabWidget *m_tabs {nullptr};
     QLabel *m_header {nullptr};
+    QLabel *m_title {nullptr};
+    QLabel *m_subtitle {nullptr};
+    QLabel *m_chipResistance {nullptr};
+    QLabel *m_chipRequirement {nullptr};
+    QPushButton *m_backButton {nullptr};
+    QPushButton *m_prevButton {nullptr};
+    QPushButton *m_nextButton {nullptr};
+    bool askDiscard();
     QLabel *m_banner {nullptr};
     QTextEdit *m_overview {nullptr};
     QWidget *m_geometryPage {nullptr};

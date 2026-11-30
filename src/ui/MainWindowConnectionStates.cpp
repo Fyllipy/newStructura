@@ -597,6 +597,24 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
         }
         return false;
     };
+    cb.back = [this]() {
+        const int id = m_connectionSheet ? m_connectionSheet->currentConnectionId() : 0;
+        showWorkPage(0);
+        if (m_connectionManagerPanel && id > 0) {
+            m_connectionManagerPanel->reload();
+            m_connectionManagerPanel->selectConnectionId(id);
+        }
+    };
+    cb.neighbour = [this](int id, int direction) { return m_connectionManagerPanel ? m_connectionManagerPanel->neighbourOf(id, direction) : 0; };
+    cb.openConnection = [this](int id) {
+        openConnectionSheet(id, false);
+        if (m_connectionManagerPanel) {
+            m_connectionManagerPanel->selectConnectionId(id);   // a tabela e o modelo 3D acompanham a navegacao
+        }
+    };
+    cb.confirm = [this](const QString &text) {
+        return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+    };
     if (!m_connectionSheet) {
         m_connectionSheet = new ConnectionSheet(cb);
         m_workStack->insertWidget(1, m_connectionSheet);

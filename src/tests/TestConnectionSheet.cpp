@@ -16,6 +16,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QSignalSpy>
+#include <QTabWidget>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -124,7 +125,7 @@ private slots:
         m.stored = endPlate();
         ConnectionSheet sheet(m.callbacks());
         sheet.showConnection(m.stored);
-        QCOMPARE(sheet.tabTitles(), (QStringList {QStringLiteral("Visão geral"), QStringLiteral("Geometria"), QStringLiteral("Resposta mecânica"), QStringLiteral("Verificações"), QStringLiteral("Classificação")}));
+        QCOMPARE(sheet.tabTitles(), (QStringList {QStringLiteral("Visão geral"), QStringLiteral("Geometria"), QStringLiteral("Resposta mecânica"), QStringLiteral("Verificações"), QStringLiteral("Classificação"), QStringLiteral("Histórico")}));
         QVERIFY(!sheet.isEditing());
         const QString overview = sheet.overviewText();
         QVERIFY2(overview.contains(ConnectionService::typeName(NodeConnection::kEndPlate)) && overview.contains(QStringLiteral("nó 10")) && overview.contains(QStringLiteral("Resistência")) && overview.contains(QStringLiteral("Requerido")), qPrintable(overview));
@@ -814,6 +815,82 @@ private slots:
         }
     }
 
+    // ===== A2 (Fase 3): cabecalho, chips, navegacao e aba Historico =====
+    void a2_headerShowsTheContextLineAndTheTwoChipsFromTheSingleState()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(sheet.titleText().contains(QStringLiteral("Ligação %1").arg(m.stored.id)), qPrintable(sheet.titleText()));
+        QVERIFY(sheet.titleText().contains(ConnectionService::typeName(NodeConnection::kEndPlate)));
+        const QString sub = sheet.subtitleText();
+        QVERIFY2(sub.contains(QStringLiteral("nó %1").arg(m.stored.nodeId)) && sub.contains(QStringLiteral("viga %1").arg(m.stored.memberId)) && sub.contains(QStringLiteral("requerido")), qPrintable(sub));
+        // os chips mostram o MESMO texto do estado unico (nao ha segundo calculo)
+        QCOMPARE(sheet.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceText(sheet.state()));
+        QCOMPARE(sheet.requirementChipText(), QStringLiteral("Ao requerido: ") + ConnectionStateService::requirementText(sheet.state()));
+        auto *res = sheet.findChild<QLabel *>(QStringLiteral("chipResistance"));
+        auto *req = sheet.findChild<QLabel *>(QStringLiteral("chipRequirement"));
+        QVERIFY(res && req);
+        QCOMPARE(res->text(), sheet.resistanceChipText());
+        QCOMPARE(req->text(), sheet.requirementChipText());
+        QVERIFY(res->styleSheet().contains(QStringLiteral("background:#")));
+    }
+
+    void a2_historyTabIsDisabledAndSaysPhase4()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY(sheet.tabTitles().contains(QStringLiteral("Histórico")));
+        QVERIFY(!sheet.historyTabEnabled());
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        QCOMPARE(tabs->tabToolTip(tabs->count() - 1), QStringLiteral("disponível na Fase 4"));
+    }
+
+    void a2_backAndNeighbourNavigationAskBeforeDiscardingADraft()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        int backCalls = 0, opened = 0, asked = 0;
+        bool answer = false;
+        cb.back = [&]() { ++backCalls; };
+        cb.neighbour = [&](int id, int direction) { return id + direction == 6 ? 0 : id + direction; };   // nao ha vizinha abaixo de 7
+        cb.openConnection = [&](int id) { opened = id; };
+        cb.confirm = [&](const QString &) { ++asked; return answer; };
+        ConnectionSheet sheet(cb);
+        m.stored.id = 7;
+        sheet.showConnection(m.stored);
+        QVERIFY(!sheet.canNavigate(-1));
+        QVERIFY(sheet.canNavigate(1));
+        // leitura: navega e volta sem perguntar
+        QVERIFY(sheet.navigate(1));
+        QCOMPARE(opened, 8);
+        QVERIFY(sheet.goBack());
+        QCOMPARE(backCalls, 1);
+        QCOMPARE(asked, 0);
+        // rascunho alterado: pergunta; "nao" mantem a ficha e o rascunho
+        sheet.beginEdit();
+        sheet.setDraftValue(QStringLiteral("plateT"), sheet.draft().values.value(QStringLiteral("plateT"), 10.0) + 2.0);
+        QVERIFY(sheet.hasUnsavedDraft());
+        opened = 0;
+        QVERIFY(!sheet.navigate(1));
+        QVERIFY(!sheet.goBack());
+        QCOMPARE(asked, 2);
+        QCOMPARE(opened, 0);
+        QCOMPARE(backCalls, 1);
+        QVERIFY(sheet.hasUnsavedDraft());
+        // "sim": descarta o rascunho e segue
+        answer = true;
+        QVERIFY(sheet.navigate(1));
+        QCOMPARE(opened, 8);
+        QVERIFY(!sheet.hasUnsavedDraft());
+        QCOMPARE(asked, 3);
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;
@@ -825,7 +902,7 @@ private slots:
             sheet.resize(std::min(900, static_cast<int>(size.width() * 0.7)), std::min(700, static_cast<int>(size.height() * 0.85)));
             sheet.show();
             QApplication::processEvents();
-            QVERIFY2(sheet.minimumSizeHint().width() <= size.width() && sheet.minimumSizeHint().height() <= size.height(), "a ficha deve caber na tela");
+            QVERIFY2(sheet.minimumSizeHint().width() <= size.width() && sheet.minimumSizeHint().height() <= size.height(), qPrintable(QStringLiteral("a ficha deve caber na tela: minimo %1x%2 em %3x%4").arg(sheet.minimumSizeHint().width()).arg(sheet.minimumSizeHint().height()).arg(size.width()).arg(size.height())));
         }
     }
 };

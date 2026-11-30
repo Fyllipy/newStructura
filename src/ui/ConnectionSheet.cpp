@@ -99,10 +99,44 @@ void ConnectionSheet::buildUi()
     });
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
-    m_header = new QLabel;
+    // A2: cabecalho = [◂ Gerenciador] titulo + linha de contexto + chips de Resistencia e Ao requerido + ◂ anterior / proxima ▸
+    auto *headerRow = new QHBoxLayout;
+    m_backButton = new QPushButton(tr("◂ Gerenciador"));
+    m_backButton->setToolTip(tr("Volta à lista de ligações. Se houver rascunho alterado, pergunta antes de descartá-lo."));
+    auto *titleBox = new QVBoxLayout;
+    m_title = new QLabel;
+    m_title->setStyleSheet(QStringLiteral("font-weight:700; font-size:12pt;"));
+    m_subtitle = new QLabel;
+    m_subtitle->setStyleSheet(QStringLiteral("color:#5a6472;"));
+    titleBox->addWidget(m_title);
+    titleBox->addWidget(m_subtitle);
+    m_chipResistance = new QLabel;
+    m_chipResistance->setObjectName(QStringLiteral("chipResistance"));
+    m_chipRequirement = new QLabel;
+    m_chipRequirement->setObjectName(QStringLiteral("chipRequirement"));
+    m_prevButton = new QPushButton(tr("◂ Anterior"));
+    m_nextButton = new QPushButton(tr("Próxima ▸"));
+    m_prevButton->setToolTip(tr("Ligação anterior, na ordem da tabela do gerenciador (com o filtro e a busca atuais)."));
+    m_nextButton->setToolTip(tr("Próxima ligação, na ordem da tabela do gerenciador (com o filtro e a busca atuais)."));
+    for (auto *chip : {m_chipResistance, m_chipRequirement, m_subtitle, m_title}) {
+        chip->setWordWrap(true);   // textos longos quebram linha; o cabecalho nunca alarga a ficha
+    }
+    headerRow->addWidget(m_backButton);
+    headerRow->addLayout(titleBox, 1);
+    headerRow->addWidget(m_prevButton);
+    headerRow->addWidget(m_nextButton);
+    root->addLayout(headerRow);
+    auto *chipsRow = new QHBoxLayout;
+    chipsRow->addWidget(m_chipResistance, 1);
+    chipsRow->addWidget(m_chipRequirement, 1);
+    root->addLayout(chipsRow);
+    m_header = new QLabel;   // linha de edicao/rascunho (o titulo e o contexto ficam no cabecalho acima)
     m_header->setWordWrap(true);
-    m_header->setStyleSheet(QStringLiteral("font-weight:700; font-size:11pt;"));
+    m_header->setStyleSheet(QStringLiteral("font-weight:700; color:#7a4b00;"));
     root->addWidget(m_header);
+    connect(m_backButton, &QPushButton::clicked, this, [this]() { goBack(); });
+    connect(m_prevButton, &QPushButton::clicked, this, [this]() { navigate(-1); });
+    connect(m_nextButton, &QPushButton::clicked, this, [this]() { navigate(1); });
 
     m_banner = new QLabel;
     m_banner->setWordWrap(true);
@@ -163,6 +197,13 @@ void ConnectionSheet::buildUi()
     m_tabs->addTab(mechanicalPage, tr("Resposta mecânica"));
     m_tabs->addTab(m_verifications, tr("Verificações"));
     m_tabs->addTab(m_classification, tr("Classificação"));
+    {
+        auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
+        historyPage->setAlignment(Qt::AlignCenter);
+        const int history = m_tabs->addTab(historyPage, tr("Histórico"));
+        m_tabs->setTabEnabled(history, false);
+        m_tabs->setTabToolTip(history, tr("disponível na Fase 4"));
+    }
     root->addWidget(m_tabs, 1);
 
     auto *buttons = new QGridLayout;
@@ -246,8 +287,37 @@ void ConnectionSheet::refresh()
     m_state = ConnectionStateService::compute(c, in);
     m_evaluation = ConnectionService::evaluate(c, m_forces.value_or(ConnectionService::Forces {}), in.context.lookup);
 
-    m_header->setText(tr("%1 — nó %2, viga %3 (%4)%5").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? tr("extremidade final") : tr("extremidade inicial"))
-                          .arg(m_editing ? tr("  —  EDIÇÃO (rascunho)") : QString()));
+    m_header->setText(m_editing ? tr("EDIÇÃO (rascunho): nada vale até Aplicar") : QString());
+    m_header->setVisible(m_editing);
+    m_title->setText(titleText());
+    m_subtitle->setText(subtitleText());
+    {
+        using VS = ConnectionStateService::VisualState;
+        auto paint = [](QLabel *label, const QString &text, VS visual) {
+            label->setText(text);
+            label->setStyleSheet(QStringLiteral("QLabel { background:%1; color:white; border-radius:9px; padding:3px 10px; font-weight:600; }").arg(ConnectionStateService::visualColorHex(visual)));
+        };
+        VS resistance = VS::NotCalculated;
+        switch (m_state.resistance) {
+        case ResistanceStatus::Passes: resistance = VS::Meets; break;
+        case ResistanceStatus::Fails: resistance = VS::Fails; break;
+        case ResistanceStatus::Unverifiable: resistance = VS::Unverifiable; break;
+        case ResistanceStatus::NotRun: break;
+        }
+        VS requirement = VS::NotCalculated;
+        switch (m_state.requirement) {
+        case RequirementStatus::Meets:
+        case RequirementStatus::NotApplicable: requirement = VS::Meets; break;
+        case RequirementStatus::DoesNotMeet: requirement = VS::Attention; break;
+        case RequirementStatus::Indeterminate: requirement = VS::Indeterminate; break;
+        case RequirementStatus::NotAssessed: break;
+        }
+        paint(m_chipResistance, resistanceChipText(), resistance);
+        paint(m_chipRequirement, requirementChipText(), requirement);
+        m_prevButton->setEnabled(canNavigate(-1));
+        m_nextButton->setEnabled(canNavigate(1));
+        m_backButton->setEnabled(static_cast<bool>(m_cb.back));
+    }
     m_overview->setPlainText(overviewText());
     m_geometryText->setPlainText(geometryText());
     m_mechanical->setPlainText(mechanicalText());
@@ -460,6 +530,75 @@ bool ConnectionSheet::checkModelChanged()
         refresh();
     }
     return m_modelChanged;
+}
+
+QString ConnectionSheet::titleText() const
+{
+    return tr("Ligação %1 — %2").arg(m_base.id).arg(ConnectionService::typeName(current().type));
+}
+
+QString ConnectionSheet::subtitleText() const
+{
+    const NodeConnection &c = current();
+    const int support = static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
+    const QString required = m_state.requiredKind.isEmpty() ? tr("não avaliado") : m_state.requiredKind;
+    return tr("nó %1 · viga %2 → %3 · requerido: %4").arg(c.nodeId).arg(c.memberId).arg(support > 0 ? tr("apoio %1").arg(support) : tr("sem apoio")).arg(required);
+}
+
+QString ConnectionSheet::resistanceChipText() const
+{
+    return tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
+}
+
+QString ConnectionSheet::requirementChipText() const
+{
+    return tr("Ao requerido: %1").arg(ConnectionStateService::requirementText(m_state));
+}
+
+bool ConnectionSheet::historyTabEnabled() const
+{
+    for (int i = 0; i < m_tabs->count(); ++i) {
+        if (m_tabs->tabText(i) == tr("Histórico")) {
+            return m_tabs->isTabEnabled(i);
+        }
+    }
+    return false;
+}
+
+bool ConnectionSheet::canNavigate(int direction) const
+{
+    return m_cb.neighbour && m_cb.openConnection && m_cb.neighbour(m_base.id, direction) > 0;
+}
+
+bool ConnectionSheet::askDiscard()
+{
+    if (!hasUnsavedDraft()) {
+        return true;
+    }
+    const QString text = tr("Há rascunho alterado e não aplicado na ficha da ligação %1. Descartar o rascunho e continuar?").arg(m_base.id);
+    if (!m_cb.confirm || !m_cb.confirm(text)) {
+        return false;
+    }
+    revertEdit();
+    return true;
+}
+
+bool ConnectionSheet::goBack()
+{
+    if (!m_cb.back || !askDiscard()) {
+        return false;
+    }
+    m_cb.back();
+    return true;
+}
+
+bool ConnectionSheet::navigate(int direction)
+{
+    if (!canNavigate(direction) || !askDiscard()) {
+        return false;
+    }
+    m_cb.openConnection(m_cb.neighbour(m_base.id, direction));
+    return true;
 }
 
 bool ConnectionSheet::confirmDiscard(const QList<ConnectionSheet *> &sheets, const std::function<bool(const QString &)> &ask)
