@@ -389,11 +389,20 @@ private slots:
             const auto s = panel.stateOf(c.id);
             QVERIFY(s && s->requirement != RequirementStatus::NotAssessed && s->mechanical != MechanicalStatus::NotComputed);
         }
+        // VERIFICADO POR MUTACAO (rodada Fase 3, 0a): sem a manutencao pela impressao digital, ou sem calcular o requerido no lote, este teste FALHA (QCOMPARE de requirementCalls).
+        QHash<int, QString> fingerprints;
+        for (const auto &c : h.connections) {
+            fingerprints.insert(c.id, panel.stateOf(c.id)->fingerprint);
+        }
         // segunda verificacao sem mudanca: nada e recalculado e o requerido continua (nao volta a "nao calculado")
         const QString before = panel.cellText(1, 5);
         panel.verifyAll();
         QCOMPARE(requirementCalls, 12);
         QCOMPARE(panel.cellText(1, 5), before);
+        for (const auto &c : h.connections) {
+            const auto s = panel.stateOf(c.id);
+            QVERIFY2(s->fingerprint == fingerprints.value(c.id) && s->mechanical != MechanicalStatus::NotComputed && s->freshness == Freshness::Current, "o estado valido foi mantido, nao recalculado");
+        }
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
             QVERIFY2(!panel.cellText(row, 5).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 5)));
         }
@@ -406,6 +415,110 @@ private slots:
             sameNode += c.nodeId == h.connections.at(3).nodeId ? 1 : 0;
         }
         QCOMPARE(requirementCalls, 12 + sameNode);   // so a alterada e as do MESMO no (somam demanda no apoio) foram recalculadas
+    }
+
+    // C4: "Editar a partir do no": edita a ligacao EXISTENTE do no selecionado (mesmo id), sem recriar nem perguntar "Substituir?".
+    void editFromNodeOpensTheExistingConnectionInEditMode()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        h.selectedNode = h.connections.at(2).nodeId;
+        QVERIFY(panel.editFromSelectedNode());
+        QCOMPARE(h.sheetOpened, 1);
+        QVERIFY(h.lastSheetEdit);
+        QCOMPARE(panel.connectionNodeOf(h.lastSheetId), h.selectedNode);   // uma ligacao daquele no, com o id que ela ja tinha
+        h.selectedNode = 9999;   // no sem ligacao
+        QVERIFY(!panel.editFromSelectedNode());
+        QCOMPARE(h.sheetOpened, 1);
+    }
+
+    // Item 3 da conferencia: no gerenciador, Resistencia e Requerido aparecem sem rolar para o lado.
+    void i3_managerStateColumnsAreVisibleWithoutHorizontalScroll()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(640, 460);
+        panel.verifyAll();
+        panel.show();
+        QTest::qWait(80);
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table);
+        for (const int logical : {4, 5}) {
+            const int x = table->columnViewportPosition(logical);
+            QVERIFY2(x >= 0 && x + table->columnWidth(logical) <= table->viewport()->width() + 1,
+                     qPrintable(QStringLiteral("coluna %1 so aparece rolando (x=%2, largura %3, area %4)").arg(logical).arg(x).arg(table->columnWidth(logical)).arg(table->viewport()->width())));
+        }
+    }
+
+    // G1: ao abrir/fechar/criar projeto o gerenciador e limpo e recarregado (antes continuava listando as ligacoes do projeto anterior).
+    void resetClearsStatesAndReloadsTheNewProject()
+    {
+        Harness h;
+        h.connections = makeSet(2);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.visibleRowCount(), 2);
+        const int firstId = h.connections.first().id;
+        QVERIFY(panel.stateOf(firstId).has_value());
+        // outro projeto: mesmos ids (1 e 2), outras ligacoes
+        h.connections = makeSet(5);
+        h.connections.removeFirst();
+        panel.reset();
+        QCOMPARE(panel.totalCount(), 4);
+        QCOMPARE(panel.visibleRowCount(), 4);
+        QVERIFY2(!panel.stateOf(h.connections.first().id).has_value(), "nenhum estado do projeto anterior pode sobreviver");
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            QVERIFY2(panel.cellText(row, 4).contains(QStringLiteral("não calculada")), qPrintable(panel.cellText(row, 4)));
+        }
+        QCOMPARE(panel.selectedConnectionId(), 0);
+        // projeto novo, sem ligacoes: lista vazia
+        h.connections.clear();
+        panel.reset();
+        QCOMPARE(panel.visibleRowCount(), 0);
+        QCOMPARE(panel.totalCount(), 0);
+    }
+
+    // Decisao 4 / C4: selecao sincronizada entre modelo e gerenciador (nos dois sentidos, sem laco).
+    void selectionIsSynchronizedBothWays()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        // painel -> modelo: selecionar a linha seleciona a viga no modelo (sem enquadrar)
+        panel.selectRow(3);
+        QCOMPARE(h.lastSelectedInModel, h.connections.at(3).memberId);
+        QCOMPARE(h.focusCount, 0);   // "Ir para" continua sendo o botao que enquadra
+        const int before = h.selectedInModelCount;
+        // modelo -> painel: a selecao de uma barra (ou no) no modelo seleciona a linha, sem devolver ao modelo
+        panel.syncFromModel({h.connections.at(1).memberId}, 0);
+        QCOMPARE(panel.selectedConnectionId(), h.connections.at(1).id);
+        QCOMPARE(h.selectedInModelCount, before);   // sem laco
+        panel.syncFromModel({}, h.connections.at(4).nodeId);
+        QVERIFY(panel.selectedConnectionId() > 0);
+        QCOMPARE(panel.connectionNodeOf(panel.selectedConnectionId()), h.connections.at(4).nodeId);
+        // filtro que esconde a ligacao: nao seleciona o que nao esta visivel
+        panel.setStateFilter(QStringLiteral("stale"));
+        panel.syncFromModel({h.connections.at(0).memberId}, 0);
+        QCOMPARE(panel.selectedConnectionId(), 0);
+    }
+
+    void sheetButtonsOpenReadAndEditModes()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        panel.selectRow(1);
+        panel.openSheetForSelected(false);
+        QCOMPARE(h.sheetOpened, 1);
+        QVERIFY(!h.lastSheetEdit);
+        QCOMPARE(h.lastSheetId, h.connections.at(1).id);
+        panel.openSheetForSelected(true);
+        QVERIFY(h.lastSheetEdit);
     }
 
     // Equivalencia: excluir (com confirmacao e desfazer que devolve o MESMO id), substituir (id herdado, diz o que se perde), copiar e criar.
