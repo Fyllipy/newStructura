@@ -5,6 +5,7 @@
 #include "ConnectionForces.h"
 #include "ConnectionManagerPanel.h"
 #include "ConnectionMarks.h"
+#include "NodeConnectionsDialog.h"
 #include "ViewOptionsBar.h"
 #include "ConnectionSheet.h"
 #include "SelectionModel.h"
@@ -387,23 +388,7 @@ void MainWindow::onConnectionManager()
         }
         return false;
     };
-    auto pickTypeFn = [this]() -> int {
-        QStringList names;
-        QVector<int> ids;
-        for (int legacy = 0; legacy <= 7; ++legacy) {
-            names << ConnectionService::typeName(legacy);
-            ids << legacy;
-        }
-        for (const auto &entry : Structura::App::Services::ConnectionCatalog::entries()) {
-            if (!ids.contains(entry.id)) {
-                names << entry.name;
-                ids << entry.id;
-            }
-        }
-        bool ok = false;
-        const QString choice = QInputDialog::getItem(this, tr("Substituir tipologia"), tr("Nova tipologia:"), names, 0, false, &ok);
-        return ok ? ids.value(names.indexOf(choice), -1) : -1;
-    };
+    auto pickTypeFn = [this]() -> int { return Structura::UI::NodeConnectionsDialog::pickConnectionType(this); };
     cb.pickType = pickTypeFn;
     cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
     cb.copyConnections = [this]() { onCopyConnections(); };
@@ -416,6 +401,23 @@ void MainWindow::onConnectionManager()
         NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
         if (fresh.memberId <= 0) {
             return 0;
+        }
+        // uma ligacao por (no, viga): como no dialogo antigo, pergunta antes de substituir (a nova herda o numero da existente)
+        const int existing = ConnectionService::duplicateOf(m_extras.connections, fresh.nodeId, fresh.memberId);
+        if (existing > 0) {
+            if (QMessageBox::question(this, tr("Ligações"), tr("Já existe a ligação %1 nesse nó para essa viga. Substituir (a nova herda o número %1)?").arg(existing)) != QMessageBox::Yes) {
+                return 0;
+            }
+            for (auto &c : m_extras.connections) {
+                if (c.id == existing) {
+                    fresh.id = existing;
+                    c = fresh;
+                }
+            }
+            m_connectionStates.remove(existing);
+            syncConnectionVisuals();
+            syncSolidVisuals();
+            return existing;
         }
         int next = 1;
         for (const auto &c : m_extras.connections) {

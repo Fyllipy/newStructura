@@ -267,6 +267,8 @@ public:
     /// Comportamento requerido (NBR 8800:2024, 6.1.2) como entra no memorial: SEPARADO da resistencia. Sem informacao = NotCalculated (nunca presumido atendido).
     enum class RequirementVerdict { NotCalculated, Meets, DoesNotMeet, Indeterminate, NotApplicable };
     /// "Pecas: 2 × Chapa …; …. Massa aproximada: X kg." (lista de pecas do dialogo e da ficha).
+    /// Id da ligacao que ja existe para o par (no, viga); 0 = nenhuma. Regra: uma ligacao por (no, viga).
+    static int duplicateOf(const QVector<Structura::App::ProjectData::NodeConnection> &connections, int nodeId, int memberId);
     static QString partsText(const Evaluation &evaluation);
     static QString memorialText(const Structura::App::ProjectData::NodeConnection &connection, const std::optional<Forces> &forces, const Evaluation &evaluation,
                                 RequirementVerdict requirement = RequirementVerdict::NotCalculated);

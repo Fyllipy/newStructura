@@ -469,6 +469,26 @@ private slots:
         QCOMPARE(singlePlates, 1);
     }
 
+    // Retirada do dialogo antigo: "uma ligacao por (no, viga)" tambem vale para a criacao pelo gerenciador (antes so o dialogo perguntava "Substituir?").
+    void oneConnectionPerNodeAndBeam()
+    {
+        QVector<NodeConnection> list;
+        NodeConnection a = make(NodeConnection::kEndPlate);
+        a.id = 3;
+        a.nodeId = 4;
+        a.memberId = 5;
+        NodeConnection b = make(NodeConnection::kShearTab);
+        b.id = 8;
+        b.nodeId = 4;
+        b.memberId = 6;
+        list = {a, b};
+        QCOMPARE(ConnectionService::duplicateOf(list, 4, 5), 3);
+        QCOMPARE(ConnectionService::duplicateOf(list, 4, 6), 8);
+        QCOMPARE(ConnectionService::duplicateOf(list, 4, 7), 0);
+        QCOMPARE(ConnectionService::duplicateOf(list, 9, 5), 0);
+        QCOMPARE(ConnectionService::duplicateOf({}, 4, 5), 0);
+    }
+
     void stateNeverCarriesRawUnverifiableRatio()
     {
         auto channel = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo(QStringLiteral("U"))) : std::nullopt; };

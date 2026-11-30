@@ -2118,6 +2118,16 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
     return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
 }
 
+int ConnectionService::duplicateOf(const QVector<NodeConnection> &connections, int nodeId, int memberId)
+{
+    for (const auto &c : connections) {
+        if (c.nodeId == nodeId && c.memberId == memberId) {
+            return c.id;
+        }
+    }
+    return 0;
+}
+
 QString ConnectionService::partsText(const Evaluation &e)
 {
     QStringList parts;

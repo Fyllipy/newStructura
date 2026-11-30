@@ -54,6 +54,8 @@ public:
     [[nodiscard]] QVector<Structura::App::ProjectData::NodeConnection> connections() const { return m_connections; }
     /// Inicia a criacao de uma ligacao da tipologia dada (o mesmo caminho do botao "Nova ligacao" depois da escolha da tipologia).
     void startNewConnection(int type) { addConnection(type); }
+    /// Escolha da tipologia com descricao e miniatura (a mesma do "Nova ligacao..."); -1 = cancelado. Usada tambem pelo gerenciador.
+    static int pickConnectionType(QWidget *parent);
     /// Estado atual (C0) da ligacao de id dado; vazio se desconhecida.
     [[nodiscard]] std::optional<Structura::App::Services::ConnectionState> stateOf(int connectionId) const
     {

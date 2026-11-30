@@ -970,7 +970,7 @@ void NodeConnectionsDialog::useOneRow()
     updateRowsGuidance();
 }
 
-void NodeConnectionsDialog::chooseType()
+int NodeConnectionsDialog::pickConnectionType(QWidget *parent)
 {
     struct Entry {
         int type;
@@ -988,7 +988,7 @@ void NodeConnectionsDialog::chooseType()
     for (const auto &catalogEntry : Structura::App::Services::ConnectionCatalog::entries()) {
         all.append({catalogEntry.id, catalogEntry.group});
     }
-    QDialog picker(this);
+    QDialog picker(parent);
     picker.setWindowTitle(tr("Nova ligação"));
     picker.resize(760, 700);
     auto *layout = new QVBoxLayout(&picker);
@@ -1011,9 +1011,17 @@ void NodeConnectionsDialog::chooseType()
     connect(buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
     connect(list, &QListWidget::itemDoubleClicked, &picker, &QDialog::accept);
     if (picker.exec() != QDialog::Accepted || !list->currentItem()) {
-        return;
+        return -1;
     }
-    addConnection(list->currentItem()->data(Qt::UserRole).toInt());
+    return list->currentItem()->data(Qt::UserRole).toInt();
+}
+
+void NodeConnectionsDialog::chooseType()
+{
+    const int type = pickConnectionType(this);
+    if (type >= 0) {
+        addConnection(type);
+    }
 }
 
 void NodeConnectionsDialog::addConnection(int type)
