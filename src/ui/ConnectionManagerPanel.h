@@ -62,11 +62,6 @@ public:
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
 
-    /// P6: posicao inicial do painel flutuante: ENCOSTADO na lateral direita da janela (nao no centro, onde cobre o que "Ir para" enquadra), abaixo da faixa de comandos.
-    [[nodiscard]] static QRect defaultPlacement(const QRect &window, const QSize &size, const QRect &available);
-    /// Ultima posicao gravada, se ainda cabe na area disponivel (monitor trocado/removido: volta ao padrao); vazio caso contrario.
-    [[nodiscard]] static std::optional<QRect> restorePlacement(const QRect &saved, const QRect &available);
-
     /// Relê as ligacoes; os estados ja calculados continuam, marcados "desatualizada" se as entradas mudaram.
     void reload();
     /// Projeto aberto/fechado/novo: descarta TODOS os estados e recarrega as ligacoes do projeto atual (nada do anterior sobrevive).

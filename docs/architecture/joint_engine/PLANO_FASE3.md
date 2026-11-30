@@ -88,3 +88,6 @@ Agrupamento (ver `PENDENCIAS_POS_FASE1.md`): ver a seção "Fase 3B" ali. Os té
 | 3B P4, P5, P7, P8, P9, F9, F2-3, P12, P14 | **NÃO feitos** |
 
 A tabela "mockup × tela implementada" só pode ser preenchida quando a A1–A6 existirem na tela; está pendente.
+
+## Limpeza (rodada 3, item 0)
+Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o teste `p6_opensAgainstTheSideAndRemembersTheLastPosition` (o dock flutuante não existe mais: o gerenciador vive no topo do splitter). A chave `connectionManager/geometry` não é mais gravada.

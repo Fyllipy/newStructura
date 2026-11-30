@@ -762,28 +762,6 @@ private slots:
         }
     }
 
-    // P6: o painel abria no centro e cobria o que "Ir para no modelo" enquadra. Abre encostado na lateral e lembra a ultima posicao.
-    void p6_opensAgainstTheSideAndRemembersTheLastPosition()
-    {
-        const QRect window(0, 0, 1600, 900);
-        const QRect screen(0, 0, 1600, 860);   // area disponivel (sem a barra de tarefas)
-        for (const QSize size : {QSize(640, 460), QSize(520, 400)}) {
-            const QRect placed = ConnectionManagerPanel::defaultPlacement(window, size, screen);
-            QCOMPARE(placed.size(), size);
-            QVERIFY2(placed.right() >= window.right() - 24, "encostado na lateral direita");
-            QVERIFY(screen.contains(placed));
-            QVERIFY2(!placed.contains(window.center()), "nao cobre o centro da janela, onde o modelo e enquadrado");
-        }
-        const QRect small(0, 0, 1366, 768);   // tela menor: continua dentro da tela
-        const QRect placedSmall = ConnectionManagerPanel::defaultPlacement(small, QSize(640, 460), small);
-        QVERIFY(small.contains(placedSmall));
-        // ultima posicao: reutilizada se cabe; descartada se o monitor mudou
-        const QRect saved(900, 120, 600, 440);
-        QCOMPARE(ConnectionManagerPanel::restorePlacement(saved, screen).value_or(QRect()), saved);
-        QVERIFY2(!ConnectionManagerPanel::restorePlacement(QRect(3000, 100, 600, 440), screen).has_value(), "fora de qualquer tela: usa o padrao");
-        QVERIFY(!ConnectionManagerPanel::restorePlacement(QRect(), screen).has_value());
-    }
-
     // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.
     void p4_managerTableNeverCutsText()
     {
