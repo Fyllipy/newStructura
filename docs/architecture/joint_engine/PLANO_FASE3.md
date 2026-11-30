@@ -8,12 +8,11 @@ Gerenciador = painel flutuante pequeno (`ConnectionManagerPanel`); ficha = janel
 
 ## 3A — Interface
 
-### Questão de viabilidade (A1) — **decidir antes de implementar**
-A vista 3D embutida no gerenciador exige um **segundo** `QVTKOpenGLNativeWidget` com renderer próprio (a janela principal tem um único widget VTK ligado ao `SceneController`). Duas saídas viáveis; a recomendada é a (1):
-1. **Segundo widget VTK somente leitura** (renderer/ator próprios) alimentado com a malha da ligação selecionada (`ConnectionSolids::build/append`, já independente do `SceneController`) mais as barras vizinhas como contexto. Custo: um contexto OpenGL a mais; sem edição de câmera compartilhada. Risco: contexto GL extra em máquinas fracas.
-2. **Miniatura 2D/isométrica** (`ConnectionPreview`, o desenho que a ficha já usa) na posição da "vista 3D": sem GL extra, porém não é o 3D do modelo.
-3. Reaproveitar o widget VTK principal (mover o widget entre a área central e o gerenciador): rejeitada — quebra a vista do modelo enquanto o gerenciador está aberto.
-**Pare e confirme a alternativa antes do item A1 (vista 3D).** Os demais itens de A1 (tabela, filtros, agrupamento, resumo, exportar) não dependem dela.
+### Decisão da A1 — vista 3D do gerenciador (spike concluído)
+O mockup 01 mostra o **modelo inteiro** com os selos e a ligação selecionada destacada. **Solução adotada:** a área central da janela principal passa a ser um `QSplitter` vertical **criado na construção**: topo = gerenciador/ficha (oculto por padrão, `QStackedWidget`), base = o **widget VTK atual, sem mover e sem recriar o contexto**.
+- **Spike (`TestWorkAreaSplitter`)**: com um `QVTKOpenGLNativeWidget` real num splitter vertical, 6 ciclos de abrir/fechar o topo e redimensionar a janela (1366×700 → 1600×900): o widget mantém o pai e a janela de render, volta a ocupar a área toda ao fechar o topo e acompanha o redimensionamento. **Identidade do contexto OpenGL**: na plataforma `offscreen` do ctest não há OpenGL (o teste faz SKIP); rodado com `QT_QPA_PLATFORM=windows` (OpenGL real) o `QOpenGLContext` é **o mesmo** depois de 5 ciclos. Isso comprova o contrato; o que ainda é da conferência na tela: piscada, câmera e selos após redimensionar com o modelo real.
+- **Ficha:** usa o mesmo espaço do topo (alterna com o gerenciador no `QStackedWidget`); o modelo continua visível embaixo quando a ficha ocupa até ~65 % da altura e a ficha pode ser expandida ("Ampliar") até cobrir a área superior inteira (o splitter permite arrastar). Justificativa: a ficha precisa de altura (formulário + desenho + verificações), mas a conferência com o modelo ao lado é útil na edição; o usuário escolhe a divisão e ela é lembrada.
+- Rejeitadas: segundo widget VTK (não foi necessário), miniatura 2D.
 
 ### Itens
 
