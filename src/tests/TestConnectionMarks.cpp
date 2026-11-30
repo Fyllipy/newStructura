@@ -3,6 +3,8 @@
 
 #include <QApplication>
 #include <QSignalSpy>
+#include <QToolTip>
+#include <QEnterEvent>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -120,6 +122,53 @@ private slots:
         // fora da tela: o selo some
         marks.reposition([](const QVector3D &w) { return w.x() < 2.5 ? std::optional<QPointF>(QPointF(100 + w.x() * 60, 200)) : std::nullopt; });
         QCOMPARE(marks.visibleCount(), 3);
+    }
+
+    // 1b: selos de ligacoes no MESMO no se sobrepunham; ficam afastados (nenhum par de selos se cobre).
+    void marksOfTheSameNodeDoNotOverlap()
+    {
+        QWidget host;
+        host.resize(800, 600);
+        ConnectionMarks marks(&host);
+        QVector<ConnectionMarks::Mark> same;
+        for (int id = 1; id <= 4; ++id) {
+            same.append({id, QVector3D(0, 0, 0), QStringLiteral("Ligação %1").arg(id), state(ResistanceStatus::Passes, RequirementStatus::Meets)});   // todas no mesmo ponto (mesmo no)
+        }
+        same.append({5, QVector3D(9, 0, 0), QStringLiteral("Ligação 5"), state(ResistanceStatus::Fails, RequirementStatus::Meets, 1.4)});
+        marks.setMarks(same);
+        marks.reposition([](const QVector3D &w) { return std::optional<QPointF>(QPointF(300 + w.x() * 10, 200)); });
+        host.show();
+        for (int a = 1; a <= 5; ++a) {
+            for (int b = a + 1; b <= 5; ++b) {
+                QVERIFY2(!marks.badgeOf(a)->geometry().intersects(marks.badgeOf(b)->geometry()), qPrintable(QStringLiteral("selos %1 e %2 se sobrepoem").arg(a).arg(b)));
+            }
+        }
+        // o grupo continua perto do no (nao sai da tela)
+        QVERIFY(std::abs(marks.badgeOf(1)->geometry().center().x() - 300) < 120);
+        // reposicionar (camera mudou) mantem a separacao
+        marks.reposition([](const QVector3D &w) { return std::optional<QPointF>(QPointF(500 + w.x() * 3, 300)); });
+        QVERIFY(!marks.badgeOf(1)->geometry().intersects(marks.badgeOf(2)->geometry()));
+    }
+
+    // 1b: a dica aparece ao passar o mouse sobre o selo (evento de dica entregue ao selo mostra QToolTip com o texto).
+    void hoverShowsTheTooltip()
+    {
+        QWidget host;
+        host.resize(400, 300);
+        ConnectionMarks marks(&host);
+        marks.setMarks(sampleMarks());
+        marks.reposition([](const QVector3D &w) { return std::optional<QPointF>(QPointF(60 + w.x() * 50, 100)); });
+        host.show();
+        QToolTip::hideText();
+        QWidget *badge = marks.badgeOf(3);
+        QEnterEvent enter(QPointF(5, 5), badge->mapTo(&host, QPoint(5, 5)), badge->mapToGlobal(QPoint(5, 5)));
+        QApplication::sendEvent(badge, &enter);
+        QTest::qWait(700);   // a dica abre apos uma curta espera, sem depender do mouse parado
+        QVERIFY2(QToolTip::isVisible(), "a dica deve aparecer ao passar o mouse");
+        QVERIFY(QToolTip::text().contains(QStringLiteral("Ligação 3")));
+        QEvent leave(QEvent::Leave);
+        QApplication::sendEvent(badge, &leave);
+        QTRY_VERIFY2_WITH_TIMEOUT(!QToolTip::isVisible() || QToolTip::text().isEmpty(), "a dica some ao sair do selo", 2000);
     }
 
     void marksFollowTheProjector()

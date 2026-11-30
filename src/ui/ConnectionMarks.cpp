@@ -3,6 +3,10 @@
 #include <QLabel>
 #include <QMouseEvent>
 #include <QSet>
+#include <algorithm>
+#include <QTimer>
+#include <QToolTip>
+#include <QEnterEvent>
 
 namespace Structura::UI {
 
@@ -27,6 +31,23 @@ public:
     ConnectionStateService::VisualState visual {ConnectionStateService::VisualState::NotCalculated};
 
 protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        QLabel::enterEvent(event);
+        m_hover = true;
+        // dica ao passar o mouse, sem depender do mouse parado nem da entrega do evento de dica pelo widget do VTK
+        QTimer::singleShot(250, this, [this]() {
+            if (m_hover) {
+                QToolTip::showText(mapToGlobal(QPoint(width() / 2, height())), toolTip(), this);
+            }
+        });
+    }
+    void leaveEvent(QEvent *event) override
+    {
+        QLabel::leaveEvent(event);
+        m_hover = false;
+        QToolTip::hideText();
+    }
     void mousePressEvent(QMouseEvent *event) override
     {
         if (event->button() == Qt::LeftButton) {
@@ -49,6 +70,7 @@ protected:
 private:
     int m_id;
     ConnectionMarks *m_owner;
+    bool m_hover {false};
 };
 
 ConnectionMarks::ConnectionMarks(QWidget *parent)
@@ -92,12 +114,43 @@ void ConnectionMarks::setMarks(const QVector<Mark> &marks)
 
 void ConnectionMarks::reposition(const Projector &projector)
 {
-    for (auto *badge : m_badges) {
+    // 1b: ligacoes no mesmo no caem no mesmo ponto da tela: os selos sao afastados (espiral de posicoes livres) para nenhum cobrir outro
+    QList<int> ids = m_badges.keys();
+    std::sort(ids.begin(), ids.end());
+    QVector<QRect> placed;
+    for (const int id : ids) {
+        Badge *badge = m_badges.value(id);
         const auto point = projector ? projector(badge->property("world").value<QVector3D>()) : std::nullopt;
         badge->setProperty("onScreen", point.has_value());
-        if (point) {
-            badge->move(static_cast<int>(point->x()) - badge->width() / 2, static_cast<int>(point->y()) - badge->height() / 2);
+        if (!point) {
+            continue;
         }
+        const int w = badge->width(), h = badge->height();
+        const int gap = 3;
+        const QPoint center(static_cast<int>(point->x()), static_cast<int>(point->y()));
+        QRect rect(center.x() - w / 2, center.y() - h / 2, w, h);
+        // candidatos: o proprio ponto, depois para a direita/esquerda e para cima/baixo, em aneis crescentes
+        QVector<QPoint> offsets {QPoint(0, 0)};
+        for (int ring = 1; ring <= 8; ++ring) {
+            const int step = ring * (w + gap);
+            offsets << QPoint(step, 0) << QPoint(-step, 0) << QPoint(0, -step) << QPoint(0, step) << QPoint(step, -step) << QPoint(-step, -step) << QPoint(step, step) << QPoint(-step, step);
+        }
+        for (const QPoint &offset : offsets) {
+            const QRect candidate = rect.translated(offset);
+            bool free = true;
+            for (const QRect &other : placed) {
+                if (candidate.adjusted(-gap, -gap, gap, gap).intersects(other)) {
+                    free = false;
+                    break;
+                }
+            }
+            if (free) {
+                rect = candidate;
+                break;
+            }
+        }
+        placed.append(rect);
+        badge->move(rect.topLeft());
     }
     applyVisibility();
 }
