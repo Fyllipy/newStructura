@@ -73,7 +73,10 @@ public:
     void revertEdit();             ///< descarta o rascunho (volta ao valor do inicio da edicao)
     bool applyEdit();              ///< grava via callback; false se bloqueado (modelo mudou, nao verificavel por dominio inexistente etc.)
     [[nodiscard]] bool applyEnabled() const;   ///< edicao, rascunho ALTERADO, modelo inalterado e nao sobre a versao antiga
-    [[nodiscard]] bool isModified() const;      ///< o rascunho difere da ligacao no projeto (valores ou parafuso)
+    [[nodiscard]] bool isModified() const;
+    [[nodiscard]] bool hasUnsavedDraft() const { return m_editing && isModified(); }
+    /// A4: pergunta (via `ask`) antes de descartar rascunhos alterados; true = pode descartar. Sem rascunho alterado nao pergunta.
+    static bool confirmDiscard(const QList<ConnectionSheet *> &sheets, const std::function<bool(const QString &)> &ask);      ///< o rascunho difere da ligacao no projeto (valores ou parafuso)
     /// Compara o modelo de agora com o do inicio da edicao; marca "o modelo mudou" e bloqueia Aplicar. Chamado ao exibir, ao focar e antes de aplicar.
     bool checkModelChanged();
     [[nodiscard]] bool modelChanged() const { return m_modelChanged; }

@@ -476,6 +476,43 @@ private slots:
         QVERIFY(edited > 20);
     }
 
+    // A4: abrir/novo/fechar projeto e sair com rascunho ALTERADO numa ficha pergunta antes de descartar; sem alteracao nao pergunta.
+    void unsavedDraftAsksBeforeBeingDiscarded()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet clean(m.callbacks());
+        clean.showConnection(m.stored);
+        clean.beginEdit();
+        ConnectionSheet dirty(m.callbacks());
+        dirty.showConnection(m.stored);
+        dirty.beginEdit();
+        dirty.setDraftValue("plateT", m.stored.values.value("plateT") + 1.0);
+        QVERIFY(!clean.hasUnsavedDraft());
+        QVERIFY(dirty.hasUnsavedDraft());
+        int asked = 0;
+        QString text;
+        auto ask = [&](const QString &t) {
+            ++asked;
+            text = t;
+            return false;   // o usuario recusa
+        };
+        QVERIFY2(!ConnectionSheet::confirmDiscard({&clean, &dirty}, ask), "recusou: nao descarta");
+        QCOMPARE(asked, 1);
+        QVERIFY2(text.contains(QStringLiteral("7")) && text.contains(QStringLiteral("rascunho")), qPrintable(text));
+        QVERIFY(dirty.isEditing() && dirty.hasUnsavedDraft());   // nada foi descartado
+        asked = 0;
+        QVERIFY(ConnectionSheet::confirmDiscard({&clean}, ask));   // so rascunho sem alteracao: nao pergunta
+        QCOMPARE(asked, 0);
+        auto yes = [&](const QString &) {
+            ++asked;
+            return true;
+        };
+        QVERIFY(ConnectionSheet::confirmDiscard({&clean, &dirty}, yes));
+        QCOMPARE(asked, 1);
+        QVERIFY(ConnectionSheet::confirmDiscard({}, ask));
+    }
+
     void proposeLighterIsDisabledWhenBlocked()
     {
         Model m;

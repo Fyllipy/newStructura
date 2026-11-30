@@ -122,6 +122,9 @@ void MainWindow::setupSessionServices()
 
 bool MainWindow::maybeSave()
 {
+    if (!confirmDiscardConnectionDrafts()) {
+        return false;   // A4: rascunho alterado de uma ficha de ligacao: pergunta antes de abrir/novo/fechar/sair
+    }
     if (!isModelDirty()) {
         return true;
     }

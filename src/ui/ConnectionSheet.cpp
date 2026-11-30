@@ -436,6 +436,20 @@ bool ConnectionSheet::checkModelChanged()
     return m_modelChanged;
 }
 
+bool ConnectionSheet::confirmDiscard(const QList<ConnectionSheet *> &sheets, const std::function<bool(const QString &)> &ask)
+{
+    QStringList ids;
+    for (const ConnectionSheet *sheet : sheets) {
+        if (sheet && sheet->hasUnsavedDraft()) {
+            ids << QString::number(sheet->m_base.id);
+        }
+    }
+    if (ids.isEmpty()) {
+        return true;
+    }
+    return ask(tr("Há rascunho alterado e não aplicado na ficha da(s) ligação(ões) %1. Descartar o rascunho e continuar?").arg(ids.join(QStringLiteral(", "))));
+}
+
 bool ConnectionSheet::isModified() const
 {
     return m_editing && (m_draft.values != m_base.values || m_draft.grade != m_base.grade);

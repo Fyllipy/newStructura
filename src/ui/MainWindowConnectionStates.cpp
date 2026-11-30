@@ -267,6 +267,7 @@ void MainWindow::onConnectionManager()
         }
         return false;
     };
+    cb.canRestore = [this]() { return !m_removedConnections.isEmpty(); };
     cb.restoreLastRemoved = [this]() {
         if (m_removedConnections.isEmpty()) {
             return false;
@@ -467,6 +468,21 @@ void MainWindow::onConnectionProjectReplaced()
         m_connectionManagerPanel->reset();
     }
     syncConnectionVisuals();
+}
+
+bool MainWindow::confirmDiscardConnectionDrafts()
+{
+    QList<Structura::UI::ConnectionSheet *> sheets;
+    for (const auto &window : m_connectionSheetWindows) {
+        if (window) {
+            if (auto *sheet = window->findChild<Structura::UI::ConnectionSheet *>()) {
+                sheets.append(sheet);
+            }
+        }
+    }
+    return Structura::UI::ConnectionSheet::confirmDiscard(sheets, [this](const QString &text) {
+        return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+    });
 }
 
 void MainWindow::notifyConnectionSheets()

@@ -43,6 +43,7 @@ public:
         std::function<void(const NodeConnection &, bool edit)> openSheet;   ///< abre a ficha (leitura ou edicao)
         std::function<int()> selectedNodeId;                         ///< id externo do no selecionado no modelo (0 = nenhum)
         std::function<bool(int connectionId)> removeConnection;   ///< exclui (o MainWindow guarda a ligacao para desfazer com o MESMO id)
+        std::function<bool()> canRestore;                         ///< ha exclusao a desfazer?
         std::function<bool()> restoreLastRemoved;                 ///< desfaz a ultima exclusao (mesmo id)
         std::function<bool(int connectionId, int newType)> replaceConnection;   ///< troca a tipologia mantendo o id, o no, a viga e o apoio
         std::function<int()> pickType;                            ///< escolha da nova tipologia (0 = cancelado... nao: devolve o tipo; -1 = cancelado)
@@ -88,6 +89,8 @@ public:
     bool editFromSelectedNode();
     bool removeSelected();      ///< Excluir (confirma; diz que Desfazer devolve a ligacao com o mesmo numero)
     bool restoreRemoved();
+    [[nodiscard]] bool undoRemoveEnabled() const;
+    void updateUndoRemoveButton();
     bool replaceSelected();     ///< Substituir tipologia (confirma dizendo o que se descarta e o que se mantem; o id e herdado)
     void copyRequested();
     void createRequested();

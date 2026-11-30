@@ -142,6 +142,7 @@ struct Harness {
             }
             return false;
         };
+        cb.canRestore = [this]() { return !deleted.isEmpty(); };
         cb.restoreLastRemoved = [this]() {
             if (deleted.isEmpty()) {
                 return false;
@@ -484,6 +485,7 @@ private slots:
         h.connections = makeSet(4);
         ConnectionManagerPanel panel(h.callbacks());
         panel.verifyAll();
+        QVERIFY2(!panel.undoRemoveEnabled(), "A5: sem exclusao a desfazer, o botao fica desabilitado");
         const int id = h.connections.at(1).id;
         panel.selectRow(1);
         h.confirmAnswer = false;
@@ -494,7 +496,9 @@ private slots:
         QVERIFY2(h.lastConfirmText.contains(QStringLiteral("Desfazer")), qPrintable(h.lastConfirmText));
         QCOMPARE(h.connections.size(), 3);
         QCOMPARE(panel.totalCount(), 3);
+        QVERIFY(panel.undoRemoveEnabled());
         QVERIFY(panel.restoreRemoved());
+        QVERIFY2(!panel.undoRemoveEnabled(), "depois de desfazer nao ha mais o que desfazer");
         QCOMPARE(panel.totalCount(), 4);
         bool found = false;
         for (const auto &c : h.connections) {

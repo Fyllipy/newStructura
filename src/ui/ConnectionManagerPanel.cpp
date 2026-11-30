@@ -334,6 +334,7 @@ void ConnectionManagerPanel::rebuildTable()
     m_table->setUpdatesEnabled(true);
     refitTableRows(m_table);
     m_summary->setText(summaryText());
+    updateUndoRemoveButton();
 }
 
 QString ConnectionManagerPanel::summaryText() const
@@ -595,6 +596,16 @@ void ConnectionManagerPanel::createRequested()
     if (m_cb.createConnection) {
         m_cb.createConnection();
     }
+}
+
+bool ConnectionManagerPanel::undoRemoveEnabled() const
+{
+    return m_undoRemove && m_undoRemove->isEnabled();
+}
+
+void ConnectionManagerPanel::updateUndoRemoveButton()
+{
+    m_undoRemove->setEnabled(m_cb.canRestore && m_cb.canRestore());
 }
 
 void ConnectionManagerPanel::goToSelected()

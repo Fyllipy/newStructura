@@ -523,6 +523,7 @@ private:
     void refreshConnectionManager();
     /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.
     void onConnectionProjectReplaced();
+    bool confirmDiscardConnectionDrafts();   ///< A4
     void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
     QList<QPointer<QDialog>> m_connectionSheetWindows;
     QVector<QPair<int, Structura::App::ProjectData::NodeConnection>> m_removedConnections;   ///< pilha de exclusoes (posicao e ligacao com o mesmo id) para "Desfazer exclusao"
