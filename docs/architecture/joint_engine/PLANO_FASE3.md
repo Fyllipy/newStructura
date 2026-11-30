@@ -91,3 +91,41 @@ A tabela "mockup × tela implementada" só pode ser preenchida quando a A1–A6 
 
 ## Limpeza (rodada 3, item 0)
 Removidos `ConnectionManagerPanel::defaultPlacement` / `restorePlacement` e o teste `p6_opensAgainstTheSideAndRemembersTheLastPosition` (o dock flutuante não existe mais: o gerenciador vive no topo do splitter). A chave `connectionManager/geometry` não é mais gravada.
+
+## Estado da execução (rodada 3)
+
+| Item | Estado |
+|---|---|
+| Limpeza (placement) | **feito** (`6f17f0c`) |
+| P1/P11 lista revisada + impacto | **entregue** (`9614872`); NÃO implementada, aguarda aprovação |
+| A1 estrutura (splitter no `MainWindow`) | **feito** (`3c8c4c2`) |
+| A1 interface (tabela 9 colunas, busca, filtros salvos, agrupar, propostas, resumo, exportar, câmera) | **feito** (`d1f6b3d`), conferência de tela pendente |
+| A2 ficha (cabeçalho, chips, ◂ Gerenciador, ◂ ▸, Histórico desabilitado) | **feito** (`28eae1a`), conferência de tela pendente |
+| A3, A4, A5, A6, A7 | **NÃO feitos** (aguardam a conferência da A1/A2) |
+| 3B (P4, P5, P7, P8, P9, F9, F2-3, P12, P14) | **NÃO feitos** |
+
+### Decisões desta rodada (A1/A2)
+- Os filtros de estado em combo viraram a **lista de filtros salvos com contagens** (semântica do modelo: "✔ Atendem" = resistência E requerido; o filtro só-de-resistência continua acessível por API como `resistancePasses`).
+- A "imagem" do painel de resumo é o **selo grande do estado** (símbolo + cor); miniatura 2D da ligação fica para aprovação (regra do plano).
+- Linhas "proposta": pares viga↔barra dos **nós que já têm ligação** e ainda não têm ligação (critério conservador para não listar todo nó do modelo); some quando há filtro de tipologia.
+- Botões secundários (ir para, ficha, editar a partir do nó, abrir, substituir, copiar, calculadora, usar dimensões) foram para **"Mais ações ▾"** (os botões continuam, ocultos; o menu os aciona) para a faixa caber em 1366.
+- Cabeçalhos "Resposta mecânica" e "Ao requerido" quebram linha na tabela (o CSV mantém uma linha).
+- Selecionar uma ligação centraliza a câmera nela (o 3D não é mais coberto pelo gerenciador).
+
+### Tabela "mockup × tela implementada" (A1/A2; A3–A6 pendentes)
+| Mockup | Elemento | Tela implementada | Estado |
+|---|---|---|---|
+| 01 | tabela 9 colunas | `ConnectionManagerPanel`, colunas ID/Nó/Par/Tipologia/Requerido/Resistência/Resposta mecânica/Ao requerido/Alterada | feito |
+| 01 | busca | campo de busca (sem acento/maiúsculas, todas as colunas) | feito |
+| 01 | filtros salvos com contagens | lista à esquerda (9 filtros) | feito |
+| 01 | Agrupar por | combo (nenhum/nó/tipologia/pórtico-nível) com cabeçalhos de grupo | feito |
+| 01 | linhas "proposta" | linhas em itálico, sem ficha | feito (critério acima) |
+| 01 | painel de resumo | à direita: selo, título, estado, causa, Abrir ficha, Mostrar no modelo | feito (sem miniatura 2D) |
+| 01 | Exportar quadro | botão, CSV UTF-8 com BOM | feito |
+| 01 | 3D com a ligação destacada | seleção + câmera centralizada | feito (conferir na tela) |
+| 02 | cabeçalho, chips, ◂ Gerenciador, ◂ ▸ | `ConnectionSheet` | feito |
+| 02 | aba Histórico | desabilitada ("disponível na Fase 4") | feito |
+| 03 | Geometria editável com desenho dimensionado e rodapé fixo | — | A3 pendente |
+| 04 | verificações em tabela com barras, memorial expansível | — | A4 pendente |
+| 05 | cartões, gráfico com limites, sobreposição, componentes | — | A5 pendente |
+| 06 | ribbon | — | A6 pendente |
