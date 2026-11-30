@@ -3,6 +3,7 @@
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/MaterialLibrary.h"
 #include "ui/ConnectionSheet.h"
 #include "ui/NodeConnectionsDialog.h"
 
@@ -511,6 +512,77 @@ private slots:
         QVERIFY(ConnectionSheet::confirmDiscard({&clean, &dirty}, yes));
         QCOMPARE(asked, 1);
         QVERIFY(ConnectionSheet::confirmDiscard({}, ask));
+    }
+
+    // D2: recursos do dialogo antigo na ficha: aco pre-definido da chapa, plano de corte pela rosca e "Usar 1 fileira" (com o aviso do limite de 6.3.5.4).
+    void d2_presetSteelThreadAndOneRowAreInTheSheet()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.values["tRows"] = 2.0;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY(!sheet.oneRowAvailable());   // so na edicao
+        sheet.beginEdit();
+        QVERIFY2(sheet.oneRowAvailable(), "2 fileiras: oferece Usar 1 fileira");
+        QVERIFY2(sheet.oneRowNotice().contains(QStringLiteral("6.3.5.4")), qPrintable(sheet.oneRowNotice()));
+        QVERIFY(sheet.useOneRow());
+        QCOMPARE(sheet.draft().values.value("tRows"), 1.0);
+        QVERIFY(!sheet.oneRowAvailable());
+        QVERIFY(sheet.canUndo() && sheet.undo());
+        QCOMPARE(sheet.draft().values.value("tRows"), 2.0);
+        // aco pre-definido: preenche fy e fu da chapa
+        const auto keys = ConnectionService::steelKeys(m.stored.type);
+        QVERIFY(!keys.first.isEmpty());
+        QVERIFY(sheet.presetSteelNames().size() > 3);
+        const QString name = sheet.presetSteelNames().at(2);
+        QVERIFY(sheet.applyPresetSteel(name));
+        const auto steel = MaterialLibrary::findSteel(name);
+        QVERIFY(steel.has_value());
+        QCOMPARE(sheet.draft().values.value(keys.first), steel->fy);
+        QCOMPARE(sheet.draft().values.value(keys.second), steel->fu);
+        // rosca
+        sheet.setThread(false);
+        QCOMPARE(sheet.draft().values.value("thread"), 0.0);
+        QVERIFY(sheet.thread() == false);
+        sheet.setThread(true);
+        QCOMPARE(sheet.draft().values.value("thread"), 1.0);
+    }
+
+    // D2: grafico M-teta na ficha (componente compartilhado): curva onde ha, "so resistencia" (Mj,Rd) e "indisponivel" distintos (ES2).
+    void d2_mechanicalChartIsInTheSheet()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(sheet.hasMechanicalChart(), "a aba Resposta mecanica tem o grafico");
+        // viga-pilar com chapa de extremidade tem curva nos dois sentidos: nenhuma mensagem de indisponivel
+        QVERIFY2(sheet.chartStatusText(true).isEmpty() || !sheet.chartStatusText(true).contains(QStringLiteral("INDISPONÍVEL")), qPrintable(sheet.chartStatusText(true)));
+        // perfil T (143): so resistencia, nao indisponivel
+        NodeConnection tStub = ConnectionService::makeDefault(143, ipe300(), 250.0, 400.0);
+        tStub.id = 9;
+        tStub.nodeId = 10;
+        tStub.memberId = 14;
+        for (const auto &kv : std::vector<std::pair<QString, double>> {{"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}, {"supConfirmed", 1.0}}) {
+            tStub.values[kv.first] = kv.second;
+        }
+        Model m2;
+        m2.stored = tStub;
+        ConnectionSheet sheet2(m2.callbacks());
+        sheet2.showConnection(tStub);
+        const QString text = sheet2.chartStatusText(true);
+        QVERIFY2(text.contains(QStringLiteral("SÓ RESISTÊNCIA")) && !text.contains(QStringLiteral("INDISPONÍVEL")), qPrintable(text));
+        // tipologia sem modelo mecanico: indisponivel
+        NodeConnection tab = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        tab.id = 10;
+        tab.nodeId = 10;
+        tab.memberId = 14;
+        Model m3;
+        m3.stored = tab;
+        ConnectionSheet sheet3(m3.callbacks());
+        sheet3.showConnection(tab);
+        QVERIFY2(sheet3.chartStatusText(true).contains(QStringLiteral("INDISPONÍVEL")), qPrintable(sheet3.chartStatusText(true)));
     }
 
     void proposeLighterIsDisabledWhenBlocked()

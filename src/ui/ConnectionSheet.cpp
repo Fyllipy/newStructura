@@ -1,7 +1,9 @@
 #include "ConnectionSheet.h"
 
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/MaterialLibrary.h"
 #include "ConnectionPreview.h"
+#include "MechanicalCurveWidget.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -152,7 +154,13 @@ void ConnectionSheet::buildUi()
     overviewLayout->addWidget(m_overview, 1);
     m_tabs->addTab(overviewPage, tr("Visão geral"));
     m_tabs->addTab(m_geometryPage, tr("Geometria"));
-    m_tabs->addTab(m_mechanical, tr("Resposta mecânica"));
+    auto *mechanicalPage = new QWidget;
+    auto *mechanicalLayout = new QVBoxLayout(mechanicalPage);
+    mechanicalLayout->setContentsMargins(0, 0, 0, 0);
+    m_chart = new MechanicalCurveWidget(mechanicalPage);
+    mechanicalLayout->addWidget(m_chart, 2);
+    mechanicalLayout->addWidget(m_mechanical, 1);
+    m_tabs->addTab(mechanicalPage, tr("Resposta mecânica"));
     m_tabs->addTab(m_verifications, tr("Verificações"));
     m_tabs->addTab(m_classification, tr("Classificação"));
     root->addWidget(m_tabs, 1);
@@ -247,6 +255,18 @@ void ConnectionSheet::refresh()
     m_classification->setPlainText(classificationText());
 
     // desenho esquematico: o mesmo do dialogo; perfil incompativel nao e desenhado como viga I (o aviso toma o lugar)
+    // grafico M-teta: as duas respostas (cada sentido com o seu modelo; nada e espelhado); sem E, os dois ficam indisponiveis
+    {
+        const double young = in.youngMPa;
+        if (young > 0.0) {
+            const auto both = ConnectionMechanicalResponseService::evaluateBoth(c, young, 40);
+            m_chart->setDual(MechanicalCurveWidget::seriesOf(both.positive), MechanicalCurveWidget::seriesOf(both.negative));
+        } else {
+            MechanicalCurveWidget::Series none;
+            none.message = tr("módulo de elasticidade do aço da viga não informado");
+            m_chart->setDual(none, none);
+        }
+    }
     m_preview->setConnection(c, m_evaluation.maxRatio);
     QString notice;
     for (const auto &check : m_evaluation.checks) {
@@ -331,6 +351,11 @@ QString ConnectionSheet::mechanicalText() const
         lines << m_state.mechanicalNote;
     }
     return lines.join(QLatin1Char('\n'));
+}
+
+QString ConnectionSheet::chartStatusText(bool positive) const
+{
+    return m_chart ? (positive ? m_chart->accessibleDescription() : m_chart->accessibleName()) : QString();
 }
 
 QString ConnectionSheet::verificationsText() const
@@ -535,6 +560,63 @@ QString ConnectionSheet::reviewText() const
     return tr("O modelo mudou e o rascunho foi REAVALIADO com o modelo atual. Novo estado: %1 | Requerido: %2. Confira e libere Aplicar.").arg(ConnectionStateService::resistanceText(m_state), ConnectionStateService::requirementText(m_state));
 }
 
+bool ConnectionSheet::oneRowAvailable() const
+{
+    return m_editing && !m_oldVersion && m_draft.type == NodeConnection::kEndPlate && m_draft.values.value(QStringLiteral("tRows"), 2.0) >= 1.5;
+}
+
+QString ConnectionSheet::oneRowNotice() const
+{
+    const int rows = static_cast<int>(m_draft.values.value(QStringLiteral("tRows"), 2.0) + 0.5);
+    return tr("Limite da verificação NBR da mesa do pilar: o efeito de alavanca (NBR 8800:2024, 6.3.5.4) só está liberado para 1 fileira tracionada. Com %1 fileiras essa "
+              "verificação obrigatória fica NÃO VERIFICÁVEL. \"Usar 1 fileira\" reduz a resistência da ligação.").arg(rows);
+}
+
+bool ConnectionSheet::useOneRow()
+{
+    if (!oneRowAvailable()) {
+        return false;
+    }
+    setDraftValue(QStringLiteral("tRows"), 1.0);
+    rebuildEditor();
+    return true;
+}
+
+QStringList ConnectionSheet::presetSteelNames() const
+{
+    QStringList names;
+    for (const auto &steel : MaterialLibrary::steelGrades()) {
+        names << steel.name;
+    }
+    return names;
+}
+
+bool ConnectionSheet::applyPresetSteel(const QString &name)
+{
+    const auto keys = ConnectionService::steelKeys(m_draft.type);
+    const auto steel = MaterialLibrary::findSteel(name);
+    if (!m_editing || m_oldVersion || keys.first.isEmpty() || !steel) {
+        return false;
+    }
+    pushUndo();
+    m_draft.values[keys.first] = steel->fy;
+    m_draft.values[keys.second] = steel->fu;
+    m_draft.verified = false;
+    refresh();
+    rebuildEditor();
+    return true;
+}
+
+void ConnectionSheet::setThread(bool throughThread)
+{
+    setDraftValue(QStringLiteral("thread"), throughThread ? 1.0 : 0.0);
+}
+
+bool ConnectionSheet::thread() const
+{
+    return current().values.value(QStringLiteral("thread"), 1.0) != 0.0;
+}
+
 bool ConnectionSheet::chooseSupport()
 {
     if (!m_editing || !m_cb.chooseSupport) {
@@ -611,6 +693,38 @@ void ConnectionSheet::rebuildEditor()
     }
     const bool readOnlyResult = m_oldVersion;
     const NodeConnection &c = m_draft;
+    if (oneRowAvailable()) {
+        auto *notice = new QLabel(oneRowNotice());
+        notice->setWordWrap(true);
+        notice->setStyleSheet(QStringLiteral("QLabel { color:#7a4b00; background:#fff6e0; border-left:4px solid #e0a100; padding:6px 8px; }"));
+        auto *button = new QPushButton(tr("Usar 1 fileira"));
+        connect(button, &QPushButton::clicked, this, [this]() { useOneRow(); });
+        m_editorForm->addRow(notice);
+        m_editorForm->addRow(button);
+    }
+    if (!ConnectionService::steelKeys(c.type).first.isEmpty()) {
+        auto *preset = new WheelCombo;
+        preset->addItem(tr("(escolher para preencher fy/fu da chapa/cantoneira)"), QString());
+        for (const auto &s : MaterialLibrary::steelGrades()) {
+            preset->addItem(QStringLiteral("%1  (fy %2 / fu %3 MPa)").arg(s.name).arg(s.fy).arg(s.fu), s.name);
+        }
+        preset->setEnabled(!readOnlyResult);
+        preset->setFocusPolicy(Qt::StrongFocus);
+        connect(preset, &QComboBox::activated, this, [this, preset](int index) {
+            const QString name = preset->itemData(index).toString();
+            if (!name.isEmpty()) {
+                applyPresetSteel(name);
+            }
+        });
+        m_editorForm->addRow(tr("Aço da chapa / cantoneira"), preset);
+    }
+    if (ConnectionService::usesBolts(c.type)) {
+        auto *thread = new QCheckBox(tr("Plano de corte passa pela rosca"));
+        thread->setChecked(c.values.value(QStringLiteral("thread"), 1.0) != 0.0);
+        thread->setEnabled(!readOnlyResult);
+        connect(thread, &QCheckBox::toggled, this, [this](bool on) { setThread(on); });
+        m_editorForm->addRow(thread);
+    }
     if (ConnectionService::usesBolts(c.type)) {
         auto *grade = new WheelCombo;
         for (const auto &g : D::boltGrades()) {

@@ -59,6 +59,9 @@ public:
     [[nodiscard]] QString mechanicalText() const;
     [[nodiscard]] QString verificationsText() const;   ///< o memorial (ConnectionService::memorialText)
     [[nodiscard]] QString classificationText() const;
+    [[nodiscard]] bool hasMechanicalChart() const { return m_chart != nullptr; }
+    /// Texto do grafico M-teta para o sentido sem curva ("SO RESISTENCIA ..." x "INDISPONIVEL"); vazio com curva.
+    [[nodiscard]] QString chartStatusText(bool positive) const;
     [[nodiscard]] QStringList tabTitles() const;
     [[nodiscard]] Structura::App::Services::ConnectionState state() const { return m_state; }
 
@@ -90,6 +93,14 @@ public:
     [[nodiscard]] bool reviewPending() const { return m_reviewPending; }
     [[nodiscard]] QString reviewText() const;
     bool proposeLighter();
+    // D2: recursos que so o dialogo antigo tinha
+    [[nodiscard]] bool oneRowAvailable() const;   ///< chapa de extremidade com 2+ fileiras tracionadas (limite da verificacao de 6.3.5.4)
+    [[nodiscard]] QString oneRowNotice() const;
+    bool useOneRow();
+    [[nodiscard]] QStringList presetSteelNames() const;
+    bool applyPresetSteel(const QString &name);   ///< preenche fy e fu da chapa/cantoneira com o aco da biblioteca
+    void setThread(bool throughThread);           ///< plano de corte passa pela rosca
+    [[nodiscard]] bool thread() const;
     bool chooseSupport();            ///< "Barra de apoio…" (edicao): escolhe e grava a barra de apoio no rascunho (desfazivel)
     [[nodiscard]] bool hasModelDivergence() const;   ///< o rascunho diverge das secoes/aco do modelo
     bool useModelDimensions();       ///< "Usar as dimensoes do modelo" por ligacao (edicao): grava no rascunho as dimensoes e o aco do modelo; false se nada diverge         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
@@ -130,6 +141,7 @@ private:
     QWidget *m_editor {nullptr};
     QFormLayout *m_editorForm {nullptr};
     QTextEdit *m_mechanical {nullptr};
+    class MechanicalCurveWidget *m_chart {nullptr};   ///< grafico M-teta compartilhado com o dialogo do no
     QTextEdit *m_verifications {nullptr};
     QTextEdit *m_classification {nullptr};
     QPushButton *m_edit {nullptr};

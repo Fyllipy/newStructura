@@ -1,4 +1,5 @@
 #include "ui/NodeBehaviorDialog.h"
+#include "ui/MechanicalCurveWidget.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -91,170 +92,8 @@ QString detailOf(const JE::ConnectionRequirementComparison &c)
     return (s.startsWith(prefix) ? s.mid(prefix.size()) : s).toHtmlEscaped();
 }
 
-/// Curva(s) M–θ do método dos componentes: eixos, curva, tangente inicial (Sj,ini) e os pontos de 2/3 Mj,Rd e Mj,Rd. Somente leitura. No modo DUPLO (Incremento 5) o
-/// sentido positivo ocupa o 1º quadrante e o negativo o 3º, cada um só se foi CALCULADO; um sentido indisponível mostra a mensagem e nenhuma curva (nada é espelhado).
-class CurveWidget final : public QWidget
-{
-public:
-    struct Series {
-        std::vector<std::pair<double, double>> points;
-        double sIni {0.0};
-        double mjRd {0.0};
-        bool available {false};
-        QString message;
-        bool resistanceOnly {false};   ///< so Mj,Rd (NBR, nivel C): distinto de indisponivel (ES2)
-        [[nodiscard]] QString statusLine(bool positive) const
-        {
-            const QString dir = positive ? QObject::tr("Sentido positivo") : QObject::tr("Sentido negativo");
-            if (resistanceOnly) {
-                return dir + QObject::tr(": SÓ RESISTÊNCIA — Mj,Rd = %1 kN·m (NBR 8800:2024, nível C). Sem rigidez e sem curva M–θ.").arg(mjRd, 0, 'g', 4);
-            }
-            return dir + QObject::tr(" INDISPONÍVEL") + QStringLiteral(": ") + message;
-        }
-    };
-    explicit CurveWidget(QWidget *parent) : QWidget(parent) { setMinimumHeight(210); }
-    void setData(const std::vector<std::pair<double, double>> &points, double sIni, double mjRd, const QString &message)
-    {
-        m_dual = false;
-        m_pos = {points, sIni, mjRd, points.size() >= 2, message};
-        update();
-    }
-    void setDual(const Series &positive, const Series &negative)
-    {
-        m_dual = true;
-        m_pos = positive;
-        m_neg = negative;
-        setAccessibleDescription(positive.available ? QString() : positive.statusLine(true));
-        setAccessibleName(negative.available ? QString() : negative.statusLine(false));
-        update();
-    }
+using CurveWidget = MechanicalCurveWidget;   // componente compartilhado com a ficha da ligacao
 
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.fillRect(rect(), palette().base());
-        const QRectF plot(70, 14, width() - 90, height() - 40);
-        p.setPen(palette().color(QPalette::Mid));
-        p.drawRect(plot);
-        if (!m_dual) {
-            paintSingle(p, plot);
-            return;
-        }
-        double maxTheta = 1e-12, maxM = 1e-12;
-        for (const Series *s : {&m_pos, &m_neg}) {
-            if (s->available) {
-                for (const auto &pt : s->points) {
-                    maxTheta = std::max(maxTheta, pt.first);
-                    maxM = std::max(maxM, pt.second);
-                }
-            }
-        }
-        const QPointF o = plot.center();
-        const bool anySeries = m_pos.available || m_neg.available;
-        const double sx = plot.width() / 2.0 * 0.96 / maxTheta, sy = plot.height() / 2.0 * 0.96 / maxM;
-        p.setPen(QPen(palette().color(QPalette::Mid), 1, Qt::DotLine));
-        p.drawLine(QPointF(plot.left(), o.y()), QPointF(plot.right(), o.y()));
-        p.drawLine(QPointF(o.x(), plot.top()), QPointF(o.x(), plot.bottom()));
-        p.setPen(palette().color(QPalette::Text));
-        if (anySeries) {   // sem nenhuma curva calculada nao ha escala a mostrar
-            p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, QStringLiteral("+%1 kN·m").arg(maxM, 0, 'g', 4));
-            p.drawText(QRectF(2, plot.bottom() - 12, 66, 18), Qt::AlignRight, QStringLiteral("−%1").arg(maxM, 0, 'g', 4));
-            p.drawText(QRectF(plot.right() - 130, plot.bottom() + 4, 130, 18), Qt::AlignRight, QStringLiteral("+%1 rad").arg(maxTheta, 0, 'g', 4));
-            p.drawText(QRectF(plot.left(), plot.bottom() + 4, 130, 18), Qt::AlignLeft, QStringLiteral("−%1 rad").arg(maxTheta, 0, 'g', 4));
-        }
-        for (int k = 0; k < 2; ++k) {
-            const Series &s = k == 0 ? m_pos : m_neg;
-            const double sign = k == 0 ? 1.0 : -1.0;
-            const QColor color = k == 0 ? QColor(30, 100, 190) : QColor(217, 130, 43);
-            auto map = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
-            if (!s.available) {
-                p.setPen(palette().color(QPalette::Text));
-                const QRectF quadrant = k == 0 ? QRectF(o.x(), plot.top(), plot.width() / 2, plot.height() / 2) : QRectF(plot.left(), o.y(), plot.width() / 2, plot.height() / 2);
-                p.drawText(quadrant.adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap,
-                           s.statusLine(k == 0));
-                continue;
-            }
-            p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
-            const double thetaMax = std::min(maxTheta, maxM / std::max(s.sIni, 1e-12));
-            p.drawLine(map(0, 0), map(thetaMax, thetaMax * s.sIni));
-            p.setPen(QPen(color, 2));
-            QPolygonF poly;
-            for (const auto &pt : s.points) {
-                poly << map(pt.first, pt.second);
-            }
-            p.drawPolyline(poly);
-            p.setPen(QPen(color, 1));
-            p.setBrush(color);
-            for (const double ratio : {2.0 / 3.0, 1.0}) {
-                const double m = ratio * s.mjRd;
-                double theta = 0.0;
-                for (std::size_t i = 1; i < s.points.size(); ++i) {
-                    if (s.points[i].second >= m) {
-                        const double t = (m - s.points[i - 1].second) / std::max(s.points[i].second - s.points[i - 1].second, 1e-12);
-                        theta = s.points[i - 1].first + t * (s.points[i].first - s.points[i - 1].first);
-                        break;
-                    }
-                }
-                p.drawEllipse(map(theta, m), 3.5, 3.5);
-            }
-            const QPointF end = map(s.points.back().first, s.points.back().second);
-            p.drawText(end + (k == 0 ? QPointF(-96, 16) : QPointF(6, -6)), QStringLiteral("Mj,Rd%1 = %2").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−")).arg(s.mjRd, 0, 'g', 4));
-        }
-    }
-
-private:
-    void paintSingle(QPainter &p, const QRectF &plot)
-    {
-        if (m_pos.points.size() < 2) {
-            p.setPen(palette().color(QPalette::Text));
-            p.drawText(plot, Qt::AlignCenter | Qt::TextWordWrap, m_pos.message.isEmpty() ? QObject::tr("Curva indisponível") : m_pos.message);
-            return;
-        }
-        double maxTheta = 0.0, maxM = 0.0;
-        for (const auto &pt : m_pos.points) {
-            maxTheta = std::max(maxTheta, pt.first);
-            maxM = std::max(maxM, pt.second);
-        }
-        maxTheta = std::max(maxTheta, 1e-12);
-        maxM = std::max(maxM, 1e-12);
-        auto map = [&](double theta, double m) { return QPointF(plot.left() + theta / maxTheta * plot.width(), plot.bottom() - m / maxM * plot.height()); };
-        p.setPen(QPen(palette().color(QPalette::Text), 1));
-        p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, QStringLiteral("%1 kN·m").arg(maxM, 0, 'g', 4));
-        p.drawText(QRectF(2, plot.bottom() - 10, 66, 18), Qt::AlignRight, QStringLiteral("0"));
-        p.drawText(QRectF(plot.right() - 120, plot.bottom() + 4, 120, 18), Qt::AlignRight, QStringLiteral("%1 rad").arg(maxTheta, 0, 'g', 4));
-        p.drawText(QRectF(plot.left(), plot.bottom() + 4, 60, 18), Qt::AlignLeft, QStringLiteral("0"));
-        p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
-        const double thetaMax = std::min(maxTheta, maxM / std::max(m_pos.sIni, 1e-12));
-        p.drawLine(map(0, 0), map(thetaMax, thetaMax * m_pos.sIni));
-        p.setPen(QPen(QColor(30, 100, 190), 2));
-        QPolygonF poly;
-        for (const auto &pt : m_pos.points) {
-            poly << map(pt.first, pt.second);
-        }
-        p.drawPolyline(poly);
-        p.setPen(QPen(QColor(200, 60, 40), 1));
-        p.setBrush(QColor(200, 60, 40));
-        for (const double ratio : {2.0 / 3.0, 1.0}) {
-            const double m = ratio * m_pos.mjRd;
-            double theta = 0.0;
-            for (std::size_t i = 1; i < m_pos.points.size(); ++i) {
-                if (m_pos.points[i].second >= m) {
-                    const double t = (m - m_pos.points[i - 1].second) / std::max(m_pos.points[i].second - m_pos.points[i - 1].second, 1e-12);
-                    theta = m_pos.points[i - 1].first + t * (m_pos.points[i].first - m_pos.points[i - 1].first);
-                    break;
-                }
-            }
-            p.drawEllipse(map(theta, m), 3.5, 3.5);
-            p.drawText(map(theta, m) + (ratio < 1.0 ? QPointF(6, 14) : QPointF(-52, 16)), ratio < 1.0 ? QObject::tr("2/3 Mj,Rd") : QObject::tr("Mj,Rd"));
-        }
-    }
-
-    bool m_dual {false};
-    Series m_pos;
-    Series m_neg;
-};
 
 QTableWidget *table(QWidget *parent, const QStringList &headers, int rows)
 {
@@ -682,20 +521,7 @@ void NodeBehaviorDialog::showMechanical(int index)
     }
     m_mechNotes->setPlainText(notes.join(QLatin1Char('\n')));
     // curvas: modo duplo mostra as duas (so as calculadas)
-    auto seriesOf = [](const AS::ConnectionMechanicalResult &x) {
-        CurveWidget::Series s;
-        s.available = x.available && !x.response.curves.empty();
-        s.message = x.message.empty() ? QObject::tr("sem modelo mecânico ou dado") : QString::fromStdString(x.message);
-        if (s.available) {
-            s.points = x.response.curves.front().points;
-            s.sIni = x.initialStiffnessKnm;
-            s.mjRd = x.resistanceKnm;
-        } else if (x.resistanceOnly) {
-            s.resistanceOnly = true;   // so Mj,Rd (NBR, nivel C): nao e "indisponivel" (ES2)
-            s.mjRd = x.resistanceKnm > 0.0 ? x.resistanceKnm : x.nbrResistanceKnm;
-        }
-        return s;
-    };
+    auto seriesOf = [](const AS::ConnectionMechanicalResult &x) { return CurveWidget::seriesOf(x); };
     if (entry.hasNegative) {
         curve->setDual(seriesOf(entry.result), seriesOf(entry.negative));
     }
