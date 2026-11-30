@@ -11,6 +11,7 @@
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 
+#include <QSet>
 #include <QWidget>
 
 #include <functional>
@@ -125,6 +126,17 @@ public:
     bool useModelDimensions();       ///< "Usar as dimensoes do modelo" por ligacao (edicao): grava no rascunho as dimensoes e o aco do modelo; false se nada diverge         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
     [[nodiscard]] bool proposalAvailable() const;
     [[nodiscard]] QString memorial() const { return verificationsText(); }
+    // ---- A3/A4: estrutura visivel (para testes) ----
+    [[nodiscard]] class ConnectionChecksTable *checksTable() const { return m_checksVerif; }
+    [[nodiscard]] class ConnectionChecksTable *geometryChecksTable() const { return m_checksGeo; }
+    [[nodiscard]] QStringList editorGroupTitles() const;                 ///< grupos recolhiveis do formulario de edicao
+    void setEditorGroupCollapsed(const QString &title, bool collapsed);
+    [[nodiscard]] bool isEditorGroupCollapsed(const QString &title) const { return m_collapsedGroups.contains(title); }
+    [[nodiscard]] QStringList divergentFieldKeys() const;                ///< campos do rascunho que divergem da secao do modelo
+    [[nodiscard]] QString dimensionsText() const;                        ///< legenda dimensionada do desenho (do rascunho)
+    [[nodiscard]] QStringList footerButtonTexts() const;                 ///< rodape fixo: Editar, Aplicar, Reverter, Desfazer (+ Mais)
+    void setMemorialExpanded(bool expanded);
+    [[nodiscard]] bool memorialExpanded() const;
 
 signals:
     void applied(int connectionId);
@@ -182,6 +194,12 @@ private:
     QPushButton *m_reload {nullptr};
     QPushButton *m_keepOld {nullptr};
     QPushButton *m_useModel {nullptr};
+    class ConnectionChecksTable *m_checksVerif {nullptr};   ///< A4: aba Verificacoes (tabela com barras)
+    class ConnectionChecksTable *m_checksGeo {nullptr};     ///< A3: tabela de verificacoes ordenada pela razao, embaixo da geometria
+    class ConnectionPreview *m_geoPreview {nullptr};        ///< A3: desenho que acompanha o rascunho
+    QLabel *m_dimensions {nullptr};                          ///< A3: dimensoes (mm) do rascunho, ao lado do desenho
+    QPushButton *m_memorialToggle {nullptr};
+    QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)
     class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
     QPushButton *m_review {nullptr};
 };

@@ -4,6 +4,8 @@
 #include "app/services/ConnectionStateService.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/MaterialLibrary.h"
+#include "ui/ConnectionChecksTable.h"
+#include "ui/ConnectionChecksTable.h"
 #include "ui/ConnectionSheet.h"
 #include "ui/NodeConnectionsDialog.h"
 
@@ -835,6 +837,16 @@ private slots:
         QCOMPARE(res->text(), sheet.resistanceChipText());
         QCOMPARE(req->text(), sheet.requirementChipText());
         QVERIFY(res->styleSheet().contains(QStringLiteral("background:#")));
+        // com outro estado (divergente: nao verificavel) o chip muda junto: nao ha texto fixo
+        Model other;
+        other.stored = endPlate();
+        other.stored.values["beamD"] = 280.0;
+        ConnectionSheet divergent(other.callbacks());
+        divergent.showConnection(other.stored);
+        QVERIFY(divergent.state().resistance == ResistanceStatus::Unverifiable);
+        QCOMPARE(divergent.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceText(divergent.state()));
+        QVERIFY(divergent.resistanceChipText() != sheet.resistanceChipText());
+        QVERIFY(!divergent.resistanceChipText().contains(QStringLiteral("✔")));
     }
 
     void a2_historyTabIsDisabledAndSaysPhase4()
@@ -889,6 +901,116 @@ private slots:
         QCOMPARE(opened, 8);
         QVERIFY(!sheet.hasUnsavedDraft());
         QCOMPARE(asked, 3);
+    }
+
+    // ===== A4 (Fase 3): verificacoes em tabela =====
+    void a4_checksTableIsOrderedByRatioAndKeepsTheMemorialNumbers()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        auto *table = sheet.checksTable();
+        QVERIFY(table);
+        QVERIFY2(table->checkCount() >= 3, "a ligacao tem varias verificacoes");
+        // ordenada pela razao, a mais critica primeiro
+        for (int row = 1; row < table->checkCount(); ++row) {
+            QVERIFY2(table->ratioAt(row - 1) >= table->ratioAt(row), qPrintable(QStringLiteral("linha %1 fora de ordem").arg(row)));
+        }
+        // nenhum numero muda: toda razao calculada exibida esta no memorial do calculo
+        const QString memorial = sheet.verificationsText();
+        int numeric = 0;
+        for (int row = 0; row < table->checkCount(); ++row) {
+            QVERIFY(memorial.contains(table->nameAt(row)));
+            const QString ratio = table->cellText(row, Structura::UI::ConnectionChecksTable::kRatio);
+            if (!ratio.isEmpty() && ratio != QStringLiteral("—")) {
+                ++numeric;
+                QVERIFY2(memorial.contains(QStringLiteral("= %1").arg(ratio)), qPrintable(table->nameAt(row) + QStringLiteral(" razao ") + ratio));
+            }
+        }
+        QVERIFY(numeric > 0);
+        // a mesma lista na aba Geometria
+        QCOMPARE(sheet.geometryChecksTable()->checkCount(), table->checkCount());
+        QCOMPARE(sheet.geometryChecksTable()->nameAt(0), table->nameAt(0));
+    }
+
+    void a4_eachRowExpandsItsMemorialAndTheFullMemorialIsCollapsible()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        auto *table = sheet.checksTable();
+        int withDetail = -1;
+        for (int row = 0; row < table->checkCount(); ++row) {
+            if (!table->detailAt(row).isEmpty()) {
+                withDetail = row;
+                break;
+            }
+        }
+        QVERIFY2(withDetail >= 0, "alguma verificacao traz formulas e valores");
+        QVERIFY(!table->isDetailExpanded(withDetail));
+        table->setDetailExpanded(withDetail, true);
+        QVERIFY(table->isDetailExpanded(withDetail));
+        QVERIFY(!sheet.memorialExpanded());
+        sheet.setMemorialExpanded(true);
+        QVERIFY(sheet.memorialExpanded());
+        sheet.setMemorialExpanded(false);
+        QVERIFY(!sheet.memorialExpanded());
+    }
+
+    // ===== A3 (Fase 3): geometria editavel =====
+    void a3_editorGroupsCollapseAndKeepTheirStateWhenTheFormIsRebuilt()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        const QStringList groups = sheet.editorGroupTitles();
+        QVERIFY2(groups.size() >= 2, "campos agrupados em secoes recolhiveis");
+        QVERIFY(!sheet.isEditorGroupCollapsed(groups.first()));
+        sheet.setEditorGroupCollapsed(groups.first(), true);
+        QVERIFY(sheet.isEditorGroupCollapsed(groups.first()));
+        sheet.revertEdit();
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();   // o formulario e reconstruido: o grupo recolhido continua recolhido
+        QVERIFY(sheet.isEditorGroupCollapsed(groups.first()));
+        sheet.setEditorGroupCollapsed(groups.first(), false);
+        QVERIFY(!sheet.isEditorGroupCollapsed(groups.first()));
+    }
+
+    void a3_drawingLegendAndTableFollowTheDraftAndFooterIsFixed()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        const QString before = sheet.dimensionsText();
+        QVERIFY(!before.isEmpty());
+        const double plateT = sheet.draft().values.value(QStringLiteral("plateT"), 10.0);
+        sheet.setDraftValue(QStringLiteral("plateT"), plateT + 3.0);
+        QVERIFY2(sheet.dimensionsText() != before, "a legenda dimensionada acompanha o rascunho");
+        QVERIFY(sheet.dimensionsText().contains(QString::number(plateT + 3.0, 'f', 2)) || sheet.dimensionsText().contains(QString::number(plateT + 3.0, 'f', 1)));
+        // a tabela da geometria tambem acompanha o rascunho
+        QCOMPARE(sheet.geometryChecksTable()->checkCount(), sheet.checksTable()->checkCount());
+        // rodape fixo
+        QCOMPARE(sheet.footerButtonTexts(), (QStringList {QStringLiteral("Editar"), QStringLiteral("Aplicar"), QStringLiteral("Reverter"), QStringLiteral("Desfazer")}));
+    }
+
+    void a3_divergentFieldIsFlaggedOnTheFieldItself()
+    {
+        Model other;
+        other.stored = endPlate();
+        other.stored.values["beamD"] = 280.0;   // diverge da secao do modelo (300)
+        ConnectionSheet sheet(other.callbacks());
+        sheet.showConnection(other.stored);
+        QVERIFY(sheet.divergentFieldKeys().isEmpty());   // so na edicao
+        sheet.beginEdit();
+        QVERIFY(sheet.divergentFieldKeys().contains(QStringLiteral("beamD")));
+        QVERIFY(sheet.useModelDimensions());
+        QVERIFY(sheet.divergentFieldKeys().isEmpty());
     }
 
     void sheetFitsCommonResolutions()

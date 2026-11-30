@@ -17,6 +17,10 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTabWidget>
+#include <QSplitter>
+#include <QToolButton>
+#include <QMenu>
+#include "ConnectionChecksTable.h"
 #include <QTimer>
 #include <QTextEdit>
 #include <QVBoxLayout>
@@ -118,8 +122,11 @@ void ConnectionSheet::buildUi()
     m_nextButton = new QPushButton(tr("Próxima ▸"));
     m_prevButton->setToolTip(tr("Ligação anterior, na ordem da tabela do gerenciador (com o filtro e a busca atuais)."));
     m_nextButton->setToolTip(tr("Próxima ligação, na ordem da tabela do gerenciador (com o filtro e a busca atuais)."));
-    for (auto *chip : {m_chipResistance, m_chipRequirement, m_subtitle, m_title}) {
-        chip->setWordWrap(true);   // textos longos quebram linha; o cabecalho nunca alarga a ficha
+    for (auto *label : {m_subtitle, m_title}) {
+        label->setWordWrap(true);   // textos longos quebram linha; o cabecalho nunca alarga a ficha
+    }
+    for (auto *chip : {m_chipResistance, m_chipRequirement}) {
+        chip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);   // chip pequeno, nao barra de largura total
     }
     headerRow->addWidget(m_backButton);
     headerRow->addLayout(titleBox, 1);
@@ -127,8 +134,9 @@ void ConnectionSheet::buildUi()
     headerRow->addWidget(m_nextButton);
     root->addLayout(headerRow);
     auto *chipsRow = new QHBoxLayout;
-    chipsRow->addWidget(m_chipResistance, 1);
-    chipsRow->addWidget(m_chipRequirement, 1);
+    chipsRow->addWidget(m_chipResistance);
+    chipsRow->addWidget(m_chipRequirement);
+    chipsRow->addStretch(1);
     root->addLayout(chipsRow);
     m_header = new QLabel;   // linha de edicao/rascunho (o titulo e o contexto ficam no cabecalho acima)
     m_header->setWordWrap(true);
@@ -166,8 +174,14 @@ void ConnectionSheet::buildUi()
     m_geometryPage = new QWidget;
     auto *geometryLayout = new QVBoxLayout(m_geometryPage);
     geometryLayout->setContentsMargins(0, 0, 0, 0);
+    // A3: campos a esquerda, desenho dimensionado a direita, tabela de verificacoes (ordenada pela razao) embaixo
+    auto *geoVertical = new QSplitter(Qt::Vertical);
+    auto *geoHorizontal = new QSplitter(Qt::Horizontal);
+    auto *leftHost = new QWidget;
+    auto *leftLayout = new QVBoxLayout(leftHost);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
     m_geometryText = readOnly(new QTextEdit);
-    geometryLayout->addWidget(m_geometryText);
+    leftLayout->addWidget(m_geometryText);
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -178,8 +192,29 @@ void ConnectionSheet::buildUi()
     m_editorForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
     scroll->setWidget(m_editor);
     scroll->hide();
-    geometryLayout->addWidget(scroll);
+    leftLayout->addWidget(scroll);
     m_editor->setProperty("scroll", QVariant::fromValue<QObject *>(scroll));
+    auto *rightHost = new QWidget;
+    auto *rightLayout = new QVBoxLayout(rightHost);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    m_geoPreview = new ConnectionPreview;
+    m_dimensions = new QLabel;
+    m_dimensions->setObjectName(QStringLiteral("dimensionsLegend"));
+    m_dimensions->setWordWrap(true);
+    m_dimensions->setStyleSheet(QStringLiteral("color:#404a58; font-size:9pt;"));
+    rightLayout->addWidget(m_geoPreview, 1);
+    rightLayout->addWidget(m_dimensions);
+    geoHorizontal->addWidget(leftHost);
+    geoHorizontal->addWidget(rightHost);
+    geoHorizontal->setStretchFactor(0, 3);
+    geoHorizontal->setStretchFactor(1, 2);
+    m_checksGeo = new ConnectionChecksTable;
+    m_checksGeo->setObjectName(QStringLiteral("geometryChecksTable"));
+    geoVertical->addWidget(geoHorizontal);
+    geoVertical->addWidget(m_checksGeo);
+    geoVertical->setStretchFactor(0, 3);
+    geoVertical->setStretchFactor(1, 2);
+    geometryLayout->addWidget(geoVertical);
     auto *overviewPage = new QWidget;
     auto *overviewLayout = new QHBoxLayout(overviewPage);
     overviewLayout->setContentsMargins(0, 0, 0, 0);
@@ -195,7 +230,21 @@ void ConnectionSheet::buildUi()
     mechanicalLayout->addWidget(m_chart, 2);
     mechanicalLayout->addWidget(m_mechanical, 1);
     m_tabs->addTab(mechanicalPage, tr("Resposta mecânica"));
-    m_tabs->addTab(m_verifications, tr("Verificações"));
+    {
+        auto *verifPage = new QWidget;
+        auto *verifLayout = new QVBoxLayout(verifPage);
+        verifLayout->setContentsMargins(0, 0, 0, 0);
+        m_checksVerif = new ConnectionChecksTable;
+        verifLayout->addWidget(m_checksVerif, 1);
+        m_memorialToggle = new QPushButton(tr("▸ Memorial completo"));
+        m_memorialToggle->setCheckable(true);
+        m_memorialToggle->setToolTip(tr("Mostra o memorial de cálculo completo (o mesmo texto de \"Copiar memorial\")."));
+        verifLayout->addWidget(m_memorialToggle);
+        verifLayout->addWidget(m_verifications, 1);
+        m_verifications->hide();
+        connect(m_memorialToggle, &QPushButton::toggled, this, [this](bool on) { setMemorialExpanded(on); });
+        m_tabs->addTab(verifPage, tr("Verificações"));
+    }
     m_tabs->addTab(m_classification, tr("Classificação"));
     {
         auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
@@ -206,7 +255,8 @@ void ConnectionSheet::buildUi()
     }
     root->addWidget(m_tabs, 1);
 
-    auto *buttons = new QGridLayout;
+    // rodape FIXO (fora das abas, sempre visivel): Editar / Aplicar / Reverter / Desfazer; as demais acoes em "Mais"
+    auto *footer = new QHBoxLayout;
     m_edit = new QPushButton(tr("Editar"));
     m_apply = new QPushButton(tr("Aplicar"));
     m_revert = new QPushButton(tr("Reverter"));
@@ -216,13 +266,31 @@ void ConnectionSheet::buildUi()
     m_useModel = new QPushButton(tr("Usar as dimensões do modelo"));
     m_goTo = new QPushButton(tr("Ir para a viga"));
     m_copy = new QPushButton(tr("Copiar memorial"));
-    int index = 0;
+    for (auto *b : {m_edit, m_apply, m_revert, m_undoButton}) {
+        footer->addWidget(b);
+    }
+    footer->addStretch(1);
+    auto *more = new QPushButton(tr("Mais ▾"));
+    auto *moreMenu = new QMenu(more);
+    const QList<QPushButton *> secondary {m_support, m_useModel, m_propose, m_goTo, m_copy};
+    QList<QPair<QPushButton *, QAction *>> moreActions;
+    for (auto *b : secondary) {
+        b->setParent(this);
+        b->hide();
+        moreActions.append({b, moreMenu->addAction(b->text(), this, [b]() { b->click(); })});
+    }
+    connect(moreMenu, &QMenu::aboutToShow, this, [moreActions]() {
+        for (const auto &pair : moreActions) {
+            pair.second->setEnabled(pair.first->isEnabled());
+            pair.second->setToolTip(pair.first->toolTip());
+        }
+    });
+    more->setMenu(moreMenu);
+    footer->addWidget(more);
     for (auto *b : {m_edit, m_apply, m_revert, m_undoButton, m_support, m_useModel, m_propose, m_goTo, m_copy}) {
         b->setStyleSheet(QStringLiteral("QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
-        buttons->addWidget(b, index / 4, index % 4);
-        ++index;
     }
-    root->addLayout(buttons);
+    root->addLayout(footer);
 
     connect(m_edit, &QPushButton::clicked, this, [this]() { beginEdit(); });
     connect(m_apply, &QPushButton::clicked, this, [this]() { applyEdit(); });
@@ -338,6 +406,10 @@ void ConnectionSheet::refresh()
         }
     }
     m_preview->setConnection(c, m_evaluation.maxRatio);
+    m_geoPreview->setConnection(c, m_evaluation.maxRatio);   // A3: o desenho acompanha o rascunho
+    m_checksVerif->setChecks(m_evaluation.checks);
+    m_checksGeo->setChecks(m_evaluation.checks);
+    m_dimensions->setText(dimensionsText());
     QString notice;
     for (const auto &check : m_evaluation.checks) {
         if (check.name == "Perfil incompatível com a tipologia") {
@@ -346,6 +418,7 @@ void ConnectionSheet::refresh()
         }
     }
     m_preview->setNotice(notice);
+    m_geoPreview->setNotice(notice);
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());
@@ -530,6 +603,75 @@ bool ConnectionSheet::checkModelChanged()
         refresh();
     }
     return m_modelChanged;
+}
+
+QStringList ConnectionSheet::editorGroupTitles() const
+{
+    QStringList titles;
+    for (const auto *toggle : m_editor->findChildren<QToolButton *>(QStringLiteral("groupToggle"))) {
+        titles << toggle->property("groupTitle").toString();
+    }
+    return titles;
+}
+
+void ConnectionSheet::setEditorGroupCollapsed(const QString &title, bool collapsed)
+{
+    for (auto *toggle : m_editor->findChildren<QToolButton *>(QStringLiteral("groupToggle"))) {
+        if (toggle->property("groupTitle").toString() == title) {
+            toggle->setChecked(!collapsed);
+        }
+    }
+}
+
+QStringList ConnectionSheet::divergentFieldKeys() const
+{
+    QStringList keys;
+    if (!m_editing) {
+        return keys;
+    }
+    NodeConnection copy = m_draft;
+    const auto lookup = m_cb.modelMember;
+    if (!lookup) {
+        return keys;
+    }
+    ConnectionService::applyModelDimensions(copy, lookup);
+    for (auto it = copy.values.constBegin(); it != copy.values.constEnd(); ++it) {
+        if (std::abs(it.value() - m_draft.values.value(it.key(), it.value())) > 1e-6) {
+            keys << it.key();
+        }
+    }
+    return keys;
+}
+
+QString ConnectionSheet::dimensionsText() const
+{
+    const NodeConnection &c = current();
+    QStringList parts;
+    for (const auto &def : ConnectionService::fields(c.type)) {
+        if (def.suffix.trimmed() == QStringLiteral("mm") && c.values.contains(def.key)) {
+            parts << QStringLiteral("%1 = %2 mm").arg(def.label.section(QLatin1Char('('), 0, 0).trimmed()).arg(c.values.value(def.key), 0, 'f', def.decimals);
+        }
+    }
+    return parts.isEmpty() ? QString() : tr("Dimensões do desenho: ") + parts.join(QStringLiteral(" · "));
+}
+
+QStringList ConnectionSheet::footerButtonTexts() const
+{
+    return {m_edit->text(), m_apply->text(), m_revert->text(), m_undoButton->text()};
+}
+
+void ConnectionSheet::setMemorialExpanded(bool expanded)
+{
+    m_verifications->setVisible(expanded);
+    m_memorialToggle->blockSignals(true);
+    m_memorialToggle->setChecked(expanded);
+    m_memorialToggle->blockSignals(false);
+    m_memorialToggle->setText(expanded ? tr("▾ Memorial completo") : tr("▸ Memorial completo"));
+}
+
+bool ConnectionSheet::memorialExpanded() const
+{
+    return m_verifications->isVisibleTo(m_memorialToggle->parentWidget());
 }
 
 QString ConnectionSheet::titleText() const
@@ -883,7 +1025,41 @@ void ConnectionSheet::rebuildEditor()
         });
         m_editorForm->addRow(tr("Parafuso"), grade);
     }
+    const QStringList divergent = divergentFieldKeys();
+    QString currentGroup = QStringLiteral("\x01");
+    QFormLayout *target = m_editorForm;
     for (const auto &def : ConnectionService::fields(c.type)) {
+        if (def.group != currentGroup) {
+            currentGroup = def.group;
+            const QString title = def.group.isEmpty() ? tr("Dados") : def.group;
+            auto *toggle = new QToolButton;
+            toggle->setObjectName(QStringLiteral("groupToggle"));
+            toggle->setProperty("groupTitle", title);
+            toggle->setCheckable(true);
+            toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
+            toggle->setStyleSheet(QStringLiteral("QToolButton { border:none; font-weight:700; text-align:left; padding:4px 2px; }"));
+            auto *container = new QWidget;
+            auto *groupForm = new QFormLayout(container);
+            groupForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+            groupForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+            groupForm->setContentsMargins(12, 0, 0, 6);
+            const bool collapsed = m_collapsedGroups.contains(title);
+            toggle->setChecked(!collapsed);
+            toggle->setText(QStringLiteral("%1 %2").arg(collapsed ? QStringLiteral("▸") : QStringLiteral("▾"), title));
+            container->setVisible(!collapsed);
+            connect(toggle, &QToolButton::toggled, this, [this, toggle, container, title](bool open) {
+                container->setVisible(open);
+                toggle->setText(QStringLiteral("%1 %2").arg(open ? QStringLiteral("▾") : QStringLiteral("▸"), title));
+                if (open) {
+                    m_collapsedGroups.remove(title);
+                } else {
+                    m_collapsedGroups.insert(title);
+                }
+            });
+            m_editorForm->addRow(toggle);
+            m_editorForm->addRow(container);
+            target = groupForm;
+        }
         if (!def.options.isEmpty()) {
             auto *choice = new WheelCombo;
             choice->addItems(def.options);
@@ -892,7 +1068,7 @@ void ConnectionSheet::rebuildEditor()
             choice->setFocusPolicy(Qt::StrongFocus);
             const QString key = def.key;
             connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { setDraftValue(key, index); });
-            m_editorForm->addRow(def.label, choice);
+            target->addRow(def.label, choice);
             continue;
         }
         auto *box = new WheelSpin;
@@ -909,6 +1085,9 @@ void ConnectionSheet::rebuildEditor()
         if (locked) {
             label += tr(" — do modelo");
         }
+        if (divergent.contains(def.key)) {
+            label = QStringLiteral("⚠ %1 — %2").arg(label, tr("difere da seção do modelo"));
+        }
         if (outOfDomain) {
             label = QStringLiteral("⚠ %1 — %2").arg(label, tr("fora do domínio [%1; %2]").arg(def.min).arg(def.max));
         }
@@ -916,6 +1095,10 @@ void ConnectionSheet::rebuildEditor()
         labelWidget->setWordWrap(true);
         labelWidget->setMinimumWidth(110);
         labelWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);   // a altura acompanha a largura (heightForWidth): nomes de duas linhas nao sao cortados
+        if (divergent.contains(def.key)) {
+            labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#8a5a00; font-weight:600; }"));
+            labelWidget->setToolTip(tr("O valor gravado diverge da seção atual da barra no modelo. Use \"Usar as dimensões do modelo\" para corrigir; nada é alterado sem você pedir."));
+        }
         if (outOfDomain) {
             labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#c0392b; font-weight:600; }"));
         }
@@ -924,7 +1107,7 @@ void ConnectionSheet::rebuildEditor()
             setDraftValue(key, v);
             // o rotulo de dominio acompanha o valor; reconstruir o formulario inteiro perderia o foco, entao so a validacao (estado) e atualizada
         });
-        m_editorForm->addRow(labelWidget, box);
+        target->addRow(labelWidget, box);
     }
 }
 
