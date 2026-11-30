@@ -601,6 +601,37 @@ private slots:
         }
     }
 
+    // P1/P11: o MESMO arquivo, antes de receber as chaves obrigatorias, vira NAO VERIFICAVEL "Dados ausentes" com a lista exata; a razao do arquivo atualizado e a mesma de antes
+    void oldReferenceWithoutRequiredKeysIsDadosAusentes()
+    {
+        const QString dir = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/");
+        LoadedDat oldDat;
+        QVERIFY2(oldDat.load(dir + QStringLiteral("ref_perfis_W_sem_chaves_obrigatorias.dat")), qPrintable(oldDat.error));
+        LoadedDat newDat;
+        QVERIFY2(newDat.load(dir + QStringLiteral("ref_perfis_W.dat")), qPrintable(newDat.error));
+        const auto lookup = oldDat.lookup();
+        const auto &oldC = [&]() -> const Structura::App::ProjectData::NodeConnection & {
+            for (const auto &c : oldDat.extras.connections) {
+                if (c.id == 2) {
+                    return c;
+                }
+            }
+            return oldDat.extras.connections.first();
+        }();
+        QStringList missing = ConnectionService::requiredMissingKeys(oldC, lookup);
+        missing.sort();
+        QCOMPARE(missing, (QStringList {QStringLiteral("fillers"), QStringLiteral("skew"), QStringLiteral("supLb")}));
+        const auto blocked = ConnectionService::evaluateExactGated(oldC, referenceForces(), lookup);
+        QVERIFY(blocked.summary().status != D::Summary::Approved);
+        QVERIFY(ConnectionService::gateBlocked(blocked));
+        for (const auto &c : newDat.extras.connections) {
+            if (c.id == 2) {
+                QVERIFY(ConnectionService::requiredMissingKeys(c, lookup).isEmpty());
+                QVERIFY(std::abs(ConnectionService::evaluateExactGated(c, referenceForces(), lookup).maxRatio - 0.857143) < 5e-4);   // razao antes = depois
+            }
+        }
+    }
+
     void committedChannelProjectsStayNotVerifiable()
     {
         for (const char *name : {"inc6_t143_projeto.dat", "inc6_t147_projeto.dat"}) {

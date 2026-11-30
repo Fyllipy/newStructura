@@ -2444,6 +2444,7 @@ private slots:
         connection.values["supBf"] = 146.0;
         connection.values["supTf"] = 8.6;
         connection.values["supTw"] = 6.1;
+        connection.values["supR"] = 0.0;   // P1: chave obrigatoria informada (era presumida 0): nenhum numero muda
         ConnectionService::Forces alone;
         alone.shear = 80000.0;
         alone.axial = 20000.0;

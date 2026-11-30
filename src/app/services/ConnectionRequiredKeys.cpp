@@ -10,8 +10,8 @@ namespace {
 /// (ver docs/architecture/joint_engine/P1_IMPACTO_ARQUIVOS.md). 5 (tubular) tem a propria regra (`tubularMissingKeys`).
 const QSet<int> &shipped()
 {
-    static const QSet<int> none;
-    return none;
+    static const QSet<int> on = {0, 1, 2, 3, 4, 6, 7};   // grupo 1: tipologias legadas (liberado na rodada 5)
+    return on;
 }
 /// Grupo 1 (legadas 0-4, 6, 7): ligado pela variavel de ambiente STRUCTURA_REQUIRED_KEYS=1 (auditoria e testes) ou por `setRequiredKeysEnforcedTypes`.
 QSet<int> &override_()
