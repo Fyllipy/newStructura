@@ -4,6 +4,7 @@
 #include "app/services/ConnectionStateService.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/MaterialLibrary.h"
+#include "app/services/ConnectionRequiredKeys.h"
 #include "ui/ConnectionChecksTable.h"
 #include "ui/ConnectionChecksTable.h"
 #include "ui/ConnectionSheet.h"
@@ -1011,6 +1012,32 @@ private slots:
         QVERIFY(sheet.divergentFieldKeys().contains(QStringLiteral("beamD")));
         QVERIFY(sheet.useModelDimensions());
         QVERIFY(sheet.divergentFieldKeys().isEmpty());
+    }
+
+    // ===== P1/P11: "Preencher com o valor padrao para eu revisar" =====
+    void p1_fillMissingDefaultsIsAnExplicitUndoableActionAndMarksTheOrigin()
+    {
+        setRequiredKeysEnforcedTypes({NodeConnection::kEndPlate});
+        Model m;
+        m.stored = endPlate();
+        m.stored.values.remove(QStringLiteral("plateT"));
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        QVERIFY2(sheet.state().resistance == ResistanceStatus::Unverifiable, "chave obrigatoria ausente: NAO VERIFICAVEL");
+        QVERIFY(sheet.verificationsText().contains(QStringLiteral("Dados ausentes")));
+        QVERIFY(!sheet.fillMissingWithDefaults());   // so na edicao: nunca sozinho
+        sheet.beginEdit();
+        QVERIFY(sheet.missingRequiredKeys().contains(QStringLiteral("plateT")));
+        QVERIFY(sheet.fillMissingWithDefaults());
+        QVERIFY(sheet.missingRequiredKeys().isEmpty());
+        QCOMPARE(sheet.pendingDefaultKeys(), (QStringList {QStringLiteral("plateT")}));
+        QVERIFY(sheet.canUndo());
+        sheet.setDraftValue(QStringLiteral("plateT"), 12.5);   // revisar o campo tira a marca
+        QVERIFY(sheet.pendingDefaultKeys().isEmpty());
+        QVERIFY(sheet.undo());
+        QVERIFY(sheet.undo());
+        QVERIFY(sheet.missingRequiredKeys().contains(QStringLiteral("plateT")));
+        setRequiredKeysEnforcedTypes({});
     }
 
     void sheetFitsCommonResolutions()

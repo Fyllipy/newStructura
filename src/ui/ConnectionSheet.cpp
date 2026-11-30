@@ -198,10 +198,15 @@ void ConnectionSheet::buildUi()
     auto *rightLayout = new QVBoxLayout(rightHost);
     rightLayout->setContentsMargins(0, 0, 0, 0);
     m_geoPreview = new ConnectionPreview;
+    m_fillDefaults = new QPushButton(tr("Preencher com o valor padrão para eu revisar"));
+    m_fillDefaults->setToolTip(tr("Dados ausentes: preenche SÓ as chaves que faltam com o valor padrão da tipologia e marca cada uma como \"padrão (revisar)\". Nada é preenchido sozinho."));
+    m_fillDefaults->hide();
+    connect(m_fillDefaults, &QPushButton::clicked, this, [this]() { fillMissingWithDefaults(); });
     m_dimensions = new QLabel;
     m_dimensions->setObjectName(QStringLiteral("dimensionsLegend"));
     m_dimensions->setWordWrap(true);
     m_dimensions->setStyleSheet(QStringLiteral("color:#404a58; font-size:9pt;"));
+    rightLayout->addWidget(m_fillDefaults);
     rightLayout->addWidget(m_geoPreview, 1);
     rightLayout->addWidget(m_dimensions);
     geoHorizontal->addWidget(leftHost);
@@ -420,6 +425,7 @@ void ConnectionSheet::refresh()
     m_preview->setNotice(notice);
     m_geoPreview->setNotice(notice);
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
+    m_fillDefaults->setVisible(m_editing && !missingRequiredKeys().isEmpty());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());
     m_revert->setEnabled(m_editing);
@@ -564,6 +570,7 @@ void ConnectionSheet::setDraftValue(const QString &key, double value)
     }
     pushUndo();
     m_draft.values[key] = value;
+    m_draft.values.remove(QStringLiteral("pad_") + key);   // o usuario revisou o campo: deixa de ser "padrao (revisar)"
     m_draft.verified = false;
     refresh();
 }
@@ -621,6 +628,34 @@ void ConnectionSheet::setEditorGroupCollapsed(const QString &title, bool collaps
             toggle->setChecked(!collapsed);
         }
     }
+}
+
+QStringList ConnectionSheet::missingRequiredKeys() const
+{
+    return ConnectionService::requiredMissingKeys(current(), m_cb.modelMember ? m_cb.modelMember : ConnectionService::withoutModel());
+}
+
+QStringList ConnectionSheet::pendingDefaultKeys() const
+{
+    return ConnectionService::pendingDefaultKeys(current());
+}
+
+bool ConnectionSheet::fillMissingWithDefaults()
+{
+    if (!m_editing || m_oldVersion || missingRequiredKeys().isEmpty()) {
+        return false;
+    }
+    pushUndo();
+    NodeConnection copy = m_draft;
+    const QStringList filled = ConnectionService::fillMissingWithDefaults(copy, m_cb.modelMember ? m_cb.modelMember : ConnectionService::withoutModel());
+    if (filled.isEmpty()) {
+        m_undo.pop_back();
+        return false;
+    }
+    m_draft = copy;
+    refresh();
+    rebuildEditor();
+    return true;
 }
 
 QStringList ConnectionSheet::divergentFieldKeys() const
@@ -1087,6 +1122,9 @@ void ConnectionSheet::rebuildEditor()
         }
         if (divergent.contains(def.key)) {
             label = QStringLiteral("⚠ %1 — %2").arg(label, tr("difere da seção do modelo"));
+        }
+        if (ConnectionService::pendingDefaultKeys(c).contains(def.key)) {
+            label += tr(" — padrão (revisar)");
         }
         if (outOfDomain) {
             label = QStringLiteral("⚠ %1 — %2").arg(label, tr("fora do domínio [%1; %2]").arg(def.min).arg(def.max));

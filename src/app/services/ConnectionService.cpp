@@ -1,4 +1,6 @@
+#include <QSet>
 #include "ConnectionService.h"
+#include "ConnectionRequiredKeys.h"
 #include "design/InputValidation.h"
 #include "ConnectionCatalog.h"
 
@@ -952,6 +954,22 @@ QVector<ConnectionService::FieldDef> ConnectionService::fields(int type)
 
 NodeConnection ConnectionService::makeDefault(int type, const BeamInfo &beam, double plateFy, double plateFu)
 {
+    NodeConnection c = makeDefaultRaw(type, beam, plateFy, plateFu);
+    // P1: a ligacao CRIADA pelo programa declara explicitamente as escolhas que a lista aprovada torna obrigatorias (o valor e o que sempre valeu: nada muda no calculo);
+    // so um arquivo que nao as traz cai em "Dados ausentes"
+    if (const auto it = requiredKeySets().constFind(type); requiredKeysEnforced(type) && it != requiredKeySets().constEnd()) {
+        for (const char *key : {"fillers", "bothSides", "supLb", "skew", "supType", "supEnd"}) {
+            const QString k = QString::fromLatin1(key);
+            if (!c.values.contains(k) && (it->file.contains(k) || it->model.contains(k))) {
+                c.values[k] = 0.0;
+            }
+        }
+    }
+    return c;
+}
+
+NodeConnection ConnectionService::makeDefaultRaw(int type, const BeamInfo &beam, double plateFy, double plateFu)
+{
     if (ConnectionCatalog::isCatalog(type)) {
         return ConnectionCatalog::makeDefault(type, beam, plateFy, plateFu);
     }
@@ -1289,9 +1307,136 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
     return out;
 }
 
+QStringList ConnectionService::requiredMissingKeys(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList missing;
+    if (!requiredKeysEnforced(c.type)) {
+        return missing;
+    }
+    const auto it = requiredKeySets().constFind(c.type);
+    if (it == requiredKeySets().constEnd()) {
+        return missing;
+    }
+    QSet<QString> supplied;   // o modelo entrega: usa o modelo (origem visivel), nao e ausencia
+    if (lookup && !isModelDeclaredAbsent(lookup)) {
+        for (const ModelDim &dim : modelDims(c)) {
+            const auto info = lookup(dim.memberId);
+            if (info && sectionValue(*info, dim)) {
+                for (const QString &key : dim.keys) {
+                    supplied.insert(key);
+                }
+            }
+        }
+    }
+    // dimensoes do perfil de apoio so valem quando a chapa esta soldada no apoio (supType != 0, "nao verificar" dispensa)
+    const bool supportOff = c.values.contains(QStringLiteral("supType")) && static_cast<int>(c.values.value(QStringLiteral("supType")) + 0.5) == 0;
+    static const QStringList supportDims {QStringLiteral("supD"), QStringLiteral("supBf"), QStringLiteral("supTf"), QStringLiteral("supTw"), QStringLiteral("supR"), QStringLiteral("supT"),
+                                          QStringLiteral("supOffset"), QStringLiteral("supLb"), QStringLiteral("supFy"), QStringLiteral("supFu"), QStringLiteral("supEnd")};
+    for (const QStringList *list : {&it->file, &it->model}) {
+        for (const QString &key : *list) {
+            if (supportOff && supportDims.contains(key)) {
+                continue;
+            }
+            if (!c.values.contains(key) && !supplied.contains(key) && !missing.contains(key)) {
+                missing << key;
+            }
+        }
+    }
+    return missing;
+}
+
+NodeConnection ConnectionService::withModelFill(const NodeConnection &c, const MemberLookup &lookup, QStringList *filled)
+{
+    NodeConnection copy = c;
+    if (!requiredKeysEnforced(c.type) || !lookup || isModelDeclaredAbsent(lookup)) {
+        return copy;
+    }
+    const auto it = requiredKeySets().constFind(c.type);
+    if (it == requiredKeySets().constEnd()) {
+        return copy;
+    }
+    for (const ModelDim &dim : modelDims(c)) {
+        const auto info = lookup(dim.memberId);
+        const auto modelValue = info ? sectionValue(*info, dim) : std::nullopt;
+        if (!modelValue) {
+            continue;
+        }
+        for (const QString &key : dim.keys) {
+            if (!copy.values.contains(key) && (it->file.contains(key) || it->model.contains(key))) {
+                copy.values[key] = *modelValue;
+                if (filled) {
+                    *filled << key;
+                }
+            }
+        }
+    }
+    return copy;
+}
+
+QStringList ConnectionService::fillMissingWithDefaults(NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList filled;
+    const QStringList missing = requiredMissingKeys(c, lookup);
+    if (missing.isEmpty()) {
+        return filled;
+    }
+    BeamInfo beam;
+    if (lookup && !isModelDeclaredAbsent(lookup)) {
+        if (const auto info = lookup(c.memberId)) {
+            beam = *info;
+        }
+    }
+    const NodeConnection defaults = makeDefault(c.type, beam, 250.0, 400.0);
+    for (const QString &key : missing) {
+        if (defaults.values.contains(key)) {
+            c.values[key] = defaults.values.value(key);
+            c.values[QStringLiteral("pad_") + key] = 1.0;   // origem "padrao (revisar)": ate o usuario editar o campo
+            filled << key;
+        }
+    }
+    if (!filled.isEmpty()) {
+        c.verified = false;
+    }
+    return filled;
+}
+
+QStringList ConnectionService::pendingDefaultKeys(const NodeConnection &c)
+{
+    QStringList keys;
+    for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
+        if (it.key().startsWith(QLatin1String("pad_")) && it.value() != 0.0) {
+            keys << it.key().mid(4);
+        }
+    }
+    keys.sort();
+    return keys;
+}
+
+QStringList ConnectionService::warnedPresumedKeys(const NodeConnection &c)
+{
+    QStringList keys;
+    if (!requiredKeysEnforced(c.type)) {
+        return keys;
+    }
+    const auto it = requiredKeySets().constFind(c.type);
+    if (it == requiredKeySets().constEnd()) {
+        return keys;
+    }
+    for (const QString &key : it->warn) {
+        if (!c.values.contains(key)) {
+            keys << key;
+        }
+    }
+    return keys;
+}
+
 QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
 {
     QStringList out;
+    if (const QStringList missing = requiredMissingKeys(c, lookup); !missing.isEmpty()) {
+        out << QObject::tr("Dados ausentes: a ligação não traz as chaves obrigatórias da tipologia (%1 chave(s)): %2. Nenhum valor é presumido: informe-as no formulário ou use "
+                           "\"Preencher com o valor padrão para eu revisar\".").arg(missing.size()).arg(missing.join(QStringLiteral(", ")));
+    }
     // Tubular: chave geometrica ausente nao vira valor presumido; vale mesmo sem modelo (e dado da propria ligacao)
     for (const QString &key : tubularMissingKeys(c)) {
         out << QObject::tr("Ligação tubular: a grandeza geométrica \"%1\" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.").arg(key);
@@ -1414,12 +1559,12 @@ QString ConnectionService::resistanceStateText(ResistanceState state)
 
 ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
 {
-    return applyGates(c, evaluateUngated(c, forces), lookup);
+    return applyGates(c, evaluateUngated(withModelFill(c, lookup), forces), lookup);   // P1: chave ausente que o modelo entrega usa o modelo
 }
 
 ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
 {
-    return applyGates(c, evaluateExact(c, forces), lookup);
+    return applyGates(c, evaluateExact(withModelFill(c, lookup), forces), lookup);
 }
 
 ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e, const MemberLookup &lookup)
@@ -1466,12 +1611,13 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
     for (const QString &cause : context) {
         // o nome diz a causa real (antes todas apareciam como "Perfil incompatível")
         const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
+        const bool missingKeys = cause.startsWith(QStringLiteral("Dados ausentes"));
         const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
         const bool unavailable = cause.startsWith(QStringLiteral("Modelo indisponível"));
         const bool divergence = cause.startsWith(QStringLiteral("Dimensões gravadas diferem"));
         const bool modelData = cause.contains(QStringLiteral("não informad"));   // aço ou espessura da seção ausentes no modelo
-        const char *name = incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : divergence ? "Divergência com o modelo" : modelData ? "Dados do modelo ausentes" : "Perfil incompatível com a tipologia";
-        const char *clause = incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : divergence ? "dimensoes gravadas na ligacao x secao da barra no modelo" : modelData ? "aco e espessuras da secao no modelo (nenhum valor presumido)" : "familia da secao no modelo x uso do perfil pela tipologia";
+        const char *name = missingKeys ? "Dados ausentes" : incomplete ? "Dados da ligação tubular incompletos" : absent ? "Barra da ligação não encontrada no modelo" : unavailable ? "Modelo indisponível" : divergence ? "Divergência com o modelo" : modelData ? "Dados do modelo ausentes" : "Perfil incompatível com a tipologia";
+        const char *clause = missingKeys ? "chaves obrigatorias da tipologia ausentes no arquivo e no modelo (nenhum valor presumido)" : incomplete ? "grandezas geometricas da ligacao tubular (nenhum valor presumido)" : absent ? "barra citada pela ligacao x modelo" : unavailable ? "consulta das barras do modelo nao informada" : divergence ? "dimensoes gravadas na ligacao x secao da barra no modelo" : modelData ? "aco e espessuras da secao no modelo (nenhum valor presumido)" : "familia da secao no modelo x uso do perfil pela tipologia";
         e.checks.push_back(D::unverifiableCheck(name, clause, cause.toStdString()));
     }
     e.maxRatio = D::kUnverifiableRatio;
@@ -2047,7 +2193,7 @@ QString ConnectionService::describe(const NodeConnection &c)
 bool ConnectionService::gateBlocked(const Evaluation &evaluation)
 {
     static const QStringList names {QStringLiteral("Perfil incompatível com a tipologia"), QStringLiteral("Divergência com o modelo"), QStringLiteral("Geometria fora do domínio da tipologia"),
-                                    QStringLiteral("Dados da ligação tubular incompletos"), QStringLiteral("Dados do modelo ausentes"), QStringLiteral("Barra da ligação não encontrada no modelo"),
+                                    QStringLiteral("Dados da ligação tubular incompletos"), QStringLiteral("Dados ausentes"), QStringLiteral("Dados do modelo ausentes"), QStringLiteral("Barra da ligação não encontrada no modelo"),
                                     QStringLiteral("Modelo indisponível")};
     for (const D::Check &check : evaluation.checks) {
         if (check.status == D::CheckStatus::Unverifiable && names.contains(QString::fromStdString(check.name))) {

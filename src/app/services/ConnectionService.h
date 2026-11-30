@@ -151,6 +151,7 @@ public:
 
     /// Valores iniciais a partir da barra e do aco padrao das chapas.
     static Structura::App::ProjectData::NodeConnection makeDefault(int type, const BeamInfo &beam, double plateFy, double plateFu);
+    static Structura::App::ProjectData::NodeConnection makeDefaultRaw(int type, const BeamInfo &beam, double plateFy, double plateFu);
     /// Idem, para a ligacao tubular (banzo + diagonais que chegam ao no).
     static Structura::App::ProjectData::NodeConnection makeTubular(const BeamInfo &chord, const QVector<BraceInfo> &braces);
 
@@ -217,6 +218,17 @@ public:
     static ProfileUse beamProfileUse(int type);
     /// Causas pelas quais o contexto do modelo bloqueia a verificacao: familia da viga e do apoio vinculado incompativel com a tipologia (F6).
     /// Vazio sem `lookup`, para tipologias que nao dependem de I/H e para barras inexistentes (nada e presumido).
+    // ---- P1/P11: chaves obrigatorias (lista aprovada) ----
+    /// Chaves obrigatorias ausentes no arquivo e que o modelo tambem nao entrega; nao vazia = NAO VERIFICAVEL "Dados ausentes" (nenhum valor presumido).
+    static QStringList requiredMissingKeys(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// Copia com as chaves obrigatorias ausentes que o MemberLookup entrega preenchidas com o valor do modelo (`filled` = quais; origem "modelo").
+    static Structura::App::ProjectData::NodeConnection withModelFill(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup, QStringList *filled = nullptr);
+    /// "Preencher com o valor padrao para eu revisar": grava as ausentes com o valor padrao da tipologia e marca cada uma (`pad_<chave>`); devolve as preenchidas.
+    static QStringList fillMissingWithDefaults(Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// Chaves cujo valor e padrao ainda nao revisado (marca `pad_<chave>`).
+    static QStringList pendingDefaultKeys(const Structura::App::ProjectData::NodeConnection &connection);
+    /// Neutras com aviso visivel (valor presumido conservador) que estao ausentes: o calculo usa o presumido e o aviso diz qual.
+    static QStringList warnedPresumedKeys(const Structura::App::ProjectData::NodeConnection &connection);
     static QStringList profileViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// `profileViolations` + dimensoes gravadas que DIVERGEM da secao do modelo (decisao 5: nao verificavel ate "Usar as dimensoes do modelo").
     static QStringList contextViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);

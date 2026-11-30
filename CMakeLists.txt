@@ -464,6 +464,8 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/ConnectionManagerPanel.cpp
     src/ui/ConnectionSheet.cpp
     src/ui/ConnectionChecksTable.cpp
+    src/app/services/ConnectionRequiredKeys.cpp
+    src/app/services/ConnectionRequiredKeysData.cpp
     src/ui/ConnectionMarks.cpp
     src/ui/ConnectionManagerModel.cpp
     src/ui/MainWindowFabrication.cpp

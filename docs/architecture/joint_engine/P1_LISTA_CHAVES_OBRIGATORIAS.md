@@ -994,12 +994,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmBeta` | geometria | obrigatória | não |  |
 | `cmMpos` | geometria | obrigatória | não |  |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmCjp` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmStiff` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmCjp` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1101,11 +1101,11 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmMpos` | geometria | obrigatória | não |  |
 | `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmStiff` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -1209,10 +1209,10 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmMpos` | geometria | obrigatória | não |  |
 | `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -1322,13 +1322,13 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmBeta` | geometria | obrigatória | não |  |
 | `cmMpos` | geometria | obrigatória | não |  |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmSlot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmPre` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmStiff` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmSlot` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmPre` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1438,12 +1438,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmBeta` | geometria | obrigatória | não |  |
 | `cmMpos` | geometria | obrigatória | não |  |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmSlot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmPre` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmSlot` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmPre` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1523,11 +1523,11 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmVBolts` | geometria | obrigatória | não |  |
 | `cmBeta` | geometria | obrigatória | não |  |
 | `cmMpos` | geometria | obrigatória | não |  |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmStiff` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1593,10 +1593,10 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmVBolts` | geometria | obrigatória | não |  |
 | `cmBeta` | geometria | obrigatória | não |  |
 | `cmMpos` | geometria | obrigatória | não |  |
-| `cmWelded` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmLoad` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cmShored` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `cmWelded` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmLoad` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cmShored` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1621,8 +1621,8 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `holeD` | dimensão | obrigatória | não |  |
 | `otherT` | dimensão | obrigatória | não |  |
 | `gap` | dimensão | obrigatória | não |  |
-| `rot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `machined` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `rot` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `machined` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1647,8 +1647,8 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `holeD` | dimensão | obrigatória | não |  |
 | `otherT` | dimensão | obrigatória | não |  |
 | `gap` | dimensão | obrigatória | não |  |
-| `rot` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `machined` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `rot` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `machined` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatRange` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1694,7 +1694,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `wRows` | geometria | obrigatória | não |  |
 | `wCols` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `supWeldKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supWeldKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fillers` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -1851,7 +1851,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
-| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `panelStiff` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -1882,8 +1882,8 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
-| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `panelStiff` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 
@@ -1916,8 +1916,8 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
-| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `panelStiff` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -1959,8 +1959,8 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
-| `flFillet` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `panelStiff` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `panelStiff` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -2168,7 +2168,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `tRows` | geometria | obrigatória | não |  |
 | `sRows` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `supWeldKind` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `supWeldKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -2234,12 +2234,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 
@@ -2297,12 +2297,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 
@@ -2361,13 +2361,13 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `cFour` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `cFour` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 
@@ -2435,12 +2435,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3rows` | geometria | obrigatória | não |  |
 | `b3lines` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -2520,12 +2520,12 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3lines` | geometria | obrigatória | não |  |
 | `cBolts` | geometria | obrigatória | não |  |
 | `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
-| `b1on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b1right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b2right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3on` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
-| `b3right` | escolha | obrigatória (a confirmar) | não | escolha com efeito no cálculo; confirmar uma a uma |
+| `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b2right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
+| `b3right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |

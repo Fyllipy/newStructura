@@ -132,6 +132,9 @@ public:
     [[nodiscard]] QStringList editorGroupTitles() const;                 ///< grupos recolhiveis do formulario de edicao
     void setEditorGroupCollapsed(const QString &title, bool collapsed);
     [[nodiscard]] bool isEditorGroupCollapsed(const QString &title) const { return m_collapsedGroups.contains(title); }
+    [[nodiscard]] QStringList missingRequiredKeys() const;               ///< P1: chaves obrigatorias ausentes (sem origem no modelo)
+    bool fillMissingWithDefaults();                                      ///< P1: "Preencher com o valor padrao para eu revisar" (so na edicao; desfazivel)
+    [[nodiscard]] QStringList pendingDefaultKeys() const;                ///< P1: chaves com origem "padrao (revisar)"
     [[nodiscard]] QStringList divergentFieldKeys() const;                ///< campos do rascunho que divergem da secao do modelo
     [[nodiscard]] QString dimensionsText() const;                        ///< legenda dimensionada do desenho (do rascunho)
     [[nodiscard]] QStringList footerButtonTexts() const;                 ///< rodape fixo: Editar, Aplicar, Reverter, Desfazer (+ Mais)
@@ -199,6 +202,7 @@ private:
     class ConnectionPreview *m_geoPreview {nullptr};        ///< A3: desenho que acompanha o rascunho
     QLabel *m_dimensions {nullptr};                          ///< A3: dimensoes (mm) do rascunho, ao lado do desenho
     QPushButton *m_memorialToggle {nullptr};
+    QPushButton *m_fillDefaults {nullptr};
     QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)
     class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
     QPushButton *m_review {nullptr};
