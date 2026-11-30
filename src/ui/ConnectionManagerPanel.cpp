@@ -586,6 +586,23 @@ void ConnectionManagerPanel::rebuildTable()
     }
 }
 
+int ConnectionManagerPanel::topHeightFor(int total, int content, double minFraction, double maxFraction)
+{
+    const int lo = static_cast<int>(total * minFraction);
+    const int hi = static_cast<int>(total * maxFraction);
+    return std::clamp(content, lo, std::max(lo, hi));
+}
+
+int ConnectionManagerPanel::preferredHeight() const
+{
+    int rows = 0;
+    for (int row = 0; row < std::min(m_table->rowCount(), 24); ++row) {
+        rows += m_table->rowHeight(row);
+    }
+    // controles (busca, filtros, botoes, resumo de contagem) + cabecalho da tabela + linhas
+    return 140 + m_table->horizontalHeader()->height() + rows + m_summary->sizeHint().height();
+}
+
 int ConnectionManagerPanel::tableRowCount() const
 {
     return m_table->rowCount();

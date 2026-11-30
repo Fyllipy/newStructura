@@ -548,6 +548,8 @@ private:
     class QStackedWidget *m_workStack {nullptr};   ///< pagina 0 = gerenciador, 1 = ficha
     class QLabel *m_workTitle {nullptr};
     void showWorkPage(int page);
+    int m_workPage {0};
+    bool m_workSplitterConnected {false};
     void hideWorkTop();
     Structura::UI::ConnectionManagerPanel *m_connectionManagerPanel {nullptr};
     std::optional<std::array<std::array<double, 3>, 3>> connectionBarAxes(const Structura::App::SceneBarInfo &bar) const;

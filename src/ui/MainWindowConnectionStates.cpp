@@ -531,11 +531,32 @@ void MainWindow::showWorkPage(int page)
     }
     m_workStack->setCurrentIndex(std::min(page, static_cast<int>(m_workStack->count()) - 1));
     m_workTitle->setText(page == 0 ? tr("Gerenciador de ligações") : tr("Ficha da ligação"));
+    const int total = std::max(400, m_workSplitter->height());
+    // altura do topo: a LEMBRADA do usuario para esta pagina; senao a que o conteudo pede (gerenciador 35-60%; ficha ate 65%)
+    const QString key = page == 0 ? QStringLiteral("workSplitter/topFraction/manager") : QStringLiteral("workSplitter/topFraction/sheet");
+    const double remembered = QSettings().value(key, 0.0).toDouble();
+    int top = 0;
+    if (remembered >= 0.2 && remembered <= 0.8) {
+        top = static_cast<int>(total * remembered);
+    } else if (page == 0 && m_connectionManagerPanel) {
+        top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, m_connectionManagerPanel->preferredHeight(), 0.35, 0.60);
+    } else {
+        top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, total, 0.50, 0.65);
+    }
     if (!m_workTop->isVisible()) {
         m_workTop->show();
-        const int total = std::max(400, m_workSplitter->height());
-        const int top = static_cast<int>(total * 0.50);   // ajuste 4: a faixa do topo usa metade da altura (a tabela cresce com ela)
-        m_workSplitter->setSizes({top, total - top});
+    }
+    m_workSplitter->setSizes({top, total - top});
+    m_workPage = page;
+    if (!m_workSplitterConnected) {
+        m_workSplitterConnected = true;
+        connect(m_workSplitter, &QSplitter::splitterMoved, this, [this]() {   // a divisao fica lembrada, por pagina
+            const int all = m_workSplitter->height();
+            if (all > 0 && m_workTop->isVisible()) {
+                const QString k = m_workPage == 0 ? QStringLiteral("workSplitter/topFraction/manager") : QStringLiteral("workSplitter/topFraction/sheet");
+                QSettings().setValue(k, static_cast<double>(m_workSplitter->sizes().value(0)) / all);
+            }
+        });
     }
 }
 

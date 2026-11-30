@@ -1004,6 +1004,30 @@ private slots:
         QVERIFY(table && table->styleSheet().contains(QStringLiteral("item:selected")));
     }
 
+    // Ajuste 0.3: a altura do topo do splitter acompanha o conteudo, com minimo e maximo; a ficha pode ocupar ate 65%
+    void a1_topHeightFollowsTheContentWithinLimits()
+    {
+        const int total = 700;
+        QCOMPARE(ConnectionManagerPanel::topHeightFor(total, 50, 0.35, 0.60), static_cast<int>(total * 0.35));    // pouco conteudo: minimo
+        QCOMPARE(ConnectionManagerPanel::topHeightFor(total, 5000, 0.35, 0.60), static_cast<int>(total * 0.60));  // muito conteudo: maximo
+        const int mid = ConnectionManagerPanel::topHeightFor(total, 330, 0.35, 0.60);
+        QVERIFY(mid == 330);   // dentro dos limites: exatamente o conteudo
+        QCOMPARE(ConnectionManagerPanel::topHeightFor(total, 5000, 0.35, 0.65), static_cast<int>(total * 0.65));  // ficha: ate 65%
+        // o gerenciador informa quanto precisa: cresce com o numero de linhas (limitado)
+        Harness h;
+        h.connections = makeSet(3);
+        ConnectionManagerPanel few(h.callbacks());
+        few.resize(1366, 400);
+        few.verifyAll();
+        Harness h2;
+        h2.connections = makeSet(30);
+        ConnectionManagerPanel many(h2.callbacks());
+        many.resize(1366, 400);
+        many.verifyAll();
+        QVERIFY(many.preferredHeight() > few.preferredHeight());
+        QVERIFY(few.preferredHeight() > 150);
+    }
+
     // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.
     void p4_managerTableNeverCutsText()
     {

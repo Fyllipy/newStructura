@@ -68,6 +68,11 @@ public:
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
 
+    /// Altura do topo do splitter para um conteudo de `content` px: dentro de [minFraction, maxFraction] da altura `total`.
+    [[nodiscard]] static int topHeightFor(int total, int content, double minFraction, double maxFraction);
+    /// Altura que o gerenciador pede: cabecalhos, controles e as linhas da tabela (ate 24 linhas).
+    [[nodiscard]] int preferredHeight() const;
+
     /// Relê as ligacoes; os estados ja calculados continuam, marcados "desatualizada" se as entradas mudaram.
     void reload();
     /// Projeto aberto/fechado/novo: descarta TODOS os estados e recarrega as ligacoes do projeto atual (nada do anterior sobrevive).
