@@ -138,7 +138,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
 
     // painel de resumo (A1c): estado grande, causa principal e as duas acoes
     auto *side = new QWidget;
-    side->setFixedWidth(176);
+    side->setFixedWidth(236);
     auto *sideLayout = new QVBoxLayout(side);
     sideLayout->setContentsMargins(6, 0, 0, 0);
     m_sumImage = new QLabel;
@@ -162,10 +162,14 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     sideLayout->addWidget(m_sumTitle);
     sideLayout->addWidget(m_sumOpen);   // ajuste 3: as acoes ficam junto do resumo
     sideLayout->addWidget(m_sumShow);
-    sideLayout->addWidget(m_sumState);
+    m_sumState->hide();   // o estado geral ja aparece no selo grande e na linha \"Resistência/Ao requerido\": nao se repete (texto mantido para leitura)
+    auto *stateCaption = new QLabel(tr("Estado"));
+    stateCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#202834; border-bottom:1px solid #c9d1dc;"));
+    sideLayout->addWidget(stateCaption);
+    m_sumBlock->setTextFormat(Qt::RichText);
     sideLayout->addWidget(m_sumBlock);
     auto *causeCaption = new QLabel(tr("Causa principal"));
-    causeCaption->setStyleSheet(QStringLiteral("font-weight:700;"));
+    causeCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#202834; border-bottom:1px solid #c9d1dc;"));
     sideLayout->addWidget(causeCaption);
     sideLayout->addWidget(m_sumCause);
     sideLayout->addStretch(1);
@@ -644,7 +648,12 @@ void ConnectionManagerPanel::updateSummaryPanel()
     }
     m_sumTitle->setText(s.title);
     m_sumState->setText(s.state);
-    m_sumBlock->setText(s.stateLines.join(QLatin1Char(10)));
+    QStringList html;
+    for (const QString &line : s.stateLines) {
+        const int colon = line.indexOf(QLatin1Char(':'));
+        html << (colon > 0 ? QStringLiteral("<b>%1:</b> %2").arg(line.left(colon).toHtmlEscaped(), line.mid(colon + 1).trimmed().toHtmlEscaped()) : line.toHtmlEscaped());
+    }
+    m_sumBlock->setText(html.join(QStringLiteral("<br>")));
     m_sumCause->setText(s.cause);
     const auto visual = rows.isEmpty() || connectionIndexAt(rows.first().row()) < 0 ? ConnectionStateService::VisualState::NotCalculated : ConnectionStateService::visualState(state);
     m_sumImage->setText(ConnectionStateService::visualSymbol(visual));

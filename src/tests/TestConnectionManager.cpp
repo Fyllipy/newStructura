@@ -892,6 +892,15 @@ private slots:
             QVERIFY2(block.contains(label), qPrintable(block));
         }
         QVERIFY(!panel.summaryCause().isEmpty());
+        // ajuste 0.5: hierarquia Estado / Causa principal, sem repetir a linha de estado geral
+        QStringList captions;
+        for (const auto *label : panel.findChildren<QLabel *>()) {
+            if (label->isVisibleTo(&panel)) {
+                captions << label->text();
+            }
+        }
+        QVERIFY(captions.contains(QStringLiteral("Estado")) && captions.contains(QStringLiteral("Causa principal")));
+        QVERIFY2(!captions.contains(panel.summaryState()), "a linha de estado geral nao se repete no resumo");
         QVERIFY(panel.summaryCanOpenSheet());
         auto *image = panel.findChild<QLabel *>(QStringLiteral("summaryImage"));
         QVERIFY(image && !image->text().isEmpty());   // simbolo do estado
