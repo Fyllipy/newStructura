@@ -1007,7 +1007,7 @@ private slots:
         other.stored.values["beamD"] = 280.0;   // diverge da secao do modelo (300)
         ConnectionSheet sheet(other.callbacks());
         sheet.showConnection(other.stored);
-        QVERIFY(sheet.divergentFieldKeys().isEmpty());   // so na edicao
+        QVERIFY(sheet.divergentFieldKeys().contains(QStringLiteral("beamD")));   // ajuste 0.2: os campos estao sempre visiveis, a divergencia tambem
         sheet.beginEdit();
         QVERIFY(sheet.divergentFieldKeys().contains(QStringLiteral("beamD")));
         QVERIFY(sheet.useModelDimensions());
@@ -1038,6 +1038,31 @@ private slots:
         QVERIFY(sheet.undo());
         QVERIFY(sheet.missingRequiredKeys().contains(QStringLiteral("plateT")));
         setRequiredKeysEnforcedTypes({});
+    }
+
+    // Ajuste 0.2: a geometria esta SEMPRE visivel e editavel; mexer num campo abre um rascunho (so vale ao Aplicar)
+    void a3_fieldsAreAlwaysVisibleAndEditingAFieldStartsADraft()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.resize(1100, 700);
+        sheet.show();
+        sheet.showConnection(m.stored);
+        QApplication::processEvents();
+        QVERIFY2(!sheet.isEditing(), "abrir a ficha nao inicia edicao");
+        QVERIFY2(sheet.editorGroupTitles().size() >= 2, "campos em grupos desde a abertura");
+        QVERIFY2(sheet.editableFieldCount() > 5, "campos editaveis visiveis sem clicar em Editar");
+        QVERIFY(sheet.geometryChecksTable()->minimumHeight() >= 150);
+        const double before = m.stored.values.value(QStringLiteral("plateT"));
+        QVERIFY(sheet.editField(QStringLiteral("plateT"), before + 2.0));   // o mesmo caminho do campo da tela
+        QVERIFY(sheet.isEditing());
+        QVERIFY(sheet.isModified());
+        QCOMPARE(sheet.draft().values.value(QStringLiteral("plateT")), before + 2.0);
+        QCOMPARE(m.stored.values.value(QStringLiteral("plateT")), before);   // nada vale ate Aplicar
+        QVERIFY(sheet.applyEnabled());
+        sheet.revertEdit();
+        QVERIFY(!sheet.isModified());
     }
 
     void sheetFitsCommonResolutions()

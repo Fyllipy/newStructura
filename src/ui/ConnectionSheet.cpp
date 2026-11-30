@@ -201,7 +201,7 @@ void ConnectionSheet::buildUi()
     m_fillDefaults = new QPushButton(tr("Preencher com o valor padrão para eu revisar"));
     m_fillDefaults->setToolTip(tr("Dados ausentes: preenche SÓ as chaves que faltam com o valor padrão da tipologia e marca cada uma como \"padrão (revisar)\". Nada é preenchido sozinho."));
     m_fillDefaults->hide();
-    connect(m_fillDefaults, &QPushButton::clicked, this, [this]() { fillMissingWithDefaults(); });
+    connect(m_fillDefaults, &QPushButton::clicked, this, [this]() { ensureDraft(); fillMissingWithDefaults(); });
     m_dimensions = new QLabel;
     m_dimensions->setObjectName(QStringLiteral("dimensionsLegend"));
     m_dimensions->setWordWrap(true);
@@ -215,6 +215,7 @@ void ConnectionSheet::buildUi()
     geoHorizontal->setStretchFactor(1, 2);
     m_checksGeo = new ConnectionChecksTable;
     m_checksGeo->setObjectName(QStringLiteral("geometryChecksTable"));
+    m_checksGeo->setMinimumHeight(160);   // altura util: nao 2 a 3 linhas
     geoVertical->addWidget(geoHorizontal);
     geoVertical->addWidget(m_checksGeo);
     geoVertical->setStretchFactor(0, 3);
@@ -425,7 +426,7 @@ void ConnectionSheet::refresh()
     m_preview->setNotice(notice);
     m_geoPreview->setNotice(notice);
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
-    m_fillDefaults->setVisible(m_editing && !missingRequiredKeys().isEmpty());
+    m_fillDefaults->setVisible(!missingRequiredKeys().isEmpty());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());
     m_revert->setEnabled(m_editing);
@@ -525,6 +526,40 @@ QString ConnectionSheet::classificationText() const
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------- edicao
+
+void ConnectionSheet::ensureDraft()
+{
+    if (m_editing) {
+        return;
+    }
+    m_draft = m_base;
+    m_editing = true;
+    m_modelChanged = false;
+    m_oldVersion = false;
+    m_reviewPending = false;
+    m_undo.clear();
+    m_baselineFingerprint = ConnectionStateService::fingerprint(m_base, inputs(m_base).context);
+    refresh();
+}
+
+int ConnectionSheet::editableFieldCount() const
+{
+    int n = 0;
+    for (auto it = m_fieldBoxes.constBegin(); it != m_fieldBoxes.constEnd(); ++it) {
+        n += it.value()->isEnabled() ? 1 : 0;
+    }
+    return n;
+}
+
+bool ConnectionSheet::editField(const QString &key, double value)
+{
+    auto *box = m_fieldBoxes.value(key, nullptr);
+    if (!box || !box->isEnabled()) {
+        return false;
+    }
+    box->setValue(value);   // dispara o mesmo caminho do usuario (valueChanged)
+    return true;
+}
 
 void ConnectionSheet::beginEdit()
 {
@@ -661,17 +696,14 @@ bool ConnectionSheet::fillMissingWithDefaults()
 QStringList ConnectionSheet::divergentFieldKeys() const
 {
     QStringList keys;
-    if (!m_editing) {
-        return keys;
-    }
-    NodeConnection copy = m_draft;
+    NodeConnection copy = current();
     const auto lookup = m_cb.modelMember;
     if (!lookup) {
         return keys;
     }
     ConnectionService::applyModelDimensions(copy, lookup);
     for (auto it = copy.values.constBegin(); it != copy.values.constEnd(); ++it) {
-        if (std::abs(it.value() - m_draft.values.value(it.key(), it.value())) > 1e-6) {
+        if (std::abs(it.value() - current().values.value(it.key(), it.value())) > 1e-6) {
             keys << it.key();
         }
     }
@@ -997,16 +1029,13 @@ bool ConnectionSheet::proposeLighter()
 void ConnectionSheet::rebuildEditor()
 {
     auto *scroll = qobject_cast<QScrollArea *>(m_editor->property("scroll").value<QObject *>());
-    const bool show = m_editing;
-    m_geometryText->setVisible(!show);
+    m_geometryText->hide();   // ajuste 0.2: os campos ficam sempre visiveis e editaveis (rascunho so vale ao Aplicar); o texto continua para leitura (geometryText)
     if (scroll) {
-        scroll->setVisible(show);
+        scroll->show();
     }
+    m_fieldBoxes.clear();
     while (m_editorForm->rowCount() > 0) {
         m_editorForm->removeRow(0);
-    }
-    if (!show) {
-        return;
     }
     const bool readOnlyResult = m_oldVersion;
     const NodeConnection &c = m_draft;
@@ -1015,7 +1044,7 @@ void ConnectionSheet::rebuildEditor()
         notice->setWordWrap(true);
         notice->setStyleSheet(QStringLiteral("QLabel { color:#7a4b00; background:#fff6e0; border-left:4px solid #e0a100; padding:6px 8px; }"));
         auto *button = new QPushButton(tr("Usar 1 fileira"));
-        connect(button, &QPushButton::clicked, this, [this]() { useOneRow(); });
+        connect(button, &QPushButton::clicked, this, [this]() { ensureDraft(); useOneRow(); });
         m_editorForm->addRow(notice);
         m_editorForm->addRow(button);
     }
@@ -1030,6 +1059,7 @@ void ConnectionSheet::rebuildEditor()
         connect(preset, &QComboBox::activated, this, [this, preset](int index) {
             const QString name = preset->itemData(index).toString();
             if (!name.isEmpty()) {
+                ensureDraft();
                 applyPresetSteel(name);
             }
         });
@@ -1039,7 +1069,7 @@ void ConnectionSheet::rebuildEditor()
         auto *thread = new QCheckBox(tr("Plano de corte passa pela rosca"));
         thread->setChecked(c.values.value(QStringLiteral("thread"), 1.0) != 0.0);
         thread->setEnabled(!readOnlyResult);
-        connect(thread, &QCheckBox::toggled, this, [this](bool on) { setThread(on); });
+        connect(thread, &QCheckBox::toggled, this, [this](bool on) { ensureDraft(); setThread(on); });
         m_editorForm->addRow(thread);
     }
     if (ConnectionService::usesBolts(c.type)) {
@@ -1053,6 +1083,7 @@ void ConnectionSheet::rebuildEditor()
         grade->setFocusPolicy(Qt::StrongFocus);
         connect(grade, &QComboBox::currentTextChanged, this, [this](const QString &text) {
             if (m_draft.grade != text) {
+                ensureDraft();
                 pushUndo();
                 m_draft.grade = text;
                 refresh();
@@ -1102,7 +1133,7 @@ void ConnectionSheet::rebuildEditor()
             choice->setEnabled(!readOnlyResult);
             choice->setFocusPolicy(Qt::StrongFocus);
             const QString key = def.key;
-            connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { setDraftValue(key, index); });
+            connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { ensureDraft(); setDraftValue(key, index); });
             target->addRow(def.label, choice);
             continue;
         }
@@ -1141,7 +1172,12 @@ void ConnectionSheet::rebuildEditor()
             labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#c0392b; font-weight:600; }"));
         }
         const QString key = def.key;
+        m_fieldBoxes.insert(key, box);
         connect(box, &QDoubleSpinBox::valueChanged, this, [this, key](double v) {
+            if (!m_editing && std::abs(m_base.values.value(key) - v) < 1e-12) {
+                return;   // nada mudou: nao abre rascunho
+            }
+            ensureDraft();
             setDraftValue(key, v);
             // o rotulo de dominio acompanha o valor; reconstruir o formulario inteiro perderia o foco, entao so a validacao (estado) e atualizada
         });

@@ -11,6 +11,7 @@
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 
+#include <QHash>
 #include <QSet>
 #include <QWidget>
 
@@ -19,6 +20,7 @@
 #include <vector>
 
 class QLabel;
+class QDoubleSpinBox;
 class QPushButton;
 class QTabWidget;
 class QTextEdit;
@@ -132,6 +134,8 @@ public:
     [[nodiscard]] QStringList editorGroupTitles() const;                 ///< grupos recolhiveis do formulario de edicao
     void setEditorGroupCollapsed(const QString &title, bool collapsed);
     [[nodiscard]] bool isEditorGroupCollapsed(const QString &title) const { return m_collapsedGroups.contains(title); }
+    [[nodiscard]] int editableFieldCount() const;                        ///< campos numericos habilitados no formulario (sempre visivel)
+    bool editField(const QString &key, double value);                    ///< digita o valor no campo da tela (abre o rascunho se preciso)
     [[nodiscard]] QStringList missingRequiredKeys() const;               ///< P1: chaves obrigatorias ausentes (sem origem no modelo)
     bool fillMissingWithDefaults();                                      ///< P1: "Preencher com o valor padrao para eu revisar" (so na edicao; desfazivel)
     [[nodiscard]] QStringList pendingDefaultKeys() const;                ///< P1: chaves com origem "padrao (revisar)"
@@ -176,6 +180,8 @@ private:
     QPushButton *m_prevButton {nullptr};
     QPushButton *m_nextButton {nullptr};
     bool askDiscard();
+    void ensureDraft();   ///< abre o rascunho sem reconstruir o formulario (o foco do campo nao se perde)
+    QHash<QString, QDoubleSpinBox *> m_fieldBoxes;
     QLabel *m_banner {nullptr};
     QTextEdit *m_overview {nullptr};
     QWidget *m_geometryPage {nullptr};
