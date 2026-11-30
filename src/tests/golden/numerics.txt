@@ -2762,9 +2762,9 @@ chk Distancia do parafuso a borda lateral | NBR 8800:2024, 6.3.11 | 43 26 mm 0.6
    (b - g)/2 = 43.0 mm >= 26.0 mm (Tabela 16)
 chk Distancia do parafuso a mesa da viga | detalhamento | 40 26.4 mm 0.66 100
    firstRow = 40 mm >= solda + 0,5 db + folga = 26 mm
-peca Chapa de extremidade 22.4 mm, 185 x 530 mm 1 17.241112 0
+peca Chapa de extremidade 22.4 mm, 185 x 530 mm 2 17.241112 0
 peca Parafuso d = 20 mm 6 0.289031850535 0
-peca Filete de solda 8 mm (mesas) e 6 mm (alma) 1 0 1229.6
+peca Filete de solda 8 mm (mesas) e 6 mm (alma) 2 0 1229.6
 solidos 30 33206
 ### Viga–pilar flangeada fora do nó tipo 147 campos 43
 descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade caso ELU1 max 1.40818082337
@@ -2823,9 +2823,9 @@ chk Solda viga-apoio - perna minima da alma | Tabela 11 | 5.5 3 mm 0.54545454545
    perna adotada 5.5 mm >= minima 3.0 mm
 chk Solda viga-apoio - perna maxima da alma | 6.2.6.2.2 | 5.5 5.8 mm 0 010
    perna adotada 5.5 mm <= maxima 5.8 mm na borda da alma (tw = 5.8 mm)
-peca Chapa de extremidade 22.4 mm, 185 x 530 mm 1 17.241112 0
+peca Chapa de extremidade 22.4 mm, 185 x 530 mm 2 17.241112 0
 peca Parafuso d = 20 mm 6 0.289031850535 0
-peca Filete de solda 8 mm (mesas) e 6 mm (alma) 1 0 1229.6
+peca Filete de solda 8 mm (mesas) e 6 mm (alma) 2 0 1229.6
 peca Solda viga-apoio: penetracao total nas mesas (comprimento total) 1 0 330
 peca Solda viga-apoio: filete 5 mm na alma (2 filetes) 1 0 581.2
 solidos 37 45626.87
