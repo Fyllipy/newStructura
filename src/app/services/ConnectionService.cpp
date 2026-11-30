@@ -1412,6 +1412,29 @@ QStringList ConnectionService::pendingDefaultKeys(const NodeConnection &c)
     return keys;
 }
 
+QStringList ConnectionService::presumedWarnings(const NodeConnection &c)
+{
+    QStringList out;
+    for (const QString &key : warnedPresumedKeys(c)) {
+        if (key == QLatin1String("weldFw")) {
+            out << QObject::tr("Resistência do eletrodo fw: não consta na ligação; vale 485 MPa (padrão do projeto). Informe o eletrodo no formulário se for outro.");
+        } else if (key == QLatin1String("thread")) {
+            out << QObject::tr("Plano de corte do parafuso: não consta; vale pela rosca (0,4), o caso conservador.");
+        } else if (key == QLatin1String("cFour")) {
+            out << QObject::tr("Filetes da chapa de nó: não consta; vale 3 lados (menor comprimento de solda, conservador).");
+        } else if (key == QLatin1String("panelStiff")) {
+            out << QObject::tr("Enrijecedores transversais do painel: não consta; vale sem enrijecedores (conservador).");
+        } else {
+            out << QObject::tr("Valor presumido para \"%1\" (não consta na ligação).").arg(key);
+        }
+    }
+    const QStringList pending = pendingDefaultKeys(c);
+    if (!pending.isEmpty()) {
+        out << QObject::tr("Valores padrão aguardando a sua revisão: %1.").arg(pending.join(QStringLiteral(", ")));
+    }
+    return out;
+}
+
 QStringList ConnectionService::warnedPresumedKeys(const NodeConnection &c)
 {
     QStringList keys;

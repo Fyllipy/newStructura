@@ -54,7 +54,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -147,7 +147,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
 | `bars` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldAngle` | geometria | obrigatória | não |  |
 | `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
@@ -231,7 +231,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
 | `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
 | `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 
 ### Tipo 5 — Ligação tubular (CHS) (18 chaves)
 
@@ -330,7 +330,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `tRows` | geometria | obrigatória | não |  |
 | `sRows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `cont` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supType` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
@@ -375,7 +375,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `copeC` | dimensão | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -413,7 +413,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `copeC` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -461,7 +461,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -509,7 +509,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -552,7 +552,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -584,7 +584,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -622,7 +622,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `copeC` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -666,7 +666,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `copeC` | dimensão | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -703,7 +703,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -751,7 +751,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -794,7 +794,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -826,7 +826,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTf` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `weldEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -862,7 +862,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -906,7 +906,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `supTw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `supR` | dimensão | obrigatória | sim: MemberLookup |  |
 | `rows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supEnd` | escolha | obrigatória | não | escolha que muda o cálculo |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `supLb` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
@@ -983,7 +983,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmFw` | dimensão | obrigatória | não |  |
 | `cmSpos` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `cmIa` | geometria | obrigatória | não |  |
 | `cmFck` | geometria | obrigatória | não |  |
 | `cmBars` | geometria | obrigatória | não |  |
@@ -1309,7 +1309,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmSpos` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `cmIa` | geometria | obrigatória | não |  |
 | `cmFck` | geometria | obrigatória | não |  |
 | `cmBars` | geometria | obrigatória | não |  |
@@ -1425,7 +1425,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `cmSpos` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `cmIa` | geometria | obrigatória | não |  |
 | `cmFck` | geometria | obrigatória | não |  |
 | `cmBars` | geometria | obrigatória | não |  |
@@ -1693,7 +1693,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `fLines` | geometria | obrigatória | não |  |
 | `wRows` | geometria | obrigatória | não |  |
 | `wCols` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supWeldKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `slip` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `slipClass` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -1776,7 +1776,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
 | `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
 | `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `ribs` | geometria | obrigatória | não |  |
 
 ### Tipo 173 — Base de pilar engastada (24 chaves)
@@ -1805,7 +1805,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `fck` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
 | `gammaC` | geometria | neutra | não | γc: valor normativo, não depende do projeto |
 | `mu` | geometria | obrigatória | não | base de pilar: fck e μ obrigatórios |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `ribs` | geometria | obrigatória | não |  |
 
 ### Tipo 143 — Viga–pilar rígida com perfis T (e tala de alma) (51 chaves)
@@ -1848,7 +1848,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `stBeam` | geometria | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
 | `panelStiff` | escolha | neutra com aviso visível | não | presumido conservador (ver tabela das 20 escolhas) |
@@ -1879,7 +1879,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `beamR` | dimensão | obrigatória | não |  |
 | `gap` | dimensão | obrigatória | não |  |
 | `doubler` | dimensão | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
 | `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -1913,7 +1913,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `doubler` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
 | `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -1956,7 +1956,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `doubler` | dimensão | obrigatória | não |  |
 | `rows` | geometria | obrigatória | não |  |
 | `lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `colN` | geometria | obrigatória | não |  |
 | `colV` | geometria | obrigatória | não |  |
 | `flFillet` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -2086,7 +2086,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `bc` | dimensão | obrigatória | não |  |
 | `weldLeg` | dimensão | obrigatória | não |  |
 | `nb` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `thread` | neutro | neutra com aviso visível (proposta) | não | presumido: pela rosca (0,4): conservador |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
 | `fatCycles` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -2120,7 +2120,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `weldW` | dimensão | obrigatória | não |  |
 | `tRows` | geometria | obrigatória | não |  |
 | `sRows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
 | `fatOn` | neutro | neutra | não | valor presumido não altera o cálculo (opção b) |
@@ -2164,10 +2164,10 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `tw` | dimensão | obrigatória | sim: MemberLookup |  |
 | `weldF` | dimensão | obrigatória | não |  |
 | `weldW` | dimensão | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `tRows` | geometria | obrigatória | não |  |
 | `sRows` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `supWeldKind` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `bothSides` | neutro | obrigatória (proposta) | não | ver seção 'Valores presumidos contra a segurança' |
 | `skew` | neutro | obrigatória (proposta) | sim | ver seção 'Valores presumidos contra a segurança' |
@@ -2233,7 +2233,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b2n` | geometria | obrigatória | não |  |
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -2296,7 +2296,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b2n` | geometria | obrigatória | não |  |
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -2360,7 +2360,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b2n` | geometria | obrigatória | não |  |
 | `b3ang` | geometria | obrigatória | não |  |
 | `b3n` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -2434,7 +2434,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3n` | geometria | obrigatória | não |  |
 | `b3rows` | geometria | obrigatória | não |  |
 | `b3lines` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
@@ -2519,7 +2519,7 @@ Colunas: chave · classe automática anterior · **classe revisada** · pode vir
 | `b3rows` | geometria | obrigatória | não |  |
 | `b3lines` | geometria | obrigatória | não |  |
 | `cBolts` | geometria | obrigatória | não |  |
-| `weldFw` | geometria | material (aço do projeto) | sim: padrão do projeto, com origem visível e aviso se ausente | resistência do eletrodo; não é geometria |
+| `weldFw` | geometria | neutra com aviso visível (material) | sim: padrão do projeto | resistência do eletrodo: material; ausente = valor padrão do projeto, com aviso visível |
 | `b1on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b1right` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |
 | `b2on` | escolha | obrigatória | não | escolha que muda o cálculo (ver tabela das 20 escolhas) |

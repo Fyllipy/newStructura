@@ -142,6 +142,12 @@ void ConnectionSheet::buildUi()
     m_header->setWordWrap(true);
     m_header->setStyleSheet(QStringLiteral("font-weight:700; color:#7a4b00;"));
     root->addWidget(m_header);
+    m_presumed = new QLabel;
+    m_presumed->setWordWrap(true);
+    m_presumed->setObjectName(QStringLiteral("presumedWarning"));
+    m_presumed->setStyleSheet(QStringLiteral("QLabel { color:#7a4b00; background:#fff6e0; border-left:4px solid #e0a100; padding:4px 8px; }"));
+    m_presumed->hide();
+    root->addWidget(m_presumed);
     connect(m_backButton, &QPushButton::clicked, this, [this]() { goBack(); });
     connect(m_prevButton, &QPushButton::clicked, this, [this]() { navigate(-1); });
     connect(m_nextButton, &QPushButton::clicked, this, [this]() { navigate(1); });
@@ -427,6 +433,8 @@ void ConnectionSheet::refresh()
     m_geoPreview->setNotice(notice);
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_fillDefaults->setVisible(!missingRequiredKeys().isEmpty());
+    m_presumed->setText(presumedWarningText());
+    m_presumed->setVisible(!m_presumed->text().isEmpty());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());
     m_revert->setEnabled(m_editing);
@@ -663,6 +671,11 @@ void ConnectionSheet::setEditorGroupCollapsed(const QString &title, bool collaps
             toggle->setChecked(!collapsed);
         }
     }
+}
+
+QString ConnectionSheet::presumedWarningText() const
+{
+    return ConnectionService::presumedWarnings(current()).join(QLatin1Char(10));
 }
 
 QStringList ConnectionSheet::missingRequiredKeys() const

@@ -447,7 +447,7 @@ SCU1             SCU1     0
 
 [CONNECTIONS]
 # ID tipo(0=chapa de cisalhamento,1=cantoneira dupla) no viga extremidade_final(0/1) aproveitamento verificada(0/1) parafuso governante chave=valor...
-1 147 10 14 0 0 0 ASTM%20A325%20%2F%20F1852 - beamD=310 beamFu=450 beamFy=345 bfl=165 cont=0 contT=9.5 contW=60 db=20 doubler=0 edgeV=35 firstRow=40 gauge=99 outDist=220 outside=1 pitch=70 plateFu=400 plateFy=250 plateT=22.4 plateW=185 sRows=1 supBf=165 supD=310 supEnd=1 supFu=450 supFy=345 supMember=18 supR=10 supTf=9.7 supTw=5.8 supType=1 supWeldKind=0 supWeldLegF=8 supWeldLegW=5.5 tRows=2 tfl=9.7 thread=1 tw=5.8 weldF=8 weldFw=485 weldW=6
+1 147 10 14 0 0 0 ASTM%20A325%20%2F%20F1852 - beamD=310 beamFu=450 beamFy=345 bfl=165 cont=0 contT=9.5 contW=60 db=20 doubler=0 edgeV=35 firstRow=40 gauge=99 outDist=220 outside=1 pitch=70 plateFu=400 plateFy=250 plateT=22.4 plateW=185 sRows=1 supBf=165 supD=310 supEnd=1 supFu=450 supFy=345 supMember=18 supR=10 supTf=9.7 supTw=5.8 supType=1 supWeldKind=0 supWeldLegF=8 supWeldLegW=5.5 tRows=2 tfl=9.7 thread=1 tw=5.8 weldF=8 weldFw=485 weldW=6 bothSides=0 skew=0
 2 0 10 1228 0 0 0 ASTM%20A325%20%2F%20F1852 - a=60 beamDepth=403 db=20 edgeH=35 edgeV=35 pitch=70 plateFu=400 plateFy=250 plateT=9.5 rows=3 setback=12 supBf=165 supD=310 supEnd=1 supFu=450 supFy=345 supMember=18 supR=10 supT=12 supTf=9.7 supTw=5.8 supType=2 thread=1 webFu=450 webFy=345 webT=7.5 weldFw=485 weldLeg=6 fillers=0 skew=0 supLb=0
 
 [DESIGN_SETTINGS]

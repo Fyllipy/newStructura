@@ -228,6 +228,8 @@ public:
     /// Chaves cujo valor e padrao ainda nao revisado (marca `pad_<chave>`).
     static QStringList pendingDefaultKeys(const Structura::App::ProjectData::NodeConnection &connection);
     /// Neutras com aviso visivel (valor presumido conservador) que estao ausentes: o calculo usa o presumido e o aviso diz qual.
+    /// Avisos visiveis (texto) dos valores presumidos: neutras com aviso ausentes (eletrodo fw = padrao do projeto, rosca, 3 lados...) e padroes ainda nao revisados.
+    static QStringList presumedWarnings(const Structura::App::ProjectData::NodeConnection &connection);
     static QStringList warnedPresumedKeys(const Structura::App::ProjectData::NodeConnection &connection);
     static QStringList profileViolations(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// `profileViolations` + dimensoes gravadas que DIVERGEM da secao do modelo (decisao 5: nao verificavel ate "Usar as dimensoes do modelo").

@@ -112,6 +112,14 @@ private:
                 c.values[it.key()] = it.value();
             }
         }
+        // P1: tipos 162/163 (mista com viga de apoio) agora exigem as dimensoes do apoio: informadas com o valor que o calculo sempre usou na ausencia (0): nenhum numero muda
+        if (type == 162 || type == 163) {
+            for (const char *key : {"supD", "supBf", "supTf", "supTw", "supR"}) {
+                if (!c.values.contains(QString::fromLatin1(key))) {
+                    c.values[QString::fromLatin1(key)] = 0.0;
+                }
+            }
+        }
         out << "### " << label << " tipo " << type << " campos " << ConnectionService::fields(type).size() << "\n";
         const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
         out << "descricao " << e.description << " governa " << e.governing << " caso " << e.governingCase << " max " << num(e.maxRatio) << "\n";

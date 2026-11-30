@@ -56,8 +56,8 @@ class TestRequiredKeys : public QObject
 {
     Q_OBJECT
 private slots:
-    void initTestCase() { setRequiredKeysEnforcedTypes({0, 1, 2, 3, 4, 6, 7}); }
-    void cleanupTestCase() { setRequiredKeysEnforcedTypes({}); }
+    void initTestCase() { setRequiredKeysEnforcedTypes({}); }   // usa o conjunto em vigor no produto
+    void cleanupTestCase() {}
 
     void aCompleteConnectionHasNothingMissing()
     {
@@ -147,9 +147,88 @@ private slots:
         QVERIFY(ConnectionService::requiredMissingKeys(c, ConnectionService::withoutModel()).isEmpty());
     }
 
+    void everyShippedTypologyCreatedByTheProgramIsCompleteAndAMissingKeyIsDadosAusentes()
+    {
+        const auto lookup = lookupOf(wBeam());
+        int checked = 0;
+        for (auto it = requiredKeySets().constBegin(); it != requiredKeySets().constEnd(); ++it) {
+            const int type = it.key();
+            if (!requiredKeysEnforced(type)) {
+                continue;
+            }
+            ++checked;
+            NodeConnection c = ConnectionService::makeDefault(type, wBeam(), 250.0, 400.0);
+            QStringList missing = ConnectionService::requiredMissingKeys(c, lookup);
+            if (type == 162 || type == 163) {   // viga de apoio: as dimensoes do apoio vem da escolha da barra de apoio
+                for (const QString &k : {QStringLiteral("supD"), QStringLiteral("supBf"), QStringLiteral("supTf"), QStringLiteral("supTw"), QStringLiteral("supR")}) {
+                    missing.removeAll(k);
+                }
+            }
+            QVERIFY2(missing.isEmpty(), qPrintable(QStringLiteral("tipo %1 criado pelo programa falta: %2").arg(type).arg(missing.join(QStringLiteral(",")))));
+            // tirar uma chave obrigatoria de arquivo (que o modelo nao entrega) vira Dados ausentes com ela na lista
+            QString victim;
+            for (const QString &k : it->file) {
+                if (!k.startsWith(QLatin1String("sup")) && c.values.contains(k)) {
+                    victim = k;   // fora as chaves do apoio (dispensadas com supType = 0)
+                }
+            }
+            if (!victim.isEmpty() && c.values.contains(victim)) {
+                c.values.remove(victim);
+                QVERIFY2(ConnectionService::requiredMissingKeys(c, ConnectionService::withoutModel()).contains(victim), qPrintable(QStringLiteral("tipo %1 chave %2").arg(type).arg(victim)));
+            }
+        }
+        QVERIFY2(checked >= 50, "grupo 1 + grupo 2 em vigor");
+    }
+
+    void presumedValuesAreWarnedWithTheirOriginAndWeldFwIsMaterial()
+    {
+        NodeConnection c = complete(0);
+        QVERIFY(ConnectionService::presumedWarnings(c).isEmpty() || !ConnectionService::presumedWarnings(c).join(QStringLiteral(" ")).contains(QStringLiteral("weldFw")));
+        c.values.remove(QStringLiteral("weldFw"));
+        QVERIFY2(!ConnectionService::requiredMissingKeys(c, ConnectionService::withoutModel()).contains(QStringLiteral("weldFw")), "weldFw e material: nao bloqueia");
+        const QString text = ConnectionService::presumedWarnings(c).join(QStringLiteral(" | "));
+        QVERIFY2(text.contains(QStringLiteral("fw")) && text.contains(QStringLiteral("padrão do projeto")), qPrintable(text));
+        NodeConnection cold = complete(6);
+        cold.values.remove(QStringLiteral("thread"));
+        QVERIFY(ConnectionService::presumedWarnings(cold).join(QStringLiteral(" ")).contains(QStringLiteral("rosca")));
+        // padrao ainda nao revisado tambem aparece
+        NodeConnection pending = complete(0);
+        pending.values[QStringLiteral("pad_plateT")] = 1.0;
+        QVERIFY(ConnectionService::presumedWarnings(pending).join(QStringLiteral(" ")).contains(QStringLiteral("plateT")));
+    }
+
+    // Autorizacao 1b: FORA do golden, um 0 explicito nas dimensoes do apoio (chapa soldada no apoio) nunca e dado valido: NAO VERIFICAVEL, jamais um valor calculado
+    void explicitZeroSupportDimensionsAreNeverValidData()
+    {
+        for (const int type : {162, 163}) {
+            NodeConnection c = ConnectionService::makeDefault(type, wBeam(), 250.0, 400.0);
+            for (const char *k : {"supD", "supBf", "supTf", "supTw", "supR"}) {
+                c.values[QString::fromLatin1(k)] = 0.0;
+            }
+            QVERIFY(c.values.value(QStringLiteral("supType")) != 0.0 || type == 162 || type == 163);
+            ConnectionService::Forces f;
+            f.shear = 50.0e3;
+            f.moment = 30.0e6;
+            const auto e = ConnectionService::evaluate(c, f, lookupOf(wBeam()));
+            QVERIFY2(!e.approved(), qPrintable(QStringLiteral("tipo %1 aprovou com apoio de dimensoes 0").arg(type)));
+            QVERIFY2(e.summary().status != Structura::Design::Connections::Summary::Approved, "zero explicito nao pode aprovar");
+            // a verificacao dos dados do apoio diz NAO VERIFICAVEL com a causa (dimensao zero): o zero nunca e dado valido
+            bool supportBlocked = false;
+            for (const auto &check : e.checks) {
+                if (check.status == Structura::Design::Connections::CheckStatus::Unverifiable && check.name.find("perfil de apoio") != std::string::npos
+                    && check.reason.find("maior que zero") != std::string::npos) {
+                    supportBlocked = true;
+                }
+            }
+            QVERIFY2(supportBlocked, qPrintable(QStringLiteral("tipo %1: zero explicito nas dimensoes do apoio deve dar NAO VERIFICAVEL (d/tf/tw maiores que zero)").arg(type)));
+            QVERIFY(ConnectionService::unverifiableCategory(e).size() > 0);
+        }
+    }
+
     void unreleasedTypologiesKeepTheOldBehaviourAndNeutralKeysOnlyWarn()
     {
-        QVERIFY(!requiredKeysEnforced(101));
+        QVERIFY(requiredKeysEnforced(101));   // grupo 2 liberado
+        QVERIFY(!requiredKeysEnforced(181));  // tubular do catalogo: regra propria
         QVERIFY(!requiredKeysEnforced(5));   // tubular: regra propria
         NodeConnection c = complete(6);
         c.values.remove(QStringLiteral("thread"));

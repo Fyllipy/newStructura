@@ -138,6 +138,7 @@ public:
     bool editField(const QString &key, double value);                    ///< digita o valor no campo da tela (abre o rascunho se preciso)
     [[nodiscard]] QStringList missingRequiredKeys() const;               ///< P1: chaves obrigatorias ausentes (sem origem no modelo)
     bool fillMissingWithDefaults();                                      ///< P1: "Preencher com o valor padrao para eu revisar" (so na edicao; desfazivel)
+    [[nodiscard]] QString presumedWarningText() const;
     [[nodiscard]] QStringList pendingDefaultKeys() const;                ///< P1: chaves com origem "padrao (revisar)"
     [[nodiscard]] QStringList divergentFieldKeys() const;                ///< campos do rascunho que divergem da secao do modelo
     [[nodiscard]] QString dimensionsText() const;                        ///< legenda dimensionada do desenho (do rascunho)
@@ -209,6 +210,7 @@ private:
     QLabel *m_dimensions {nullptr};                          ///< A3: dimensoes (mm) do rascunho, ao lado do desenho
     QPushButton *m_memorialToggle {nullptr};
     QPushButton *m_fillDefaults {nullptr};
+    QLabel *m_presumed {nullptr};   ///< P1: avisos dos valores presumidos / padroes a revisar
     QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)
     class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
     QPushButton *m_review {nullptr};
