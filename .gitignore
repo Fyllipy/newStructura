@@ -26,3 +26,6 @@ dist-dev/
 # --- artefatos locais ---
 *.log
 docs/references/*.pdf
+
+# saida do ctest executado na raiz
+/Testing/
