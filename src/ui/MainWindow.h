@@ -54,7 +54,7 @@ class QTabWidget;
 class QToolButton;
 class QVTKOpenGLNativeWidget;
 class SceneController;
-namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; }
+namespace Structura::UI { class ProfileManagerDialog; class LoadsPanel; class DesignPanel; class GroupsPanel; class ViewCubeWidget; class ShellDialog; class RibbonPage; class ConnectionManagerPanel; class ConnectionMarks; }
 struct DesignRunData;
 class QDockWidget;
 class QCheckBox;
@@ -526,6 +526,10 @@ private:
     /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.
     void onConnectionProjectReplaced();
     bool confirmDiscardConnectionDrafts();   ///< A4
+    void updateConnectionMarks();       ///< C5: marcas com simbolo sobre o 3D
+    void repositionConnectionMarks();
+    class Structura::UI::ConnectionMarks *m_connectionMarks {nullptr};
+    bool m_connectionMarksVisible {true};
     void notifyConnectionSheets();   ///< item 9: o modelo pode ter mudado (edicao, desfazer, nova analise): avisa as fichas abertas
     QList<QPointer<QDialog>> m_connectionSheetWindows;
     QVector<int> m_removedGroups;   ///< tamanho de cada grupo excluido (lote volta inteiro)

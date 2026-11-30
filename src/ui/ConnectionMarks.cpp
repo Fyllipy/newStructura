@@ -1,0 +1,182 @@
+#include "ConnectionMarks.h"
+
+#include <QLabel>
+#include <QMouseEvent>
+#include <QSet>
+
+namespace Structura::UI {
+
+using namespace Structura::App::Services;
+
+/// Um selo: circulo com a cor do estado e o simbolo (✔ ▲ ✖ ⊘ ○ ⟳ ⁇) em branco, 22 px, fonte 14 px: legivel em zoom normal.
+class ConnectionMarks::Badge final : public QLabel
+{
+public:
+    Badge(int id, QWidget *parent, ConnectionMarks *owner)
+        : QLabel(parent)
+        , m_id(id)
+        , m_owner(owner)
+    {
+        setAlignment(Qt::AlignCenter);
+        setFixedSize(22, 22);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+    int connectionId() const { return m_id; }
+    ConnectionStateService::VisualState visual {ConnectionStateService::VisualState::NotCalculated};
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton) {
+            emit m_owner->clicked(m_id);
+            event->accept();
+            return;
+        }
+        QLabel::mousePressEvent(event);
+    }
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton) {
+            emit m_owner->doubleClicked(m_id);
+            event->accept();
+            return;
+        }
+        QLabel::mouseDoubleClickEvent(event);
+    }
+
+private:
+    int m_id;
+    ConnectionMarks *m_owner;
+};
+
+ConnectionMarks::ConnectionMarks(QWidget *parent)
+    : QObject(parent)
+    , m_parent(parent)
+{
+}
+
+void ConnectionMarks::setMarks(const QVector<Mark> &marks)
+{
+    QSet<int> keep;
+    for (const Mark &mark : marks) {
+        keep.insert(mark.connectionId);
+        Badge *badge = m_badges.value(mark.connectionId, nullptr);
+        if (!badge) {
+            badge = new Badge(mark.connectionId, m_parent, this);
+            m_badges.insert(mark.connectionId, badge);
+        }
+        const auto visual = ConnectionStateService::visualState(mark.state);
+        badge->visual = visual;
+        badge->setText(ConnectionStateService::visualSymbol(visual));
+        badge->setStyleSheet(QStringLiteral("QLabel { background:%1; color:white; border:1px solid white; border-radius:11px; font-size:14px; font-weight:700; }").arg(ConnectionStateService::visualColorHex(visual)));
+        QString tip = QStringLiteral("<b>%1</b><br>%2<br>%3").arg(mark.title.toHtmlEscaped(), ConnectionStateService::resistanceText(mark.state).toHtmlEscaped(), ConnectionStateService::requirementText(mark.state).toHtmlEscaped());
+        const QString cause = !mark.state.category.isEmpty() ? ConnectionStateService::unverifiableLabel(mark.state) + (mark.state.cause.isEmpty() ? QString() : QStringLiteral(" — ") + mark.state.cause) : mark.state.cause;
+        if (!cause.isEmpty()) {
+            tip += QStringLiteral("<br>") + tr("Causa: %1").arg(cause.toHtmlEscaped());
+        }
+        badge->setToolTip(tip);
+        badge->setProperty("world", QVariant::fromValue(mark.world));
+    }
+    for (auto it = m_badges.begin(); it != m_badges.end();) {
+        if (!keep.contains(it.key())) {
+            it.value()->deleteLater();
+            it = m_badges.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    applyVisibility();
+}
+
+void ConnectionMarks::reposition(const Projector &projector)
+{
+    for (auto *badge : m_badges) {
+        const auto point = projector ? projector(badge->property("world").value<QVector3D>()) : std::nullopt;
+        badge->setProperty("onScreen", point.has_value());
+        if (point) {
+            badge->move(static_cast<int>(point->x()) - badge->width() / 2, static_cast<int>(point->y()) - badge->height() / 2);
+        }
+    }
+    applyVisibility();
+}
+
+void ConnectionMarks::setShown(bool shown)
+{
+    m_shown = shown;
+    applyVisibility();
+}
+
+void ConnectionMarks::setOnlyState(std::optional<ConnectionStateService::VisualState> only)
+{
+    m_only = only;
+    applyVisibility();
+}
+
+void ConnectionMarks::setVisibleIds(const QSet<int> &ids, bool active)
+{
+    m_visibleIds = ids;
+    m_filterActive = active;
+    applyVisibility();
+}
+
+void ConnectionMarks::applyVisibility()
+{
+    for (auto it = m_badges.begin(); it != m_badges.end(); ++it) {
+        Badge *badge = it.value();
+        bool show = m_shown;
+        if (show && m_only && badge->visual != *m_only) {
+            show = false;
+        }
+        if (show && m_filterActive && !m_visibleIds.contains(it.key())) {
+            show = false;
+        }
+        const QVariant onScreen = badge->property("onScreen");
+        if (show && onScreen.isValid() && !onScreen.toBool()) {
+            show = false;   // fora da tela
+        }
+        badge->setVisible(show);
+        if (show) {
+            badge->raise();
+        }
+    }
+}
+
+int ConnectionMarks::visibleCount() const
+{
+    int n = 0;
+    for (const auto *badge : m_badges) {
+        n += badge->isVisibleTo(m_parent) ? 1 : 0;
+    }
+    return n;
+}
+
+QString ConnectionMarks::symbolOf(int connectionId) const
+{
+    const auto *badge = m_badges.value(connectionId, nullptr);
+    return badge ? badge->text() : QString();
+}
+
+QString ConnectionMarks::tooltipOf(int connectionId) const
+{
+    const auto *badge = m_badges.value(connectionId, nullptr);
+    return badge ? badge->toolTip() : QString();
+}
+
+QWidget *ConnectionMarks::badgeOf(int connectionId) const
+{
+    return m_badges.value(connectionId, nullptr);
+}
+
+QSize ConnectionMarks::badgeSize() const
+{
+    return QSize(22, 22);
+}
+
+int ConnectionMarks::badgeFontPixels() const
+{
+    return 14;
+}
+
+} // namespace Structura::UI

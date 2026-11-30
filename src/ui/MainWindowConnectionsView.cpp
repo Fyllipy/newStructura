@@ -2,6 +2,8 @@
 #include "MainWindow.h"
 
 #include "AxesPanel.h"
+#include "ConnectionManagerPanel.h"
+#include "ConnectionMarks.h"
 #include "SectionPlacementPanel.h"
 #include "PlacementController.h"
 #include "PlacementOverlay.h"
@@ -18,6 +20,9 @@
 #include "viz/LocalCoordinateSystem.h"
 #include "app/services/SectionPropertiesService.h"
 #include <QHash>
+#include <vtkCoordinate.h>
+#include <vtkNew.h>
+#include <vtkRenderer.h>
 #include <QLabel>
 #include <QRegularExpression>
 #include <QVTKOpenGLNativeWidget.h>
@@ -197,12 +202,73 @@ namespace {
 using Bar = Structura::UI::ViewOptionsBar;
 }
 
+void MainWindow::updateConnectionMarks()
+{
+    // C5: um selo com SIMBOLO por ligacao sobre o 3D (mesma tabela visual da lista e da legenda); dica, clique e duplo clique
+    if (!m_connectionMarks) {
+        m_connectionMarks = new Structura::UI::ConnectionMarks(m_vtkWidget);
+        connect(m_connectionMarks, &Structura::UI::ConnectionMarks::clicked, this, [this](int id) {
+            onConnectionManager();   // abre (ou traz) o gerenciador
+            if (m_connectionManagerPanel) {
+                m_connectionManagerPanel->selectConnectionId(id);
+            }
+        });
+        connect(m_connectionMarks, &Structura::UI::ConnectionMarks::doubleClicked, this, [this](int id) { openConnectionSheet(id, false); });
+        connect(m_sceneController, &SceneController::cameraChanged, this, [this]() { repositionConnectionMarks(); });
+    }
+    QVector<Structura::UI::ConnectionMarks::Mark> marks;
+    const double lengthFactor = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials).second;
+    Q_UNUSED(lengthFactor)
+    for (const auto &info : connectionPlacements()) {
+        const auto &connection = m_extras.connections.at(info.index);
+        Structura::UI::ConnectionMarks::Mark mark;
+        mark.connectionId = connection.id;
+        mark.world = QVector3D(static_cast<float>(info.origin[0]), static_cast<float>(info.origin[1]), static_cast<float>(info.origin[2]));
+        mark.title = tr("Ligação %1 — %2 (nó %3, viga %4)").arg(connection.id).arg(Structura::App::Services::ConnectionService::typeName(connection.type)).arg(connection.nodeId).arg(connection.memberId);
+        const auto it = m_connectionStates.constFind(connection.id);
+        if (it != m_connectionStates.constEnd()) {
+            mark.state = it.value();
+        } else {
+            mark.state.connectionId = connection.id;   // sem estado calculado nesta sessao: ○ nao calculado
+            mark.state.freshness = Structura::App::Services::Freshness::Current;
+        }
+        marks.append(mark);
+    }
+    m_connectionMarks->setMarks(marks);
+    m_connectionMarks->setVisibleIds(m_connectionHighlightIds, m_connectionHighlightActive);
+    m_connectionMarks->setShown(m_connectionMarksVisible && m_viewOptionsBar && m_viewOptionsBar->isChecked(Bar::kConnections));
+    repositionConnectionMarks();
+}
+
+void MainWindow::repositionConnectionMarks()
+{
+    if (!m_connectionMarks || !m_sceneController || !m_sceneController->renderer()) {
+        return;
+    }
+    vtkRenderer *renderer = m_sceneController->renderer();
+    const double ratio = m_vtkWidget->devicePixelRatioF();
+    const int height = m_sceneController->viewportHeight();
+    m_connectionMarks->reposition([renderer, ratio, height](const QVector3D &world) -> std::optional<QPointF> {
+        vtkNew<vtkCoordinate> coordinate;
+        coordinate->SetCoordinateSystemToWorld();
+        coordinate->SetValue(world.x(), world.y(), world.z());
+        const double *display = coordinate->GetComputedDoubleDisplayValue(renderer);
+        if (!display) {
+            return std::nullopt;
+        }
+        return QPointF(display[0] / ratio, (height - 1 - display[1]) / ratio);
+    });
+}
+
 void MainWindow::syncConnectionVisuals()
 {
     using Structura::App::Services::ConnectionSolids;
     if (!m_sceneController || !m_viewOptionsBar || !m_viewOptionsBar->isChecked(Bar::kConnections)) {
         if (m_connectionLegend) {
             m_connectionLegend->hide();
+        }
+        if (m_connectionMarks) {
+            m_connectionMarks->setShown(false);
         }
         return;
     }
@@ -243,6 +309,7 @@ void MainWindow::syncConnectionVisuals()
         }
         ConnectionSolids::append(mesh, ConnectionSolids::build(connection), frame, glyph);
     }
+    updateConnectionMarks();
     Structura::Visualization::ConnectionRenderer::Mesh out;
     out.points = std::move(mesh.points);
     out.normals = std::move(mesh.normals);

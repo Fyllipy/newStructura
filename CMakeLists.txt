@@ -463,6 +463,7 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/MainWindowConnectionStates.cpp
     src/ui/ConnectionManagerPanel.cpp
     src/ui/ConnectionSheet.cpp
+    src/ui/ConnectionMarks.cpp
     src/ui/MainWindowFabrication.cpp
     src/ui/MainWindowAutomation.cpp
     src/ui/ShellDialogDesign.cpp

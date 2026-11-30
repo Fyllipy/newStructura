@@ -55,6 +55,7 @@ public:
         std::function<int(const QList<int> &ids)> removeConnections;               ///< exclui varias (um grupo para Desfazer exclusao)
         std::function<QString(const NodeConnection &, const Structura::App::Services::ConnectionState &)> memorial;   ///< memorial de uma ligacao
         std::function<void(const QList<int> &visibleIds, bool filtering)> filterChanged;   ///< o 3D destaca as ligacoes filtradas
+        std::function<void(bool visible)> marksVisibleChanged;   ///< mostrar/ocultar as marcas no 3D
         std::function<void()> finished;                         ///< apos uma operacao em lote (atualiza o 3D)
     };
 
@@ -103,6 +104,7 @@ public:
         qint64 ms {0};
     };
     void selectAllVisible();
+    bool selectConnectionId(int connectionId);   ///< seleciona a linha da ligacao (clique na marca do 3D); false se estiver fora do filtro
     [[nodiscard]] QList<int> selectedIds() const;
     BatchReport computeFullForSelected();   ///< requerido e resposta mecanica das selecionadas, com progresso e cancelamento
     BatchReport reverifyStale();            ///< resistencia das desatualizadas e das nao calculadas

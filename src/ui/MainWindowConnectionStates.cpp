@@ -4,6 +4,8 @@
 
 #include "ConnectionForces.h"
 #include "ConnectionManagerPanel.h"
+#include "ConnectionMarks.h"
+#include "ViewOptionsBar.h"
 #include "ConnectionSheet.h"
 #include "SelectionModel.h"
 #include "DesignRunData.h"
@@ -318,10 +320,16 @@ void MainWindow::onConnectionManager()
         }
         return !canceled;
     };
+    cb.marksVisibleChanged = [this](bool visible) {
+        m_connectionMarksVisible = visible;
+        if (m_connectionMarks) {
+            m_connectionMarks->setShown(visible && m_viewOptionsBar && m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections));
+        }
+    };
     cb.filterChanged = [this](const QList<int> &visibleIds, bool filtering) {
         m_connectionHighlightIds = QSet<int>(visibleIds.begin(), visibleIds.end());
         m_connectionHighlightActive = filtering;
-        syncConnectionVisuals();   // filtros do gerenciador refletidos no 3D: as nao filtradas ficam apagadas
+        syncConnectionVisuals();   // filtros do gerenciador refletidos no 3D: as nao filtradas ficam apagadas (cor) e sem marca
     };
     cb.removeConnection = [this](int id) {
         StateGuard guard(this, tr("Excluir ligação"));

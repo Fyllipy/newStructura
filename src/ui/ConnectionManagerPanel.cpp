@@ -2,6 +2,7 @@
 #include "TableReadability.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QElapsedTimer>
@@ -49,6 +50,15 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_typeCombo->addItem(tr("Todas as tipologias"), -1);
     filters->addWidget(m_stateCombo, 1);
     filters->addWidget(m_typeCombo, 1);
+    auto *marks = new QCheckBox(tr("Marcas no 3D"));
+    marks->setChecked(true);
+    marks->setToolTip(tr("Mostra um selo com o símbolo do estado em cada ligação, no modelo 3D. O filtro acima mostra só as ligações filtradas."));
+    filters->addWidget(marks);
+    connect(marks, &QCheckBox::toggled, this, [this](bool on) {
+        if (m_cb.marksVisibleChanged) {
+            m_cb.marksVisibleChanged(on);
+        }
+    });
     root->addLayout(filters);
 
     m_table = new QTableWidget(0, kColumnCount);
@@ -643,6 +653,18 @@ bool ConnectionManagerPanel::undoRemoveEnabled() const
 void ConnectionManagerPanel::updateUndoRemoveButton()
 {
     m_undoRemove->setEnabled(m_cb.canRestore && m_cb.canRestore());
+}
+
+bool ConnectionManagerPanel::selectConnectionId(int connectionId)
+{
+    for (int row = 0; row < m_visible.size(); ++row) {
+        if (m_connections.at(m_visible.at(row)).id == connectionId) {
+            m_table->selectRow(row);
+            m_table->scrollToItem(m_table->item(row, 0));
+            return true;
+        }
+    }
+    return false;
 }
 
 void ConnectionManagerPanel::selectAllVisible()
