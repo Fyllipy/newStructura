@@ -203,7 +203,7 @@ int main(int argc, char **argv)
             }
             const auto gated = ConnectionService::evaluateExactGated(c, forces, lookup);
             const auto summary = gated.summary();
-            out << "   estado (V=" << shearKn << " kN, M=" << momentKnm << " kN.m): " << QString::fromStdString(summary.label()) << " | reprovadas " << summary.failed << ", nao verificaveis "
+            out << "   estado (V=" << shearKn << " kN, M=" << momentKnm << " kN.m): " << gated.statusText() << " | reprovadas " << summary.failed << ", nao verificaveis "
                 << summary.unverifiable << ", razao reportada " << QString::number(gated.maxRatio, 'g', 6) << "\n";
         }
     }

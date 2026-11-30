@@ -175,3 +175,17 @@ Campos iguais ao modelo já ficam travados. Dimensão ausente na seção do mode
 5. Valores presumidos: `makeDefault`, `connectionBeamInfo`, `makeTubular` e dezenas de `value(c, chave, padrão)` ainda presumem dimensões e aços quando a chave/seção não informa (inventário na entrega da fase 1). Tratar por classe: cálculo (bloquear) × desenho/3D (declarar).
 6. Versão anterior regrava o arquivo sem `NEXT_ID` (§2).
 7. Mudança do modelo durante a edição (C4b): sem a regra de bloqueio, a ficha pode gravar sobre dado obsoleto.
+
+## Status ao fim da Fase 2
+
+| Fase | Status | Observação |
+|---|---|---|
+| Fase 1 (pré-requisitos §0, validação relacional, divergência com o modelo) | **Concluída** | Rodadas anteriores; F7/F8, regra de divergência (decisão 5), nomes por causa. |
+| C0 — vocabulário e serviço de estado | **Concluída** | `ConnectionStateService`: resistência, resposta mecânica, requerido, atualização por impressão digital (27 entradas testadas); `TestConnectionState`. |
+| C1 — ids estáveis e compatibilidade (§2) | **Não feita** | `NEXT_ID` em `[CONNECTIONS]` não foi implementado: ids novos usam `maior + 1` (pode reutilizar o id de uma ligação excluída antes de salvar; "desfazer exclusão" devolve o mesmo id). **Pendência.** |
+| C2 — widgets comuns e estados nas janelas | **Concluída** | Vocabulário símbolo + palavra + cor único (7 estados), colunas Resistência/Requerido, causas legíveis, VE3/VE4/ES2, formulário legível. |
+| C3 — gerenciador | **Concluída** | Painel flutuante, filtros, ir para, lote; verificar todas 1.000 em 0,24 s. |
+| C4a/C4b — ficha (leitura e edição) | **Concluída** | `ConnectionSheet` (5 abas + gráfico M–θ compartilhado), Aplicar/Reverter/Desfazer, regra de mudança do modelo (aviso do programa), editar a partir do nó. Paridade 58/58 com o diálogo antigo. |
+| C5 — marcas e ações em lote | **Concluída (com ressalva)** | Marcas com símbolo, dica, clique e duplo clique; filtros no 3D; lote com progresso, cancelamento, relatório e desfazer. **Ressalva:** projeção das marcas no VTK não foi verificada visualmente; marcas 3D por "zoom normal" só testadas pelo contrato (22 px / 14 px). |
+| Aposentadoria do diálogo antigo | **Feita na interface** | Retirado do ribbon e dos menus; código mantido sem acesso (commit único reversível). Remoção do código: depende de aprovação. |
+| C6 — histórico e versões | **Adiada** | Como planejado. |

@@ -785,6 +785,35 @@ private slots:
         QVERIFY(!sheet.proposeLighter());
     }
 
+    // validacao final: a ficha cabe e fica legivel em 1366x768 e 1600x900 com escalas 100/150/200 % (emuladas pela fonte; a tela logica = fisica / escala)
+    void sheetIsReadableAtScales()
+    {
+        Model m;
+        m.stored = endPlate();
+        const QFont base = QApplication::font();
+        for (const double scale : {1.0, 1.5, 2.0}) {
+            for (const QSize physical : {QSize(1366, 768), QSize(1600, 900)}) {
+                QFont scaled = base;
+                scaled.setPointSizeF(base.pointSizeF() * scale);
+                QApplication::setFont(scaled);
+                ConnectionSheet sheet(m.callbacks());
+                sheet.showConnection(m.stored);
+                sheet.beginEdit();
+                const QSize logical(static_cast<int>(physical.width() / scale), static_cast<int>(physical.height() / scale));
+                sheet.resize(std::min(900, static_cast<int>(logical.width() * 0.9)), std::min(700, static_cast<int>(logical.height() * 0.9)));
+                sheet.show();
+                QTest::qWait(60);
+                for (auto *label : sheet.findChildren<QLabel *>()) {
+                    if (label->isVisible() && label->wordWrap() && !label->text().isEmpty()) {
+                        QVERIFY2(label->width() >= 40 && label->heightForWidth(label->width()) <= label->height() + 1,
+                                 qPrintable(QStringLiteral("rotulo \"%1\" ilegivel (escala %2, %3x%4)").arg(label->text().left(30)).arg(scale).arg(physical.width()).arg(physical.height())));
+                    }
+                }
+                QApplication::setFont(base);
+            }
+        }
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;
