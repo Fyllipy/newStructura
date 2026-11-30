@@ -92,6 +92,7 @@ public:
     [[nodiscard]] QString summaryTitle() const;   ///< painel de resumo: titulo da linha selecionada
     [[nodiscard]] QString summaryState() const;
     [[nodiscard]] QString summaryCause() const;
+    [[nodiscard]] QString summaryStateBlock() const;   ///< Resistencia / Resposta mecanica / Classificacao / Ao requerido
     [[nodiscard]] bool summaryCanOpenSheet() const;
     [[nodiscard]] int neighbourOf(int connectionId, int direction) const { return m_model.neighbourOf(connectionId, direction); }   ///< ordem da tabela (propostas fora)
 
@@ -167,6 +168,7 @@ private:
     QLabel *m_sumTitle {nullptr};
     QLabel *m_sumState {nullptr};
     QLabel *m_sumCause {nullptr};
+    QLabel *m_sumBlock {nullptr};
     QPushButton *m_sumOpen {nullptr};
     QPushButton *m_sumShow {nullptr};
     QPushButton *m_exportTable {nullptr};

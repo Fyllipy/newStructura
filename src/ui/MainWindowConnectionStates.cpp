@@ -529,7 +529,7 @@ void MainWindow::showWorkPage(int page)
     if (!m_workTop->isVisible()) {
         m_workTop->show();
         const int total = std::max(400, m_workSplitter->height());
-        const int top = static_cast<int>(total * 0.42);
+        const int top = static_cast<int>(total * 0.50);   // ajuste 4: a faixa do topo usa metade da altura (a tabela cresce com ela)
         m_workSplitter->setSizes({top, total - top});
     }
 }

@@ -47,6 +47,7 @@ public:
         QString title;
         QString state;
         QString cause;
+        QStringList stateLines;   ///< bloco "Estado": Resistencia, Resposta mecanica, Classificacao, Ao requerido
         bool canOpenSheet {false};
         bool canShowInModel {false};
     };

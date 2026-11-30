@@ -209,15 +209,15 @@ QVector<ConnectionManagerModel::Group> ConnectionManagerModel::groups() const
 
 QVector<ConnectionManagerModel::SavedFilter> ConnectionManagerModel::savedFilters() const
 {
-    const QVector<QPair<QString, QString>> defs = {{QStringLiteral("all"), QObject::tr("Todas as ligações")},
-                                                   {QStringLiteral("passes"), QObject::tr("✔ Atendem (resistência e requerido)")},
+    const QVector<QPair<QString, QString>> defs = {{QStringLiteral("all"), QObject::tr("Todas")},
+                                                   {QStringLiteral("passes"), QObject::tr("✔ Atendem")},
                                                    {QStringLiteral("fails"), QObject::tr("✖ Reprovam")},
                                                    {QStringLiteral("unverifiable"), QObject::tr("⊘ Não verificáveis")},
                                                    {QStringLiteral("notCalculated"), QObject::tr("○ Não calculadas")},
                                                    {QStringLiteral("stale"), QObject::tr("⟳ Desatualizadas")},
-                                                   {QStringLiteral("requirementFails"), QObject::tr("▲ Não atendem ao requerido")},
-                                                   {QStringLiteral("indeterminate"), QObject::tr("⁇ Requerido indeterminado")},
-                                                   {QStringLiteral("proposals"), QObject::tr("Propostas (pares sem ligação)")}};
+                                                   {QStringLiteral("requirementFails"), QObject::tr("▲ Fora do requerido")},
+                                                   {QStringLiteral("indeterminate"), QObject::tr("⁇ Indeterminadas")},
+                                                   {QStringLiteral("proposals"), QObject::tr("Propostas")}};
     QVector<SavedFilter> out;
     for (const auto &d : defs) {
         SavedFilter f;
@@ -240,6 +240,7 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
         s.title = QObject::tr("Par viga %1 → apoio %2, nó %3").arg(row.memberId).arg(row.supportId).arg(row.nodeId);
         s.state = QObject::tr("○ sem ligação");
         s.cause = QObject::tr("Par sem ligação definida: crie a ligação para verificá-la.");
+        s.stateLines = {QObject::tr("Resistência: ○ não calculada"), QObject::tr("Resposta mecânica: —"), QObject::tr("Classificação: —"), QObject::tr("Ao requerido: —")};
         s.canOpenSheet = false;
         return s;
     }
@@ -247,6 +248,14 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
     s.state = ConnectionStateService::overallText(row.state);
     const QString label = ConnectionStateService::unverifiableLabel(row.state);
     s.cause = !label.isEmpty() ? label + (row.state.cause.isEmpty() ? QString() : QStringLiteral(" — ") + row.state.cause) : row.state.cause;
+    const auto &st = row.state;
+    const QString classes = st.positiveClass.isEmpty() && st.negativeClass.isEmpty() ? QStringLiteral("—")
+                            : QObject::tr("positivo: %1 · negativo: %2").arg(st.positiveClass.isEmpty() ? QStringLiteral("—") : st.positiveClass, st.negativeClass.isEmpty() ? QStringLiteral("—") : st.negativeClass);
+    s.stateLines = {QObject::tr("Resistência: %1").arg(ConnectionStateService::resistanceText(st)), QObject::tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(st)),
+                    QObject::tr("Classificação: %1").arg(classes), QObject::tr("Ao requerido: %1").arg(ConnectionStateService::requirementText(st))};
+    if (s.cause.isEmpty()) {
+        s.cause = QObject::tr("Sem pendência: nenhuma verificação reprovada ou não verificável.");
+    }
     s.canOpenSheet = true;
     return s;
 }

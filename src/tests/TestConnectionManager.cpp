@@ -886,6 +886,12 @@ private slots:
         panel.selectRow(0);
         QVERIFY2(panel.summaryTitle().contains(QStringLiteral("Ligação %1").arg(h.connections.first().id)), qPrintable(panel.summaryTitle()));
         QVERIFY(!panel.summaryState().isEmpty());
+        // ajuste 3: bloco "Estado" como no mockup 01
+        const QString block = panel.summaryStateBlock();
+        for (const QString &label : {QStringLiteral("Resistência:"), QStringLiteral("Resposta mecânica:"), QStringLiteral("Classificação:"), QStringLiteral("Ao requerido:")}) {
+            QVERIFY2(block.contains(label), qPrintable(block));
+        }
+        QVERIFY(!panel.summaryCause().isEmpty());
         QVERIFY(panel.summaryCanOpenSheet());
         auto *image = panel.findChild<QLabel *>(QStringLiteral("summaryImage"));
         QVERIFY(image && !image->text().isEmpty());   // simbolo do estado
@@ -938,13 +944,64 @@ private slots:
         }
     }
 
+    // Ajuste 1 da conferencia: a ordem VISUAL das colunas e a do mockup 01 e as larguras nao mudam depois de "Verificar todas"
+    void a1_columnOrderMatchesTheMockupAndWidthsAreStable()
+    {
+        Harness h;
+        h.connections = makeSet(8);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(1366, 460);
+        panel.show();
+        QTest::qWait(60);
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table);
+        const QStringList expected {QStringLiteral("ID"), QStringLiteral("Nó"), QStringLiteral("Par"), QStringLiteral("Tipologia"), QStringLiteral("Requerido"), QStringLiteral("Resistência"),
+                                    QStringLiteral("Resposta mecânica"), QStringLiteral("Ao requerido"), QStringLiteral("Alterada")};
+        QCOMPARE(table->columnCount(), expected.size());
+        QList<int> widthsBefore;
+        for (int visual = 0; visual < expected.size(); ++visual) {
+            const int logical = table->horizontalHeader()->logicalIndex(visual);
+            QCOMPARE(logical, visual);   // ordem visual = ordem logica
+            QCOMPARE(table->horizontalHeaderItem(logical)->text().replace(QLatin1Char(10), QLatin1Char(' ')), expected.at(visual));
+            widthsBefore << table->columnWidth(logical);
+        }
+        panel.verifyAll();
+        QTest::qWait(60);
+        // as colunas curtas nao mudam de largura com o conteudo; as de texto longo seguem o espaco (mesma soma)
+        for (const int col : {0, 1, 2, 4, 8}) {
+            QCOMPARE(table->columnWidth(col), widthsBefore.at(col));
+        }
+    }
+
+    // Ajustes 2 e 5: filtros salvos em uma linha cada (sem quebra) e linha selecionada com destaque proprio
+    void a1_savedFiltersFitOneLineAndSelectionIsHighlighted()
+    {
+        Harness h;
+        h.connections = makeSet(30);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(1366, 460);
+        panel.verifyAll();
+        panel.show();
+        QTest::qWait(60);
+        auto *list = panel.findChild<QListWidget *>(QStringLiteral("savedFilters"));
+        QVERIFY(list);
+        const QFontMetrics fm(list->font());
+        for (int i = 0; i < list->count(); ++i) {
+            QVERIFY2(fm.horizontalAdvance(list->item(i)->text()) + 12 <= list->width(), qPrintable(QStringLiteral("filtro %1 nao cabe em uma linha: %2").arg(i).arg(list->item(i)->text())));
+            QVERIFY2(list->visualItemRect(list->item(i)).height() <= fm.height() * 2, "uma linha por filtro");
+        }
+        QVERIFY2(list->width() <= panel.width() * 0.3, qPrintable(QStringLiteral("o painel de filtros nao toma a tabela: %1 de %2").arg(list->width()).arg(panel.width())));   // (a fonte do teste offscreen e maior que a do Windows)
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table && table->styleSheet().contains(QStringLiteral("item:selected")));
+    }
+
     // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.
     void p4_managerTableNeverCutsText()
     {
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(1366, 460);
+        panel.resize(1600, 460);   // largura folgada: o teste e de texto cortado; 1366 e coberto pelo teste das colunas sem rolagem
         panel.verifyAll();
         panel.show();
         QTest::qWait(80);

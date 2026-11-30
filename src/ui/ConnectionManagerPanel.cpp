@@ -92,10 +92,12 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     auto *middle = new QHBoxLayout;
     m_filterList = new QListWidget;
     m_filterList->setObjectName(QStringLiteral("savedFilters"));
-    m_filterList->setFixedWidth(150);
-    m_filterList->setWordWrap(true);
+    m_filterList->setWordWrap(false);   // ajuste 2: uma linha por filtro, sem quebra
+    m_filterList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_filterList->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_filterList->setTextElideMode(Qt::ElideNone);
     m_filterList->setToolTip(tr("Filtros salvos, com a contagem de ligações de cada um."));
-    middle->addWidget(m_filterList);
+    middle->addWidget(m_filterList, 0, Qt::AlignTop);
 
     m_table = new QTableWidget(0, kColumnCount);
     {
@@ -109,14 +111,29 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);   // C5: acoes em lote sobre a selecao
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
-    makeTableReadable(m_table, {kType, kResistance, kMechanical, kRequirement}, {kResistance, kRequirement}, 110);   // P4: texto longo quebra linha; nada e cortado
+    m_table->setAlternatingRowColors(true);
+    // ajuste 5: a linha selecionada tem destaque proprio (nao depende do tema da janela)
+    m_table->setStyleSheet(QStringLiteral("QTableWidget::item:selected { background:#cfe2ff; color:#102a56; } QTableWidget::item:selected:!active { background:#dbe7f7; color:#102a56; }"));
+    makeTableReadable(m_table, {kType, kResistance, kMechanical, kRequirement}, {}, 110);   // P4: texto longo quebra linha; nada e cortado
     {
         QFont f = m_table->font();
         f.setPointSizeF(9.0);   // densidade de planilha: 9 colunas legiveis em 1366 px
         m_table->setFont(f);
         m_table->horizontalHeader()->setFont(f);
     }
-    m_table->horizontalHeader()->setMinimumSectionSize(44);   // A1: 9 colunas em 1366 px; so as de texto longo dividem o espaco que sobra
+    m_table->horizontalHeader()->setMinimumSectionSize(44);
+    {
+        // ordem do mockup (ID, No, Par, Tipologia, Requerido, Resistencia, Resposta mecanica, Ao requerido, Alterada) e larguras ESTAVEIS: as colunas curtas tem largura
+        // fixa pelo maior texto possivel (nao mudam depois de "Verificar todas"); so as de texto longo dividem o que sobra
+        auto *header = m_table->horizontalHeader();
+        const QFontMetrics fm(m_table->font());
+        const QList<QPair<int, QString>> fixed {{kId, QStringLiteral("99999")}, {kNode, QStringLiteral("99999")}, {kPair, QStringLiteral("99999 → 99999")},
+                                                 {kRequiredKind, QStringLiteral("Semirrígida")}, {kChanged, QStringLiteral("⟳ desatualizada")}};
+        for (const auto &f : fixed) {
+            header->setSectionResizeMode(f.first, QHeaderView::Fixed);
+            header->resizeSection(f.first, std::max(header->sectionSizeHint(f.first), fm.horizontalAdvance(f.second) + 18));
+        }
+    }   // A1: 9 colunas em 1366 px; so as de texto longo dividem o espaco que sobra
     middle->addWidget(m_table, 1);
 
     // painel de resumo (A1c): estado grande, causa principal e as duas acoes
@@ -133,6 +150,9 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_sumTitle->setStyleSheet(QStringLiteral("font-weight:700;"));
     m_sumState = new QLabel;
     m_sumState->setWordWrap(true);
+    m_sumBlock = new QLabel;
+    m_sumBlock->setObjectName(QStringLiteral("summaryStateBlock"));
+    m_sumBlock->setWordWrap(true);
     m_sumCause = new QLabel;
     m_sumCause->setWordWrap(true);
     m_sumCause->setStyleSheet(QStringLiteral("color:#5a6472;"));
@@ -140,10 +160,15 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_sumShow = new QPushButton(tr("Mostrar no modelo"));
     sideLayout->addWidget(m_sumImage, 0, Qt::AlignHCenter);
     sideLayout->addWidget(m_sumTitle);
-    sideLayout->addWidget(m_sumState);
-    sideLayout->addWidget(m_sumCause, 1);
-    sideLayout->addWidget(m_sumOpen);
+    sideLayout->addWidget(m_sumOpen);   // ajuste 3: as acoes ficam junto do resumo
     sideLayout->addWidget(m_sumShow);
+    sideLayout->addWidget(m_sumState);
+    sideLayout->addWidget(m_sumBlock);
+    auto *causeCaption = new QLabel(tr("Causa principal"));
+    causeCaption->setStyleSheet(QStringLiteral("font-weight:700;"));
+    sideLayout->addWidget(causeCaption);
+    sideLayout->addWidget(m_sumCause);
+    sideLayout->addStretch(1);
     middle->addWidget(side);
     root->addLayout(middle, 1);
 
@@ -470,6 +495,12 @@ void ConnectionManagerPanel::rebuildTable()
         }
         m_filterList->setCurrentRow(current);
         m_filterList->blockSignals(false);
+        int widest = 0;
+        for (int i = 0; i < m_filterList->count(); ++i) {
+            widest = std::max(widest, m_filterList->fontMetrics().horizontalAdvance(m_filterList->item(i)->text()));
+        }
+        m_filterList->setFixedWidth(widest + 26);   // cabe a linha mais longa (com contagem de 4 digitos) sem quebra
+        m_filterList->setFixedHeight(m_filterList->count() * m_filterList->sizeHintForRow(0) + 8);
     }
     QHash<int, int> indexById;
     for (int i = 0; i < m_connections.size(); ++i) {
@@ -603,6 +634,7 @@ void ConnectionManagerPanel::updateSummaryPanel()
     if (!have) {
         m_sumTitle->setText(tr("Selecione uma linha"));
         m_sumState->clear();
+        m_sumBlock->clear();
         m_sumCause->clear();
         m_sumImage->clear();
         m_sumImage->setStyleSheet(QString());
@@ -612,6 +644,7 @@ void ConnectionManagerPanel::updateSummaryPanel()
     }
     m_sumTitle->setText(s.title);
     m_sumState->setText(s.state);
+    m_sumBlock->setText(s.stateLines.join(QLatin1Char(10)));
     m_sumCause->setText(s.cause);
     const auto visual = rows.isEmpty() || connectionIndexAt(rows.first().row()) < 0 ? ConnectionStateService::VisualState::NotCalculated : ConnectionStateService::visualState(state);
     m_sumImage->setText(ConnectionStateService::visualSymbol(visual));
@@ -622,6 +655,7 @@ void ConnectionManagerPanel::updateSummaryPanel()
 }
 
 QString ConnectionManagerPanel::summaryTitle() const { return m_sumTitle->text(); }
+QString ConnectionManagerPanel::summaryStateBlock() const { return m_sumBlock->text(); }
 QString ConnectionManagerPanel::summaryState() const { return m_sumState->text(); }
 QString ConnectionManagerPanel::summaryCause() const { return m_sumCause->text(); }
 bool ConnectionManagerPanel::summaryCanOpenSheet() const { return m_sumOpen->isEnabled(); }
