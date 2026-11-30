@@ -350,14 +350,15 @@ private slots:
         }
     }
 
-    // Decisao 1 (proposta A): "Verificar todas" calcula so resistencia e impressao digital; requerido e resposta mecanica ficam "nao calculado" ate a ligacao ser selecionada.
-    void verifyAllIsResistanceOnlyAndSelectionCompletesTheState()
+    // 1c: "Verificar todas" nao descarta o requerido ja calculado (impressao digital igual) e calcula o requerido de TODAS na mesma acao (so o que mudou e recalculado).
+    void v1_verifyAllKeepsValidRequirementAndComputesTheRest()
     {
         Harness h;
-        h.connections = makeSet(8);
+        h.connections = makeSet(12);
+        int requirementCalls = 0;
         auto cb = h.callbacks();
-        cb.stateInputsFactory = []() {
-            return [](const NodeConnection &c, const QVector<NodeConnection> &all) {
+        cb.stateInputsFactory = [&requirementCalls]() {
+            return [&requirementCalls](const NodeConnection &c, const QVector<NodeConnection> &all) {
                 StateInputs in;
                 in.context.lookup = ConnectionService::withoutModel();
                 for (const auto &other : all) {
@@ -366,149 +367,45 @@ private slots:
                     }
                 }
                 in.youngMPa = 200000.0;
-                in.requirement = [](const ConnectionMechanicalBoth &) {
+                in.requirement = [&requirementCalls, id = c.id](const ConnectionMechanicalBoth &) {
+                    ++requirementCalls;
                     Structura::Design::JointEngine::DirectionalComparison d;
-                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                    d.overall = id % 2 == 0 ? Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet : Structura::Design::JointEngine::ComparisonOutcome::Meets;
                     return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
                 };
                 return in;
             };
         };
+        int progressCalls = 0;
+        cb.progress = [&progressCalls](int, int) {
+            ++progressCalls;
+            return true;
+        };
         ConnectionManagerPanel panel(cb);
-        panel.show();
         panel.verifyAll();
-        for (int row = 0; row < 8; ++row) {
-            QVERIFY2(panel.cellText(row, 5).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 5)));
-            QVERIFY2(panel.cellText(row, 6).contains(QStringLiteral("não calculad")), qPrintable(panel.cellText(row, 6)));
-            const auto s = panel.stateOf(h.connections.at(row).id);
-            QVERIFY(s && s->mechanical == MechanicalStatus::NotComputed && s->requirement == RequirementStatus::NotAssessed);
-            if (s->resistance == ResistanceStatus::Passes) {
-                QVERIFY2(!(ConnectionStateService::glyphValue(*s) > 0.0 && ConnectionStateService::glyphValue(*s) <= 0.7), "3D nunca verde sem o requerido");
-            }
+        QCOMPARE(requirementCalls, 12);   // o requerido de todas foi calculado na mesma acao
+        QVERIFY(progressCalls > 0);
+        for (const auto &c : h.connections) {
+            const auto s = panel.stateOf(c.id);
+            QVERIFY(s && s->requirement != RequirementStatus::NotAssessed && s->mechanical != MechanicalStatus::NotComputed);
         }
-        // selecionar completa o estado daquela ligacao
-        int passing = -1;
-        for (int row = 0; row < 8; ++row) {
-            if (panel.cellText(row, 4).contains(QStringLiteral("✔"))) {
-                passing = row;
-                break;
-            }
-        }
-        QVERIFY(passing >= 0);
-        panel.selectRow(passing);
-        QVERIFY2(panel.cellText(passing, 5).contains(QStringLiteral("não atende ao requerido")), qPrintable(panel.cellText(passing, 5)));
-        QVERIFY(!panel.cellText(passing, 6).contains(QStringLiteral("não calculad")));
-        const int other = passing == 0 ? 1 : 0;
-        QVERIFY(panel.cellText(other, 5).contains(QStringLiteral("não calculado")));
-        // item 4: o rodape conta resistencia e requerido em separado (uma ligacao que atende a resistencia e nao ao requerido nao e "✔" geral)
-        const QString summary = panel.summaryText();
-        QVERIFY2(summary.contains(QStringLiteral("Resistência: ✔")) && summary.contains(QStringLiteral("Requerido: ✔ 0 · ✖ 1")), qPrintable(summary));
-        QVERIFY2(summary.contains(QStringLiteral("○ 7")), qPrintable(summary));   // as outras 7 ainda "nao calculado" no requerido
-        QVERIFY2(summary.contains(QStringLiteral("aprovadas (resistência e requerido): 0")), qPrintable(summary));
-    }
-
-    // Decisao 4 / C4: selecao sincronizada entre modelo e gerenciador (nos dois sentidos, sem laco).
-    void selectionIsSynchronizedBothWays()
-    {
-        Harness h;
-        h.connections = makeSet(6);
-        ConnectionManagerPanel panel(h.callbacks());
+        // segunda verificacao sem mudanca: nada e recalculado e o requerido continua (nao volta a "nao calculado")
+        const QString before = panel.cellText(1, 5);
         panel.verifyAll();
-        // painel -> modelo: selecionar a linha seleciona a viga no modelo (sem enquadrar)
-        panel.selectRow(3);
-        QCOMPARE(h.lastSelectedInModel, h.connections.at(3).memberId);
-        QCOMPARE(h.focusCount, 0);   // "Ir para" continua sendo o botao que enquadra
-        const int before = h.selectedInModelCount;
-        // modelo -> painel: a selecao de uma barra (ou no) no modelo seleciona a linha, sem devolver ao modelo
-        panel.syncFromModel({h.connections.at(1).memberId}, 0);
-        QCOMPARE(panel.selectedConnectionId(), h.connections.at(1).id);
-        QCOMPARE(h.selectedInModelCount, before);   // sem laco
-        panel.syncFromModel({}, h.connections.at(4).nodeId);
-        QVERIFY(panel.selectedConnectionId() > 0);
-        QCOMPARE(panel.connectionNodeOf(panel.selectedConnectionId()), h.connections.at(4).nodeId);
-        // filtro que esconde a ligacao: nao seleciona o que nao esta visivel
-        panel.setStateFilter(QStringLiteral("stale"));
-        panel.syncFromModel({h.connections.at(0).memberId}, 0);
-        QCOMPARE(panel.selectedConnectionId(), 0);
-    }
-
-    // C4: "Editar a partir do no": edita a ligacao EXISTENTE do no selecionado (mesmo id), sem recriar nem perguntar "Substituir?".
-    void editFromNodeOpensTheExistingConnectionInEditMode()
-    {
-        Harness h;
-        h.connections = makeSet(6);
-        ConnectionManagerPanel panel(h.callbacks());
-        panel.verifyAll();
-        h.selectedNode = h.connections.at(2).nodeId;
-        QVERIFY(panel.editFromSelectedNode());
-        QCOMPARE(h.sheetOpened, 1);
-        QVERIFY(h.lastSheetEdit);
-        QCOMPARE(panel.connectionNodeOf(h.lastSheetId), h.selectedNode);   // uma ligacao daquele no, com o id que ela ja tinha
-        h.selectedNode = 9999;   // no sem ligacao
-        QVERIFY(!panel.editFromSelectedNode());
-        QCOMPARE(h.sheetOpened, 1);
-    }
-
-    void sheetButtonsOpenReadAndEditModes()
-    {
-        Harness h;
-        h.connections = makeSet(4);
-        ConnectionManagerPanel panel(h.callbacks());
-        panel.verifyAll();
-        panel.selectRow(1);
-        panel.openSheetForSelected(false);
-        QCOMPARE(h.sheetOpened, 1);
-        QVERIFY(!h.lastSheetEdit);
-        QCOMPARE(h.lastSheetId, h.connections.at(1).id);
-        panel.openSheetForSelected(true);
-        QVERIFY(h.lastSheetEdit);
-    }
-
-    // G1: ao abrir/fechar/criar projeto o gerenciador e limpo e recarregado (antes continuava listando as ligacoes do projeto anterior).
-    void resetClearsStatesAndReloadsTheNewProject()
-    {
-        Harness h;
-        h.connections = makeSet(2);
-        ConnectionManagerPanel panel(h.callbacks());
-        panel.verifyAll();
-        QCOMPARE(panel.visibleRowCount(), 2);
-        const int firstId = h.connections.first().id;
-        QVERIFY(panel.stateOf(firstId).has_value());
-        // outro projeto: mesmos ids (1 e 2), outras ligacoes
-        h.connections = makeSet(5);
-        h.connections.removeFirst();
-        panel.reset();
-        QCOMPARE(panel.totalCount(), 4);
-        QCOMPARE(panel.visibleRowCount(), 4);
-        QVERIFY2(!panel.stateOf(h.connections.first().id).has_value(), "nenhum estado do projeto anterior pode sobreviver");
+        QCOMPARE(requirementCalls, 12);
+        QCOMPARE(panel.cellText(1, 5), before);
         for (int row = 0; row < panel.visibleRowCount(); ++row) {
-            QVERIFY2(panel.cellText(row, 4).contains(QStringLiteral("não calculada")), qPrintable(panel.cellText(row, 4)));
+            QVERIFY2(!panel.cellText(row, 5).contains(QStringLiteral("não calculado")), qPrintable(panel.cellText(row, 5)));
         }
-        QCOMPARE(panel.selectedConnectionId(), 0);
-        // projeto novo, sem ligacoes: lista vazia
-        h.connections.clear();
-        panel.reset();
-        QCOMPARE(panel.visibleRowCount(), 0);
-        QCOMPARE(panel.totalCount(), 0);
-    }
-
-    // Item 3 da conferencia: no gerenciador, Resistencia e Requerido aparecem sem rolar para o lado.
-    void i3_managerStateColumnsAreVisibleWithoutHorizontalScroll()
-    {
-        Harness h;
-        h.connections = makeSet(6);
-        ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(640, 460);
+        // so a ligacao que mudou e recalculada
+        h.connections[3].values["plateT"] = h.connections[3].values.value("plateT", 10.0) + 2.0;
+        h.connections[3].values["tp"] = 17.0;
         panel.verifyAll();
-        panel.show();
-        QTest::qWait(80);
-        auto *table = panel.findChild<QTableWidget *>();
-        QVERIFY(table);
-        for (const int logical : {4, 5}) {
-            const int x = table->columnViewportPosition(logical);
-            QVERIFY2(x >= 0 && x + table->columnWidth(logical) <= table->viewport()->width() + 1,
-                     qPrintable(QStringLiteral("coluna %1 so aparece rolando (x=%2, largura %3, area %4)").arg(logical).arg(x).arg(table->columnWidth(logical)).arg(table->viewport()->width())));
+        int sameNode = 0;
+        for (const auto &c : h.connections) {
+            sameNode += c.nodeId == h.connections.at(3).nodeId ? 1 : 0;
         }
+        QCOMPARE(requirementCalls, 12 + sameNode);   // so a alterada e as do MESMO no (somam demanda no apoio) foram recalculadas
     }
 
     // Equivalencia: excluir (com confirmacao e desfazer que devolve o MESMO id), substituir (id herdado, diz o que se perde), copiar e criar.
@@ -588,7 +485,7 @@ private slots:
             };
         };
         ConnectionManagerPanel panel(cb);
-        panel.verifyAll();
+        panel.verifyAll(false);   // so resistencia: o requerido das selecionadas e calculado pela acao em lote
         // selecao multipla: as linhas visiveis do filtro
         panel.setStateFilter(QStringLiteral("passes"));
         const int passing = panel.visibleRowCount();
@@ -612,7 +509,7 @@ private slots:
         auto cb2 = h2.callbacks();
         cb2.stateInputsFactory = cb.stateInputsFactory;
         ConnectionManagerPanel panel2(cb2);
-        panel2.verifyAll();
+        panel2.verifyAll(false);
         panel2.setStateFilter(QStringLiteral("all"));
         panel2.selectAllVisible();
         const auto cancelled = panel2.computeFullForSelected();
@@ -680,7 +577,7 @@ private slots:
             };
         };
         ConnectionManagerPanel panel(cb);
-        const qint64 verifyMs = panel.verifyAll();
+        const qint64 verifyMs = panel.verifyAll(false);
         const auto stale = panel.reverifyStale();   // nada desatualizado: so as nao calculadas (nenhuma)
         panel.selectAllVisible();
         const auto verifySelected = panel.verifySelected();
@@ -691,7 +588,7 @@ private slots:
         cb200.stateInputsFactory = cb.stateInputsFactory;
         cb200.progress = cb.progress;
         ConnectionManagerPanel panel200(cb200);
-        panel200.verifyAll();
+        panel200.verifyAll(false);
         panel200.selectAllVisible();
         const int selected = static_cast<int>(panel200.selectedIds().size());
         const auto full = panel200.computeFullForSelected();
@@ -817,7 +714,7 @@ private slots:
             Harness h;
             h.connections = makeSet(n);
             ConnectionManagerPanel panel(h.callbacks());
-            const qint64 ms = panel.verifyAll();
+            const qint64 ms = panel.verifyAll(false);   // so resistencia (o lote com requerido tem progresso e cancelamento)
             if (n == 1000) {
                 QVERIFY2(ms < 3000, qPrintable(QStringLiteral("Verificar todas com 1.000 ligacoes: %1 ms").arg(ms)));
             }

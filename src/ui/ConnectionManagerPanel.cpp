@@ -241,15 +241,29 @@ void ConnectionManagerPanel::reload()
     rebuildTable();
 }
 
-qint64 ConnectionManagerPanel::verifyAll()
+qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
 {
     QElapsedTimer timer;
     timer.start();
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
     const auto inputs = m_cb.stateInputsFactory ? m_cb.stateInputsFactory() : InputsFn {};
-    m_states.clear();
     m_inputsFn = inputs;
+    const QHash<int, ConnectionState> previous = m_states;
+    m_states.clear();
+    int done = 0;
+    const int total = m_connections.size();
+    bool cancelled = false;
     for (const auto &c : m_connections) {
+        if (m_cb.progress && !m_cb.progress(done, total)) {
+            cancelled = true;
+            // cancelado: o que falta mantem o estado anterior (se houver)
+            for (const auto &rest : m_connections) {
+                if (!m_states.contains(rest.id) && previous.contains(rest.id)) {
+                    m_states.insert(rest.id, previous.value(rest.id));
+                }
+            }
+            break;
+        }
         // os esforcos primeiro: pedir esforcos pode rodar a analise e mudar a impressao digital da analise; o contexto do estado e montado DEPOIS (1a)
         const auto computedForces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
         StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
@@ -257,12 +271,24 @@ qint64 ConnectionManagerPanel::verifyAll()
             in.context.lookup = m_cb.modelMember;
         }
         in.forces = computedForces;
-        in.withMechanical = false;   // proposta A: o lote calcula so resistencia e impressao digital; resposta mecanica e requerido ficam "nao calculado" ate abrir/selecionar
-        const auto state = ConnectionStateService::compute(c, in);
-        m_states.insert(c.id, state);
-        if (m_cb.stateChanged) {
-            m_cb.stateChanged(state);
+        // 1c: estado ja calculado com a MESMA impressao digital das entradas continua valido (requerido e resposta mecanica incluidos)
+        const auto old = previous.constFind(c.id);
+        if (old != previous.constEnd() && old->fingerprint == ConnectionStateService::fingerprint(c, in.context) && (!withRequirement || old->mechanical != MechanicalStatus::NotComputed)) {
+            ConnectionState kept = old.value();
+            kept.freshness = Freshness::Current;
+            m_states.insert(c.id, kept);
+        } else {
+            in.withMechanical = withRequirement;
+            const auto state = ConnectionStateService::compute(c, in);
+            m_states.insert(c.id, state);
+            if (m_cb.stateChanged) {
+                m_cb.stateChanged(state);
+            }
         }
+        ++done;
+    }
+    if (m_cb.progress && !cancelled) {
+        m_cb.progress(total, total);
     }
     m_lastMs = timer.elapsed();
     rebuildTable();

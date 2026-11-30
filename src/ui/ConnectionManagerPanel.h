@@ -72,7 +72,8 @@ public:
     /// Projeto aberto/fechado/novo: descarta TODOS os estados e recarrega as ligacoes do projeto atual (nada do anterior sobrevive).
     void reset();
     /// Calcula o estado de TODAS as ligacoes (sincrono). Devolve o tempo em ms.
-    qint64 verifyAll();
+    /// `withRequirement` (padrao): calcula tambem requerido e resposta mecanica de todas (so o que mudou: estados com a mesma impressao digital sao mantidos). Falso = so resistencia (rapido).
+    qint64 verifyAll(bool withRequirement = true);
     [[nodiscard]] qint64 lastVerifyMs() const { return m_lastMs; }
 
     // filtros (tambem acionaveis pela interface)
