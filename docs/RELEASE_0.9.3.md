@@ -36,7 +36,9 @@ Versões de manifesto: **8 = Comercial 0.9.3**, **9 = Demo 0.9.3** (a Demo tem m
 
 ## Validação
 - `ctest` do build-dev (Release, mesmas fontes): **56/56**.
-- `ctest` no build de release (`build/`, solvers cifrados com a chave de produção): **47/56**. Os 9 que falham dependem dos solvers cifrados (`TestProjectIoAndSolver`, `TestGoldenNumerics`, `TestShell*`, `TestTowerModel`, `TestJointClassification`): os testes carregam a chave de DESENVOLVIMENTO (`STRUCTURA_TEST_DLL_KEY` fixa no CMake), que não decifra os solvers de produção. Não foi usada a chave de produção (segredo). Os mesmos testes passam no build-dev, que usa os solvers de desenvolvimento.
+- `ctest` no build de release (`build/`, solvers cifrados com a chave de produção): **47/56**. Os **9 que falham**: `TestProjectIoAndSolver` (8), `TestDesign` (12, saída 0xc0000409), `TestGoldenNumerics` (19), `TestShell` (21), `TestShellCoupling` (23), `TestShellUi` (25), `TestShellLoads` (29), `TestJointClassification` (31) e `TestTowerModel` (32). Todos dependem dos solvers cifrados: os testes carregam a chave de DESENVOLVIMENTO (`STRUCTURA_TEST_DLL_KEY` fixa no CMake), que não decifra os solvers de produção. Os mesmos testes passam no build-dev (56/56), que usa os solvers de desenvolvimento.
+- **Teste de fumaça do build de release: feito pelo responsável, na tela.** A chave de produção (`dll_key.txt`) fica fora do alcance do fluxo de desenvolvimento; o `ctest` do release com a chave de produção **não** foi executado.
+- **Primeiro ciclo de geração (manifesto 8 sobrescrito):** o primeiro `build_release.bat` gerou a Comercial e falhou ao ligar a Demo; foi refeito do zero (`manifest_version.txt` voltou a 7) e o manifesto 8 foi sobrescrito **no banco local** do `.bat`. Nenhum instalador do primeiro ciclo foi copiado para fora de `dist/installers` e nada foi enviado ao servidor de produção (o único envio foi `git push` de `implantacao_dll` e da tag; `dist/` é ignorado pelo Git).
 - Edição Demonstrativa: pontos de entrada vazios dos novos recursos (a Demo não compila os arquivos de ligação).
 
 ## Arquivos
