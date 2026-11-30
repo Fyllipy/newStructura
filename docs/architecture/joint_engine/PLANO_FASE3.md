@@ -73,3 +73,18 @@ Agrupamento (ver `PENDENCIAS_POS_FASE1.md`): ver a seção "Fase 3B" ali. Os té
 
 ## Tabela "mockup × tela implementada"
 *A preencher no fim da 3A (itens ainda não implementados nesta data).*
+
+## Estado da execução (fim da rodada)
+
+| Item | Estado |
+|---|---|
+| 0a teste da 1c verificado por mutação | **feito** (`e4caf6b`; também restaura 5 testes apagados por engano em `c4395e4`) |
+| 0b/0c/0d | **feito** (RELEASE_0.9.3.md `2c27455`; nenhum instalador fora de `dist/installers`; nada enviado ao servidor) |
+| Spike A1 (splitter vertical + widget VTK) | **passou** (`0c6d238`); contexto OpenGL idêntico com OpenGL real; piscada/câmera/selos com o modelo real = conferência na tela |
+| A1 dados (`ConnectionManagerModel`) | **feito** (`a5fcb57`, 10 testes) |
+| A1 interface (área central, painel de resumo, 3D destacado, "Exportar quadro") | **NÃO feito** |
+| A2, A3, A4, A5, A6, A7 | **NÃO feitos** |
+| 3B P1 (lista de chaves) | **entregue para revisão** (`P1_LISTA_CHAVES_OBRIGATORIAS.md`); **parado** até a sua aprovação |
+| 3B P4, P5, P7, P8, P9, F9, F2-3, P12, P14 | **NÃO feitos** |
+
+A tabela "mockup × tela implementada" só pode ser preenchida quando a A1–A6 existirem na tela; está pendente.
