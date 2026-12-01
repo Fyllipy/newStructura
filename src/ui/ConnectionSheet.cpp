@@ -3,7 +3,9 @@
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/MaterialLibrary.h"
 #include "ConnectionPreview.h"
+#include "ConnectionStyle.h"
 #include "MechanicalCurveWidget.h"
+#include "StiffnessRulerWidget.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -13,9 +15,11 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QTableWidget>
 #include <QTabWidget>
 #include <QSplitter>
 #include <QToolButton>
@@ -81,6 +85,7 @@ ConnectionSheet::ConnectionSheet(Callbacks callbacks, QWidget *parent)
     , m_cb(std::move(callbacks))
 {
     setObjectName(QStringLiteral("connectionSheet"));
+    setStyleSheet(ConnectionStyle::sharedStyleSheet());
     buildUi();
 }
 
@@ -195,7 +200,7 @@ void ConnectionSheet::buildUi()
     m_editor = new QWidget;
     m_editorForm = new QFormLayout(m_editor);
     m_editorForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    m_editorForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    m_editorForm->setRowWrapPolicy(QFormLayout::DontWrapRows);
     scroll->setWidget(m_editor);
     scroll->hide();
     leftLayout->addWidget(scroll);
@@ -204,6 +209,8 @@ void ConnectionSheet::buildUi()
     auto *rightLayout = new QVBoxLayout(rightHost);
     rightLayout->setContentsMargins(0, 0, 0, 0);
     m_geoPreview = new ConnectionPreview;
+    m_geoPreview->setObjectName(QStringLiteral("geometryPreview"));
+    m_geoPreview->setDimensioned2D(true);
     m_fillDefaults = new QPushButton(tr("Preencher com o valor padrão para eu revisar"));
     m_fillDefaults->setToolTip(tr("Dados ausentes: preenche SÓ as chaves que faltam com o valor padrão da tipologia e marca cada uma como \"padrão (revisar)\". Nada é preenchido sozinho."));
     m_fillDefaults->hide();
@@ -235,13 +242,101 @@ void ConnectionSheet::buildUi()
     overviewLayout->addWidget(m_overview, 1);
     m_tabs->addTab(overviewPage, tr("Visão geral"));
     m_tabs->addTab(m_geometryPage, tr("Geometria"));
-    auto *mechanicalPage = new QWidget;
-    auto *mechanicalLayout = new QVBoxLayout(mechanicalPage);
-    mechanicalLayout->setContentsMargins(0, 0, 0, 0);
-    m_chart = new MechanicalCurveWidget(mechanicalPage);
-    mechanicalLayout->addWidget(m_chart, 2);
-    mechanicalLayout->addWidget(m_mechanical, 1);
-    m_tabs->addTab(mechanicalPage, tr("Resposta mecânica"));
+    {
+        auto *mechScroll = new QScrollArea;
+        mechScroll->setWidgetResizable(true);
+        mechScroll->setFrameShape(QFrame::NoFrame);
+        auto *mechanicalPage = new QWidget;
+        auto *mechanicalLayout = new QVBoxLayout(mechanicalPage);
+        mechanicalLayout->setContentsMargins(8, 8, 8, 8);
+        mechanicalLayout->setSpacing(8);
+
+        // 4 cartoes KPI reais (QFrame com borda/fundo, rotulo, valor grande e unidade — mockup 05_resultados.html)
+        auto *kpiRow = new QHBoxLayout;
+        kpiRow->setSpacing(10);
+        auto makeKpi = [](const QString &title, const QString &unitHint, const QString &valObjName, QLabel *&valOut) {
+            auto *card = new QFrame;
+            card->setObjectName(valObjName + QStringLiteral("_card"));
+            card->setFrameShape(QFrame::StyledPanel);
+            card->setAttribute(Qt::WA_StyledBackground, true);
+            card->setStyleSheet(QStringLiteral("QFrame#%1 { background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; }").arg(card->objectName()));
+            auto *vl = new QVBoxLayout(card);
+            vl->setContentsMargins(10, 8, 10, 8);
+            vl->setSpacing(2);
+            auto *hdr = new QLabel(title.toUpper(), card);
+            hdr->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#5b6777; font-size:7.5pt; font-weight:700;"));
+            valOut = new QLabel(QStringLiteral("—"), card);
+            valOut->setObjectName(valObjName);
+            valOut->setWordWrap(true);
+            valOut->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#0a6a9b; font-size:12pt; font-weight:700;"));
+            auto *unitLbl = new QLabel(unitHint, card);
+            unitLbl->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#6b7788; font-size:8pt;"));
+            vl->addWidget(hdr);
+            vl->addWidget(valOut);
+            if (!unitHint.isEmpty()) {
+                vl->addWidget(unitLbl);
+            }
+            vl->addStretch(1);
+            return card;
+        };
+        kpiRow->addWidget(makeKpi(tr("Sj,ini (+ / −)"), tr("kN·m/rad (rigidez inicial)"), QStringLiteral("kpiSjIniValue"), m_kpiSjIni), 1);
+        kpiRow->addWidget(makeKpi(tr("Mj,Rd (+ / −)"), tr("kN·m (momento resistente)"), QStringLiteral("kpiMjRdValue"), m_kpiMjRd), 1);
+        kpiRow->addWidget(makeKpi(tr("Meta rígida"), tr("25 · EIv / Lv (NBR 8800)"), QStringLiteral("kpiRigidTargetValue"), m_kpiRigidTarget), 1);
+        kpiRow->addWidget(makeKpi(tr("Componente que limita"), tr("maior parcela da flexibilidade"), QStringLiteral("kpiLimitingValue"), m_kpiLimiting), 1);
+        mechanicalLayout->addLayout(kpiRow);
+
+        // Barra "Sobrepor com outra ligacao" do mesmo no
+        m_overlayStrip = new QWidget(mechanicalPage);
+        m_overlayLayout = new QHBoxLayout(m_overlayStrip);
+        m_overlayLayout->setContentsMargins(0, 0, 0, 0);
+        m_overlayLayout->setSpacing(6);
+        m_overlayStrip->hide();
+        mechanicalLayout->addWidget(m_overlayStrip);
+
+        // Splitter vertical: grafico + desenho menor lado a lado em cima; tabela de componentes (>= 8 linhas) embaixo
+        auto *mechSplit = new QSplitter(Qt::Vertical, mechanicalPage);
+        auto *chartHost = new QWidget(mechSplit);
+        auto *chartRow = new QHBoxLayout(chartHost);
+        chartRow->setContentsMargins(0, 0, 0, 0);
+        chartRow->setSpacing(10);
+        m_chart = new MechanicalCurveWidget(chartHost);
+        m_chart->setMinimumHeight(210);
+        m_mechPreview = new ConnectionPreview(chartHost);
+        m_mechPreview->setObjectName(QStringLiteral("mechanicalPreview"));
+        m_mechPreview->setDimensioned2D(true);
+        m_mechPreview->setMinimumWidth(200);
+        m_mechPreview->setMaximumWidth(270);
+        chartRow->addWidget(m_chart, 7);
+        chartRow->addWidget(m_mechPreview, 3);
+        mechSplit->addWidget(chartHost);
+
+        // Tabela agrupada de componentes (Painel e alma do pilar, Fileira 1, Fileira 2, ...)
+        m_componentsTable = new QTableWidget(0, 5, mechSplit);
+        m_componentsTable->setObjectName(QStringLiteral("componentsTable"));
+        m_componentsTable->setHorizontalHeaderLabels({tr("Componente"), tr("Símb."), tr("k (mm)"),
+                                                      tr("Participação na flexibilidade"), tr("F,Rd (kN)")});
+        m_componentsTable->verticalHeader()->hide();
+        m_componentsTable->verticalHeader()->setDefaultSectionSize(24);
+        m_componentsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_componentsTable->setSelectionMode(QAbstractItemView::NoSelection);
+        m_componentsTable->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        m_componentsTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        m_componentsTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+        m_componentsTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+        m_componentsTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+        m_componentsTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+        m_componentsTable->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+        m_componentsTable->setMinimumHeight(270);
+        mechSplit->addWidget(m_componentsTable);
+        mechSplit->setStretchFactor(0, 4);
+        mechSplit->setStretchFactor(1, 5);
+        mechanicalLayout->addWidget(mechSplit, 1);
+
+        m_mechanical->setParent(mechanicalPage);
+        m_mechanical->hide();   // texto preservado para mechanicalText() sem roubar altura da tabela de componentes
+        mechScroll->setWidget(mechanicalPage);
+        m_tabs->addTab(mechScroll, tr("Resposta mecânica"));
+    }
     {
         auto *verifPage = new QWidget;
         auto *verifLayout = new QVBoxLayout(verifPage);
@@ -257,7 +352,97 @@ void ConnectionSheet::buildUi()
         connect(m_memorialToggle, &QPushButton::toggled, this, [this](bool on) { setMemorialExpanded(on); });
         m_tabs->addTab(verifPage, tr("Verificações"));
     }
-    m_tabs->addTab(m_classification, tr("Classificação"));
+    {
+        auto *classScroll = new QScrollArea;
+        classScroll->setWidgetResizable(true);
+        classScroll->setFrameShape(QFrame::NoFrame);
+        auto *classPage = new QWidget;
+        auto *classLayout = new QVBoxLayout(classPage);
+        classLayout->setContentsMargins(8, 8, 8, 8);
+        classLayout->setSpacing(8);
+
+        // Dois cartoes de veredito lado a lado (mockup 06_classificacao.html)
+        auto *cardsRow = new QHBoxLayout;
+        cardsRow->setSpacing(10);
+        auto makeCard = [](const QString &objName, const QString &badgeObjName, const QString &heading, QLabel *&badgeOut, QLabel *&detailOut) {
+            auto *card = new QFrame;
+            card->setObjectName(objName);
+            card->setAttribute(Qt::WA_StyledBackground, true);
+            card->setStyleSheet(QStringLiteral("QFrame#%1 { background:#ffffff; border:1px solid #d5dce6; border-radius:4px; }").arg(objName));
+            auto *vl = new QVBoxLayout(card);
+            vl->setContentsMargins(10, 8, 10, 8);
+            vl->setSpacing(4);
+            auto *hdr = new QLabel(heading, card);
+            hdr->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt; font-weight:700;"));
+            badgeOut = new QLabel(card);
+            badgeOut->setObjectName(badgeObjName);
+            badgeOut->setWordWrap(false);
+            badgeOut->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+            detailOut = new QLabel(card);
+            detailOut->setWordWrap(true);
+            detailOut->setStyleSheet(QStringLiteral("color:#404a58; font-size:8.5pt;"));
+            vl->addWidget(hdr);
+            vl->addWidget(badgeOut, 0, Qt::AlignLeft);
+            vl->addWidget(detailOut);
+            vl->addStretch(1);
+            return card;
+        };
+        cardsRow->addWidget(makeCard(QStringLiteral("verdictCardResistance"), QStringLiteral("verdictResBadge"), tr("Resistência (verificações NBR 8800)"), m_verdictResBadge, m_verdictResDetail), 1);
+        cardsRow->addWidget(makeCard(QStringLiteral("verdictCardRequirement"), QStringLiteral("verdictReqBadge"), tr("Comportamento requerido do nó"), m_verdictReqBadge, m_verdictReqDetail), 1);
+        classLayout->addLayout(cardsRow);
+
+        // Regua logaritmica Rotulada – Semirrigida – Rigida
+        m_stiffnessRuler = new StiffnessRulerWidget(classPage);
+        classLayout->addWidget(m_stiffnessRuler);
+
+        // Caixa "Por que nao atende"
+        m_whyNotMeeting = new QLabel(classPage);
+        m_whyNotMeeting->setObjectName(QStringLiteral("whyNotMeetingBox"));
+        m_whyNotMeeting->setWordWrap(true);
+        m_whyNotMeeting->setStyleSheet(QStringLiteral("QLabel { background:#fff6e0; border-left:4px solid #e0a100; color:#7a4b00; padding:6px 10px; border-radius:3px; }"));
+        m_whyNotMeeting->hide();
+        classLayout->addWidget(m_whyNotMeeting);
+
+        // Tabela direcional (B1: larguras pelo conteudo em todas as colunas, sem Stretch na col 0, deixando a sobra no fim e mantendo "Comparacao" sobre os vereditos)
+        m_directionalTable = new QTableWidget(2, 7, classPage);
+        m_directionalTable->setObjectName(QStringLiteral("directionalTable"));
+        m_directionalTable->setHorizontalHeaderLabels({tr("Sentido do momento"), tr("Sj,ini (kN·m/rad)"), tr("Mj,Rd (kN·m)"),
+                                                       tr("η = Si/(EIv/Lv)"), tr("Classe"), tr("Requerido"), tr("Comparação")});
+        m_directionalTable->verticalHeader()->hide();
+        m_directionalTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_directionalTable->setSelectionMode(QAbstractItemView::NoSelection);
+        m_directionalTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        m_directionalTable->horizontalHeader()->setStretchLastSection(false);
+        for (int c = 0; c < 7; ++c) {
+            m_directionalTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+        }
+        m_directionalTable->setMaximumHeight(112);
+        classLayout->addWidget(m_directionalTable);
+
+        // Secao desabilitada: Comparacao entre versoes (Fase 4 — ocupa o espaco do bloco do mockup 06_classificacao.html)
+        auto *verComp = new QWidget(classPage);
+        verComp->setObjectName(QStringLiteral("versionComparisonSection"));
+        verComp->setEnabled(false);
+        verComp->setMinimumHeight(76);
+        verComp->setStyleSheet(QStringLiteral("QWidget#versionComparisonSection { background:#f4f6fa; border:1px dashed #c8d2de; border-radius:4px; }"));
+        auto *verLayout = new QVBoxLayout(verComp);
+        verLayout->setContentsMargins(12, 10, 12, 10);
+        verLayout->setSpacing(4);
+        auto *verTitle = new QLabel(tr("Comparação entre versões"), verComp);
+        verTitle->setStyleSheet(QStringLiteral("border:none; color:#4b5563; font-weight:700; font-size:9.5pt;"));
+        auto *verLabel = new QLabel(tr("A comparação lado a lado entre versões da ligação (parâmetros, aproveitamento e curva M–θ) estará disponível na Fase 4 (histórico e versões)."), verComp);
+        verLabel->setWordWrap(true);
+        verLabel->setStyleSheet(QStringLiteral("border:none; color:#6b7788; font-style:italic; font-size:8.5pt;"));
+        verLayout->addWidget(verTitle);
+        verLayout->addWidget(verLabel);
+        classLayout->addWidget(verComp);
+
+        m_classification->setParent(classPage);
+        m_classification->hide();   // texto preservado para classificationText() e leitura programatica
+        classLayout->addStretch(1);
+        classScroll->setWidget(classPage);
+        m_tabs->addTab(classScroll, tr("Classificação"));
+    }
     {
         auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
         historyPage->setAlignment(Qt::AlignCenter);
@@ -271,6 +456,7 @@ void ConnectionSheet::buildUi()
     auto *footer = new QHBoxLayout;
     m_edit = new QPushButton(tr("Editar"));
     m_apply = new QPushButton(tr("Aplicar"));
+    ConnectionStyle::markPrimaryButton(m_apply);
     m_revert = new QPushButton(tr("Reverter"));
     m_undoButton = new QPushButton(tr("Desfazer"));
     m_support = new QPushButton(tr("Barra de apoio…"));
@@ -299,9 +485,6 @@ void ConnectionSheet::buildUi()
     });
     more->setMenu(moreMenu);
     footer->addWidget(more);
-    for (auto *b : {m_edit, m_apply, m_revert, m_undoButton, m_support, m_useModel, m_propose, m_goTo, m_copy}) {
-        b->setStyleSheet(QStringLiteral("QPushButton:disabled { background: #d5dbe2; color: #7b8794; border: 1px dashed #9aa5b1; }"));
-    }
     root->addLayout(footer);
 
     connect(m_edit, &QPushButton::clicked, this, [this]() { beginEdit(); });
@@ -375,7 +558,7 @@ void ConnectionSheet::refresh()
         using VS = ConnectionStateService::VisualState;
         auto paint = [](QLabel *label, const QString &text, VS visual) {
             label->setText(text);
-            label->setStyleSheet(QStringLiteral("QLabel { background:%1; color:white; border-radius:9px; padding:3px 10px; font-weight:600; }").arg(ConnectionStateService::visualColorHex(visual)));
+            label->setStyleSheet(ConnectionStyle::chipStyleSheet(visual));
         };
         VS resistance = VS::NotCalculated;
         switch (m_state.resistance) {
@@ -385,12 +568,16 @@ void ConnectionSheet::refresh()
         case ResistanceStatus::NotRun: break;
         }
         VS requirement = VS::NotCalculated;
-        switch (m_state.requirement) {
-        case RequirementStatus::Meets:
-        case RequirementStatus::NotApplicable: requirement = VS::Meets; break;
-        case RequirementStatus::DoesNotMeet: requirement = VS::Attention; break;
-        case RequirementStatus::Indeterminate: requirement = VS::Indeterminate; break;
-        case RequirementStatus::NotAssessed: break;
+        if (m_state.resistance == ResistanceStatus::Unverifiable && m_state.dataMissing) {
+            requirement = VS::Unverifiable;
+        } else {
+            switch (m_state.requirement) {
+            case RequirementStatus::Meets:
+            case RequirementStatus::NotApplicable: requirement = VS::Meets; break;
+            case RequirementStatus::DoesNotMeet: requirement = VS::Attention; break;
+            case RequirementStatus::Indeterminate: requirement = VS::Indeterminate; break;
+            case RequirementStatus::NotAssessed: break;
+            }
         }
         paint(m_chipResistance, resistanceChipText(), resistance);
         paint(m_chipRequirement, requirementChipText(), requirement);
@@ -406,15 +593,291 @@ void ConnectionSheet::refresh()
 
     // desenho esquematico: o mesmo do dialogo; perfil incompativel nao e desenhado como viga I (o aviso toma o lugar)
     // grafico M-teta: as duas respostas (cada sentido com o seu modelo; nada e espelhado); sem E, os dois ficam indisponiveis
+    ConnectionMechanicalBoth bothMechanical;
+    std::optional<Structura::Design::JointEngine::DirectionalComparison> dirComparison;
     {
         const double young = in.youngMPa;
         if (young > 0.0) {
-            const auto both = ConnectionMechanicalResponseService::evaluateBoth(c, young, 40);
-            m_chart->setDual(MechanicalCurveWidget::seriesOf(both.positive), MechanicalCurveWidget::seriesOf(both.negative));
+            bothMechanical = ConnectionMechanicalResponseService::evaluateBoth(c, young, 40);
+            m_chart->setDual(MechanicalCurveWidget::seriesOf(bothMechanical.positive), MechanicalCurveWidget::seriesOf(bothMechanical.negative));
+            if (in.requirement) {
+                dirComparison = in.requirement(bothMechanical);
+            }
         } else {
             MechanicalCurveWidget::Series none;
             none.message = tr("módulo de elasticidade do aço da viga não informado");
             m_chart->setDual(none, none);
+        }
+    }
+
+    // U3 (06_classificacao.html): atualiza cartoes de veredito, regua logaritmica, caixa "Por que nao atende" e tabela direcional
+    if (m_verdictResBadge && m_verdictReqBadge && m_stiffnessRuler && m_directionalTable && m_whyNotMeeting) {
+        using VS = ConnectionStateService::VisualState;
+        VS resVis = VS::NotCalculated;
+        switch (m_state.resistance) {
+        case ResistanceStatus::Passes: resVis = VS::Meets; break;
+        case ResistanceStatus::Fails: resVis = VS::Fails; break;
+        case ResistanceStatus::Unverifiable: resVis = VS::Unverifiable; break;
+        case ResistanceStatus::NotRun: break;
+        }
+        m_verdictResBadge->setText(ConnectionStateService::resistanceText(m_state));
+        m_verdictResBadge->setStyleSheet(ConnectionStyle::chipStyleSheet(resVis));
+        QString resDetail;
+        if (m_state.resistance == ResistanceStatus::Passes || m_state.resistance == ResistanceStatus::Fails) {
+            resDetail = tr("Aproveitamento máximo: %1% · Governante: %2")
+                            .arg(m_state.eta * 100.0, 0, 'f', 1)
+                            .arg(m_evaluation.governing.isEmpty() ? QStringLiteral("—") : m_evaluation.governing);
+        } else if (!m_state.cause.isEmpty()) {
+            resDetail = m_state.cause;
+        } else {
+            resDetail = tr("Rode a análise ou verifique a ligação para obter os esforços.");
+        }
+        m_verdictResDetail->setText(resDetail);
+
+        VS reqVis = VS::NotCalculated;
+        if (m_state.resistance == ResistanceStatus::Unverifiable && m_state.dataMissing) {
+            reqVis = VS::Unverifiable;
+        } else {
+            switch (m_state.requirement) {
+            case RequirementStatus::Meets:
+            case RequirementStatus::NotApplicable: reqVis = VS::Meets; break;
+            case RequirementStatus::DoesNotMeet: reqVis = VS::Attention; break;
+            case RequirementStatus::Indeterminate: reqVis = VS::Indeterminate; break;
+            case RequirementStatus::NotAssessed: break;
+            }
+        }
+        m_verdictReqBadge->setText(ConnectionStateService::requirementText(m_state));
+        m_verdictReqBadge->setStyleSheet(ConnectionStyle::chipStyleSheet(reqVis));
+        QString reqDetail = m_state.requirementSummary;
+        if (reqDetail.isEmpty()) {
+            reqDetail = tr("Requerido: %1 · Classe (+/−): %2 / %3")
+                            .arg(m_state.requiredKind.isEmpty() ? tr("não avaliado") : m_state.requiredKind,
+                                 m_state.positiveClass.isEmpty() ? QStringLiteral("—") : m_state.positiveClass,
+                                 m_state.negativeClass.isEmpty() ? QStringLiteral("—") : m_state.negativeClass);
+        }
+        m_verdictReqDetail->setText(reqDetail);
+
+        auto fmtNum = [](double v, int dec = 1) {
+            return std::isfinite(v) && v > 0.0 ? QString::number(v, 'f', dec).replace(QLatin1Char('.'), QLatin1Char(',')) : QStringLiteral("—");
+        };
+        double sMin = std::numeric_limits<double>::quiet_NaN();
+        double sMax = std::numeric_limits<double>::quiet_NaN();
+        double siPos = std::numeric_limits<double>::quiet_NaN();
+        double siNeg = std::numeric_limits<double>::quiet_NaN();
+        QString reqLabel = m_state.requiredKind;
+        QStringList whyLines;
+
+        auto fillDirRow = [&](int row, const QString &dirName, const Structura::Design::JointEngine::ConnectionRequirementComparison *cmp,
+                              const Structura::App::Services::ConnectionMechanicalResult &mech) {
+            const auto series = MechanicalCurveWidget::seriesOf(mech);
+            const double sj = cmp && std::isfinite(cmp->real.initialStiffnessKnm) ? cmp->real.initialStiffnessKnm
+                            : (series.available && series.sIni > 0.0 ? series.sIni : std::numeric_limits<double>::quiet_NaN());
+            const double mj = (series.available || series.resistanceOnly) && series.mjRd > 0.0 ? series.mjRd : std::numeric_limits<double>::quiet_NaN();
+            const double etaVal = cmp ? cmp->real.eta : std::numeric_limits<double>::quiet_NaN();
+            const QString cls = cmp && !cmp->real.classLabel.empty() ? QString::fromStdString(cmp->real.classLabel) : QStringLiteral("—");
+            const QString req = cmp ? QString::fromStdString(Structura::Design::JointEngine::requiredKindName(cmp->required)) : (reqLabel.isEmpty() ? QStringLiteral("—") : reqLabel);
+            QString out = tr("○ Não avaliado");
+            if (cmp) {
+                using O = Structura::Design::JointEngine::ComparisonOutcome;
+                switch (cmp->outcome) {
+                case O::Meets: out = tr("✔ Atende"); break;
+                case O::DoesNotMeet: out = tr("✖ Não atende"); break;
+                case O::Indeterminate: out = tr("⁇ Indeterminado"); break;
+                case O::NotApplicable: out = tr("— Não aplicável"); break;
+                }
+            }
+            m_directionalTable->setItem(row, 0, new QTableWidgetItem(dirName));
+            m_directionalTable->setItem(row, 1, new QTableWidgetItem(fmtNum(sj, 1)));
+            m_directionalTable->setItem(row, 2, new QTableWidgetItem(fmtNum(mj, 1)));
+            m_directionalTable->setItem(row, 3, new QTableWidgetItem(fmtNum(etaVal, 2)));
+            m_directionalTable->setItem(row, 4, new QTableWidgetItem(cls));
+            m_directionalTable->setItem(row, 5, new QTableWidgetItem(req));
+            m_directionalTable->setItem(row, 6, new QTableWidgetItem(out));
+        };
+
+        if (dirComparison) {
+            const auto &pos = dirComparison->positive;
+            const auto &neg = dirComparison->negative;
+            if (pos.real.limits.sMin > 0.0 && pos.real.limits.sMax > pos.real.limits.sMin) {
+                sMin = pos.real.limits.sMin;
+                sMax = pos.real.limits.sMax;
+            } else if (neg.real.limits.sMin > 0.0 && neg.real.limits.sMax > neg.real.limits.sMin) {
+                sMin = neg.real.limits.sMin;
+                sMax = neg.real.limits.sMax;
+            }
+            siPos = pos.real.stiffnessKnm;
+            siNeg = neg.real.stiffnessKnm;
+            if (reqLabel.isEmpty()) {
+                reqLabel = QString::fromStdString(Structura::Design::JointEngine::requiredKindName(pos.required));
+            }
+            fillDirRow(0, tr("Momento positivo (+)"), &pos, bothMechanical.positive);
+            fillDirRow(1, tr("Momento negativo (−)"), &neg, bothMechanical.negative);
+            if (dirComparison->overall == Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet) {
+                if (!pos.reasons.empty()) {
+                    whyLines << QString::fromStdString(pos.reasons.front());
+                } else if (!pos.summary.empty()) {
+                    whyLines << QString::fromStdString(pos.summary);
+                }
+                if (!neg.reasons.empty() && (pos.reasons.empty() || neg.reasons.front() != pos.reasons.front())) {
+                    whyLines << QString::fromStdString(neg.reasons.front());
+                }
+            }
+        } else {
+            fillDirRow(0, tr("Momento positivo (+)"), nullptr, bothMechanical.positive);
+            fillDirRow(1, tr("Momento negativo (−)"), nullptr, bothMechanical.negative);
+            if (m_state.requirement == RequirementStatus::DoesNotMeet && !m_state.requirementSummary.isEmpty()) {
+                whyLines << m_state.requirementSummary;
+            }
+        }
+        m_stiffnessRuler->setData(sMin, sMax, siPos, siNeg, reqLabel);
+        if (m_chart) {
+            m_chart->setStiffnessLimits(sMin, sMax);
+        }
+        if (!whyLines.isEmpty()) {
+            m_whyNotMeeting->setText(tr("Por que não atende: %1").arg(whyLines.join(QStringLiteral(" · "))));
+            m_whyNotMeeting->show();
+        } else {
+            m_whyNotMeeting->clear();
+            m_whyNotMeeting->hide();
+        }
+
+        // U5 (05_resultados.html / A5): atualiza KPIs, chips de sobreposicao, desenho com limitante e tabela agrupada de componentes
+        if (m_kpiSjIni && m_kpiMjRd && m_kpiRigidTarget && m_kpiLimiting && m_componentsTable && m_mechPreview) {
+            const auto &pos = bothMechanical.positive;
+            const auto &neg = bothMechanical.negative;
+            const QString sjPos = pos.available ? fmtNum(pos.initialStiffnessKnm, 1) : QStringLiteral("—");
+            const QString sjNeg = neg.available ? fmtNum(neg.initialStiffnessKnm, 1) : QStringLiteral("—");
+            m_kpiSjIni->setText((pos.available || neg.available) ? QStringLiteral("%1 / %2 kN·m/rad").arg(sjPos, sjNeg) : QStringLiteral("—"));
+
+            const double mjP = pos.available || pos.resistanceOnly ? (pos.resistanceKnm > 0.0 ? pos.resistanceKnm : pos.nbrResistanceKnm) : 0.0;
+            const double mjN = neg.available || neg.resistanceOnly ? (neg.resistanceKnm > 0.0 ? neg.resistanceKnm : neg.nbrResistanceKnm) : 0.0;
+            m_kpiMjRd->setText((mjP > 0.0 || mjN > 0.0) ? QStringLiteral("%1 / %2 kN·m").arg(fmtNum(mjP, 1), fmtNum(mjN, 1)) : QStringLiteral("—"));
+
+            m_kpiRigidTarget->setText(std::isfinite(sMax) && sMax > 0.0 ? QStringLiteral("≥ %1 kN·m/rad").arg(fmtNum(sMax, 0)) : QStringLiteral("—"));
+
+            // Componente que limita (prioriza governingContribution do metodo dos componentes ou componente de maior flexibilidade)
+            QString limiting = QString::fromStdString(pos.governingContribution);
+            if (limiting.isEmpty() && !pos.components.empty()) {
+                double bestShare = -1.0;
+                for (const auto &comp : pos.components) {
+                    const double sh = comp.row == 0 ? comp.shareOfTotal : comp.shareInRow;
+                    if (sh > bestShare) {
+                        bestShare = sh;
+                        limiting = QString::fromStdString(comp.name);
+                    }
+                }
+            }
+            if (limiting.isEmpty() && !m_evaluation.governing.isEmpty()) {
+                limiting = m_evaluation.governing;
+            }
+            m_kpiLimiting->setText(limiting.isEmpty() ? QStringLiteral("—") : limiting);
+            m_mechPreview->setConnection(c, m_evaluation.maxRatio);
+            m_mechPreview->setHighlightedComponent(limiting);
+
+            // Tabela agrupada de componentes (Painel e alma do pilar, Fileira 1, Fileira 2, ...)
+            m_componentsTable->setRowCount(0);
+            const auto &comps = !pos.components.empty() ? pos.components : neg.components;
+            QList<int> rowGroups;
+            for (const auto &comp : comps) {
+                if (!rowGroups.contains(comp.row)) {
+                    rowGroups.append(comp.row);
+                }
+            }
+            std::sort(rowGroups.begin(), rowGroups.end());
+            for (const int grp : rowGroups) {
+                const int hdrRow = m_componentsTable->rowCount();
+                m_componentsTable->insertRow(hdrRow);
+                m_componentsTable->setSpan(hdrRow, 0, 1, 5);
+                auto *hdr = new QTableWidgetItem(grp == 0 ? tr("Painel e alma do pilar") : tr("Fileira %1").arg(grp));
+                hdr->setFlags(Qt::NoItemFlags);
+                QFont hf = hdr->font();
+                hf.setBold(true);
+                hdr->setFont(hf);
+                hdr->setBackground(QColor(0xe3, 0xeb, 0xf6));
+                hdr->setForeground(QColor(0x0a, 0x6a, 0x9b));
+                m_componentsTable->setItem(hdrRow, 0, hdr);
+
+                for (const auto &comp : comps) {
+                    if (comp.row != grp) {
+                        continue;
+                    }
+                    const int r = m_componentsTable->rowCount();
+                    m_componentsTable->insertRow(r);
+                    m_componentsTable->setItem(r, 0, new QTableWidgetItem(QString::fromStdString(comp.name)));
+                    m_componentsTable->setItem(r, 1, new QTableWidgetItem(QString::fromStdString(comp.symbol)));
+                    m_componentsTable->setItem(r, 2, new QTableWidgetItem(comp.rigid ? tr("∞ (rígido)") : fmtNum(comp.stiffnessMm, 2)));
+                    const double pct = (comp.row == 0 ? comp.shareOfTotal : comp.shareInRow) * 100.0;
+                    const int bars = std::clamp(static_cast<int>(std::round(pct / 10.0)), 0, 10);
+                    const QString barStr = QString(bars, QChar(0x2588)) + QString(10 - bars, QChar(0x2591));
+                    m_componentsTable->setItem(r, 3, new QTableWidgetItem(QStringLiteral("%1 %2%").arg(barStr).arg(pct, 0, 'f', 1)));
+                    m_componentsTable->setItem(r, 4, new QTableWidgetItem(comp.resistanceKn >= 0.0 ? fmtNum(comp.resistanceKn, 1) : QStringLiteral("—")));
+                }
+            }
+
+            // Chips "Sobrepor com outra ligacao" do mesmo no (in.context.sameNode)
+            if (m_overlayStrip && m_overlayLayout) {
+                while (auto *item = m_overlayLayout->takeAt(0)) {
+                    if (auto *w = item->widget()) {
+                        delete w;
+                    }
+                    delete item;
+                }
+                QVector<NodeConnection> siblings;
+                for (const auto &other : in.context.sameNode) {
+                    if (other.id != c.id) {
+                        siblings.append(other);
+                    }
+                }
+                if (siblings.isEmpty()) {
+                    m_overlayConnId = 0;
+                    m_chart->clearOverlay();
+                    m_overlayStrip->hide();
+                } else {
+                    auto *lbl = new QLabel(tr("Sobrepor com outra ligação do nó:"), m_overlayStrip);
+                    lbl->setStyleSheet(QStringLiteral("color:#5b6777; font-weight:600; font-size:8.5pt;"));
+                    m_overlayLayout->addWidget(lbl);
+                    const double young = in.youngMPa;
+                    bool keptSelection = false;
+                    for (const auto &sib : siblings) {
+                        auto *btn = new QPushButton(QStringLiteral("L-%1 · viga %2").arg(sib.id).arg(sib.memberId), m_overlayStrip);
+                        btn->setObjectName(QStringLiteral("overlayConn_%1").arg(sib.id));
+                        btn->setCheckable(true);
+                        const bool active = (m_overlayConnId == sib.id);
+                        btn->setChecked(active);
+                        if (active) {
+                            keptSelection = true;
+                        }
+                        connect(btn, &QPushButton::toggled, this, [this, sib, young, btn](bool on) {
+                            if (on) {
+                                m_overlayConnId = sib.id;
+                                for (auto *otherBtn : m_overlayStrip->findChildren<QPushButton *>()) {
+                                    if (otherBtn != btn && otherBtn->isChecked()) {
+                                        otherBtn->blockSignals(true);
+                                        otherBtn->setChecked(false);
+                                        otherBtn->blockSignals(false);
+                                    }
+                                }
+                                if (young > 0.0) {
+                                    const auto sibBoth = ConnectionMechanicalResponseService::evaluateBoth(sib, young, 40);
+                                    m_chart->setOverlaySeries(MechanicalCurveWidget::seriesOf(sibBoth.positive),
+                                                              MechanicalCurveWidget::seriesOf(sibBoth.negative),
+                                                              QStringLiteral("L-%1").arg(sib.id));
+                                }
+                            } else if (m_overlayConnId == sib.id) {
+                                m_overlayConnId = 0;
+                                m_chart->clearOverlay();
+                            }
+                        });
+                        m_overlayLayout->addWidget(btn);
+                    }
+                    m_overlayLayout->addStretch(1);
+                    m_overlayStrip->show();
+                    if (!keptSelection) {
+                        m_overlayConnId = 0;
+                        m_chart->clearOverlay();
+                    }
+                }
+            }
         }
     }
     m_preview->setConnection(c, m_evaluation.maxRatio);
@@ -1039,6 +1502,29 @@ bool ConnectionSheet::proposeLighter()
     return true;
 }
 
+int ConnectionSheet::desiredEditorColumns() const
+{
+    auto *scroll = m_editor ? qobject_cast<QScrollArea *>(m_editor->property("scroll").value<QObject *>()) : nullptr;
+    if (scroll && scroll->viewport() && scroll->viewport()->width() >= 520) {
+        return 2;
+    }
+    return width() >= 960 ? 2 : 1;
+}
+
+void ConnectionSheet::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (m_editor && m_editorColumns > 0 && desiredEditorColumns() != m_editorColumns) {
+        bool anyFocused = false;
+        for (auto it = m_fieldBoxes.constBegin(); it != m_fieldBoxes.constEnd(); ++it) {
+            anyFocused = anyFocused || (it.value() && it.value()->hasFocus());
+        }
+        if (!anyFocused) {
+            rebuildEditor();
+        }
+    }
+}
+
 void ConnectionSheet::rebuildEditor()
 {
     auto *scroll = qobject_cast<QScrollArea *>(m_editor->property("scroll").value<QObject *>());
@@ -1046,6 +1532,8 @@ void ConnectionSheet::rebuildEditor()
     if (scroll) {
         scroll->show();
     }
+    const int editorCols = desiredEditorColumns();
+    m_editorColumns = editorCols;
     m_fieldBoxes.clear();
     while (m_editorForm->rowCount() > 0) {
         m_editorForm->removeRow(0);
@@ -1067,6 +1555,8 @@ void ConnectionSheet::rebuildEditor()
         for (const auto &s : MaterialLibrary::steelGrades()) {
             preset->addItem(QStringLiteral("%1  (fy %2 / fu %3 MPa)").arg(s.name).arg(s.fy).arg(s.fu), s.name);
         }
+        preset->setMinimumWidth(140);
+        preset->setMaximumWidth(210);
         preset->setEnabled(!readOnlyResult);
         preset->setFocusPolicy(Qt::StrongFocus);
         connect(preset, &QComboBox::activated, this, [this, preset](int index) {
@@ -1092,6 +1582,8 @@ void ConnectionSheet::rebuildEditor()
         }
         const int idx = grade->findText(c.grade);
         grade->setCurrentIndex(idx >= 0 ? idx : 2);
+        grade->setMinimumWidth(140);
+        grade->setMaximumWidth(200);
         grade->setEnabled(!readOnlyResult);
         grade->setFocusPolicy(Qt::StrongFocus);
         connect(grade, &QComboBox::currentTextChanged, this, [this](const QString &text) {
@@ -1106,7 +1598,19 @@ void ConnectionSheet::rebuildEditor()
     }
     const QStringList divergent = divergentFieldKeys();
     QString currentGroup = QStringLiteral("\x01");
-    QFormLayout *target = m_editorForm;
+    QGridLayout *targetGrid = nullptr;
+    int groupItemIndex = 0;
+    auto addGroupPair = [&](QWidget *labelWidget, QWidget *fieldWidget) {
+        if (!targetGrid) {
+            m_editorForm->addRow(labelWidget, fieldWidget);
+            return;
+        }
+        const int row = groupItemIndex / editorCols;
+        const int col = (groupItemIndex % editorCols) * 2;
+        ++groupItemIndex;
+        targetGrid->addWidget(labelWidget, row, col);
+        targetGrid->addWidget(fieldWidget, row, col + 1, Qt::AlignLeft | Qt::AlignVCenter);
+    };
     for (const auto &def : ConnectionService::fields(c.type)) {
         if (def.group != currentGroup) {
             currentGroup = def.group;
@@ -1118,10 +1622,14 @@ void ConnectionSheet::rebuildEditor()
             toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
             toggle->setStyleSheet(QStringLiteral("QToolButton { border:none; font-weight:700; text-align:left; padding:4px 2px; }"));
             auto *container = new QWidget;
-            auto *groupForm = new QFormLayout(container);
-            groupForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-            groupForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
-            groupForm->setContentsMargins(12, 0, 0, 6);
+            auto *groupGrid = new QGridLayout(container);
+            groupGrid->setContentsMargins(12, 2, 4, 6);
+            groupGrid->setHorizontalSpacing(10);
+            groupGrid->setVerticalSpacing(4);
+            for (int cIdx = 0; cIdx < editorCols; ++cIdx) {
+                groupGrid->setColumnStretch(cIdx * 2, 1);
+                groupGrid->setColumnStretch(cIdx * 2 + 1, 0);
+            }
             const bool collapsed = m_collapsedGroups.contains(title);
             toggle->setChecked(!collapsed);
             toggle->setText(QStringLiteral("%1 %2").arg(collapsed ? QStringLiteral("▸") : QStringLiteral("▾"), title));
@@ -1137,17 +1645,24 @@ void ConnectionSheet::rebuildEditor()
             });
             m_editorForm->addRow(toggle);
             m_editorForm->addRow(container);
-            target = groupForm;
+            targetGrid = groupGrid;
+            groupItemIndex = 0;
         }
         if (!def.options.isEmpty()) {
             auto *choice = new WheelCombo;
             choice->addItems(def.options);
             choice->setCurrentIndex(std::clamp(static_cast<int>(c.values.value(def.key, 0.0) + 0.5), 0, static_cast<int>(def.options.size()) - 1));
+            choice->setMinimumWidth(140);
+            choice->setMaximumWidth(210);
             choice->setEnabled(!readOnlyResult);
             choice->setFocusPolicy(Qt::StrongFocus);
             const QString key = def.key;
             connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { ensureDraft(); setDraftValue(key, index); });
-            target->addRow(def.label, choice);
+            auto *choiceLabel = new QLabel(def.label);
+            choiceLabel->setWordWrap(true);
+            choiceLabel->setMinimumWidth(100);
+            choiceLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+            addGroupPair(choiceLabel, choice);
             continue;
         }
         auto *box = new WheelSpin;
@@ -1156,6 +1671,8 @@ void ConnectionSheet::rebuildEditor()
         box->setDecimals(std::max(def.decimals, std::abs(stored - std::round(stored)) < 1e-9 ? 0 : 2));
         box->setSuffix(def.suffix);
         box->setValue(stored);
+        box->setMinimumWidth(140);
+        box->setMaximumWidth(180);
         box->setFocusPolicy(Qt::StrongFocus);
         const bool locked = isFieldLocked(def.key);
         box->setEnabled(!locked && !readOnlyResult);
@@ -1165,7 +1682,11 @@ void ConnectionSheet::rebuildEditor()
             label += tr(" — do modelo");
         }
         if (divergent.contains(def.key)) {
-            label = QStringLiteral("⚠ %1 — %2").arg(label, tr("difere da seção do modelo"));
+            if (const auto fromModel = ConnectionService::modelDimension(c, def.key, m_cb.modelMember)) {
+                label = QStringLiteral("⚠ %1 — %2").arg(label, tr("modelo: %1 %2 (difere)").arg(number(fromModel->model), fromModel->unit));
+            } else {
+                label = QStringLiteral("⚠ %1 — %2").arg(label, tr("difere da seção do modelo"));
+            }
         }
         if (ConnectionService::pendingDefaultKeys(c).contains(def.key)) {
             label += tr(" — padrão (revisar)");
@@ -1175,7 +1696,7 @@ void ConnectionSheet::rebuildEditor()
         }
         auto *labelWidget = new QLabel(label);
         labelWidget->setWordWrap(true);
-        labelWidget->setMinimumWidth(110);
+        labelWidget->setMinimumWidth(100);
         labelWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);   // a altura acompanha a largura (heightForWidth): nomes de duas linhas nao sao cortados
         if (divergent.contains(def.key)) {
             labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#8a5a00; font-weight:600; }"));
@@ -1194,7 +1715,7 @@ void ConnectionSheet::rebuildEditor()
             setDraftValue(key, v);
             // o rotulo de dominio acompanha o valor; reconstruir o formulario inteiro perderia o foco, entao so a validacao (estado) e atualizada
         });
-        target->addRow(labelWidget, box);
+        addGroupPair(labelWidget, box);
     }
 }
 

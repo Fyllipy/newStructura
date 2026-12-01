@@ -524,6 +524,9 @@ private:
     int createAndAddConnection(int type);   ///< cria pelo fluxo atual, valida (no, viga) e adiciona; devolve o id (0 = cancelado)
     void onNewConnectionFromPending();      ///< pedido da janela do no: cria e abre a ficha em edicao
     void onConnectionManager();        ///< C3: gerenciador de ligacoes (painel flutuante, somente leitura)
+    void onNewConnectionFromRibbon();  ///< U6 (A6): botao "Nova" na ribbon
+    void onAnalyzeNodeFromRibbon();    ///< Bloco 1 item 3: botao "Analisar no" na ribbon (02_no.html)
+    void onVerifyAllConnectionsFromRibbon();   ///< U6 (A6): botao "Verificar todas" na ribbon
     void refreshConnectionManager();
     /// G1: projeto aberto/fechado/novo: limpa os estados, fecha as fichas abertas e recarrega o gerenciador.
     void onConnectionProjectReplaced();
@@ -647,6 +650,9 @@ private:
     QAction *m_modalAction {nullptr};
     QAction *m_connectionsAction {nullptr};
     QAction *m_connectionManagerAction {nullptr};
+    QAction *m_newConnectionAction {nullptr};
+    QAction *m_analyzeNodeAction {nullptr};
+    QAction *m_verifyAllConnectionsAction {nullptr};
     QAction *m_compositeAction {nullptr};
     QAction *m_shellAction {nullptr};
     QPointer<Structura::UI::ShellDialog> m_shellDialog;

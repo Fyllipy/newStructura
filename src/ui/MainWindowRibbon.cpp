@@ -629,7 +629,14 @@ void MainWindow::createRibbon()
     {   // na Demonstrativa o botao aparece desabilitado
         calc->addGroup(tr("Dimensionamento"), {item(m_designSettingsAction, tr("Parâmetros"), true), item(m_bucklingLengthsAction, tr("Comprimentos de flambagem"), true), item(m_verifyDesignAction, tr("Verificar perfis"), true),
                                                item(m_optimizeDesignAction, tr("Dimensionar perfis"), true)});
-        calc->addGroup(tr("Ligações e mistas"), {item(m_connectionsAction, tr("Ligações"), true), item(m_copyConnectionsAction, tr("Copiar ligações"), true), item(m_nodeBehaviorAction, tr("Comportamento do nó"), true), item(m_jointMomentRotationAction, tr("Gráfico momento-rotação"), true), item(m_compositeAction, tr("Vigas e lajes mistas"), true)});
+        // U6 (A6): Gerenciador, Nova, Replicar e Verificar todas; "Comportamento do no" e "Grafico momento-rotacao"
+        // seguem mantidos no codigo para automacao, mas saem da ribbon por estarem unificados na tela do no (U1) e na ficha (U3/U5).
+        calc->addGroup(tr("Ligações e mistas"), {item(m_connectionManagerAction, tr("Gerenciador"), true),
+                                                 item(m_newConnectionAction, tr("Nova"), true),
+                                                 item(m_analyzeNodeAction, tr("Analisar nó"), true),
+                                                 item(m_copyConnectionsAction, tr("Replicar"), true),
+                                                 item(m_verifyAllConnectionsAction, tr("Verificar todas"), true),
+                                                 item(m_compositeAction, tr("Vigas e lajes mistas"), true)});
     }
     calc->addGroup(tr("Resultados"), {item(m_showDiagramsAction, tr("Mostrar diagramas"), true),
                                       item(m_compareAction, tr("Comparar combinações"), true)});

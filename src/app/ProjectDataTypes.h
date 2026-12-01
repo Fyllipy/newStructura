@@ -725,6 +725,36 @@ struct NodeConnection {
     bool verified {false};
 };
 
+/// C6 (Fase 4): resumo informativo da epoca em que a versao foi criada (campos separados, sem veredito unico combinado).
+struct ConnectionEraSummary {
+    QString resistanceVerdict;
+    QString requirementVerdict;
+    double etaMax {0.0};
+    double sjIniPos {0.0};
+    double sjIniNeg {0.0};
+    double mjRdPos {0.0};
+    double mjRdNeg {0.0};
+    QString modelFingerprint;
+};
+
+/// C6 (Fase 4): versao imutavel de uma ligacao no historico.
+struct ConnectionVersion {
+    int versionNumber {1};
+    qint64 timestampEpoch {0};
+    QString origin;
+    QString note;
+    bool pinned {false};
+    NodeConnection snapshot;
+    ConnectionEraSummary era;
+};
+
+/// C6 (Fase 4): historico completo de versoes de uma ligacao (sem limite automatico de retencao).
+struct ConnectionHistory {
+    int connectionId {0};
+    int nextVersionNumber {1};
+    QVector<ConnectionVersion> versions;
+};
+
 /// Carimbo das pranchas: campos editaveis, tabela de revisoes e titulos personalizados das pranchas.
 struct TitleBlockSettings {
     struct Revision {
@@ -828,6 +858,7 @@ struct ProjectExtras {
     QVector<AreaLoadPanel> areaLoads;
     StoredResults results;
     QVector<NodeConnection> connections;
+    QVector<ConnectionHistory> connectionHistories;   ///< C6: historico de versoes por ligacao ([CONNECTION_HISTORY]); parte do estado desfazivel (StateGuard)
     /// C1: contador de ids de ligacao (`NEXT_ID` em [CONNECTIONS]). Um id nunca e reutilizado: excluir, salvar, reabrir e criar nao devolve o id excluido.
     /// 0 = projeto sem ligacoes e sem contador gravado.
     int nextConnectionId {0};

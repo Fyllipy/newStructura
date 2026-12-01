@@ -106,7 +106,7 @@ NodeConnection flexEndPlateDefault(const Cat::Entry &entry, const Cat::BeamInfo 
     const double r = beam.geometry.value(QStringLiteral("r"), 0.0);
     const double clear = std::max(60.0, d - 2.0 * tf - 2.0 * r);
     const double pitch = 70.0, edgeV = 35.0;
-    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 2.0 * edgeV) / pitch)) + 1, 2, 8);
+    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 2.0 * edgeV) / pitch)) + 1, 1, 8);
     const double tw = beam.tw;
     c.values = {{"support", static_cast<double>(support)}, {"supType", support == 2 ? 1.0 : 2.0},
                 {"db", 20.0}, {"thread", 1.0}, {"rows", static_cast<double>(rows)}, {"pitch", pitch}, {"gauge", std::max(90.0, std::round(tw * 10.0 + 60.0))}, {"edgeV", edgeV}, {"edgeH", 35.0},

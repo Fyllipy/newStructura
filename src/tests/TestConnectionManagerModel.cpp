@@ -120,6 +120,31 @@ private slots:
         QVERIFY(causeOf(both).contains(QStringLiteral("Cisalhamento")) && causeOf(both).contains(QStringLiteral("Si abaixo")));
     }
 
+    // Bloco 1, item 3: causa do requerido em uma frase so, sem "Nao atende ao requerido: Nao atende: ... ao requerido" nem "Requerido indeterminado: Indeterminado: ..."
+    void b1_3_summaryCauseHasSingleNonRedundantSentenceForRequirement()
+    {
+        auto causeOf = [](const ConnectionState &s) {
+            ConnectionManagerModel m;
+            QVector<NodeConnection> list = {conn(1, 10, 14, NodeConnection::kEndPlate)};
+            QHash<int, ConnectionState> states;
+            states.insert(1, s);
+            m.setData(list, states, {}, nullptr);
+            return m.summary(m.rows().first()).cause;
+        };
+        ConnectionState req = st(ResistanceStatus::Passes, RequirementStatus::DoesNotMeet);
+        req.requirementSummary = QStringLiteral("Não atende: nenhum dos dois sentidos atende ao requerido.");
+        const QString reqCause = causeOf(req);
+        QVERIFY2(!reqCause.contains(QStringLiteral("Não atende ao requerido: Não atende"), Qt::CaseInsensitive), qPrintable(reqCause));
+        QCOMPARE(reqCause.count(QStringLiteral("não atende"), Qt::CaseInsensitive), 1);
+        QCOMPARE(reqCause.count(QStringLiteral("requerido"), Qt::CaseInsensitive), 1);
+
+        ConnectionState ind = st(ResistanceStatus::Passes, RequirementStatus::Indeterminate);
+        ind.requirementSummary = QStringLiteral("Indeterminado: sem resposta mecânica no sentido negativo.");
+        const QString indCause = causeOf(ind);
+        QVERIFY2(!indCause.contains(QStringLiteral("Requerido indeterminado: Indeterminado"), Qt::CaseInsensitive), qPrintable(indCause));
+        QCOMPARE(indCause.count(QStringLiteral("indeterminado"), Qt::CaseInsensitive), 1);
+    }
+
     void columnsFollowTheMockup()
     {
         QCOMPARE(ConnectionManagerModel::columnTitles(),

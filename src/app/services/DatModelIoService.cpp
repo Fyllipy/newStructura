@@ -132,6 +132,55 @@ void applyExtraTokens(Structura::App::ProjectData::DesignMemberParams &p, const 
     }
 }
 
+/// Serializador unico de NodeConnection usado tanto em [CONNECTIONS] quanto em [CONNECTION_HISTORY] (Fase 4 / C6).
+QString serializeConnectionLine(const Structura::App::ProjectData::NodeConnection &c)
+{
+    QString line;
+    QTextStream s(&line);
+    s.setLocale(QLocale::c());
+    s << c.id << ' ' << c.type << ' ' << c.nodeId << ' ' << c.memberId << ' ' << (c.atEnd ? 1 : 0) << ' ' << QString::number(c.eta, 'g', 8) << ' '
+      << (c.verified ? 1 : 0) << ' ' << QString::fromLatin1(QUrl::toPercentEncoding(c.grade.isEmpty() ? QStringLiteral("-") : c.grade)) << ' '
+      << (c.governing.isEmpty() ? QStringLiteral("-") : QString::fromLatin1(QUrl::toPercentEncoding(c.governing)));
+    for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
+        s << ' ' << it.key() << '=' << QString::number(it.value(), 'g', 10);
+    }
+    return line;
+}
+
+/// Desserializador unico de NodeConnection usado tanto em [CONNECTIONS] quanto em [CONNECTION_HISTORY] (Fase 4 / C6).
+bool parseConnectionTokens(const QStringList &parts, int first, Structura::App::ProjectData::NodeConnection &out)
+{
+    if (parts.size() - first < 9) {
+        return false;
+    }
+    bool ok = false;
+    auto toIntLocal = [](const QString &tok, bool *okOut) { return QLocale::c().toInt(tok, okOut); };
+    auto toDoubleLocal = [](const QString &tok, bool *okOut) { return QLocale::c().toDouble(tok, okOut); };
+    auto decodeLocal = [](const QString &tok) { return QUrl::fromPercentEncoding(tok.toUtf8()); };
+
+    Structura::App::ProjectData::NodeConnection c;
+    c.id = toIntLocal(parts[first + 0], &ok);
+    if (!ok) {
+        return false;
+    }
+    c.type = toIntLocal(parts[first + 1], &ok);
+    c.nodeId = toIntLocal(parts[first + 2], &ok);
+    c.memberId = toIntLocal(parts[first + 3], &ok);
+    c.atEnd = toIntLocal(parts[first + 4], &ok) != 0;
+    c.eta = toDoubleLocal(parts[first + 5], &ok);
+    c.verified = toIntLocal(parts[first + 6], &ok) != 0;
+    c.grade = decodeLocal(parts[first + 7]);
+    c.governing = parts[first + 8] == QLatin1String("-") ? QString() : decodeLocal(parts[first + 8]);
+    for (int i = first + 9; i < parts.size(); ++i) {
+        const int eq = parts[i].indexOf(QLatin1Char('='));
+        if (eq > 0) {
+            c.values.insert(parts[i].left(eq), toDoubleLocal(parts[i].mid(eq + 1), &ok));
+        }
+    }
+    out = std::move(c);
+    return true;
+}
+
 } // namespace
 
 
@@ -160,7 +209,7 @@ bool DatModelIoService::load(const QString &filePath,
     QTextStream stream(&file);
     stream.setLocale(QLocale::c());
 
-    enum class Section { None, Materials, MaterialProps, Sections, Nodes, Members, NodalLoads, MemberLoads, MemberMoments, MemberActions, MaterialThermal, Diaphragms, RigidLinks, InclinedSupports, LinearConstraints, MemberConnections, Links, Nonlinear, Placements, Axes, ViewOptions, LoadCases, Combinations, SectionGeometry, DesignSettings, MemberDesign, Groups, AreaLoads, AnalysisResults, DesignResults, BucklingResults, ModalResults, Connections, TitleBlock, Views3D, SheetLayouts, CompositeFloor, ShellModel, Dimensions, Stairs, Preserved };
+    enum class Section { None, Materials, MaterialProps, Sections, Nodes, Members, NodalLoads, MemberLoads, MemberMoments, MemberActions, MaterialThermal, Diaphragms, RigidLinks, InclinedSupports, LinearConstraints, MemberConnections, Links, Nonlinear, Placements, Axes, ViewOptions, LoadCases, Combinations, SectionGeometry, DesignSettings, MemberDesign, Groups, AreaLoads, AnalysisResults, DesignResults, BucklingResults, ModalResults, Connections, ConnectionHistory, TitleBlock, Views3D, SheetLayouts, CompositeFloor, ShellModel, Dimensions, Stairs, Preserved };
     Section current = Section::None;
 
     // Preservacao: o que esta edicao nao interpreta volta ao arquivo intacto (ver ProjectExtras::preserved).
@@ -186,7 +235,8 @@ bool DatModelIoService::load(const QString &filePath,
     };
     auto isDesignOnly = [](Section section) {
         return section == Section::MemberDesign || section == Section::DesignResults || section == Section::BucklingResults
-            || section == Section::ModalResults || section == Section::Connections || section == Section::CompositeFloor || section == Section::SheetLayouts;
+            || section == Section::ModalResults || section == Section::Connections || section == Section::ConnectionHistory
+            || section == Section::CompositeFloor || section == Section::SheetLayouts;
     };
     auto isDerivedResult = [](Section section) {
         return section == Section::DesignResults || section == Section::BucklingResults || section == Section::ModalResults;
@@ -251,6 +301,7 @@ bool DatModelIoService::load(const QString &filePath,
     QVector<Structura::App::ProjectData::AreaLoadPanel> areaLoadsTmp;
     Structura::App::ProjectData::StoredResults resultsTmp;
     QVector<Structura::App::ProjectData::NodeConnection> connectionsTmp;
+    QVector<Structura::App::ProjectData::ConnectionHistory> connectionHistoriesTmp;
     int nextConnectionIdTmp {0};
     Structura::App::ProjectData::TitleBlockSettings titleBlockTmp;
     QVector<Structura::App::ProjectData::SavedView3D> views3dTmp;
@@ -360,6 +411,8 @@ bool DatModelIoService::load(const QString &filePath,
                 current = Section::TitleBlock;
             } else if (trimmed.compare(QStringLiteral("[CONNECTIONS]"), Qt::CaseInsensitive) == 0) {
                 current = Section::Connections;
+            } else if (trimmed.compare(QStringLiteral("[CONNECTION_HISTORY]"), Qt::CaseInsensitive) == 0) {
+                current = Section::ConnectionHistory;
             } else if (trimmed.compare(QStringLiteral("[ANALYSIS_RESULTS]"), Qt::CaseInsensitive) == 0) {
                 current = Section::AnalysisResults;
             } else if (trimmed.compare(QStringLiteral("[DESIGN_RESULTS]"), Qt::CaseInsensitive) == 0) {
@@ -854,29 +907,62 @@ bool DatModelIoService::load(const QString &filePath,
                 nextConnectionIdTmp = toInt(parts[1], &ok);   // C1: contador de ids (versoes anteriores ignoram a linha: menos de 9 campos)
                 break;
             }
-            if (parts.size() < 9) {
-                break;
-            }
             Structura::App::ProjectData::NodeConnection c;
-            c.id = toInt(parts[0], &ok);
-            if (!ok) {
+            if (parseConnectionTokens(parts, 0, c)) {
+                connectionsTmp.append(std::move(c));
+            }
+            break;
+        }
+        case Section::ConnectionHistory: {
+            // Formato: V <connId> <ver> <epoch> <pinned> <origin_pct> <note_pct> <resVerdict_pct> <reqVerdict_pct> <etaMax> <sjPos> <sjNeg> <mjPos> <mjNeg> <modelFp_pct> | <linha_CONNECTIONS>
+            if (parts.size() < 17 || parts[0] != QLatin1String("V")) {
                 break;
             }
-            c.type = toInt(parts[1], &ok);
-            c.nodeId = toInt(parts[2], &ok);
-            c.memberId = toInt(parts[3], &ok);
-            c.atEnd = toInt(parts[4], &ok) != 0;
-            c.eta = toDouble(parts[5], &ok);
-            c.verified = toInt(parts[6], &ok) != 0;
-            c.grade = decodeName(parts[7]);
-            c.governing = parts[8] == QLatin1String("-") ? QString() : decodeName(parts[8]);
-            for (int i = 9; i < parts.size(); ++i) {
-                const int eq = parts[i].indexOf(QLatin1Char('='));
-                if (eq > 0) {
-                    c.values.insert(parts[i].left(eq), toDouble(parts[i].mid(eq + 1), &ok));
+            const int sep = parts.indexOf(QStringLiteral("|"), 15);
+            if (sep < 15) {
+                break;
+            }
+            const int connId = toInt(parts[1], &ok);
+            if (!ok || connId <= 0) {
+                break;
+            }
+            Structura::App::ProjectData::ConnectionVersion ver;
+            ver.versionNumber = toInt(parts[2], &ok);
+            if (!ok || ver.versionNumber <= 0) {
+                break;
+            }
+            ver.timestampEpoch = QLocale::c().toLongLong(parts[3], &ok);
+            ver.pinned = toInt(parts[4], &ok) != 0;
+            auto decodeOpt = [&](const QString &tok) { return tok == QLatin1String("-") ? QString() : decodeName(tok); };
+            ver.origin = decodeOpt(parts[5]);
+            ver.note = decodeOpt(parts[6]);
+            ver.era.resistanceVerdict = decodeOpt(parts[7]);
+            ver.era.requirementVerdict = decodeOpt(parts[8]);
+            ver.era.etaMax = toDouble(parts[9], &ok);
+            ver.era.sjIniPos = toDouble(parts[10], &ok);
+            ver.era.sjIniNeg = toDouble(parts[11], &ok);
+            ver.era.mjRdPos = toDouble(parts[12], &ok);
+            ver.era.mjRdNeg = toDouble(parts[13], &ok);
+            ver.era.modelFingerprint = decodeOpt(parts[14]);
+            if (!parseConnectionTokens(parts, sep + 1, ver.snapshot)) {
+                break;
+            }
+            Structura::App::ProjectData::ConnectionHistory *hist = nullptr;
+            for (auto &h : connectionHistoriesTmp) {
+                if (h.connectionId == connId) {
+                    hist = &h;
+                    break;
                 }
             }
-            connectionsTmp.append(c);
+            if (!hist) {
+                Structura::App::ProjectData::ConnectionHistory fresh;
+                fresh.connectionId = connId;
+                fresh.nextVersionNumber = 1;
+                connectionHistoriesTmp.append(fresh);
+                hist = &connectionHistoriesTmp.last();
+            }
+            hist->versions.append(std::move(ver));
+            hist->nextVersionNumber = std::max(hist->nextVersionNumber, hist->versions.last().versionNumber + 1);
             break;
         }
         case Section::DesignResults: {
@@ -1634,6 +1720,7 @@ bool DatModelIoService::load(const QString &filePath,
     extras.areaLoads = areaLoadsTmp;
     extras.results = resultsTmp;
     extras.connections = connectionsTmp;
+    extras.connectionHistories = connectionHistoriesTmp;
     {
         // C1: contador = max(NEXT_ID gravado, maior id + 1); arquivo sem a linha: maior id + 1 (0 se nao ha ligacoes)
         int next = nextConnectionIdTmp;
@@ -2489,13 +2576,33 @@ bool DatModelIoService::save(const QString &filePath,
         stream << "NEXT_ID " << nextId << "\n";
         stream << "# ID tipo(0=chapa de cisalhamento,1=cantoneira dupla) no viga extremidade_final(0/1) aproveitamento verificada(0/1) parafuso governante chave=valor...\n";
         for (const auto &c : extras.connections) {
-            stream << c.id << ' ' << c.type << ' ' << c.nodeId << ' ' << c.memberId << ' ' << (c.atEnd ? 1 : 0) << ' ' << QString::number(c.eta, 'g', 8) << ' '
-                   << (c.verified ? 1 : 0) << ' ' << QString::fromLatin1(QUrl::toPercentEncoding(c.grade.isEmpty() ? QStringLiteral("-") : c.grade)) << ' '
-                   << (c.governing.isEmpty() ? QStringLiteral("-") : QString::fromLatin1(QUrl::toPercentEncoding(c.governing)));
-            for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
-                stream << ' ' << it.key() << '=' << QString::number(it.value(), 'g', 10);
+            stream << serializeConnectionLine(c) << "\n";
+        }
+    }
+    {
+        bool anyHistory = false;
+        for (const auto &h : extras.connectionHistories) {
+            if (!h.versions.isEmpty()) {
+                anyHistory = true;
+                break;
             }
-            stream << "\n";
+        }
+        if (anyHistory) {
+            auto enc = [](const QString &text) {
+                return text.isEmpty() ? QStringLiteral("-") : QString::fromLatin1(QUrl::toPercentEncoding(text));
+            };
+            stream << "\n[CONNECTION_HISTORY]\n";
+            stream << "# V connId ver epoch pinned origin note resVerdict reqVerdict etaMax sjPos sjNeg mjPos mjNeg modelFp | <linha_CONNECTIONS>\n";
+            for (const auto &h : extras.connectionHistories) {
+                for (const auto &v : h.versions) {
+                    stream << "V " << h.connectionId << ' ' << v.versionNumber << ' ' << v.timestampEpoch << ' ' << (v.pinned ? 1 : 0) << ' '
+                           << enc(v.origin) << ' ' << enc(v.note) << ' ' << enc(v.era.resistanceVerdict) << ' ' << enc(v.era.requirementVerdict) << ' '
+                           << QString::number(v.era.etaMax, 'g', 10) << ' ' << QString::number(v.era.sjIniPos, 'g', 10) << ' '
+                           << QString::number(v.era.sjIniNeg, 'g', 10) << ' ' << QString::number(v.era.mjRdPos, 'g', 10) << ' '
+                           << QString::number(v.era.mjRdNeg, 'g', 10) << ' ' << enc(v.era.modelFingerprint) << " | "
+                           << serializeConnectionLine(v.snapshot) << "\n";
+                }
+            }
         }
     }
     const auto &results = extras.results;

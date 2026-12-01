@@ -122,10 +122,26 @@ private:
         }
         out << "### " << label << " tipo " << type << " campos " << ConnectionService::fields(type).size() << "\n";
         const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
-        out << "descricao " << e.description << " governa " << e.governing << " caso " << e.governingCase << " max " << num(e.maxRatio) << "\n";
+        if (type == 121 && e.incomplete()) {
+            QString reason;
+            for (const auto &chk : e.checks) {
+                if (chk.status == Structura::Design::Connections::CheckStatus::Unverifiable && !chk.reason.empty()) {
+                    reason = QString::fromStdString(chk.reason);
+                    break;
+                }
+            }
+            out << "descricao " << e.description << " estado não verificável — " << (reason.isEmpty() ? QStringLiteral("indeterminado") : reason)
+                << " governa " << e.governing << " caso " << e.governingCase << " max —\n";
+        } else {
+            out << "descricao " << e.description << " governa " << e.governing << " caso " << e.governingCase << " max " << num(e.maxRatio) << "\n";
+        }
         for (const auto &chk : e.checks) {
+            const bool unv = type == 121 && chk.status == Structura::Design::Connections::CheckStatus::Unverifiable;
             out << "chk " << QString::fromStdString(chk.name) << " | " << QString::fromStdString(chk.clause) << " | " << num(chk.demand) << " " << num(chk.resistance) << " "
-                << QString::fromStdString(chk.unit) << " " << num(chk.ratio()) << " " << chk.minimumRule << chk.rangeRule << chk.rangeLower << "\n";
+                << QString::fromStdString(chk.unit) << " " << (unv ? QStringLiteral("—") : num(chk.ratio())) << " " << chk.minimumRule << chk.rangeRule << chk.rangeLower << "\n";
+            if (unv && !chk.reason.empty()) {
+                out << "   motivo: " << QString::fromStdString(chk.reason) << "\n";
+            }
             for (const auto &line : chk.lines) {
                 out << "   " << QString::fromStdString(line) << "\n";
             }

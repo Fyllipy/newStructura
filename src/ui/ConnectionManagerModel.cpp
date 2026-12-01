@@ -275,10 +275,44 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
         } else if (q.resistance == ResistanceStatus::NotRun) {
             causes << QObject::tr("Resistência ainda não calculada: use \"Verificar todas\" ou abra a ficha.");
         }
+        auto stripLeadingPrefix = [](QString text, const QStringList &prefixes) {
+            text = text.trimmed();
+            bool changed = true;
+            while (changed) {
+                changed = false;
+                for (const QString &p : prefixes) {
+                    if (text.startsWith(p, Qt::CaseInsensitive)) {
+                        text = text.mid(p.size()).trimmed();
+                        if (text.startsWith(QLatin1Char(':'))) {
+                            text = text.mid(1).trimmed();
+                        }
+                        changed = true;
+                    }
+                }
+            }
+            return text;
+        };
         if (q.requirement == RequirementStatus::DoesNotMeet) {
-            causes << QObject::tr("Não atende ao requerido: %1").arg(q.requirementSummary.isEmpty() ? ConnectionStateService::requirementText(q) : q.requirementSummary);
+            QString detail = stripLeadingPrefix(q.requirementSummary,
+                                                {QStringLiteral("Não atende ao requerido"), QStringLiteral("Não atende"), QStringLiteral("✖")});
+            detail.replace(QStringLiteral(" ao requerido."), QStringLiteral("."), Qt::CaseInsensitive);
+            detail.replace(QStringLiteral(" ao requerido"), QString(), Qt::CaseInsensitive);
+            if (detail.isEmpty()) {
+                causes << QObject::tr("Não atende ao requerido.");
+            } else if (detail.contains(QStringLiteral("não atende"), Qt::CaseInsensitive)) {
+                detail[0] = detail[0].toUpper();
+                causes << QObject::tr("Requerido — %1").arg(detail);
+            } else {
+                causes << QObject::tr("Não atende ao requerido: %1").arg(detail);
+            }
         } else if (q.requirement == RequirementStatus::Indeterminate) {
-            causes << QObject::tr("Requerido indeterminado: %1").arg(q.requirementSummary.isEmpty() ? ConnectionStateService::requirementText(q) : q.requirementSummary);
+            QString detail = stripLeadingPrefix(q.requirementSummary,
+                                                {QStringLiteral("Requerido indeterminado"), QStringLiteral("Indeterminado"), QStringLiteral("⁇")});
+            if (detail.isEmpty()) {
+                causes << QObject::tr("Requerido indeterminado.");
+            } else {
+                causes << QObject::tr("Requerido indeterminado: %1").arg(detail);
+            }
         }
         if (q.freshness == Freshness::Stale && !q.fingerprint.isEmpty()) {
             causes << QObject::tr("Desatualizada: as entradas mudaram desde o cálculo; reverifique.");

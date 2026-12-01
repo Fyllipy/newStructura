@@ -1000,6 +1000,54 @@ private slots:
         }
         QVERIFY(failed);
     }
+
+    // P4(a) (Fase 3B): remover o clamp silencioso que forcava rows = 2 em vigas rasas; rows = 1 fica fora do dominio [2; 12].
+    void p4_shallowBeamDoesNotSilentlyClampRowsToTwoAndBlocksOutOfDomain()
+    {
+        ConnectionService::BeamInfo shallow = beam();
+        shallow.depth = 120.0;
+        shallow.tf = 8.0;
+        shallow.geometry[QStringLiteral("r")] = 8.0;
+        for (const int type : {102, 107, 145}) {
+            const auto c = ConnectionService::makeDefault(type, shallow, 250.0, 400.0);
+            QVERIFY2(c.values.value(QStringLiteral("rows")) < 2.0,
+                     qPrintable(QStringLiteral("Tipo %1 forcou silenciosamente rows=%2 em viga rasa").arg(type).arg(c.values.value(QStringLiteral("rows")))));
+            QVERIFY2(!ConnectionService::domainViolations(c).isEmpty(),
+                     qPrintable(QStringLiteral("Tipo %1 com rows=1 deve ser bloqueado por domainViolations [2; 12]").arg(type)));
+        }
+    }
+
+    // Parte 1C — P9(b): mesa esbelta (bf/(2*tf) > lambda_r) gera NAO VERIFICAVEL como "limite de aplicacao adotado pelo programa (referencia: Tabela F.1)".
+    void p9b_slenderSupportFlangeIsMarkedUnverifiableAsProgramLimit()
+    {
+        namespace D = Structura::Design::Connections;
+        D::SupportInput slender;
+        slender.face = D::SupportInput::Flange;
+        slender.d = 310.0;
+        slender.bf = 300.0;
+        slender.tf = 8.0;   // bf/(2*tf) = 18.75 > 0.56*sqrt(200000/345) = 13.49
+        slender.tw = 6.0;
+        slender.k = 18.0;
+        slender.fy = 345.0;
+        slender.tension = 50000.0;
+        slender.lengthAlong = 100.0;
+        slender.lengthTransverse = 120.0;
+        bool foundSlender = false;
+        for (const auto &chk : D::checkSupportMember(slender)) {
+            if (chk.status == D::CheckStatus::Unverifiable && chk.clause.find("limite de aplicação adotado pelo programa") != std::string::npos) {
+                foundSlender = true;
+                break;
+            }
+        }
+        QVERIFY2(foundSlender, "Mesa esbelta deve gerar NAO VERIFICAVEL rotulado como limite de aplicacao adotado pelo programa (referencia: Tabela F.1)");
+
+        D::SupportInput compact = slender;
+        compact.bf = 165.0;
+        compact.tf = 9.7;   // bf/(2*tf) = 8.51 <= 13.49 (W310 do golden)
+        for (const auto &chk : D::checkSupportMember(compact)) {
+            QVERIFY2(chk.status != D::CheckStatus::Unverifiable, "Mesa compacta (W310 do golden) nao deve disparar P9(b)");
+        }
+    }
 };
 
 QTEST_GUILESS_MAIN(TestConnectionCatalog)

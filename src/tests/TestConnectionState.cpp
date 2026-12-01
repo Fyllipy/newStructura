@@ -498,6 +498,39 @@ private slots:
         }
         QCOMPARE(state.eta, 0.0);
     }
+
+    // Bloco 1, item 4: ligacao nao verificavel por dados ausentes mostra "nao verificado: dados ausentes" no requerido (em vez de "⁇ indeterminado");
+    // continua "⁇ indeterminado" de verdade quando os dados da ligacao estao completos mas falta modelo mecanico / rigidez / Kv/Kp.
+    void b1_4_missingDataShowsRequirementNotVerifiedWhileTrueIndeterminateRemainsIndeterminate()
+    {
+        auto in = inputsWith(ConnectionService::withoutModel(), smallForces());
+        in.requirement = [](const ConnectionMechanicalBoth &) {
+            JE::DirectionalComparison d;
+            d.overall = JE::ComparisonOutcome::Indeterminate;
+            d.positive.required = JE::RequiredKind::Pinned;
+            d.summary = "Indeterminado: a ligação definida não tem resposta M–θ calculada.";
+            return std::optional<JE::DirectionalComparison>(d);
+        };
+        // Caso 1: chave obrigatoria ausente (como ligacao 2 de ref_perfis_W_sem_chaves_obrigatorias.dat: sem fillers, supLb, skew)
+        NodeConnection missing = make(NodeConnection::kShearTab);
+        missing.values.remove(QStringLiteral("fillers"));
+        missing.values.remove(QStringLiteral("supLb"));
+        missing.values.remove(QStringLiteral("skew"));
+        const auto stMissing = ConnectionStateService::compute(missing, in);
+        QCOMPARE(stMissing.resistance, ResistanceStatus::Unverifiable);
+        QVERIFY(stMissing.dataMissing);
+        const QString reqMissingText = ConnectionStateService::requirementText(stMissing);
+        QVERIFY2(reqMissingText.contains(QStringLiteral("não verificado: dados ausentes")), qPrintable(reqMissingText));
+        QVERIFY2(!reqMissingText.contains(QStringLiteral("indeterminado")), qPrintable(reqMissingText));
+
+        // Caso 2: dados completos, mas tipologia sem modelo M-theta (tipo 0 completo) -> continua "⁇ indeterminado" de verdade
+        const NodeConnection complete = make(NodeConnection::kShearTab);
+        const auto stIndeterminate = ConnectionStateService::compute(complete, in);
+        QCOMPARE(stIndeterminate.resistance, ResistanceStatus::Passes);
+        QVERIFY(!stIndeterminate.dataMissing);
+        QCOMPARE(stIndeterminate.requirement, RequirementStatus::Indeterminate);
+        QCOMPARE(ConnectionStateService::requirementText(stIndeterminate), QStringLiteral("⁇ indeterminado"));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestConnectionState)

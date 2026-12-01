@@ -8,6 +8,7 @@
 #include "DesignRunData.h"
 #include "NodeConnectionsDialog.h"
 #include "app/services/ConnectionCopyReport.h"
+#include "app/services/ConnectionHistoryService.h"
 #include "SelectionModel.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/DesignService.h"
@@ -1113,16 +1114,15 @@ void MainWindow::onCopyConnections()
 
     // ---- grava e verifica com os esforcos dos nos de destino -----------------------------------------------------------------------
     StateGuard guard(this, tr("Copiar ligações"));
-    int nextId = 1;
-    for (const auto &c : std::as_const(m_extras.connections)) {
-        nextId = std::max(nextId, c.id + 1);
-    }
     QSet<int> touchedNodes;
     const int firstNew = m_extras.connections.size();
     for (auto copy : copies) {
-        copy.id = nextId++;
+        copy.id = m_extras.allocateConnectionId();
+        copy.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
         touchedNodes.insert(copy.nodeId);
         m_extras.connections.append(copy);
+        Structura::App::Services::ConnectionHistoryService::recordVersion(
+            m_extras, copy, Structura::App::Services::ConnectionHistoryService::originReplica(source.id));
     }
     refreshConnectionNodeMembers();
 

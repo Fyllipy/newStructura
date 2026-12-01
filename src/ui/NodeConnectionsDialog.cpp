@@ -3,6 +3,7 @@
 
 #include "ConnectionPreview.h"
 #include "TableReadability.h"
+#include "TypologySelectionDialog.h"
 
 #include "app/services/DesignService.h"
 #include "app/services/MaterialLibrary.h"
@@ -972,48 +973,11 @@ void NodeConnectionsDialog::useOneRow()
 
 int NodeConnectionsDialog::pickConnectionType(QWidget *parent)
 {
-    struct Entry {
-        int type;
-        QString group;
-    };
-    const QVector<Entry> entries = {{NodeConnection::kShearTab, tr("Viga–apoio")},
-                                    {NodeConnection::kDoubleAngle, tr("Viga–apoio")},
-                                    {NodeConnection::kGusset, tr("Treliça e contraventamento")},
-                                    {NodeConnection::kTubular, tr("Treliça tubular")},
-                                    {NodeConnection::kEndPlate, tr("Viga–pilar (rígida)")},
-                                    {NodeConnection::kSplice, tr("Continuidade de viga")},
-                                    {NodeConnection::kBasePlate, tr("Fundação")},
-                                    {NodeConnection::kColdFormed, tr("Perfis formados a frio")}};
-    QVector<Entry> all = entries;
-    for (const auto &catalogEntry : Structura::App::Services::ConnectionCatalog::entries()) {
-        all.append({catalogEntry.id, catalogEntry.group});
-    }
-    QDialog picker(parent);
-    picker.setWindowTitle(tr("Nova ligação"));
-    picker.resize(760, 700);
-    auto *layout = new QVBoxLayout(&picker);
-    layout->addWidget(new QLabel(tr("Escolha a tipologia. Em seguida, selecione no modelo a barra indicada (a extremidade será perguntada).")));
-    auto *list = new QListWidget;
-    list->setWordWrap(true);
-    list->setSpacing(2);
-    list->setIconSize(QSize(150, 100));
-    for (const auto &entry : all) {
-        auto *item = new QListWidgetItem(QIcon(ConnectionPreview::example(entry.type, QSize(150, 100))), QStringLiteral("%1  ·  %2\n%3").arg(ConnectionService::typeName(entry.type), entry.group, ConnectionService::typeSummary(entry.type)));
-        item->setData(Qt::UserRole, entry.type);
-        item->setSizeHint(QSize(0, 108));
-        list->addItem(item);
-    }
-    list->setCurrentRow(0);
-    layout->addWidget(list, 1);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    layout->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &picker, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
-    connect(list, &QListWidget::itemDoubleClicked, &picker, &QDialog::accept);
-    if (picker.exec() != QDialog::Accepted || !list->currentItem()) {
+    Structura::UI::TypologySelectionDialog picker({}, parent);
+    if (picker.exec() != QDialog::Accepted) {
         return -1;
     }
-    return list->currentItem()->data(Qt::UserRole).toInt();
+    return picker.selectedType();
 }
 
 void NodeConnectionsDialog::chooseType()

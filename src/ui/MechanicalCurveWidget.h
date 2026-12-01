@@ -53,6 +53,30 @@ public:
         setAccessibleName(negative.available ? QString() : negative.statusLine(false));
         update();
     }
+    /// U5 (05_resultados.html): retas-limite rigida (25 EIv/Lv) e rotulada (0,5 EIv/Lv) com faixas sombreadas.
+    void setStiffnessLimits(double sMinKnm, double sMaxKnm)
+    {
+        m_sMin = sMinKnm;
+        m_sMax = sMaxKnm;
+        update();
+    }
+    /// U5 (05_resultados.html): sobreposicao de outra ligacao do mesmo no.
+    void setOverlaySeries(const Series &positive, const Series &negative, const QString &label)
+    {
+        m_hasOverlay = positive.available || negative.available;
+        m_overlayPos = positive;
+        m_overlayNeg = negative;
+        m_overlayLabel = label;
+        update();
+    }
+    void clearOverlay()
+    {
+        m_hasOverlay = false;
+        m_overlayLabel.clear();
+        update();
+    }
+    [[nodiscard]] bool hasOverlay() const { return m_hasOverlay; }
+    [[nodiscard]] QString overlayLabel() const { return m_overlayLabel; }
 
     /// Serie de um sentido a partir da resposta mecanica: curva (calculada), so resistencia (Mj,Rd da NBR, sem curva) ou indisponivel (ES2).
     static Series seriesOf(const Structura::App::Services::ConnectionMechanicalResult &x)
@@ -85,7 +109,10 @@ protected:
             return;
         }
         double maxTheta = 1e-12, maxM = 1e-12;
-        for (const Series *s : {&m_pos, &m_neg}) {
+        for (const Series *s : {&m_pos, &m_neg, &m_overlayPos, &m_overlayNeg}) {
+            if ((s == &m_overlayPos || s == &m_overlayNeg) && !m_hasOverlay) {
+                continue;
+            }
             if (s->available) {
                 for (const auto &pt : s->points) {
                     maxTheta = std::max(maxTheta, pt.first);
@@ -96,6 +123,34 @@ protected:
         const QPointF o = plot.center();
         const bool anySeries = m_pos.available || m_neg.available;
         const double sx = plot.width() / 2.0 * 0.96 / maxTheta, sy = plot.height() / 2.0 * 0.96 / maxM;
+        // Faixas sombreadas e retas-limite rigida (sMax) / rotulada (sMin) no 1o e 3o quadrantes
+        if (anySeries && std::isfinite(m_sMin) && std::isfinite(m_sMax) && m_sMin > 0.0 && m_sMax > m_sMin) {
+            p.save();
+            p.setClipRect(plot);
+            for (const double sign : {1.0, -1.0}) {
+                auto mapQ = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
+                const double thRig = std::min(maxTheta, maxM / m_sMax);
+                const double mRig = thRig * m_sMax;
+                const double thPin = std::min(maxTheta, maxM / m_sMin);
+                const double mPin = thPin * m_sMin;
+                // Zona rigida (entre o eixo M e a reta sMax)
+                QPolygonF rigZone;
+                rigZone << mapQ(0, 0) << mapQ(0, maxM) << mapQ(thRig, mRig);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0x27, 0xae, 0x60, 26));
+                p.drawPolygon(rigZone);
+                // Zona rotulada (entre a reta sMin e o eixo theta)
+                QPolygonF pinZone;
+                pinZone << mapQ(0, 0) << mapQ(thPin, mPin) << mapQ(maxTheta, 0);
+                p.setBrush(QColor(0x7f, 0x8c, 0x8d, 26));
+                p.drawPolygon(pinZone);
+                p.setPen(QPen(QColor(0x27, 0xae, 0x60, 150), 1.0, Qt::DashDotLine));
+                p.drawLine(mapQ(0, 0), mapQ(thRig, mRig));
+                p.setPen(QPen(QColor(0x7f, 0x8c, 0x8d, 150), 1.0, Qt::DashDotLine));
+                p.drawLine(mapQ(0, 0), mapQ(thPin, mPin));
+            }
+            p.restore();
+        }
         p.setPen(QPen(palette().color(QPalette::Mid), 1, Qt::DotLine));
         p.drawLine(QPointF(plot.left(), o.y()), QPointF(plot.right(), o.y()));
         p.drawLine(QPointF(o.x(), plot.top()), QPointF(o.x(), plot.bottom()));
@@ -143,6 +198,27 @@ protected:
             }
             const QPointF end = map(s.points.back().first, s.points.back().second);
             p.drawText(end + (k == 0 ? QPointF(-96, 16) : QPointF(6, -6)), QStringLiteral("Mj,Rd%1 = %2").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−")).arg(s.mjRd, 0, 'g', 4));
+        }
+        // Sobreposicao de outra ligacao do mesmo no (U5)
+        if (m_hasOverlay) {
+            for (int k = 0; k < 2; ++k) {
+                const Series &ov = k == 0 ? m_overlayPos : m_overlayNeg;
+                if (!ov.available) {
+                    continue;
+                }
+                const double sign = k == 0 ? 1.0 : -1.0;
+                auto map = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
+                p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 1.6, Qt::DashLine));
+                QPolygonF poly;
+                for (const auto &pt : ov.points) {
+                    poly << map(pt.first, pt.second);
+                }
+                p.drawPolyline(poly);
+            }
+            if (!m_overlayLabel.isEmpty()) {
+                p.setPen(QColor(0x6f, 0x42, 0xc1));
+                p.drawText(plot.adjusted(8, 4, -8, -4), Qt::AlignRight | Qt::AlignTop, QObject::tr("Sobreposta: %1").arg(m_overlayLabel));
+            }
         }
     }
 
@@ -196,6 +272,12 @@ private:
     bool m_dual {false};
     Series m_pos;
     Series m_neg;
+    double m_sMin {0.0};
+    double m_sMax {0.0};
+    bool m_hasOverlay {false};
+    Series m_overlayPos;
+    Series m_overlayNeg;
+    QString m_overlayLabel;
 };
 
 } // namespace Structura::UI

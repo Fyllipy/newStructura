@@ -22,9 +22,11 @@
 class QLabel;
 class QDoubleSpinBox;
 class QPushButton;
+class QTableWidget;
 class QTabWidget;
 class QTextEdit;
 class QFormLayout;
+class QHBoxLayout;
 
 namespace Structura::UI {
 
@@ -149,10 +151,14 @@ public:
 signals:
     void applied(int connectionId);
 
+protected:
+    void resizeEvent(class QResizeEvent *event) override;
+
 private:
     void buildUi();
     void refresh();                       // recalcula estado e avaliacao e atualiza as abas
     void rebuildEditor();                 // formulario do rascunho
+    [[nodiscard]] int desiredEditorColumns() const;
     void pushUndo();
     [[nodiscard]] const NodeConnection &current() const { return m_editing ? m_draft : m_base; }
     [[nodiscard]] Structura::App::Services::StateInputs inputs(const NodeConnection &c) const;
@@ -212,8 +218,27 @@ private:
     QPushButton *m_fillDefaults {nullptr};
     QLabel *m_presumed {nullptr};   ///< P1: avisos dos valores presumidos / padroes a revisar
     QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)
+    int m_editorColumns {0};                                 ///< Bloco 1 item 2: 1 ou 2 colunas na Geometria conforme a largura disponivel
     class ConnectionPreview *m_preview {nullptr};   ///< desenho esquemático da ligacao (o mesmo do dialogo)
     QPushButton *m_review {nullptr};
+    // U3 (06_classificacao.html): dois cartoes de veredito, regua logaritmica, caixa "Por que nao atende" e tabela direcional
+    QLabel *m_verdictResBadge {nullptr};
+    QLabel *m_verdictResDetail {nullptr};
+    QLabel *m_verdictReqBadge {nullptr};
+    QLabel *m_verdictReqDetail {nullptr};
+    class StiffnessRulerWidget *m_stiffnessRuler {nullptr};
+    QLabel *m_whyNotMeeting {nullptr};
+    QTableWidget *m_directionalTable {nullptr};
+    // U5 (05_resultados.html / A5): cartoes KPI, sobreposicao do mesmo no, desenho com limitante e tabela agrupada de componentes
+    QLabel *m_kpiSjIni {nullptr};
+    QLabel *m_kpiMjRd {nullptr};
+    QLabel *m_kpiRigidTarget {nullptr};
+    QLabel *m_kpiLimiting {nullptr};
+    QWidget *m_overlayStrip {nullptr};
+    QHBoxLayout *m_overlayLayout {nullptr};
+    int m_overlayConnId {0};
+    class ConnectionPreview *m_mechPreview {nullptr};
+    QTableWidget *m_componentsTable {nullptr};
 };
 
 } // namespace Structura::UI

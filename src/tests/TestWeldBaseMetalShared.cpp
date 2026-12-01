@@ -144,6 +144,56 @@ private slots:
         const double expected = 0.6 * 4.0 * 250.0 / 1.10 * 100.0 / 1000.0;
         QVERIFY2(std::abs(heel->resistance - expected) < 1e-6, qPrintable(QString("%1 esperado %2").arg(heel->resistance).arg(expected)));
     }
+
+    // P8(a) (Fase 3B): filete barra-chapa inclui ruptura 6.5.5 com fu/ga2 quando fu/ga2 < fy/ga1 (nao muda A36/MR250 nem A572 Gr.50).
+    void p8_trussBarFilletUsesRuptureFuWhenLowerThanYield()
+    {
+        D::TrussNodeInput in;
+        in.barMode = D::TrussNodeInput::Welded;
+        in.chordMode = D::TrussNodeInput::ButtWeld;
+        in.gussetThickness = 8.0;
+        in.gusset = {460.0, 500.0};   // fu/ga2 = 370.37 < fy/ga1 = 418.18: ruptura governa!
+        auto &b = in.bars[0];
+        b.on = true;
+        b.force = 20000.0;
+        b.bars = 1;
+        b.steel = {460.0, 500.0};
+        b.legThickness = 12.0;
+        b.weldLeg = 14.0;   // solda grande para que o metal-base da chapa governe
+        b.lengthHeel = 100.0;
+        b.lengthToe = 100.0;
+        const auto *heel = findCheck(D::checkTrussNode(in), "Solda barra - chapa: filete do calcanhar");
+        QVERIFY(heel != nullptr);
+        const double expectedRupture = 0.6 * 8.0 * 500.0 / 1.35 * 100.0 / 1000.0;
+        QVERIFY2(std::abs(heel->resistance - expectedRupture) < 1e-4,
+                 qPrintable(QStringLiteral("Esperada ruptura 6.5.5 = %1 kN; obtido %2 kN").arg(expectedRupture).arg(heel->resistance)));
+    }
+
+    // P7(b) (Fase 3B): modo Direct marca "banzo nao verificado" como NAO VERIFICAVEL (nunca aprova sem verificar o banzo).
+    void p7_directModeMarksChordAsUnverifiable()
+    {
+        D::TrussNodeInput in;
+        in.barMode = D::TrussNodeInput::Welded;
+        in.chordMode = D::TrussNodeInput::Direct;
+        auto &b = in.bars[0];
+        b.on = true;
+        b.force = 20000.0;
+        b.steel = {250.0, 400.0};
+        b.legThickness = 8.0;
+        b.weldLeg = 5.0;
+        b.lengthHeel = 80.0;
+        b.lengthToe = 80.0;
+        const auto checks = D::checkTrussNode(in);
+        bool found = false;
+        for (const auto &c : checks) {
+            if (c.status == D::CheckStatus::Unverifiable && c.reason.find("banzo") != std::string::npos) {
+                found = true;
+                break;
+            }
+        }
+        QVERIFY2(found, "Modo Direct deve registrar verificacao NAO VERIFICAVEL 'banzo nao verificado'");
+        QCOMPARE(D::summarize(checks).status, D::Summary::Incomplete);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestWeldBaseMetalShared)

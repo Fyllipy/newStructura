@@ -23,11 +23,13 @@ struct FilletCapacity {
     double baseMetal {0.0};
 };
 
-FilletCapacity filletCapacity(double leg, double fw, const SteelProps &base, double thickness, double ga1, double gw2, double baseShare = 1.0)
+FilletCapacity filletCapacity(double leg, double fw, const SteelProps &base, double thickness, double ga1, double ga2, double gw2, double baseShare = 1.0)
 {
     FilletCapacity c;
     c.weldMetal = 0.6 * 0.707 * leg * fw / gw2;
-    c.baseMetal = 0.6 * thickness * base.fy / ga1 / std::max(baseShare, 1.0);   // AMB (6.2.5.1): filetes em faces opostas da mesma chapa dividem a secao t x L
+    const double baseYield = 0.6 * thickness * base.fy / ga1;
+    const double baseRupture = base.fu > 0.0 ? 0.6 * thickness * base.fu / ga2 : baseYield;   // P8(a): ruptura 6.5.5 com fu/ga2
+    c.baseMetal = std::min(baseYield, baseRupture) / std::max(baseShare, 1.0);                // AMB (6.2.5.1): filetes em faces opostas da mesma chapa dividem a secao t x L
     c.perMm = std::min(c.weldMetal, c.baseMetal);
     return c;
 }
@@ -70,7 +72,7 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
         if (in.chordMode == TrussNodeInput::Direct) {
             // a barra se solda direto ao banzo: o filete resiste ao esforco axial da barra
             const double L = b.lengthHeel + b.lengthToe;
-            const FilletCapacity cap = filletCapacity(b.weldLeg, in.weldFw, b.steel, b.legThickness, g1, gw);
+            const FilletCapacity cap = filletCapacity(b.weldLeg, in.weldFw, b.steel, b.legThickness, g1, g2, gw);
             const double Rd = cap.perMm * L * std::max(1, b.bars);
             Check c = ratioN("Solda barra - banzo (filetes)" + tag, "6.2.5", N, Rd);
             c.lines.push_back(fmtn("filetes %.1f mm: L = %.0f + %.0f mm; por mm: metal da solda %.1f N/mm, metal-base %.1f N/mm", b.weldLeg, b.lengthHeel, b.lengthToe, cap.weldMetal, cap.baseMetal));
@@ -82,8 +84,8 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
             const double fHeel = N * (bLeg - b.eccentricity) / bLeg;
             const double fToe = N * b.eccentricity / bLeg;
             // peca por peca, cada uma com o seu aco: a aba da barra (aco da barra) e a chapa de no (aco da chapa; o par de cantoneiras divide a chapa, AMB 6.2.5.1)
-            const FilletCapacity capBar = filletCapacity(b.weldLeg, in.weldFw, b.steel, b.legThickness, g1, gw);
-            const FilletCapacity capGusset = filletCapacity(b.weldLeg, in.weldFw, in.gusset, in.gussetThickness / std::max(1, b.bars), g1, gw);
+            const FilletCapacity capBar = filletCapacity(b.weldLeg, in.weldFw, b.steel, b.legThickness, g1, g2, gw);
+            const FilletCapacity capGusset = filletCapacity(b.weldLeg, in.weldFw, in.gusset, in.gussetThickness / std::max(1, b.bars), g1, g2, gw);
             const FilletCapacity cap = capGusset.perMm < capBar.perMm ? capGusset : capBar;
             const int pieces = std::max(1, b.bars);
             Check h = ratioN("Solda barra - chapa: filete do calcanhar" + tag, "6.2.5", fHeel / pieces, cap.perMm * b.lengthHeel);
@@ -161,7 +163,15 @@ std::vector<Check> checkTrussNode(const TrussNodeInput &in)
 
     // ---- interface gousset - banzo, com a resultante das barras ------------------------------------------------------------------
     const TrussInterfaceForces r = trussInterfaceForces(in);
-    if (in.chordMode != TrussNodeInput::Direct) {
+    if (in.chordMode == TrussNodeInput::Direct) {
+        // P7(b): no modo Direct o banzo nao e verificado como peca — registra NAO VERIFICAVEL (nunca aprova em silencio).
+        Check chordUnv;
+        chordUnv.name = "Banzo no nó (modo direto)";
+        chordUnv.clause = "6.2.5 (modo direto: banzo não verificado)";
+        chordUnv.status = CheckStatus::Unverifiable;
+        chordUnv.reason = "banzo não verificado";
+        checks.push_back(chordUnv);
+    } else {
         const double tg = in.gussetThickness, Lg = std::max(in.gussetWidth, 1.0);
         const double shear = std::abs(r.fx), normal = r.fy, M = std::abs(r.moment);
         if (in.chordMode == TrussNodeInput::ButtWeld) {

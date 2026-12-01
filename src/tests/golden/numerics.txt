@@ -2830,13 +2830,15 @@ peca Solda viga-apoio: penetracao total nas mesas (comprimento total) 1 0 330
 peca Solda viga-apoio: filete 5 mm na alma (2 filetes) 1 0 581.2
 solidos 37 45626.87
 ### Nó de treliça soldado: peças soldadas direto no banzo tipo 121 campos 50
-descricao 2 barra(s) soldada(s) direto no banzo governa Solda barra - banzo (filetes) - barra 0 caso ELU1 max 0.656177547063
+descricao 2 barra(s) soldada(s) direto no banzo estado não verificável — banzo não verificado governa Banzo no nó (modo direto) caso ELU1 max —
 chk Solda barra - banzo (filetes) - barra 0 | 6.2.5 | 80 121.918222222 kN 0.656177547063 000
-   filetes 5.0 mm: L = 90 + 70 mm; por mm: metal da solda 762.0 N/mm, metal-base 1229.6 N/mm
+   filetes 5.0 mm: L = 90 + 70 mm; por mm: metal da solda 762.0 N/mm, metal-base 1128.9 N/mm
    Rd = 121.92 kN
 chk Solda barra - banzo (filetes) - barra 0 | 6.2.5 | 60 121.918222222 kN 0.492133160297 000
-   filetes 5.0 mm: L = 90 + 70 mm; por mm: metal da solda 762.0 N/mm, metal-base 1229.6 N/mm
+   filetes 5.0 mm: L = 90 + 70 mm; por mm: metal da solda 762.0 N/mm, metal-base 1128.9 N/mm
    Rd = 121.92 kN
+chk Banzo no nó (modo direto) | 6.2.5 (modo direto: banzo não verificado) | 0 0  — 000
+   motivo: banzo não verificado
 chk Apoio: flexão local da mesa | NBR 8800:2024, 5.7.2 | 0 184.437784091 kN 0 000
    R_d = 6,25 tf² fy/γa1 = 184.4 kN (tf = 9.7 mm, fy = 345 MPa)
    Dispensada (5.7.2.1): a força atua em 21.5 mm < 0,15 bf = 24.8 mm transversalmente.

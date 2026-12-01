@@ -6,19 +6,24 @@
 #include "app/services/MaterialLibrary.h"
 #include "app/services/ConnectionRequiredKeys.h"
 #include "ui/ConnectionChecksTable.h"
-#include "ui/ConnectionChecksTable.h"
+#include "ui/ConnectionPreview.h"
 #include "ui/ConnectionSheet.h"
 #include "ui/NodeConnectionsDialog.h"
 
 #include <QApplication>
+#include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QMessageBox>
 #include <QTimer>
 #include <QTextStream>
 #include <QFile>
+#include <QFrame>
+#include <QHeaderView>
 #include <QClipboard>
 #include <QPushButton>
 #include <QLabel>
 #include <QSignalSpy>
+#include <QTableWidget>
 #include <QTabWidget>
 #include <QtTest/QtTest>
 
@@ -1078,6 +1083,263 @@ private slots:
             QApplication::processEvents();
             QVERIFY2(sheet.minimumSizeHint().width() <= size.width() && sheet.minimumSizeHint().height() <= size.height(), qPrintable(QStringLiteral("a ficha deve caber na tela: minimo %1x%2 em %3x%4").arg(sheet.minimumSizeHint().width()).arg(sheet.minimumSizeHint().height()).arg(size.width()).arg(size.height())));
         }
+    }
+
+    // Bloco 1, item 2: campos da Geometria com largura limitada (~140-220 px), valor ao lado do rotulo e duas colunas quando sobrar espaco.
+    void b1_2_geometryFieldsHaveBoundedWidthBesideLabelAndUseTwoColumnsWhenWide()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.resize(1366, 700);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        for (auto *tabs : sheet.findChildren<QTabWidget *>()) {
+            for (int i = 0; i < tabs->count(); ++i) {
+                if (tabs->tabText(i) == QStringLiteral("Geometria")) {
+                    tabs->setCurrentIndex(i);
+                }
+            }
+        }
+        QTest::qWait(80);
+
+        QList<QDoubleSpinBox *> visibleSpins;
+        for (auto *spin : sheet.findChildren<QDoubleSpinBox *>()) {
+            if (spin->isVisible()) {
+                visibleSpins.append(spin);
+                QVERIFY2(spin->width() >= 120 && spin->width() <= 220,
+                         qPrintable(QStringLiteral("campo com largura fora de [120; 220] px: %1 px").arg(spin->width())));
+            }
+        }
+        QVERIFY(visibleSpins.size() >= 6);
+        for (auto *combo : sheet.findChildren<QComboBox *>()) {
+            if (combo->isVisible()) {
+                QVERIFY2(combo->width() <= 220,
+                         qPrintable(QStringLiteral("combo esticado demais: %1 px").arg(combo->width())));
+            }
+        }
+        // duas colunas quando ha espaco (1366 px): pelo menos um par de campos do mesmo grupo divide a mesma linha (mesmo Y, X diferentes)
+        int sideBySidePairs = 0;
+        for (int i = 0; i < visibleSpins.size(); ++i) {
+            const QPoint pi = visibleSpins.at(i)->mapTo(&sheet, QPoint(0, 0));
+            for (int j = i + 1; j < visibleSpins.size(); ++j) {
+                const QPoint pj = visibleSpins.at(j)->mapTo(&sheet, QPoint(0, 0));
+                if (std::abs(pi.y() - pj.y()) <= 6 && std::abs(pi.x() - pj.x()) >= 180) {
+                    ++sideBySidePairs;
+                }
+            }
+        }
+        QVERIFY2(sideBySidePairs >= 2, qPrintable(QStringLiteral("esperado layout em 2 colunas com largura folgada; pares lado a lado = %1").arg(sideBySidePairs)));
+    }
+
+    // U3 (Fase 3, Bloco 2): aba Classificacao / Visao geral (mockup 06_classificacao.html):
+    // dois cartoes de veredito, regua logaritmica Rotulada–Semirrigida–Rigida com limites calculados e Si,
+    // caixa "Por que nao atende", tabela direcional e secoes desabilitadas da Fase 4.
+    void u3_classificationTabShowsVerdictCardsLogRulerDirectionalTableAndPhase4Placeholders()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        namespace JC = Structura::Design::JointClass;
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.stateInputs = [orig = cb.stateInputs](const NodeConnection &c) {
+            StateInputs in = orig(c);
+            in.youngMPa = 200000.0;
+            in.requirement = [](const ConnectionMechanicalBoth &) {
+                JE::DirectionalComparison dc;
+                dc.overall = JE::ComparisonOutcome::DoesNotMeet;
+                dc.status = JE::ValidityStatus::ValidWithCaveats;
+                dc.summary = "Não atende: nenhum dos dois sentidos atende ao requerido.";
+
+                auto makeDir = [](const std::string &dir, double sjIni, double si, double eta) {
+                    JE::ConnectionRequirementComparison r;
+                    r.outcome = JE::ComparisonOutcome::DoesNotMeet;
+                    r.directionLabel = dir;
+                    r.required = JE::RequiredKind::Rigid;
+                    r.real.available = true;
+                    r.real.applicable = true;
+                    r.real.initialStiffnessKnm = sjIni;
+                    r.real.stiffnessKnm = si;
+                    r.real.eta = eta;
+                    r.real.classLabel = "semirrígida";
+                    r.real.limits.referenceStiffness = 2831.6;
+                    r.real.limits.sMin = 1415.8;
+                    r.real.limits.sMax = 70790.0;
+                    r.summary = "Rigidez abaixo do limite rígido de 25·EIv/Lv.";
+                    r.reasons = {"Si = 14.200 kN·m/rad < 70.790 kN·m/rad (25·EIv/Lv)."};
+                    return r;
+                };
+                dc.positive = makeDir("Momento positivo (+)", 16500.0, 14200.0, 5.01);
+                dc.negative = makeDir("Momento negativo (−)", 15800.0, 13600.0, 4.80);
+                return std::optional<JE::DirectionalComparison>(dc);
+            };
+            return in;
+        };
+        ConnectionSheet sheet(cb);
+        sheet.resize(1200, 740);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        QTest::qWait(50);
+
+        auto *resCard = sheet.findChild<QWidget *>(QStringLiteral("verdictCardResistance"));
+        auto *reqCard = sheet.findChild<QWidget *>(QStringLiteral("verdictCardRequirement"));
+        auto *ruler = sheet.findChild<QWidget *>(QStringLiteral("stiffnessRuler"));
+        auto *dirTable = sheet.findChild<QTableWidget *>(QStringLiteral("directionalTable"));
+        auto *whyBox = sheet.findChild<QLabel *>(QStringLiteral("whyNotMeetingBox"));
+        auto *verComp = sheet.findChild<QWidget *>(QStringLiteral("versionComparisonSection"));
+
+        QVERIFY2(resCard != nullptr, "Deve existir o cartao de veredito de Resistencia (06_classificacao)");
+        QVERIFY2(reqCard != nullptr, "Deve existir o cartao de veredito de Comportamento requerido (06_classificacao)");
+        QVERIFY2(ruler != nullptr, "Deve existir a regua logaritmica Rotulada-Semirrigida-Rigida (06_classificacao)");
+        QVERIFY2(dirTable != nullptr, "Deve existir a tabela direcional na aba Classificacao (06_classificacao)");
+        QCOMPARE(dirTable->rowCount(), 2);
+        QCOMPARE(dirTable->columnCount(), 7);
+        QVERIFY2(dirTable->item(0, 6) && dirTable->item(0, 6)->text().contains(QStringLiteral("✖")),
+                 qPrintable(QStringLiteral("Coluna Comparacao deve exibir simbolo + veredito; obtido: %1").arg(dirTable->item(0, 6) ? dirTable->item(0, 6)->text() : QString())));
+        // A4 + B1: cabecalho alinhado a esquerda, sem stretchLastSection e coluna 0 por conteudo (sem vao grande no meio)
+        QVERIFY2(!dirTable->horizontalHeader()->stretchLastSection(), "stretchLastSection desloca o cabecalho 'Comparacao' para a direita");
+        QVERIFY2(dirTable->horizontalHeader()->defaultAlignment() & Qt::AlignLeft, "Cabecalhos da tabela direcional devem alinhar a esquerda");
+        QCOMPARE(dirTable->horizontalHeader()->sectionResizeMode(0), QHeaderView::ResizeToContents);
+        // B2: selo do cartao "Comportamento requerido" nao corta "✖ não atende ao requerido"
+        auto *reqBadge = reqCard->findChild<QLabel *>(QStringLiteral("verdictReqBadge"));
+        QVERIFY2(reqBadge != nullptr && !reqBadge->wordWrap(), "Selo de comportamento requerido nao deve quebrar/cortar o texto");
+        QVERIFY2(reqBadge->text().contains(QStringLiteral("não atende ao requerido")), qPrintable(reqBadge->text()));
+        QVERIFY2(whyBox != nullptr && whyBox->text().contains(QStringLiteral("Por que não atende")), "Deve mostrar a explicacao 'Por que nao atende'");
+        QVERIFY2(verComp != nullptr && !verComp->isEnabled(), "Secao 'Comparacao entre versoes' deve existir e estar desabilitada para a Fase 4");
+        QVERIFY(!sheet.historyTabEnabled());
+    }
+
+    // U4 (Fase 3, Bloco 2): desenho 2D cotado sobre o desenho (04_configuracao.html) para tipologias 147, 7, 0 e 1,
+    // acompanhando o rascunho ao vivo; demais tipologias mantem o desenho 3D + legenda.
+    void u4_dimensioned2DPreviewDrawsLiveCalloutsForPriorityTypologiesAndFallsBackForOthers()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+
+        auto *geoPreview = sheet.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("geometryPreview"));
+        QVERIFY2(geoPreview != nullptr, "Preview da aba Geometria deve existir com objectName 'geometryPreview'");
+        QVERIFY2(geoPreview->isDimensioned2D(), "Preview da Geometria deve ativar o modo 2D cotado");
+        QVERIFY2(geoPreview->supportsDimensioned2D(), "Tipo 7 (chapa de extremidade) deve suportar desenho 2D cotado");
+        const QStringList beforeCallouts = geoPreview->dimensionCallouts();
+        QVERIFY2(beforeCallouts.size() >= 5, qPrintable(QStringLiteral("Esperadas >= 5 cotas sobre o desenho para tipo 7; obtido %1").arg(beforeCallouts.size())));
+
+        // Alterar tp (plateT) no rascunho deve atualizar as cotas no desenho ao vivo
+        const double newTp = sheet.draft().values.value(QStringLiteral("plateT"), 16.0) + 4.0;
+        sheet.setDraftValue(QStringLiteral("plateT"), newTp);
+        const QStringList afterCallouts = geoPreview->dimensionCallouts();
+        QVERIFY2(afterCallouts != beforeCallouts, "Cotas sobre o desenho devem acompanhar o rascunho ao vivo");
+        QVERIFY(afterCallouts.join(QLatin1Char(' ')).contains(QString::number(newTp, 'f', 0)));
+
+        // Confere tambem 0 (chapa de cisalhamento), 1 (cantoneira dupla), 147 (flangeada fora do no) e fallback (2 = gusset)
+        Structura::UI::ConnectionPreview p;
+        p.setDimensioned2D(true);
+        for (const int t : {static_cast<int>(NodeConnection::kShearTab), static_cast<int>(NodeConnection::kDoubleAngle), static_cast<int>(NodeConnection::kEndPlate), 147}) {
+            NodeConnection c = ConnectionService::makeDefault(t, ipe300(), 250.0, 400.0);
+            p.setConnection(c);
+            p.resize(420, 260);
+            QVERIFY2(p.supportsDimensioned2D(), qPrintable(QStringLiteral("Tipo %1 deve suportar desenho 2D cotado").arg(t)));
+            QVERIFY2(!p.dimensionCallouts().isEmpty(), qPrintable(QStringLiteral("Tipo %1 deve gerar cotas sobre o desenho").arg(t)));
+            // Confirma por imagem renderizada que as linhas de cota azul (#0a6a9b) foram efetivamente desenhadas
+            QImage img(420, 260, QImage::Format_ARGB32);
+            img.fill(Qt::white);
+            p.render(&img);
+            int blueDimPixels = 0;
+            for (int y = 0; y < img.height(); ++y) {
+                for (int x = 0; x < img.width(); ++x) {
+                    const QColor px = img.pixelColor(x, y);
+                    if (std::abs(px.red() - 0x0a) <= 20 && std::abs(px.green() - 0x6a) <= 20 && std::abs(px.blue() - 0x9b) <= 20) {
+                        ++blueDimPixels;
+                    }
+                }
+            }
+            QVERIFY2(blueDimPixels >= 40, qPrintable(QStringLiteral("Tipo %1 deve renderizar linhas de cota 2D em azul; pixels=%2").arg(t).arg(blueDimPixels)));
+        }
+        NodeConnection gusset = ConnectionService::makeDefault(NodeConnection::kGusset, ipe300(), 250.0, 400.0);
+        p.setConnection(gusset);
+        QVERIFY2(!p.supportsDimensioned2D(), "Demais tipologias (ex. gusset) devem manter o 3D esquematico + legenda");
+    }
+
+    // U5 (Fase 3, Bloco 2): aba Resposta mecanica (05_resultados.html / A5):
+    // 4 cartoes KPI (Sj,ini, Mj,Rd, Meta rigida, Componente que limita), grafico M-teta com retas-limite e sobreposicao
+    // de outra ligacao do mesmo no, desenho com o componente limitante destacado e tabela agrupada de componentes.
+    void u5_mechanicalTabShowsKpiCardsLimitsOverlayHighlightedPreviewAndComponentsTable()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        Model m;
+        m.stored = endPlate();
+        m.stored.id = 101;
+        NodeConnection sibling = endPlate();
+        sibling.id = 102;
+        sibling.memberId = 30;
+        sibling.values[QStringLiteral("plateT")] = 22.0;
+        m.sameNode = {sibling};
+
+        auto cb = m.callbacks();
+        cb.stateInputs = [orig = cb.stateInputs](const NodeConnection &c) {
+            StateInputs in = orig(c);
+            in.youngMPa = 200000.0;
+            in.requirement = [](const ConnectionMechanicalBoth &) {
+                JE::DirectionalComparison dc;
+                dc.overall = JE::ComparisonOutcome::DoesNotMeet;
+                dc.positive.required = JE::RequiredKind::Rigid;
+                dc.positive.real.available = true;
+                dc.positive.real.limits.sMin = 1415.8;
+                dc.positive.real.limits.sMax = 70790.0;
+                dc.negative = dc.positive;
+                return std::optional<JE::DirectionalComparison>(dc);
+            };
+            return in;
+        };
+
+        ConnectionSheet sheet(cb);
+        sheet.resize(1200, 740);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        QTest::qWait(50);
+
+        auto *kpiSj = sheet.findChild<QLabel *>(QStringLiteral("kpiSjIniValue"));
+        auto *kpiMj = sheet.findChild<QLabel *>(QStringLiteral("kpiMjRdValue"));
+        auto *kpiTarget = sheet.findChild<QLabel *>(QStringLiteral("kpiRigidTargetValue"));
+        auto *kpiLimiting = sheet.findChild<QLabel *>(QStringLiteral("kpiLimitingValue"));
+        auto *compTable = sheet.findChild<QTableWidget *>(QStringLiteral("componentsTable"));
+        auto *mechPreview = sheet.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("mechanicalPreview"));
+        auto *overlayBtn = sheet.findChild<QPushButton *>(QStringLiteral("overlayConn_102"));
+
+        QVERIFY2(kpiSj != nullptr && !kpiSj->text().isEmpty() && kpiSj->text() != QStringLiteral("—"), "Cartao KPI Sj,ini deve mostrar o valor calculado");
+        QVERIFY2(kpiMj != nullptr && !kpiMj->text().isEmpty() && kpiMj->text() != QStringLiteral("—"), "Cartao KPI Mj,Rd deve mostrar o valor calculado");
+        QVERIFY2(kpiTarget != nullptr && kpiTarget->text().contains(QStringLiteral("70")), "Cartao KPI Meta rigida deve mostrar o limite calculado");
+        QVERIFY2(kpiLimiting != nullptr && !kpiLimiting->text().isEmpty() && kpiLimiting->text() != QStringLiteral("—"), "Cartao KPI Componente que limita deve estar preenchido");
+        QVERIFY2(compTable != nullptr && compTable->rowCount() >= 3 && compTable->columnCount() == 5, "Tabela agrupada de componentes deve ter 5 colunas e linhas dos componentes");
+        QVERIFY2(compTable->minimumHeight() >= 260, qPrintable(QStringLiteral("Tabela de componentes deve ter altura util >= 260 px (caber >= 8 linhas); obtido %1").arg(compTable->minimumHeight())));
+        // A3: os 4 indicadores devem ser QFrame reais (com borda/fundo desenhados) e tooltip do limitante completo
+        auto *kpiCard = sheet.findChild<QFrame *>(QStringLiteral("kpiSjIniValue_card"));
+        QVERIFY2(kpiCard != nullptr, "Indicadores KPI devem ser QFrame (com borda e fundo visiveis no Qt)");
+        QVERIFY2(mechPreview != nullptr && !mechPreview->highlightedComponent().isEmpty(), "Desenho ao lado do grafico deve destacar o componente que limita");
+        QVERIFY2(mechPreview->toolTip().contains(mechPreview->highlightedComponent()), "Tooltip do desenho deve exibir o nome completo do componente limitante sem corte");
+        QVERIFY2(overlayBtn != nullptr, "Chip 'Sobrepor com outra ligacao' deve existir para a ligacao 102 do mesmo no");
+        overlayBtn->click();
+        QVERIFY2(overlayBtn->isChecked(), "Clicar no chip de sobreposicao deve ativar a sobreposicao da ligacao 102");
+    }
+
+    // P12 (Fase 3B): rotulo do campo divergente na aba Geometria mostra "modelo: X mm" e se atualiza ao corrigir.
+    void p12_divergentFieldLabelShowsModelDimensionValue()
+    {
+        Model other;
+        other.stored = endPlate();
+        other.stored.values[QStringLiteral("beamD")] = 280.0;   // modelo tem 300 mm
+        ConnectionSheet sheet(other.callbacks());
+        sheet.showConnection(other.stored);
+        bool foundModelLabel = false;
+        for (const auto *lbl : sheet.findChildren<QLabel *>()) {
+            if (lbl->text().contains(QStringLiteral("modelo: 300")) && lbl->text().contains(QStringLiteral("mm"))) {
+                foundModelLabel = true;
+                break;
+            }
+        }
+        QVERIFY2(foundModelLabel, "Rotulo do campo divergente beamD deve mostrar 'modelo: 300 mm'");
     }
 };
 

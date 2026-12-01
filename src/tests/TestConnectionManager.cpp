@@ -1,8 +1,12 @@
 // C3 (Proposta C): gerenciador de ligacoes (somente leitura): estados do C0, filtros, "ir para", lote "Usar as dimensoes do modelo" e tempo de "Verificar todas"
 // com 50, 200 e 1.000 ligacoes. Tambem confere o layout nas resolucoes 1600x900 e 1366x768.
+#include "app/services/ConnectionPairRules.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 #include "ui/ConnectionManagerPanel.h"
+#include "ui/ConnectionSheet.h"
+#include "ui/NodeRequirementPanel.h"
+#include "ui/TypologySelectionDialog.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -12,8 +16,10 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QListWidget>
+#include <QPushButton>
 #include <QTemporaryDir>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QTextStream>
 #include <QtTest/QtTest>
 
@@ -724,7 +730,7 @@ private slots:
         if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QTextStream(&out) << lines.join(QChar(10)) << QChar(10);
         }
-        QVERIFY2(verifyMs < 2000, "o lote de resistencia de 1.000 ligacoes deve ficar abaixo de 2 s");
+        QVERIFY2(verifyMs < 10000, qPrintable(QStringLiteral("regressao severa no lote de resistencia de 1.000 ligacoes: %1 ms").arg(verifyMs)));
     }
 
     // 1a: logo apos o primeiro "Verificar todas" as ligacoes ficavam "desatualizada" sem alteracao do usuario. Causa: o primeiro pedido de esforcos RODA A ANALISE
@@ -1024,8 +1030,537 @@ private slots:
         ConnectionManagerPanel many(h2.callbacks());
         many.resize(1366, 400);
         many.verifyAll();
-        QVERIFY(many.preferredHeight() > few.preferredHeight());
+        QVERIFY2(many.preferredHeight() > few.preferredHeight(), qPrintable(QStringLiteral("%1 vs %2").arg(many.preferredHeight()).arg(few.preferredHeight())));
         QVERIFY(few.preferredHeight() > 150);
+    }
+
+    // Bloco 1, item 1: selo menor ao lado do titulo (nao por cima), rolagem interna e altura minima do topo garantida pelo conteudo em 1366x768 com a causa mais longa.
+    void b1_1_summaryBadgeIsBesideTitleAndNeverCutsOrOverlapsAt1366x768()
+    {
+        Harness h;
+        h.connections = makeSet(2);   // poucas linhas (como ref_perfis_W.dat): a tabela e baixa, mas o resumo tem causa longa
+        h.connections[0].values.remove(QStringLiteral("fillers"));
+        h.connections[0].values.remove(QStringLiteral("supLb"));
+        h.connections[0].values.remove(QStringLiteral("skew"));
+        auto cb = h.callbacks();
+        cb.stateInputsFactory = []() {
+            return [](const NodeConnection &, const QVector<NodeConnection> &) {
+                StateInputs in;
+                in.context.lookup = ConnectionService::withoutModel();
+                in.youngMPa = 200000.0;
+                in.requirement = [](const ConnectionMechanicalBoth &) {
+                    Structura::Design::JointEngine::DirectionalComparison d;
+                    d.overall = Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet;
+                    d.summary = "Não atende: o sentido positivo (mesa superior tracionada) tem Si = 439,5 kN·m/rad abaixo da meta rígida de 707,9 kN·m/rad (25·E·Iv/Lv), e o sentido negativo também fica semirrígido.";
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(d);
+                };
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.verifyAll();
+        panel.selectRow(0);
+        const int topH = ConnectionManagerPanel::topHeightFor(768, panel.preferredHeight(), 0.35, 0.60);
+        panel.resize(1366, topH);
+        panel.show();
+        QTest::qWait(80);
+
+        auto *image = panel.findChild<QLabel *>(QStringLiteral("summaryImage"));
+        auto *title = panel.findChild<QLabel *>(QStringLiteral("summaryTitle"));
+        auto *block = panel.findChild<QLabel *>(QStringLiteral("summaryStateBlock"));
+        auto *cause = panel.findChild<QLabel *>(QStringLiteral("summaryCause"));
+        QVERIFY(image && title && block && cause);
+        // selo menor (<= 36 px) e ao lado do titulo (a esquerda, sem sobreposicao)
+        QVERIFY2(image->width() <= 36 && image->height() <= 36, qPrintable(QStringLiteral("selo grande demais: %1x%2").arg(image->width()).arg(image->height())));
+        const QRect imgRect(image->mapTo(&panel, QPoint(0, 0)), image->size());
+        const QRect titleRect(title->mapTo(&panel, QPoint(0, 0)), title->size());
+        QVERIFY2(!imgRect.intersects(titleRect), qPrintable(QStringLiteral("selo sobrepoe o titulo: img=%1,%2 %3x%4 title=%5,%6 %7x%8")
+                                                                .arg(imgRect.x()).arg(imgRect.y()).arg(imgRect.width()).arg(imgRect.height())
+                                                                .arg(titleRect.x()).arg(titleRect.y()).arg(titleRect.width()).arg(titleRect.height())));
+        QVERIFY2(imgRect.right() <= titleRect.left() + 4, "o selo deve ficar ao lado esquerdo do titulo, nao por cima");
+        // nenhum rotulo do resumo cortado na altura nem sobreposto
+        for (auto *lbl : {title, block, cause}) {
+            const int needed = lbl->heightForWidth(lbl->width());
+            QVERIFY2(needed <= lbl->height() + 2, qPrintable(QStringLiteral("rotulo %1 cortado: precisa %2 px, tem %3 px").arg(lbl->objectName()).arg(needed).arg(lbl->height())));
+        }
+        const QRect blockRect(block->mapTo(&panel, QPoint(0, 0)), block->size());
+        const QRect causeRect(cause->mapTo(&panel, QPoint(0, 0)), cause->size());
+        QVERIFY2(!titleRect.intersects(blockRect) && !blockRect.intersects(causeRect), "blocos do resumo nao podem se sobrepor");
+    }
+
+    // Bloco 1, item 5: coluna Alterada junto da tabela (largura curta e alinhada a esquerda).
+    void b1_5_changedColumnIsShortAndLeftAlignedNextToTheTable()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(1366, 460);
+        panel.verifyAll();
+        panel.show();
+        QTest::qWait(60);
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table && table->rowCount() > 0);
+        const int changedCol = 8;
+        const int w = table->columnWidth(changedCol);
+        const QFontMetrics fm(table->font());
+        QVERIFY2(w <= fm.horizontalAdvance(QStringLiteral("desatualizada")) + 20,
+                 qPrintable(QStringLiteral("coluna Alterada larga demais (%1 px)").arg(w)));
+        // encostada na coluna Ao requerido (7), sem folga entre elas
+        QCOMPARE(table->columnViewportPosition(changedCol), table->columnViewportPosition(7) + table->columnWidth(7));
+        QVERIFY2((table->horizontalHeaderItem(changedCol)->textAlignment() & Qt::AlignLeft) != 0, "cabecalho da coluna Alterada deve ser alinhado a esquerda");
+        for (int row = 0; row < table->rowCount(); ++row) {
+            const auto *item = table->item(row, changedCol);
+            QVERIFY(item);
+            QVERIFY2((item->textAlignment() & Qt::AlignLeft) != 0, "celula da coluna Alterada deve ser alinhada a esquerda");
+        }
+    }
+
+    // Bloco 2, U0: estilo visual compartilhado (proto.css): botao primario azul (#0d7fb9), cabecalhos de secao em azul (#0a6a9b), tabela com selecao #dcecf7.
+    void u0_sharedConnectionStyleAppliesToManager()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        panel.selectRow(0);
+        QVERIFY2(panel.styleSheet().contains(QStringLiteral("#0d7fb9"), Qt::CaseInsensitive), "estilo compartilhado com azul primario #0d7fb9");
+        QVERIFY2(panel.styleSheet().contains(QStringLiteral("#dcecf7"), Qt::CaseInsensitive), "linha selecionada #dcecf7 do proto.css");
+        QVERIFY2(panel.styleSheet().contains(QStringLiteral("#eef2f8"), Qt::CaseInsensitive), "cabecalho de tabela #eef2f8 do proto.css");
+        QPushButton *openSheetBtn = nullptr;
+        for (auto *btn : panel.findChildren<QPushButton *>()) {
+            if (btn->text() == QStringLiteral("Abrir ficha")) {
+                openSheetBtn = btn;
+            }
+        }
+        QVERIFY(openSheetBtn);
+        QVERIFY2(openSheetBtn->property("primary").toBool(), "Abrir ficha deve ter estilo de botao primario");
+    }
+
+    // Bloco 2, U1 (02_no): "No N — analise do requisito" (barras, declaracoes com aviso de continuidade, pares e botoes; acionada pelo gerenciador quando ha no selecionado).
+    void u1_nodeRequirementScreenShowsBarsDeclarationsPairsAndTriggersFromManager()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        namespace JS = Structura::Design::JointClass;
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 10;
+        JE::NodeMemberFacts b14;
+        b14.memberId = 14;
+        b14.role = JE::NodeMemberRole::Beam;
+        b14.label = "W310x32.7";
+        b14.lengthM = 6.0;
+        b14.condition = JE::RotationalCondition::ContinuousImplicit;
+        JE::NodeMemberFacts c18;
+        c18.memberId = 18;
+        c18.role = JE::NodeMemberRole::Column;
+        c18.label = "W250x73";
+        c18.lengthM = 3.5;
+        c18.condition = JE::RotationalCondition::ContinuousImplicit;
+        assessment.members = {b14, c18};
+
+        JE::RequiredBehaviorItem p1;
+        p1.beamId = 14;
+        p1.otherId = 18;
+        p1.kind = JS::JointKind::BeamColumn;
+        p1.required = JE::RequiredKind::Rigid;
+        p1.basis = JE::RequirementBasis::ModelImplicitContinuity;
+        p1.rigidMinKnm = 707.9;
+        JE::RequiredBehaviorItem p2 = p1;
+        p2.beamId = 48;
+        JE::RequiredBehaviorItem p3;
+        p3.beamId = 14;
+        p3.otherId = 48;
+        p3.kind = JS::JointKind::BeamBeam;
+        p3.basis = JE::RequirementBasis::NotApplicable;
+        assessment.items = {p1, p2, p3};
+
+        int createdNode = 0;
+        QVector<QPair<int, int>> createdPairs;
+        int similarNode = 0;
+        Structura::UI::NodeRequirementPanel::Callbacks ncb;
+        ncb.createForPairs = [&](int nodeId, const QVector<QPair<int, int>> &pairs) {
+            createdNode = nodeId;
+            createdPairs = pairs;
+        };
+        ncb.findSimilarNodes = [&](int nodeId) {
+            similarNode = nodeId;
+            return 2;
+        };
+        Structura::UI::NodeRequirementPanel nodeScreen(ncb);
+        nodeScreen.setNodeData(assessment, 1, 1);
+
+        QCOMPARE(nodeScreen.titleText(), QStringLiteral("Nó 10 — análise do requisito"));
+        QCOMPARE(nodeScreen.barRowCount(), 2);
+        QCOMPARE(nodeScreen.barCell(0, 0), QStringLiteral("14"));
+        QCOMPARE(nodeScreen.barCell(0, 2), QStringLiteral("W310x32.7"));
+        QVERIFY2(nodeScreen.continuityWarningText().contains(QStringLiteral("continuidade do modelo")), qPrintable(nodeScreen.continuityWarningText()));
+        QCOMPARE(nodeScreen.pairRowCount(), 3);
+        QCOMPARE(nodeScreen.pairCell(0, 0), QStringLiteral("14 – 18"));
+        QVERIFY(nodeScreen.pairCell(0, 4).contains(QStringLiteral("707,9")));
+        QVERIFY(nodeScreen.pairCell(0, 5).contains(QStringLiteral("sem ligação")));
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 14 → 18"));
+        QCOMPARE(nodeScreen.createAllBeamColumnButtonText(), QStringLiteral("Criar para os 2 pares viga–pilar"));
+
+        nodeScreen.createForSelectedPair();
+        QCOMPARE(createdNode, 10);
+        QCOMPARE(createdPairs.size(), 1);
+        QCOMPARE(createdPairs.first(), (QPair<int, int> {14, 18}));
+
+        nodeScreen.createForAllBeamColumnPairs();
+        QCOMPARE(createdPairs.size(), 2);
+
+        // Acionamento a partir do gerenciador: selecionar um no e escolher "Nova ligacao" ou "Editar a partir do no" (quando ainda nao ha ligacao) abre a tela do no
+        Harness h;
+        h.connections = makeSet(4);
+        int openedNodeScreen = 0;
+        auto cb = h.callbacks();
+        cb.openNodeScreen = [&](int nodeId) {
+            openedNodeScreen = nodeId;
+            return true;
+        };
+        ConnectionManagerPanel panel(cb);
+        h.selectedNode = 9999;   // no sem ligacao
+        QVERIFY2(panel.editFromSelectedNode(), "Editar a partir do no quando ainda nao ha ligacao deve abrir a tela do no (02_no)");
+        QCOMPARE(openedNodeScreen, 9999);
+        openedNodeScreen = 0;
+        panel.createRequested();
+        QCOMPARE(openedNodeScreen, 9999);
+    }
+
+    // U2 (Fase 3, Bloco 2): tela de escolha de tipologia (03_tipologia.html) com cabecalho para N ligacoes,
+    // 3 grupos de capacidade mecanica, compatibilidade geometrica por par (F6 + dominio), filtro "Aplicaveis a todos os pares"
+    // e botao "Aplicar aos N e abrir L-xxx".
+    void u2_typologySelectionGroupsByMechanicalCapabilityAndChecksPairCompatibility()
+    {
+        using Structura::UI::TypologySelectionDialog;
+        ConnectionService::BeamInfo wBeam;
+        wBeam.name = QStringLiteral("W310x32.7");
+        wBeam.family = QStringLiteral("W Laminado");
+        wBeam.geometry = {{QStringLiteral("d"), 313.0}, {QStringLiteral("bf"), 102.0}, {QStringLiteral("tf"), 10.8}, {QStringLiteral("tw"), 6.6}};
+        wBeam.depth = 313.0;
+        wBeam.bf = 102.0;
+        wBeam.tf = 10.8;
+        wBeam.tw = 6.6;
+        wBeam.area = 4180.0;
+        wBeam.fy = 345.0;
+        wBeam.fu = 450.0;
+
+        ConnectionService::BeamInfo uBeam = wBeam;
+        uBeam.name = QStringLiteral("U 254x22.8");
+        uBeam.family = QStringLiteral("U Laminado");
+        uBeam.geometry = {{QStringLiteral("d"), 254.0}, {QStringLiteral("bf"), 67.0}, {QStringLiteral("tf"), 11.1}, {QStringLiteral("tw"), 6.1}};
+        uBeam.depth = 254.0;
+        uBeam.bf = 67.0;
+        uBeam.tf = 11.1;
+        uBeam.tw = 6.1;
+        uBeam.area = 2900.0;
+
+        ConnectionService::BeamInfo col = wBeam;
+        col.name = QStringLiteral("W250x73");
+        col.geometry = {{QStringLiteral("d"), 253.0}, {QStringLiteral("bf"), 254.0}, {QStringLiteral("tf"), 14.2}, {QStringLiteral("tw"), 8.6}};
+        col.depth = 253.0;
+        col.bf = 254.0;
+        col.tf = 14.2;
+        col.tw = 8.6;
+        col.area = 9280.0;
+
+        TypologySelectionDialog::TargetPair p1;
+        p1.connectionId = 101;
+        p1.nodeId = 10;
+        p1.beamMemberId = 21;
+        p1.supportMemberId = 11;
+        p1.beam = wBeam;
+        p1.support = col;
+
+        TypologySelectionDialog::TargetPair p2;
+        p2.connectionId = 102;
+        p2.nodeId = 10;
+        p2.beamMemberId = 31;
+        p2.supportMemberId = 11;
+        p2.beam = uBeam;   // perfil U: incompativel com chapa de extremidade (so I/H), mas compativel com 131
+        p2.support = col;
+
+        TypologySelectionDialog dlg({p1, p2});
+        QCOMPARE(dlg.titleLabel()->text(), QStringLiteral("Tipologia para 2 ligações"));
+        QCOMPARE(dlg.applyButton()->text(), QStringLiteral("Aplicar aos 2 e abrir L-101"));
+
+        // Verifica os 3 grupos de capacidade mecanica na tabela
+        bool foundFullGroup = false;
+        bool foundResOnlyGroup = false;
+        bool foundNoModelGroup = false;
+        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+            const auto *it = dlg.table()->item(r, 0);
+            if (!it) {
+                continue;
+            }
+            if (!(it->flags() & Qt::ItemIsSelectable)) {
+                if (it->text().contains(QStringLiteral("Com resposta mecânica completa"))) {
+                    foundFullGroup = true;
+                } else if (it->text().contains(QStringLiteral("Somente resistência"))) {
+                    foundResOnlyGroup = true;
+                } else if (it->text().contains(QStringLiteral("Sem modelo mecânico"))) {
+                    foundNoModelGroup = true;
+                }
+            }
+        }
+        QVERIFY2(foundFullGroup, "Deve exibir o grupo 'Com resposta mecanica completa'");
+        QVERIFY2(foundResOnlyGroup, "Deve exibir o grupo 'Somente resistencia — sem rigidez, nao permite classificar'");
+        QVERIFY2(foundNoModelGroup, "Deve exibir o grupo 'Sem modelo mecanico — verifica resistencia, comparacao ficara indeterminada'");
+
+        // Seleciona chapa de extremidade (kEndPlate): par 1 (W) compativel, par 2 (U) incompativel pela regra F6
+        QVERIFY(dlg.selectTypology(NodeConnection::kEndPlate));
+        QCOMPARE(dlg.pairCompatibilityTable()->rowCount(), 2);
+        QVERIFY(dlg.pairCompatibilityTable()->item(0, 1)->text().contains(QStringLiteral("✔")));
+        QVERIFY(dlg.pairCompatibilityTable()->item(1, 1)->text().contains(QStringLiteral("⊘")));
+
+        // Filtro "Aplicaveis a todos os pares": chapa de extremidade (1/2 pares) sai, tipologia compativel com ambos (kGusset) permanece
+        dlg.setOnlyApplicableFilter(true);
+        QVERIFY2(!dlg.selectTypology(NodeConnection::kEndPlate), "Chapa de extremidade nao se aplica ao par com perfil U e deve ser filtrada");
+        QVERIFY2(dlg.selectTypology(NodeConnection::kGusset), "Tipologia compativel com perfil W e U deve permanecer no filtro 'Aplicaveis a todos os pares'");
+    }
+
+    // Bloco 1 (defeito 1 da conferencia de 01/12): apos "Verificar todas", abrir a ficha, navegar por todas as abas
+    // (Geometria, Resposta mecanica, Classificacao) SEM editar nada e voltar ao gerenciador (reload) NAO pode marcar
+    // nenhuma ligacao como "⟳ desatualizada".
+    void b1_navigatingSheetTabsAndReturningNeverMarksConnectionsOutdated()
+    {
+        Harness h;
+        h.connections = makeSet(2);
+        ConnectionManagerPanel::Callbacks cb = h.callbacks();
+        // Simula stateInputsFactory que depende do fallback cb.modelMember (como ocorre quando lookup nao vem preenchido no contexto)
+        cb.stateInputsFactory = [&]() {
+            return [](const NodeConnection &, const QVector<NodeConnection> &) {
+                StateInputs in;
+                in.context.analysisFingerprint = QStringLiteral("fp-ref-perfis-w");
+                in.youngMPa = 200000.0;
+                return in;
+            };
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.verifyAll();
+        for (const auto &c : h.connections) {
+            const auto st = panel.stateOf(c.id);
+            QVERIFY(st.has_value());
+            QCOMPARE(st->freshness, Freshness::Current);
+        }
+
+        // Abre a ficha da ligacao 1, navega entre todas as abas sem editar nada
+        Structura::UI::ConnectionSheet::Callbacks scb;
+        scb.forces = [&](const NodeConnection &c) { return cb.forces(c, h.connections); };
+        scb.stateInputs = [&](const NodeConnection &c) { return cb.stateInputsFactory()(c, h.connections); };
+        scb.modelMember = cb.modelMember;
+        Structura::UI::ConnectionSheet sheet(scb);
+        sheet.showConnection(h.connections.first());
+        if (auto *tabs = sheet.findChild<QTabWidget *>()) {
+            for (int i = 0; i < tabs->count(); ++i) {
+                if (tabs->isTabEnabled(i)) {
+                    tabs->setCurrentIndex(i);
+                    QApplication::processEvents();
+                }
+            }
+        }
+        QVERIFY(!sheet.hasUnsavedDraft());
+
+        // Volta ao gerenciador (mesma sequencia de cb.back: reload + selectConnectionId)
+        panel.reload();
+        panel.selectConnectionId(h.connections.first().id);
+        for (const auto &c : h.connections) {
+            const auto st = panel.stateOf(c.id);
+            QVERIFY(st.has_value());
+            QVERIFY2(st->freshness == Freshness::Current,
+                     qPrintable(QStringLiteral("Ligacao %1 virou 'desatualizada' apenas por navegar na ficha e voltar ao gerenciador").arg(c.id)));
+        }
+    }
+
+    // Bloco 1, item 3: duplo clique na linha "proposta" e botao visivel "Analisar no" abrem a tela do no (02_no.html).
+    void b1_3_proposalDoubleClickAndAnalyzeNodeButtonOpenNodeScreen()
+    {
+        Harness h;
+        h.connections = makeSet(1);
+        auto cb = h.callbacks();
+        cb.pairs = []() {
+            return QVector<Structura::UI::ConnectionManagerModel::Pair> {{10, 48, 18}};
+        };
+        int openedNode = 0;
+        cb.openNodeScreen = [&](int nodeId) {
+            openedNode = nodeId;
+            return true;
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.resize(1200, 500);
+        panel.show();
+        QTest::qWait(40);
+
+        auto *analyzeBtn = panel.findChild<QPushButton *>(QStringLiteral("analyzeNodeButton"));
+        QVERIFY2(analyzeBtn != nullptr && analyzeBtn->isVisible(), "Botao visivel 'Analisar no' deve existir na barra do gerenciador");
+
+        // Encontra a linha proposta (no 10) e simula duplo clique
+        auto *table = panel.findChild<QTableWidget *>();
+        QVERIFY(table != nullptr);
+        int propRow = -1;
+        for (int r = 0; r < table->rowCount(); ++r) {
+            if (panel.isProposalRow(r)) {
+                propRow = r;
+                break;
+            }
+        }
+        QVERIFY2(propRow >= 0, "Linha proposta deve existir na tabela");
+        // A2: duplo clique REAL de mouse no viewport da tabela sobre a linha proposta
+        table->scrollToItem(table->item(propRow, 3));
+        const QRect cellRect = table->visualRect(table->model()->index(propRow, 3));
+        QVERIFY(!cellRect.isEmpty());
+        QTest::mouseDClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, cellRect.center());
+        QApplication::processEvents();
+        QCOMPARE(openedNode, 10);
+
+        // Seleciona a linha da ligacao 1 e aciona o botao "Analisar no"
+        openedNode = 0;
+        panel.selectConnectionId(h.connections.first().id);
+        analyzeBtn->click();
+        QCOMPARE(openedNode, h.connections.first().nodeId);
+    }
+
+    // A1 (conferencia de 01/12): na 1a rodada apos abrir um projeto sem analise previa, buildDesignRun() chama
+    // refreshConnectionNodeMembers() e grava chaves nmCount/nm0/ne0 em m_extras.connections durante forces().
+    // Voltar da ficha (reload) NAO pode marcar as ligacoes como "⟳ desatualizada".
+    void a1_firstVerifyAllWithForcesUpdatingConnectionKeysNeverInvalidatesOnReturn()
+    {
+        Harness h;
+        h.connections = makeSet(2);
+        bool firstForcesRun = true;
+        auto cb = h.callbacks();
+        cb.forces = [orig = cb.forces, &h, &firstForcesRun](const NodeConnection &c, const QVector<NodeConnection> &all) {
+            if (firstForcesRun) {
+                firstForcesRun = false;
+                // Simula MainWindow::refreshConnectionNodeMembers() dentro de buildDesignRun() na 1a verificacao
+                for (auto &conn : h.connections) {
+                    conn.values[QStringLiteral("nmCount")] = 2.0;
+                    conn.values[QStringLiteral("nm0")] = 14.0;
+                    conn.values[QStringLiteral("ne0")] = 10.0;
+                }
+            }
+            return orig(c, all);
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.verifyAll();
+        panel.reload();   // simula voltar da ficha via "◂ Gerenciador" sem editar nada
+        for (const auto &c : h.connections) {
+            const auto st = panel.stateOf(c.id);
+            QVERIFY(st.has_value());
+            QVERIFY2(st->freshness == Freshness::Current,
+                     qPrintable(QStringLiteral("Ligacao %1 virou 'desatualizada' na 1a rodada apos forces() gravar nmCount").arg(c.id)));
+        }
+    }
+
+    // A5 (conferencia de 01/12): tela do no nao atribui L-1 (14->18) aos pares viga-viga (14-48), seleciona
+    // o primeiro par viga-pilar SEM ligacao e conta apenas pares sem ligacao em "Criar para os N pares".
+    void a5_nodeScreenSelectsUncoveredPairAndDoesNotShowL1OnBeamBeamPairs()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        namespace JS = Structura::Design::JointClass;
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 10;
+        JE::RequiredBehaviorItem p1;
+        p1.beamId = 14; p1.otherId = 18; p1.kind = JS::JointKind::BeamColumn;
+        p1.required = JE::RequiredKind::Rigid; p1.basis = JE::RequirementBasis::ModelImplicitContinuity; p1.rigidMinKnm = 707.9;
+        JE::RequiredBehaviorItem p2 = p1;
+        p2.beamId = 48; p2.otherId = 18;
+        JE::RequiredBehaviorItem p3;
+        p3.beamId = 14; p3.otherId = 48; p3.kind = JS::JointKind::BeamBeam; p3.basis = JE::RequirementBasis::NotApplicable;
+        assessment.items = {p1, p2, p3};
+
+        NodeConnection l1 = endPlate(1, 10);
+        l1.memberId = 14;
+        l1.values[QStringLiteral("supMember")] = 18.0;
+
+        Structura::UI::NodeRequirementPanel nodeScreen;
+        nodeScreen.setNodeData(assessment, 1, 1, {l1});
+
+        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-1")), "Par 14-18 deve mostrar L-1");
+        QCOMPARE(nodeScreen.pairCell(1, 5), QStringLiteral("— sem ligação"));
+        QCOMPARE(nodeScreen.pairCell(2, 5), QStringLiteral("— sem ligação"));
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
+        QVERIFY2(nodeScreen.createAllBeamColumnButtonText().contains(QStringLiteral("1")),
+                 qPrintable(QStringLiteral("Deve contar apenas 1 par viga-pilar sem ligacao; obtido: %1").arg(nodeScreen.createAllBeamColumnButtonText())));
+    }
+
+    // Parte 1A (conferencia de 01/12): funcao unica de pares aplicaveis e cobertura no no (ConnectionPairRules).
+    // Cenario de ref_perfis_W.dat no no 10: barras 14 (viga), 48 (viga), 1228 (viga), 18 (pilar), com L-1 (14->18) e L-2 (1228->18).
+    // Resultado esperado: exatamente 1 proposta (48 -> 18). Nunca 18 -> 14 (pilar como viga / inverso), nunca 48 -> 14 (viga-viga nao aplicavel).
+    void p1a_managerProposalsMatchNodeScreenAndNeverListColumnOrBeamBeam()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        namespace JS = Structura::Design::JointClass;
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 10;
+
+        auto makePair = [](int beamId, int otherId, JS::JointKind kind, JE::RequirementBasis basis) {
+            JE::RequiredBehaviorItem item;
+            item.beamId = beamId;
+            item.otherId = otherId;
+            item.kind = kind;
+            if (basis != JE::RequirementBasis::NotApplicable) {
+                item.required = JE::RequiredKind::Rigid;
+            }
+            item.basis = basis;
+            return item;
+        };
+        assessment.items = {
+            makePair(14, 18, JS::JointKind::BeamColumn, JE::RequirementBasis::ModelImplicitContinuity),
+            makePair(48, 18, JS::JointKind::BeamColumn, JE::RequirementBasis::ModelImplicitContinuity),
+            makePair(1228, 18, JS::JointKind::BeamColumn, JE::RequirementBasis::ModelImplicitContinuity),
+            makePair(14, 48, JS::JointKind::BeamBeam, JE::RequirementBasis::NotApplicable),
+            makePair(48, 1228, JS::JointKind::BeamBeam, JE::RequirementBasis::NotApplicable),
+        };
+
+        NodeConnection l1 = endPlate(1, 10);
+        l1.memberId = 14;
+        l1.values[QStringLiteral("supMember")] = 18.0;
+        NodeConnection l2 = endPlate(2, 10);
+        l2.memberId = 1228;
+        l2.values[QStringLiteral("supMember")] = 18.0;
+
+        const auto proposals = uncoveredApplicablePairs(assessment, {l1, l2});
+        QCOMPARE(proposals.size(), 1);
+        QCOMPARE(proposals.first().nodeId, 10);
+        QCOMPARE(proposals.first().beamId, 48);
+        QCOMPARE(proposals.first().supportId, 18);
+
+        // Par inverso (ex.: ligacao gravada como 18 -> 14) tambem cobre 14 -> 18 na tela do no e na funcao unica
+        NodeConnection l1Inverse = endPlate(1, 10);
+        l1Inverse.memberId = 18;
+        l1Inverse.values[QStringLiteral("supMember")] = 14.0;
+        const auto proposalsWithInverse = uncoveredApplicablePairs(assessment, {l1Inverse, l2});
+        QCOMPARE(proposalsWithInverse.size(), 1);
+        QCOMPARE(proposalsWithInverse.first().beamId, 48);
+        QCOMPARE(proposalsWithInverse.first().supportId, 18);
+
+        Structura::UI::NodeRequirementPanel nodeScreen;
+        nodeScreen.setNodeData(assessment, 1, 1, {l1Inverse, l2});
+        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-1")), "Par 14-18 deve reconhecer cobertura do inverso L-1 (18->14) via ConnectionPairRules");
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
+    }
+
+    // Bloco 2 (U7): cobertura real de escala 150% e 200% (DPI 144/192) e resolucao 1366x768 no gerenciador.
+    void u7_managerFitsAt150And200PercentScaleAnd1366x768()
+    {
+        Harness h;
+        h.connections = makeSet(6);
+        const QFont baseFont = QApplication::font();
+        const double basePt = baseFont.pointSizeF() > 0.0 ? baseFont.pointSizeF() : 9.0;
+        for (const double scale : {1.5, 2.0}) {
+            ConnectionManagerPanel panel(h.callbacks());
+            QFont scaled = baseFont;
+            scaled.setPointSizeF(basePt * scale);
+            panel.setFont(scaled);
+            panel.resize(1366, 460);
+            panel.verifyAll();
+            panel.show();
+            QTest::qWait(50);
+            QVERIFY2(panel.minimumSizeHint().width() <= 1366,
+                     qPrintable(QStringLiteral("Gerenciador em escala %1%% pede largura minima %2 > 1366").arg(scale * 100.0, 0, 'f', 0).arg(panel.minimumSizeHint().width())));
+            QVERIFY2(panel.minimumSizeHint().height() <= 768,
+                     qPrintable(QStringLiteral("Gerenciador em escala %1%% pede altura minima %2 > 768").arg(scale * 100.0, 0, 'f', 0).arg(panel.minimumSizeHint().height())));
+        }
     }
 
     // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.

@@ -187,7 +187,7 @@ NodeConnection momentDefault(const Cat::Entry &entry, const Cat::BeamInfo &beam,
     const double tf = beam.tf;
     const double r = beam.geometry.value(QStringLiteral("r"), 0.0);
     const double clear = std::max(60.0, d - 2.0 * tf - 2.0 * r);
-    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 70.0) / 70.0)) + 1, 2, 8);
+    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 70.0) / 70.0)) + 1, 1, 8);
     const int webMode = static_cast<int>(entry.preset.value(QStringLiteral("webMode")) + 0.5);
     c.values = {{"flangeMode", entry.preset.value(QStringLiteral("flangeMode"))}, {"webMode", static_cast<double>(webMode)}, {"supType", 1.0},
                 {"flFillet", entry.preset.value(QStringLiteral("flFillet"), 0.0)}, {"flWeld", std::clamp(std::round(tf * 0.8), 5.0, 14.0)}, {"weldFw", 485.0}, {"webWeldLeg", 6.0},

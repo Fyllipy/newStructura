@@ -144,7 +144,7 @@ NodeConnection webShearDefault(const Cat::Entry &entry, const Cat::BeamInfo &bea
     const double r = beam.geometry.value(QStringLiteral("r"), 0.0);
     const double clear = std::max(60.0, d - 2.0 * tf - 2.0 * r);
     const double pitch = 70.0, edgeV = 35.0;
-    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 2.0 * edgeV) / pitch)) + 1, 2, 8);
+    const int rows = std::clamp(static_cast<int>(std::floor((0.9 * clear - 2.0 * edgeV) / pitch)) + 1, 1, 8);
     c.values = {{"plates", doublePlate ? 2.0 : 1.0}, {"webWelded", welded ? 1.0 : 0.0}, {"support", static_cast<double>(support)},
                 {"supType", support == 2 ? 1.0 : 2.0},
                 {"db", 20.0}, {"thread", 1.0}, {"rows", static_cast<double>(rows)}, {"lines", 1.0}, {"pitch", pitch}, {"gauge", 60.0}, {"edgeV", edgeV}, {"edgeH", 35.0}, {"a", 60.0},

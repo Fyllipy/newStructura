@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include "app/ISceneModelGateway.h"
+#include "app/services/ConnectionHistoryService.h"
 #include "app/services/DatModelIoService.h"
 #include "app/services/DimensionService.h"
 
@@ -548,6 +549,220 @@ private slots:
         QVERIFY(readAll(saved).contains(QStringLiteral("DEFAULT_STEEL MR250")));
         QVERIFY(load(commercial, saved, c));
         QVERIFY(c.extras.design.defaultSteelDeclared);
+    }
+
+    // Fase 4 (C6 — F2, F3, E1, E3, E9): round-trip sem perda de [CONNECTION_HISTORY] (mesmo serializador de [CONNECTIONS],
+    // sem limite automatico de retencao), arquivo antigo com v1 implicita sem gravar nada e preservacao intacta na Demo.
+    void c6_connectionHistoryRoundTripDemoPreservationAndImplicitV1()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        DatModelIoService commercial(true);
+        DatModelIoService demo(false);
+
+        const QString basePath = writeProject(dir, QStringLiteral("base_c6.dat"), kCommercialProject);
+        Loaded loaded;
+        QVERIFY(load(commercial, basePath, loaded));
+        QVERIFY(!loaded.extras.connections.isEmpty());
+        QVERIFY(loaded.extras.connectionHistories.isEmpty());
+
+        // E9: arquivo sem historico abre com v1 implicita em memoria sem gravar nada
+        const auto implicitVers = ConnectionHistoryService::versionsOf(loaded.extras, loaded.extras.connections.first());
+        QCOMPARE(implicitVers.size(), 1);
+        QCOMPARE(implicitVers.first().versionNumber, 1);
+        QCOMPARE(implicitVers.first().origin, ConnectionHistoryService::originCreation());
+        QVERIFY(loaded.extras.connectionHistories.isEmpty());
+        const QString savedNoHist = dir.filePath(QStringLiteral("no_hist.dat"));
+        QVERIFY(resave(commercial, basePath, savedNoHist));
+        QVERIFY2(!readAll(savedNoHist).contains(QStringLiteral("[CONNECTION_HISTORY]")), "Arquivo sem historico nao deve gravar [CONNECTION_HISTORY]");
+
+        // E1/E3: grava 25 versoes (acima de 20 para comprovar ausencia de limite automatico de retencao) com campos separados na era e nota com espacos/acentos
+        const QString savedWithHist = dir.filePath(QStringLiteral("with_hist.dat"));
+        QVERIFY(resave(commercial, basePath, savedWithHist, [](Loaded &l) {
+            auto &c = l.extras.connections[0];
+            for (int i = 1; i <= 25; ++i) {
+                c.values[QStringLiteral("tp")] = 8.0 + i * 0.5;
+                ProjectData::ConnectionEraSummary era;
+                era.resistanceVerdict = (i % 2 == 0) ? QStringLiteral("✔ atende") : QStringLiteral("✖ reprova");
+                era.requirementVerdict = QStringLiteral("✖ não atende ao requerido");
+                era.etaMax = 0.45 + i * 0.02;
+                era.sjIniPos = 439.5 + i;
+                era.sjIniNeg = 410.2 + i;
+                era.mjRdPos = 82.4 + i;
+                era.mjRdNeg = 79.1 + i;
+                era.modelFingerprint = QStringLiteral("fp_model_%1").arg(i);
+                const QString origin = (i == 1) ? ConnectionHistoryService::originCreation() : ConnectionHistoryService::originEdit();
+                const QString note = (i == 10) ? QStringLiteral("Revisão estrutural #10: chapa reforçada") : QString();
+                const int verNum = ConnectionHistoryService::recordVersion(l.extras, c, origin, era, note, 1733000000 + i * 60);
+                QCOMPARE(verNum, i);
+                if (i == 10) {
+                    auto *h = ConnectionHistoryService::findHistory(l.extras, c.id);
+                    QVERIFY(h != nullptr);
+                    h->versions.last().pinned = true;
+                }
+            }
+        }));
+        const QString rawWithHist = readAll(savedWithHist);
+        QVERIFY2(rawWithHist.contains(QStringLiteral("[CONNECTION_HISTORY]")), "Deve gravar secao [CONNECTION_HISTORY]");
+
+        // Round-trip na Comercial: todas as 25 versoes voltam intactas
+        Loaded reloaded;
+        QVERIFY(load(commercial, savedWithHist, reloaded));
+        const auto *hist = ConnectionHistoryService::findHistory(reloaded.extras, reloaded.extras.connections.first().id);
+        QVERIFY(hist != nullptr);
+        QCOMPARE(hist->versions.size(), 25);
+        QCOMPARE(hist->versions.first().versionNumber, 1);
+        QCOMPARE(hist->versions.last().versionNumber, 25);
+        QCOMPARE(hist->versions.at(9).pinned, true);
+        QCOMPARE(hist->versions.at(9).note, QStringLiteral("Revisão estrutural #10: chapa reforçada"));
+        QCOMPARE(hist->versions.at(9).era.resistanceVerdict, QStringLiteral("✔ atende"));
+        QCOMPARE(hist->versions.at(9).era.requirementVerdict, QStringLiteral("✖ não atende ao requerido"));
+        QVERIFY(std::abs(hist->versions.at(9).era.sjIniPos - 449.5) < 1e-6);
+        QVERIFY(std::abs(hist->versions.at(9).era.mjRdNeg - 89.1) < 1e-6);
+        QCOMPARE(hist->versions.at(9).era.modelFingerprint, QStringLiteral("fp_model_10"));
+        QVERIFY(std::abs(hist->versions.at(9).snapshot.values.value(QStringLiteral("tp")) - 13.0) < 1e-6);
+
+        // F3: Edicao Demonstrativa preserva [CONNECTION_HISTORY] sem interpretar
+        const QString demoSaved = dir.filePath(QStringLiteral("demo_preserved.dat"));
+        QVERIFY(resave(demo, savedWithHist, demoSaved));
+        QVERIFY2(readAll(demoSaved).contains(QStringLiteral("[CONNECTION_HISTORY]")), "Demo deve preservar [CONNECTION_HISTORY] intacto");
+        Loaded afterDemo;
+        QVERIFY(load(commercial, demoSaved, afterDemo));
+        const auto *histAfterDemo = ConnectionHistoryService::findHistory(afterDemo.extras, afterDemo.extras.connections.first().id);
+        QVERIFY(histAfterDemo != nullptr);
+        QCOMPARE(histAfterDemo->versions.size(), 25);
+        QCOMPARE(histAfterDemo->versions.at(9).note, QStringLiteral("Revisão estrutural #10: chapa reforçada"));
+    }
+
+    // Fase 4 (C6 — F1, F4, E4, E5, E6, E7): ciclo de versoes, origens, restaurar v(N+1), excluir+desfazer,
+    // Ctrl+Z/Ctrl+Y (ProjectExtras), lote, replica, diff ignorando chaves derivadas/visuais e versao incompativel -> ⊘.
+    void c6_connectionHistoryLifecycleDiffUndoBatchReplicateAndIncompatibleModel()
+    {
+        ProjectData::ProjectExtras extras;
+        ProjectData::NodeConnection c1;
+        c1.id = extras.allocateConnectionId();
+        c1.nodeId = 10;
+        c1.memberId = 14;
+        c1.type = ProjectData::NodeConnection::kEndPlate;
+        c1.grade = QStringLiteral("ASTM A325");
+        c1.values[QStringLiteral("plateT")] = 16.0;
+        c1.values[QStringLiteral("beamD")] = 313.0;
+        c1.values[QStringLiteral("supMember")] = 18.0;
+        extras.connections.append(c1);
+
+        // 1. Criacao -> v1
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, c1, ConnectionHistoryService::originCreation(), {}, {}, 1000), 1);
+
+        // 2. Rascunho local NAO cria versao (editar copia local sem recordVersion)
+        ProjectData::NodeConnection draft = c1;
+        draft.values[QStringLiteral("plateT")] = 19.0;
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, c1).size(), 1);
+
+        // 3. Aplicar (Edicao) -> v2; simula StateGuard (Ctrl+Z / Ctrl+Y) com copia de ProjectExtras
+        const ProjectData::ProjectExtras beforeApply = extras;
+        extras.connections[0] = draft;
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, draft, ConnectionHistoryService::originEdit(), {}, {}, 2000), 2);
+        const ProjectData::ProjectExtras afterApply = extras;
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[0]).size(), 2);
+        // Ctrl+Z desfaz a versao criada por Aplicar
+        extras = beforeApply;
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[0]).size(), 1);
+        // Ctrl+Y recria a versao
+        extras = afterApply;
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[0]).size(), 2);
+
+        // 4. Outras origens: Substituir tipologia (v3), Dimensoes do modelo (v4), Proposta mais leve (v5)
+        extras.connections[0].type = ProjectData::NodeConnection::kShearTab;
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, extras.connections[0], ConnectionHistoryService::originReplaceTypology(), {}, {}, 3000), 3);
+        extras.connections[0].values[QStringLiteral("beamD")] = 320.0;
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, extras.connections[0], ConnectionHistoryService::originModelDimensions(), {}, {}, 4000), 4);
+        extras.connections[0].values[QStringLiteral("plateT")] = 12.5;
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, extras.connections[0], ConnectionHistoryService::originProposeLighter(), {}, {}, 5000), 5);
+
+        // 5. Restaurar v1 cria v6 ("Restauração de v1") sem apagar v1..v5
+        const auto restoredVer = ConnectionHistoryService::restoreVersion(extras, c1.id, 1, {}, 6000);
+        QVERIFY(restoredVer.has_value());
+        QCOMPARE(*restoredVer, 6);
+        const auto *hist = ConnectionHistoryService::findHistory(extras, c1.id);
+        QVERIFY(hist != nullptr);
+        QCOMPARE(hist->versions.size(), 6);
+        QCOMPARE(hist->versions.last().origin, QStringLiteral("Restauração de v1"));
+        QCOMPARE(extras.connections[0].type, ProjectData::NodeConnection::kEndPlate);
+        QVERIFY(std::abs(extras.connections[0].values.value(QStringLiteral("plateT")) - 16.0) < 1e-9);
+
+        // 6. Excluir + desfazer exclusao mantem o historico intacto
+        const auto removed = extras.connections.takeFirst();
+        extras.noteConnectionRemoved(removed.id);
+        QVERIFY(ConnectionHistoryService::findHistory(extras, removed.id) != nullptr);
+        extras.connections.append(removed);
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[0]).size(), 6);
+
+        // 7. Replicar (E7): nova ligacao nasce na v1 com origem "Réplica de L-1"
+        ProjectData::NodeConnection replica = extras.connections[0];
+        replica.id = extras.allocateConnectionId();
+        replica.nodeId = 20;
+        replica.memberId = 48;
+        extras.connections.append(replica);
+        QCOMPARE(ConnectionHistoryService::recordVersion(extras, replica, ConnectionHistoryService::originReplica(c1.id), {}, {}, 7000), 1);
+        const auto repVers = ConnectionHistoryService::versionsOf(extras, replica);
+        QCOMPARE(repVers.size(), 1);
+        QCOMPARE(repVers.first().origin, QStringLiteral("Réplica de L-%1").arg(c1.id));
+
+        // 8. Lote "Usar dimensoes do modelo" (E7): cria 1 versao por ligacao afetada
+        for (auto &conn : extras.connections) {
+            conn.values[QStringLiteral("beamD")] = 350.0;
+            ConnectionHistoryService::recordVersion(extras, conn, ConnectionHistoryService::originModelDimensions(), {}, {}, 8000);
+        }
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[0]).size(), 7);
+        QCOMPARE(ConnectionHistoryService::versionsOf(extras, extras.connections[1]).size(), 2);
+
+        // 9. Diff ignora chaves derivadas/visuais (E4) pela lista unica compartilhada com ConnectionStateService::fingerprint
+        ProjectData::NodeConnection a = extras.connections[0];
+        ProjectData::NodeConnection b = a;
+        b.values[QStringLiteral("modifiedAt")] = 9999999.0;
+        b.values[QStringLiteral("nmCount")] = 3.0;
+        b.values[QStringLiteral("nm0")] = 14.0;
+        b.values[QStringLiteral("ne0")] = 10.0;
+        QVERIFY2(ConnectionHistoryService::diffParameters(a, b).isEmpty(), "Diff deve ignorar modifiedAt, nmCount, nm* e ne*");
+        StateContext ctx;
+        QCOMPARE(ConnectionStateService::fingerprint(a, ctx), ConnectionStateService::fingerprint(b, ctx));
+        b.values[QStringLiteral("plateT")] = 22.0;
+        const auto diffs = ConnectionHistoryService::diffParameters(a, b);
+        QCOMPARE(diffs.size(), 1);
+        QCOMPARE(diffs.first().key, QStringLiteral("plateT"));
+        QVERIFY(diffs.first().numeric && std::abs(diffs.first().delta - 6.0) < 1e-9);
+
+        // 10. Versao antiga incompativel com o modelo atual (E5) -> ⊘ "não verificável — versão incompatível com o modelo atual"
+        const auto &v1 = ConnectionHistoryService::findHistory(extras, c1.id)->versions.first();
+        // 10a. Barra removida do modelo
+        const auto removedBarLookup = [](int) -> std::optional<ConnectionService::BeamInfo> { return std::nullopt; };
+        const auto chkRemoved = ConnectionHistoryService::checkCompatibilityWithCurrentModel(v1, extras.connections[0], removedBarLookup);
+        QVERIFY(!chkRemoved.compatible);
+        QCOMPARE(chkRemoved.statusText, QStringLiteral("⊘ não verificável — versão incompatível com o modelo atual"));
+
+        // 10b. No alterado
+        ProjectData::NodeConnection movedNode = extras.connections[0];
+        movedNode.nodeId = 99;
+        const auto chkNode = ConnectionHistoryService::checkCompatibilityWithCurrentModel(v1, movedNode, {});
+        QVERIFY(!chkNode.compatible);
+        QCOMPARE(chkNode.statusText, QStringLiteral("⊘ não verificável — versão incompatível com o modelo atual"));
+
+        // 10c. Perfil incompativel (perfil U em chapa de extremidade I/H)
+        const auto incompatibleProfileLookup = [](int id) -> std::optional<ConnectionService::BeamInfo> {
+            ConnectionService::BeamInfo info;
+            info.name = (id == 14) ? QStringLiteral("U 254x22.8") : QStringLiteral("W250x73");
+            info.family = (id == 14) ? QStringLiteral("U Laminado") : QStringLiteral("W Laminado");
+            info.depth = 254.0;
+            info.bf = 67.0;
+            info.tf = 11.1;
+            info.tw = 6.1;
+            info.fy = 345.0;
+            info.fu = 450.0;
+            return info;
+        };
+        const auto chkProfile = ConnectionHistoryService::checkCompatibilityWithCurrentModel(v1, extras.connections[0], incompatibleProfileLookup);
+        QVERIFY(!chkProfile.compatible);
+        QCOMPARE(chkProfile.statusText, QStringLiteral("⊘ não verificável — versão incompatível com o modelo atual"));
     }
 };
 

@@ -1,0 +1,521 @@
+#pragma once
+
+// U2 (Fase 3, Bloco 2) — Escolha de tipologia (mockup 03_tipologia.html):
+//   - Cabecalho com as N ligacoes que serao criadas ("Tipologia para N ligacao(oes)") e chips de cada par;
+//   - Busca por texto (sem diferenciar maiusculas/acentos) + filtro "Aplicaveis a todos os pares" / "Todas";
+//   - Tabela agrupada nos 3 grupos de capacidade mecanica:
+//       1. "Com resposta mecânica completa"
+//       2. "Somente resistência — sem rigidez, não permite classificar"
+//       3. "Sem modelo mecânico — verifica resistência, comparação ficará indeterminada"
+//   - Painel lateral com desenho 2D da tipologia selecionada, tabela "Compatibilidade geométrica por par"
+//     (usando as regras reais de familia F6 e dominio de ConnectionService::evaluate) e botao
+//     "Aplicar aos N e abrir L-xxx".
+
+#include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/TypologyCapabilityService.h"
+#include "ui/ConnectionPreview.h"
+#include "ui/ConnectionStyle.h"
+#include "ui/TableReadability.h"
+
+#include <QButtonGroup>
+#include <QDialog>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSplitter>
+#include <QTableWidget>
+#include <QVBoxLayout>
+#include <QVector>
+
+#include <optional>
+#include <vector>
+
+namespace Structura::UI {
+
+class TypologySelectionDialog final : public QDialog
+{
+public:
+    using BeamInfo = Structura::App::Services::ConnectionService::BeamInfo;
+    using ConnectionService = Structura::App::Services::ConnectionService;
+    using NodeConnection = Structura::App::ProjectData::NodeConnection;
+    using TypologyRow = Structura::App::Services::TypologyRow;
+
+    struct TargetPair {
+        int connectionId {0};
+        int nodeId {0};
+        int beamMemberId {0};
+        int supportMemberId {0};
+        std::optional<BeamInfo> beam;
+        std::optional<BeamInfo> support;
+    };
+
+    struct PairCompatibility {
+        QString pairLabel;
+        bool compatible {true};
+        QString reason;   ///< "✔ compatível" ou "⊘ <motivo>"
+    };
+
+    explicit TypologySelectionDialog(const QVector<TargetPair> &pairs = {}, QWidget *parent = nullptr, bool enableAllTypes = true)
+        : QDialog(parent)
+        , m_pairs(pairs)
+        , m_enableAllTypes(enableAllTypes)
+        , m_rows(Structura::App::Services::TypologyCapabilityService::list())
+    {
+        setObjectName(QStringLiteral("typologySelectionDialog"));
+        setWindowTitle(QObject::tr("Escolher tipologia da ligação"));
+        resize(1040, 660);
+        setStyleSheet(ConnectionStyle::sharedStyleSheet());
+
+        auto *root = new QVBoxLayout(this);
+        root->setContentsMargins(10, 10, 10, 10);
+        root->setSpacing(8);
+
+        // Cabecalho: botao voltar + "Tipologia para N ligacao(oes)" + chips dos pares
+        auto *topRow = new QHBoxLayout;
+        topRow->setSpacing(8);
+        m_backBtn = new QPushButton(QObject::tr("◂ Voltar"), this);
+        QObject::connect(m_backBtn, &QPushButton::clicked, this, &QDialog::reject);
+        topRow->addWidget(m_backBtn, 0, Qt::AlignLeft);
+
+        m_titleLabel = new QLabel(this);
+        m_titleLabel->setObjectName(QStringLiteral("typologyTitleLabel"));
+        m_titleLabel->setStyleSheet(QStringLiteral("font-size:13pt; font-weight:700; color:#1b2430;"));
+        topRow->addWidget(m_titleLabel);
+
+        m_pairsChipsLayout = new QHBoxLayout;
+        m_pairsChipsLayout->setSpacing(4);
+        topRow->addLayout(m_pairsChipsLayout);
+        topRow->addStretch(1);
+        root->addLayout(topRow);
+
+        // Barra de busca e filtros
+        auto *filterRow = new QHBoxLayout;
+        filterRow->setSpacing(6);
+        m_searchEdit = new QLineEdit(this);
+        m_searchEdit->setObjectName(QStringLiteral("typologySearchEdit"));
+        m_searchEdit->setPlaceholderText(QObject::tr("Buscar por nome, família ou palavra-chave…"));
+        m_searchEdit->setClearButtonEnabled(true);
+        filterRow->addWidget(m_searchEdit, 1);
+
+        m_filterApplicableBtn = new QPushButton(QObject::tr("Aplicáveis a todos os pares"), this);
+        m_filterApplicableBtn->setObjectName(QStringLiteral("filterApplicableAllBtn"));
+        m_filterApplicableBtn->setCheckable(true);
+        m_filterAllBtn = new QPushButton(QObject::tr("Todas"), this);
+        m_filterAllBtn->setObjectName(QStringLiteral("filterAllBtn"));
+        m_filterAllBtn->setCheckable(true);
+        m_filterAllBtn->setChecked(true);
+
+        auto *filterGroup = new QButtonGroup(this);
+        filterGroup->setExclusive(true);
+        filterGroup->addButton(m_filterApplicableBtn, 1);
+        filterGroup->addButton(m_filterAllBtn, 0);
+
+        filterRow->addWidget(m_filterApplicableBtn);
+        filterRow->addWidget(m_filterAllBtn);
+        root->addLayout(filterRow);
+
+        // Corpo: tabela agrupada em 3 grupos (esquerda) + detalhe/desenho/compatibilidade por par (direita)
+        auto *bodyLayout = new QHBoxLayout;
+        bodyLayout->setSpacing(12);
+
+        m_table = new QTableWidget(0, 5, this);
+        m_table->setObjectName(QStringLiteral("typologyTable"));
+        m_table->setHorizontalHeaderLabels({QObject::tr("Tipologia"), QObject::tr("Norma"), QObject::tr("Resposta mecânica"),
+                                            QObject::tr("Capacidades"), QObject::tr("Compatibilidade")});
+        m_table->verticalHeader()->hide();
+        m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+        m_table->setSelectionMode(QAbstractItemView::SingleSelection);
+        m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+        m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+        m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+        m_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+        m_table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+        bodyLayout->addWidget(m_table, 3);
+
+        auto *detailCard = new QWidget(this);
+        detailCard->setObjectName(QStringLiteral("typologyDetailCard"));
+        detailCard->setMinimumWidth(310);
+        detailCard->setMaximumWidth(370);
+        detailCard->setStyleSheet(QStringLiteral("QWidget#typologyDetailCard { background:#ffffff; border:1px solid #d5dce6; border-radius:4px; }"));
+        auto *detailLayout = new QVBoxLayout(detailCard);
+        detailLayout->setContentsMargins(10, 10, 10, 10);
+        detailLayout->setSpacing(6);
+
+        m_detailTitle = new QLabel(detailCard);
+        m_detailTitle->setObjectName(QStringLiteral("typologyDetailTitle"));
+        m_detailTitle->setWordWrap(true);
+        m_detailTitle->setStyleSheet(QStringLiteral("font-weight:700; font-size:10.5pt; color:#1b2430;"));
+        detailLayout->addWidget(m_detailTitle);
+
+        m_detailSummary = new QLabel(detailCard);
+        m_detailSummary->setObjectName(QStringLiteral("typologyDetailSummary"));
+        m_detailSummary->setWordWrap(true);
+        m_detailSummary->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt;"));
+        detailLayout->addWidget(m_detailSummary);
+
+        m_previewLabel = new QLabel(detailCard);
+        m_previewLabel->setObjectName(QStringLiteral("typologyPreviewLabel"));
+        m_previewLabel->setAlignment(Qt::AlignCenter);
+        m_previewLabel->setMinimumHeight(140);
+        m_previewLabel->setStyleSheet(QStringLiteral("background:#fafbfd; border:1px solid #d5dce6; border-radius:3px;"));
+        detailLayout->addWidget(m_previewLabel);
+
+        auto *compatTitle = new QLabel(QObject::tr("Compatibilidade geométrica por par"), detailCard);
+        compatTitle->setStyleSheet(QStringLiteral("font-weight:700; color:#5b6777; margin-top:4px;"));
+        detailLayout->addWidget(compatTitle);
+
+        m_pairCompatTable = new QTableWidget(0, 2, detailCard);
+        m_pairCompatTable->setObjectName(QStringLiteral("pairCompatibilityTable"));
+        m_pairCompatTable->setHorizontalHeaderLabels({QObject::tr("Par"), QObject::tr("Situação")});
+        m_pairCompatTable->verticalHeader()->hide();
+        m_pairCompatTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_pairCompatTable->setSelectionMode(QAbstractItemView::NoSelection);
+        m_pairCompatTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+        m_pairCompatTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+        detailLayout->addWidget(m_pairCompatTable, 1);
+
+        m_applyBtn = new QPushButton(detailCard);
+        m_applyBtn->setObjectName(QStringLiteral("applyTypologyBtn"));
+        m_applyBtn->setProperty("primaryAction", true);
+        QObject::connect(m_applyBtn, &QPushButton::clicked, this, [this]() {
+            if (m_selectedType >= 0) {
+                accept();
+            }
+        });
+        detailLayout->addWidget(m_applyBtn);
+
+        bodyLayout->addWidget(detailCard, 1);
+        root->addLayout(bodyLayout, 1);
+
+        QObject::connect(m_searchEdit, &QLineEdit::textChanged, this, [this]() { rebuildTable(); });
+        QObject::connect(m_filterApplicableBtn, &QPushButton::toggled, this, [this]() { rebuildTable(); });
+        QObject::connect(m_table, &QTableWidget::currentCellChanged, this, [this](int row, int, int, int) {
+            onRowSelected(row);
+        });
+        QObject::connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
+            onRowSelected(row);
+            if (m_selectedType >= 0) {
+                accept();
+            }
+        });
+
+        updateHeader();
+        rebuildTable();
+    }
+
+    [[nodiscard]] int selectedType() const { return m_selectedType; }
+    [[nodiscard]] QTableWidget *table() const { return m_table; }
+    [[nodiscard]] QTableWidget *pairCompatibilityTable() const { return m_pairCompatTable; }
+    [[nodiscard]] QLineEdit *searchEdit() const { return m_searchEdit; }
+    [[nodiscard]] QPushButton *filterApplicableButton() const { return m_filterApplicableBtn; }
+    [[nodiscard]] QPushButton *filterAllButton() const { return m_filterAllBtn; }
+    [[nodiscard]] QPushButton *applyButton() const { return m_applyBtn; }
+    [[nodiscard]] QLabel *titleLabel() const { return m_titleLabel; }
+
+    void setOnlyApplicableFilter(bool onlyApplicable)
+    {
+        if (onlyApplicable) {
+            m_filterApplicableBtn->setChecked(true);
+        } else {
+            m_filterAllBtn->setChecked(true);
+        }
+        rebuildTable();
+    }
+
+    bool selectTypology(int type)
+    {
+        for (int r = 0; r < m_table->rowCount(); ++r) {
+            if (const auto *item = m_table->item(r, 0); item && item->data(Qt::UserRole).isValid() && item->data(Qt::UserRole).toInt() == type) {
+                m_table->selectRow(r);
+                onRowSelected(r);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Avalia a compatibilidade geometrica e de familia (F6 + dominio) de uma tipologia para um par viga-apoio.
+    [[nodiscard]] static PairCompatibility checkPairCompatibility(int type, const TargetPair &pair)
+    {
+        PairCompatibility out;
+        if (pair.connectionId > 0) {
+            out.pairLabel = QStringLiteral("L-%1 (%2→%3)").arg(pair.connectionId).arg(pair.beamMemberId).arg(pair.supportMemberId);
+        } else {
+            out.pairLabel = QStringLiteral("%1→%2").arg(pair.beamMemberId).arg(pair.supportMemberId);
+        }
+        if (!pair.beam.has_value()) {
+            out.compatible = true;
+            out.reason = QObject::tr("✔ compatível");
+            return out;
+        }
+        const BeamInfo beam = *pair.beam;
+        NodeConnection probe = ConnectionService::makeDefault(type, beam, beam.fy > 0.0 ? beam.fy : 250.0, beam.fu > 0.0 ? beam.fu : 400.0);
+        probe.nodeId = pair.nodeId;
+        probe.memberId = pair.beamMemberId;
+        if (pair.supportMemberId > 0) {
+            probe.values[QStringLiteral("supMember")] = static_cast<double>(pair.supportMemberId);
+            probe.values[QStringLiteral("supConfirmed")] = 1.0;
+        }
+        auto lookup = [pair](int memberId) -> std::optional<BeamInfo> {
+            if (memberId == pair.beamMemberId && pair.beam.has_value()) {
+                return pair.beam;
+            }
+            if (memberId == pair.supportMemberId && pair.support.has_value()) {
+                return pair.support;
+            }
+            return std::nullopt;
+        };
+        ConnectionService::applyModelDimensions(probe, lookup);
+        const QStringList profViol = ConnectionService::profileViolations(probe, lookup);
+        if (!profViol.isEmpty()) {
+            out.compatible = false;
+            out.reason = QStringLiteral("⊘ ") + profViol.first();
+            return out;
+        }
+        const auto domViol = ConnectionService::domainViolations(probe);
+        if (!domViol.isEmpty()) {
+            out.compatible = false;
+            out.reason = QStringLiteral("⊘ ") + domViol.first().message();
+            return out;
+        }
+        out.compatible = true;
+        out.reason = QObject::tr("✔ compatível");
+        return out;
+    }
+
+private:
+    enum class GroupKind {
+        FullMechanical = 0,
+        ResistanceOnly = 1,
+        NoMechanicalModel = 2
+    };
+
+    [[nodiscard]] static GroupKind classifyGroup(const TypologyRow &row)
+    {
+        if (row.momentRotation || row.mechanicalModelId == "EnComponentMethod") {
+            return GroupKind::FullMechanical;
+        }
+        if (row.mechanicalModelId == "NbrResistanceOnly") {
+            return GroupKind::ResistanceOnly;
+        }
+        return GroupKind::NoMechanicalModel;
+    }
+
+    [[nodiscard]] static QString groupTitle(GroupKind kind)
+    {
+        switch (kind) {
+        case GroupKind::FullMechanical:
+            return QObject::tr("Com resposta mecânica completa");
+        case GroupKind::ResistanceOnly:
+            return QObject::tr("Somente resistência — sem rigidez, não permite classificar");
+        case GroupKind::NoMechanicalModel:
+            return QObject::tr("Sem modelo mecânico — verifica resistência, comparação ficará indeterminada");
+        }
+        return {};
+    }
+
+    [[nodiscard]] static QString foldSearch(const QString &s)
+    {
+        const QString d = s.normalized(QString::NormalizationForm_D).toLower();
+        QString out;
+        out.reserve(d.size());
+        for (const QChar ch : d) {
+            if (ch.category() != QChar::Mark_NonSpacing) {
+                out.append(ch);
+            }
+        }
+        return out;
+    }
+
+    void updateHeader()
+    {
+        const int n = std::max(1, static_cast<int>(m_pairs.size()));
+        m_titleLabel->setText(n == 1 ? QObject::tr("Tipologia para 1 ligação")
+                                     : QObject::tr("Tipologia para %1 ligações").arg(n));
+        while (auto *item = m_pairsChipsLayout->takeAt(0)) {
+            if (auto *w = item->widget()) {
+                delete w;
+            }
+            delete item;
+        }
+        for (const auto &p : m_pairs) {
+            const QString txt = p.connectionId > 0
+                ? QStringLiteral("L-%1 · %2→%3").arg(p.connectionId).arg(p.beamMemberId).arg(p.supportMemberId)
+                : QStringLiteral("%1→%2").arg(p.beamMemberId).arg(p.supportMemberId);
+            auto *chip = new QLabel(txt, this);
+            chip->setStyleSheet(QStringLiteral("background:#eef2f8; border:1px solid #d5dce6; border-radius:9px; padding:1px 8px; font-weight:600; font-size:8.5pt; color:#1b2430;"));
+            m_pairsChipsLayout->addWidget(chip);
+        }
+        if (!m_pairs.isEmpty()) {
+            const int firstId = m_pairs.first().connectionId;
+            if (m_pairs.size() > 1 && firstId > 0) {
+                m_applyBtn->setText(QObject::tr("Aplicar aos %1 e abrir L-%2").arg(m_pairs.size()).arg(firstId));
+            } else if (m_pairs.size() == 1 && firstId > 0) {
+                m_applyBtn->setText(QObject::tr("Aplicar a L-%1 e abrir").arg(firstId));
+            } else if (m_pairs.size() > 1) {
+                m_applyBtn->setText(QObject::tr("Aplicar aos %1 pares").arg(m_pairs.size()));
+            } else {
+                m_applyBtn->setText(QObject::tr("Aplicar tipologia"));
+            }
+        } else {
+            m_applyBtn->setText(QObject::tr("Aplicar tipologia"));
+        }
+    }
+
+    void rebuildTable()
+    {
+        const QString query = foldSearch(m_searchEdit->text().trimmed());
+        const bool onlyApplicable = m_filterApplicableBtn->isChecked();
+
+        m_table->setRowCount(0);
+        int firstSelectableRow = -1;
+
+        for (const GroupKind group : {GroupKind::FullMechanical, GroupKind::ResistanceOnly, GroupKind::NoMechanicalModel}) {
+            std::vector<const TypologyRow *> groupRows;
+            for (const auto &row : m_rows) {
+                if (classifyGroup(row) != group) {
+                    continue;
+                }
+                if (!query.isEmpty()) {
+                    const QString hay = foldSearch(row.name + QLatin1Char(' ') + row.group + QLatin1Char(' ') + ConnectionService::typeSummary(row.type));
+                    if (!hay.contains(query)) {
+                        continue;
+                    }
+                }
+                int compatCount = 0;
+                for (const auto &p : m_pairs) {
+                    if (checkPairCompatibility(row.type, p).compatible) {
+                        ++compatCount;
+                    }
+                }
+                const bool allCompat = m_pairs.isEmpty() || compatCount == m_pairs.size();
+                if (onlyApplicable && !allCompat) {
+                    continue;
+                }
+                groupRows.push_back(&row);
+            }
+            if (groupRows.empty()) {
+                continue;
+            }
+
+            // Linha de cabecalho do grupo (nao selecionavel)
+            const int headerRow = m_table->rowCount();
+            m_table->insertRow(headerRow);
+            m_table->setSpan(headerRow, 0, 1, 5);
+            auto *hdr = new QTableWidgetItem(groupTitle(group));
+            hdr->setFlags(Qt::NoItemFlags);
+            QFont f = hdr->font();
+            f.setBold(true);
+            hdr->setFont(f);
+            hdr->setBackground(QColor(0xe3, 0xeb, 0xf6));
+            hdr->setForeground(QColor(0x0a, 0x6a, 0x9b));
+            m_table->setItem(headerRow, 0, hdr);
+
+            for (const TypologyRow *row : groupRows) {
+                const int r = m_table->rowCount();
+                m_table->insertRow(r);
+                if (firstSelectableRow < 0) {
+                    firstSelectableRow = r;
+                }
+                auto *nameItem = new QTableWidgetItem(QStringLiteral("%1 · %2").arg(row->name, row->group));
+                nameItem->setData(Qt::UserRole, row->type);
+                m_table->setItem(r, 0, nameItem);
+
+                m_table->setItem(r, 1, new QTableWidgetItem(row->normativeDesign ? QObject::tr("● NBR") : QStringLiteral("—")));
+
+                QString mechText;
+                QString capText;
+                if (group == GroupKind::FullMechanical) {
+                    mechText = QObject::tr("● completa");
+                    capText = QObject::tr("Resistência · Sj,ini · Mj,Rd · M–θ · classificação");
+                } else if (group == GroupKind::ResistanceOnly) {
+                    mechText = QObject::tr("◐ só Mj,Rd");
+                    capText = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
+                } else {
+                    mechText = QObject::tr("○ sem modelo");
+                    capText = QObject::tr("Resistência NBR");
+                }
+                m_table->setItem(r, 2, new QTableWidgetItem(mechText));
+                m_table->setItem(r, 3, new QTableWidgetItem(capText));
+
+                QString compatSummary = QObject::tr("✔ compatível");
+                if (!m_pairs.isEmpty()) {
+                    int compatCount = 0;
+                    for (const auto &p : m_pairs) {
+                        if (checkPairCompatibility(row->type, p).compatible) {
+                            ++compatCount;
+                        }
+                    }
+                    const int total = static_cast<int>(m_pairs.size());
+                    if (compatCount == total) {
+                        compatSummary = QObject::tr("✔ %1/%2 pares").arg(compatCount).arg(total);
+                    } else if (compatCount > 0) {
+                        compatSummary = QObject::tr("▲ %1/%2 pares").arg(compatCount).arg(total);
+                    } else {
+                        compatSummary = QObject::tr("⊘ 0/%1 pares").arg(total);
+                    }
+                }
+                m_table->setItem(r, 4, new QTableWidgetItem(compatSummary));
+            }
+        }
+
+        if (firstSelectableRow >= 0) {
+            m_table->selectRow(firstSelectableRow);
+            onRowSelected(firstSelectableRow);
+        } else {
+            m_selectedType = -1;
+            m_detailTitle->setText(QObject::tr("Nenhuma tipologia encontrada"));
+            m_detailSummary->clear();
+            m_previewLabel->setPixmap(QPixmap());
+            m_pairCompatTable->setRowCount(0);
+            m_applyBtn->setEnabled(false);
+        }
+    }
+
+    void onRowSelected(int row)
+    {
+        if (row < 0 || row >= m_table->rowCount()) {
+            return;
+        }
+        const auto *item = m_table->item(row, 0);
+        if (!item || !item->data(Qt::UserRole).isValid()) {
+            return;
+        }
+        m_selectedType = item->data(Qt::UserRole).toInt();
+        m_detailTitle->setText(ConnectionService::typeName(m_selectedType));
+        m_detailSummary->setText(ConnectionService::typeSummary(m_selectedType));
+        m_previewLabel->setPixmap(ConnectionPreview::example(m_selectedType, QSize(260, 150)));
+        m_applyBtn->setEnabled(true);
+
+        m_pairCompatTable->setRowCount(static_cast<int>(m_pairs.size()));
+        for (int i = 0; i < m_pairCompatTable->rowCount(); ++i) {
+            const PairCompatibility c = checkPairCompatibility(m_selectedType, m_pairs.at(i));
+            m_pairCompatTable->setItem(i, 0, new QTableWidgetItem(c.pairLabel));
+            m_pairCompatTable->setItem(i, 1, new QTableWidgetItem(c.reason));
+        }
+    }
+
+    QVector<TargetPair> m_pairs;
+    bool m_enableAllTypes {true};
+    std::vector<TypologyRow> m_rows;
+    int m_selectedType {-1};
+
+    QPushButton *m_backBtn {nullptr};
+    QLabel *m_titleLabel {nullptr};
+    QHBoxLayout *m_pairsChipsLayout {nullptr};
+    QLineEdit *m_searchEdit {nullptr};
+    QPushButton *m_filterApplicableBtn {nullptr};
+    QPushButton *m_filterAllBtn {nullptr};
+    QTableWidget *m_table {nullptr};
+    QLabel *m_detailTitle {nullptr};
+    QLabel *m_detailSummary {nullptr};
+    QLabel *m_previewLabel {nullptr};
+    QTableWidget *m_pairCompatTable {nullptr};
+    QPushButton *m_applyBtn {nullptr};
+};
+
+} // namespace Structura::UI

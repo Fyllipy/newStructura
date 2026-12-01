@@ -1,4 +1,5 @@
 #include "ConnectionManagerPanel.h"
+#include "ConnectionStyle.h"
 #include "TableReadability.h"
 
 #include <QApplication>
@@ -17,7 +18,9 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSet>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -45,6 +48,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     , m_cb(std::move(callbacks))
 {
     setObjectName(QStringLiteral("connectionManagerPanel"));
+    setStyleSheet(ConnectionStyle::sharedStyleSheet());
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
 
@@ -112,8 +116,12 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);   // C5: acoes em lote sobre a selecao
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);   // somente leitura
     m_table->setAlternatingRowColors(true);
-    // ajuste 5: a linha selecionada tem destaque proprio (nao depende do tema da janela)
-    m_table->setStyleSheet(QStringLiteral("QTableWidget::item:selected { background:#cfe2ff; color:#102a56; } QTableWidget::item:selected:!active { background:#dbe7f7; color:#102a56; }"));
+    // ajuste 5 + U0: a linha selecionada e o cabecalho seguem o proto.css, mantendo a fonte 9pt da tabela
+    m_table->setStyleSheet(QStringLiteral(
+        "QTableWidget { font-size:9pt; background:#ffffff; gridline-color:#e3e8f0; border:1px solid #cbd4e2; color:#1b2430; }"
+        "QHeaderView::section { font-size:9pt; background:#eef2f8; color:#1b2430; font-weight:600; border:1px solid #e3e8f0; padding:2px 4px; }"
+        "QTableWidget::item:selected { background:#dcecf7; color:#1b2430; }"
+        "QTableWidget::item:selected:!active { background:#dcecf7; color:#1b2430; }"));
     makeTableReadable(m_table, {kType, kResistance, kMechanical, kRequirement}, {}, 110);   // P4: texto longo quebra linha; nada e cortado
     {
         QFont f = m_table->font();
@@ -126,54 +134,83 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         // ordem do mockup (ID, No, Par, Tipologia, Requerido, Resistencia, Resposta mecanica, Ao requerido, Alterada) e larguras ESTAVEIS: as colunas curtas tem largura
         // fixa pelo maior texto possivel (nao mudam depois de "Verificar todas"); so as de texto longo dividem o que sobra
         auto *header = m_table->horizontalHeader();
+        header->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        for (int col = 0; col < kColumnCount; ++col) {
+            if (auto *hi = m_table->horizontalHeaderItem(col)) {
+                hi->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            }
+        }
         const QFontMetrics fm(m_table->font());
         const QList<QPair<int, QString>> fixed {{kId, QStringLiteral("99999")}, {kNode, QStringLiteral("99999")}, {kPair, QStringLiteral("99999 → 99999")},
-                                                 {kRequiredKind, QStringLiteral("Semirrígida")}, {kChanged, QStringLiteral("30/12 · ⟳ desatualizada")}};
+                                                 {kRequiredKind, QStringLiteral("Semirrígida")}, {kChanged, QStringLiteral("desatualizada")}};
         for (const auto &f : fixed) {
             header->setSectionResizeMode(f.first, QHeaderView::Fixed);
-            header->resizeSection(f.first, std::max(header->sectionSizeHint(f.first), fm.horizontalAdvance(f.second) + 18));
+            header->resizeSection(f.first, std::max(header->sectionSizeHint(f.first), fm.horizontalAdvance(f.second) + 16));
         }
     }   // A1: 9 colunas em 1366 px; so as de texto longo dividem o espaco que sobra
     middle->addWidget(m_table, 1);
 
-    // painel de resumo (A1c): estado grande, causa principal e as duas acoes
+    // painel de resumo (A1c + Bloco 1 item 1): selo menor ao lado do titulo (nao por cima), com rolagem interna para nunca cortar nem sobrepor
+    auto *sideScroll = new QScrollArea;
+    sideScroll->setObjectName(QStringLiteral("summaryScroll"));
+    sideScroll->setFixedWidth(236);
+    sideScroll->setWidgetResizable(true);
+    sideScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    sideScroll->setFrameShape(QFrame::NoFrame);
     auto *side = new QWidget;
-    side->setFixedWidth(236);
     auto *sideLayout = new QVBoxLayout(side);
-    sideLayout->setContentsMargins(6, 0, 0, 0);
+    sideLayout->setContentsMargins(6, 0, 4, 0);
+    sideLayout->setSpacing(4);
     m_sumImage = new QLabel;
     m_sumImage->setObjectName(QStringLiteral("summaryImage"));
     m_sumImage->setAlignment(Qt::AlignCenter);
-    m_sumImage->setFixedSize(64, 64);
+    m_sumImage->setFixedSize(28, 28);
     m_sumTitle = new QLabel(tr("Selecione uma linha"));
+    m_sumTitle->setObjectName(QStringLiteral("summaryTitle"));
     m_sumTitle->setWordWrap(true);
+    m_sumTitle->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     m_sumTitle->setStyleSheet(QStringLiteral("font-weight:700;"));
+    auto *titleRow = new QHBoxLayout;
+    titleRow->setContentsMargins(0, 0, 0, 0);
+    titleRow->setSpacing(8);
+    titleRow->addWidget(m_sumImage, 0, Qt::AlignTop);
+    titleRow->addWidget(m_sumTitle, 1);
+    sideLayout->addLayout(titleRow);
     m_sumState = new QLabel;
     m_sumState->setWordWrap(true);
     m_sumBlock = new QLabel;
     m_sumBlock->setObjectName(QStringLiteral("summaryStateBlock"));
     m_sumBlock->setWordWrap(true);
+    m_sumBlock->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     m_sumCause = new QLabel;
+    m_sumCause->setObjectName(QStringLiteral("summaryCause"));
     m_sumCause->setWordWrap(true);
+    m_sumCause->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     m_sumCause->setStyleSheet(QStringLiteral("color:#5a6472;"));
     m_sumOpen = new QPushButton(tr("Abrir ficha"));
+    ConnectionStyle::markPrimaryButton(m_sumOpen);
     m_sumShow = new QPushButton(tr("Mostrar no modelo"));
-    sideLayout->addWidget(m_sumImage, 0, Qt::AlignHCenter);
-    sideLayout->addWidget(m_sumTitle);
-    sideLayout->addWidget(m_sumOpen);   // ajuste 3: as acoes ficam junto do resumo
-    sideLayout->addWidget(m_sumShow);
-    m_sumState->hide();   // o estado geral ja aparece no selo grande e na linha \"Resistência/Ao requerido\": nao se repete (texto mantido para leitura)
+    auto *actionsRow = new QHBoxLayout;
+    actionsRow->setContentsMargins(0, 0, 0, 0);
+    actionsRow->setSpacing(4);
+    actionsRow->addWidget(m_sumOpen, 1);   // ajuste 3: as acoes ficam junto do resumo
+    actionsRow->addWidget(m_sumShow, 1);
+    sideLayout->addLayout(actionsRow);
+    m_sumState->hide();   // o estado geral ja aparece no selo e na linha "Resistência/Ao requerido": nao se repete (texto mantido para leitura)
     auto *stateCaption = new QLabel(tr("Estado"));
-    stateCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#202834; border-bottom:1px solid #c9d1dc;"));
+    ConnectionStyle::markSectionHeader(stateCaption);
+    stateCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#0a6a9b; border-bottom:1px solid #cbd4e2;"));
     sideLayout->addWidget(stateCaption);
     m_sumBlock->setTextFormat(Qt::RichText);
     sideLayout->addWidget(m_sumBlock);
     auto *causeCaption = new QLabel(tr("Causa principal"));
-    causeCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#202834; border-bottom:1px solid #c9d1dc;"));
+    ConnectionStyle::markSectionHeader(causeCaption);
+    causeCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#0a6a9b; border-bottom:1px solid #cbd4e2;"));
     sideLayout->addWidget(causeCaption);
     sideLayout->addWidget(m_sumCause);
     sideLayout->addStretch(1);
-    middle->addWidget(side);
+    sideScroll->setWidget(side);
+    middle->addWidget(sideScroll);
     root->addLayout(middle, 1);
 
     m_summary = new QLabel;
@@ -193,6 +230,9 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_replace = new QPushButton(tr("Substituir tipologia…"));
     m_copy = new QPushButton(tr("Copiar ligações…"));
     m_create = new QPushButton(tr("Nova ligação…"));
+    m_analyzeNode = new QPushButton(tr("Analisar nó"));
+    m_analyzeNode->setObjectName(QStringLiteral("analyzeNodeButton"));
+    m_analyzeNode->setToolTip(tr("Abre a tela \"Nó N — análise do requisito\" (barras do nó, declarações do projeto e pares disponíveis para criar ligações)."));
     m_batch = new QPushButton(tr("Ações em lote ▾"));
     m_batch->setToolTip(tr("Agem sobre a seleção (Ctrl/Shift) ou sobre as linhas do filtro (Selecionar todas). Nada é alterado sem confirmação e as alterações entram no desfazer."));
     {
@@ -238,7 +278,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         });
         m_more->setMenu(menu);
         int index = 0;
-        for (auto *b : {m_verifyAll, m_batch, m_create, m_edit, m_remove, m_undoRemove, m_more}) {
+        for (auto *b : {m_verifyAll, m_batch, m_create, m_analyzeNode, m_edit, m_remove, m_undoRemove, m_more}) {
             buttons->addWidget(b, 0, index++);
         }
     }
@@ -277,7 +317,47 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     connect(m_replace, &QPushButton::clicked, this, [this]() { replaceSelected(); });
     connect(m_copy, &QPushButton::clicked, this, [this]() { copyRequested(); });
     connect(m_create, &QPushButton::clicked, this, [this]() { createRequested(); });
+    connect(m_analyzeNode, &QPushButton::clicked, this, [this]() { analyzeSelectedNode(); });
     connect(m_edit, &QPushButton::clicked, this, [this]() { openSheetForSelected(true); });
+    // A2: duplo clique real no viewport da tabela abre a tela do no (linha proposta) ou a ficha (ligacao existente)
+    class TableDoubleClickFilter final : public QObject
+    {
+    public:
+        TableDoubleClickFilter(QTableWidget *table, std::function<void(int)> onRow, QObject *parent)
+            : QObject(parent), m_table(table), m_onRow(std::move(onRow)) {}
+    protected:
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            if (event->type() == QEvent::MouseButtonDblClick) {
+                auto *me = static_cast<QMouseEvent *>(event);
+                if (me->button() == Qt::LeftButton) {
+                    const QModelIndex idx = m_table->indexAt(me->pos());
+                    if (idx.isValid() && m_onRow) {
+                        m_onRow(idx.row());
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    private:
+        QTableWidget *m_table;
+        std::function<void(int)> m_onRow;
+    };
+    auto handleDoubleClickRow = [this](int row) {
+        if (isProposalRow(row) && row < m_rowProposalIndex.size() && m_rowProposalIndex.at(row) >= 0) {
+            const auto &prop = m_rowProposal.at(m_rowProposalIndex.at(row));
+            if (m_cb.openNodeScreen && prop.nodeId > 0) {
+                m_cb.openNodeScreen(prop.nodeId);
+            }
+            return;
+        }
+        if (connectionIndexAt(row) >= 0) {
+            openSheetForSelected(false);
+        }
+    };
+    m_table->viewport()->installEventFilter(new TableDoubleClickFilter(m_table, handleDoubleClickRow, m_table));
+    connect(m_table, &QTableWidget::cellDoubleClicked, this, [handleDoubleClickRow](int row, int) { handleDoubleClickRow(row); });
     connect(m_editFromNode, &QPushButton::clicked, this, [this]() { editFromSelectedNode(); });
     connect(m_useModel, &QPushButton::clicked, this, [this]() {
         if (QMessageBox::question(this, tr("Ligações"), tr("Aplicar as dimensões e o aço das seções do modelo em todas as ligações que divergem?")) == QMessageBox::Yes) {
@@ -355,7 +435,11 @@ void ConnectionManagerPanel::reload()
         for (const auto &c : m_connections) {
             auto it = m_states.find(c.id);
             if (it != m_states.end()) {
-                it.value().freshness = ConnectionStateService::freshness(it.value(), c, inputs(c, m_connections).context);
+                StateContext ctx = inputs(c, m_connections).context;
+                if (!ctx.lookup) {
+                    ctx.lookup = m_cb.modelMember;
+                }
+                it.value().freshness = ConnectionStateService::freshness(it.value(), c, ctx);
             }
         }
     }
@@ -374,7 +458,7 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
     int done = 0;
     const int total = m_connections.size();
     bool cancelled = false;
-    for (const auto &c : m_connections) {
+    for (int i = 0; i < m_connections.size(); ++i) {
         if (m_cb.progress && !m_cb.progress(done, total)) {
             cancelled = true;
             // cancelado: o que falta mantem o estado anterior (se houver)
@@ -385,8 +469,17 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
             }
             break;
         }
-        // os esforcos primeiro: pedir esforcos pode rodar a analise e mudar a impressao digital da analise; o contexto do estado e montado DEPOIS (1a)
-        const auto computedForces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
+        // os esforcos primeiro: pedir esforcos pode rodar a analise (muda analysisFingerprint) e gravar chaves de equilibrio do no (nmCount/nm0/ne0)
+        // em m_extras.connections; por isso relemos m_connections logo depois de forces() para o fingerprint bater com reload() (A1).
+        const int connId = m_connections.at(i).id;
+        const auto computedForces = m_cb.forces ? m_cb.forces(m_connections.at(i), m_connections) : std::nullopt;
+        if (m_cb.connections) {
+            const auto freshAll = m_cb.connections();
+            if (freshAll.size() == m_connections.size()) {
+                m_connections = freshAll;
+            }
+        }
+        const NodeConnection &c = (i < m_connections.size() && m_connections.at(i).id == connId) ? m_connections.at(i) : m_connections.at(std::min(i, static_cast<int>(m_connections.size()) - 1));
         StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
         if (!in.context.lookup) {
             in.context.lookup = m_cb.modelMember;
@@ -559,6 +652,7 @@ void ConnectionManagerPanel::rebuildTable()
             m_rowProposalIndex.append(proposalIndex);
             for (int col = 0; col < kColumnCount; ++col) {
                 auto *item = new QTableWidgetItem(m_model.cell(r, col));
+                item->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
                 if (r.proposal) {
                     item->setForeground(QColor(0x6b, 0x76, 0x85));
                     QFont f = item->font();
@@ -599,8 +693,15 @@ int ConnectionManagerPanel::preferredHeight() const
     for (int row = 0; row < std::min(m_table->rowCount(), 24); ++row) {
         rows += m_table->rowHeight(row);
     }
-    // controles (busca, filtros, botoes, resumo de contagem) + cabecalho da tabela + linhas
-    return 140 + m_table->horizontalHeader()->height() + rows + m_summary->sizeHint().height();
+    int middle = m_table->horizontalHeader()->height() + rows;
+    if (m_sumTitle && !m_sumBlock->text().isEmpty()) {
+        const int w = 220;
+        const int summaryHeight = std::max(28, m_sumTitle->heightForWidth(w - 36)) + m_sumOpen->sizeHint().height()
+                                + m_sumBlock->heightForWidth(w) + m_sumCause->heightForWidth(w) + 64;
+        middle = std::max(middle, summaryHeight);
+    }
+    // controles (busca, filtros, botoes, resumo de contagem) + area central (tabela / resumo)
+    return 140 + middle + m_summary->sizeHint().height();
 }
 
 int ConnectionManagerPanel::tableRowCount() const
@@ -674,7 +775,7 @@ void ConnectionManagerPanel::updateSummaryPanel()
     m_sumCause->setText(s.cause);
     const auto visual = rows.isEmpty() || connectionIndexAt(rows.first().row()) < 0 ? ConnectionStateService::VisualState::NotCalculated : ConnectionStateService::visualState(state);
     m_sumImage->setText(ConnectionStateService::visualSymbol(visual));
-    m_sumImage->setStyleSheet(QStringLiteral("font-size:34px;font-weight:700;color:white;border-radius:32px;background:%1;").arg(ConnectionStateService::visualColorHex(visual)));
+    m_sumImage->setStyleSheet(QStringLiteral("font-size:15px;font-weight:700;color:white;border-radius:14px;background:%1;").arg(ConnectionStateService::visualColorHex(visual)));
     m_sumImage->setToolTip(ConnectionStateService::visualWord(visual));
     m_sumOpen->setEnabled(s.canOpenSheet);
     m_sumShow->setEnabled(s.canShowInModel);
@@ -868,11 +969,38 @@ bool ConnectionManagerPanel::editFromSelectedNode()
             }
         }
     }
-    if (!target || !m_cb.openSheet) {
+    if (!target) {
+        if (m_cb.openNodeScreen) {
+            return m_cb.openNodeScreen(node);
+        }
+        return false;
+    }
+    if (!m_cb.openSheet) {
         return false;
     }
     m_cb.openSheet(*target, true);
     return true;
+}
+
+bool ConnectionManagerPanel::analyzeSelectedNode()
+{
+    if (!m_cb.openNodeScreen) {
+        return false;
+    }
+    int node = 0;
+    const auto rows = m_table->selectionModel() ? m_table->selectionModel()->selectedRows() : QModelIndexList {};
+    if (!rows.isEmpty()) {
+        const int row = rows.first().row();
+        if (isProposalRow(row) && row < m_rowProposalIndex.size() && m_rowProposalIndex.at(row) >= 0) {
+            node = m_rowProposal.at(m_rowProposalIndex.at(row)).nodeId;
+        } else if (const int idx = connectionIndexAt(row); idx >= 0) {
+            node = m_connections.at(idx).nodeId;
+        }
+    }
+    if (node <= 0 && m_cb.selectedNodeId) {
+        node = m_cb.selectedNodeId();
+    }
+    return node > 0 && m_cb.openNodeScreen(node);
 }
 
 bool ConnectionManagerPanel::removeSelected()
@@ -945,6 +1073,12 @@ void ConnectionManagerPanel::copyRequested()
 
 void ConnectionManagerPanel::createRequested()
 {
+    if (m_cb.selectedNodeId && m_cb.openNodeScreen) {
+        const int node = m_cb.selectedNodeId();
+        if (node > 0 && m_cb.openNodeScreen(node)) {
+            return;
+        }
+    }
     if (!m_cb.createConnection) {
         return;
     }

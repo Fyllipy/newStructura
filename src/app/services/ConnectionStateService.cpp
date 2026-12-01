@@ -24,6 +24,9 @@ QString connectionText(const NodeConnection &c)
     QStringList keys = c.values.keys();
     std::sort(keys.begin(), keys.end());
     for (const QString &key : keys) {
+        if (ConnectionStateService::isDerivedOrVisualKey(key)) {
+            continue;   // chaves derivadas do modelo ou apenas visuais (lista unica compartilhada com C6)
+        }
         out += key + QLatin1Char('=') + num(c.values.value(key)) + QLatin1Char(';');
     }
     return out;
@@ -37,14 +40,37 @@ QString stampText(const MemberStamp &m)
 
 } // namespace
 
+bool ConnectionStateService::isDerivedOrVisualKey(const QString &key)
+{
+    if (key == QLatin1String("modifiedAt") || key == QLatin1String("nmCount")) {
+        return true;
+    }
+    auto isIndexedPrefix = [&](QLatin1String prefix) {
+        if (!key.startsWith(prefix) || key.size() <= prefix.size()) {
+            return false;
+        }
+        for (int i = prefix.size(); i < key.size(); ++i) {
+            if (!key.at(i).isDigit()) {
+                return false;
+            }
+        }
+        return true;
+    };
+    return isIndexedPrefix(QLatin1String("nm")) || isIndexedPrefix(QLatin1String("ne"));
+}
+
 QString ConnectionStateService::fingerprint(const NodeConnection &connection, const StateContext &ctx)
 {
     QString text = connectionText(connection) + QStringLiteral("#M");
-    for (const MemberStamp &m : ctx.members) {
+    QVector<MemberStamp> members = ctx.members;
+    std::sort(members.begin(), members.end(), [](const MemberStamp &a, const MemberStamp &b) { return a.memberId < b.memberId; });
+    for (const MemberStamp &m : members) {
         text += stampText(m);
     }
     text += QStringLiteral("#A");
-    for (const MemberStamp &m : ctx.storeyMembers) {
+    QVector<MemberStamp> storeyMembers = ctx.storeyMembers;
+    std::sort(storeyMembers.begin(), storeyMembers.end(), [](const MemberStamp &a, const MemberStamp &b) { return a.memberId < b.memberId; });
+    for (const MemberStamp &m : storeyMembers) {
         text += stampText(m);
     }
     text += QStringLiteral("#N");
@@ -157,14 +183,19 @@ ConnectionState ConnectionStateService::compute(const NodeConnection &connection
             if (inputs.requirement) {
                 if (const auto directional = inputs.requirement(both)) {
                     using O = Structura::Design::JointEngine::ComparisonOutcome;
-                    state.requirement = directional->overall == O::Meets ? RequirementStatus::Meets
-                                      : directional->overall == O::DoesNotMeet ? RequirementStatus::DoesNotMeet
-                                      : directional->overall == O::NotApplicable ? RequirementStatus::NotApplicable
-                                                                                 : RequirementStatus::Indeterminate;
-                    state.requirementSummary = QString::fromStdString(directional->summary);
-                    state.positiveClass = QString::fromStdString(directional->positive.real.classLabel);
                     state.requiredKind = QString::fromStdString(Structura::Design::JointEngine::requiredKindName(directional->positive.required));
-                    state.negativeClass = QString::fromStdString(directional->negative.real.classLabel);
+                    if (state.resistance == ResistanceStatus::Unverifiable && state.dataMissing) {
+                        state.requirement = RequirementStatus::NotAssessed;
+                        state.requirementSummary = QObject::tr("não verificado: dados ausentes");
+                    } else {
+                        state.requirement = directional->overall == O::Meets ? RequirementStatus::Meets
+                                          : directional->overall == O::DoesNotMeet ? RequirementStatus::DoesNotMeet
+                                          : directional->overall == O::NotApplicable ? RequirementStatus::NotApplicable
+                                                                                     : RequirementStatus::Indeterminate;
+                        state.requirementSummary = QString::fromStdString(directional->summary);
+                        state.positiveClass = QString::fromStdString(directional->positive.real.classLabel);
+                        state.negativeClass = QString::fromStdString(directional->negative.real.classLabel);
+                    }
                 }
             }
         } else {
@@ -233,6 +264,9 @@ QString ConnectionStateService::mechanicalText(const ConnectionState &state)
 
 QString ConnectionStateService::requirementText(const ConnectionState &state)
 {
+    if (state.resistance == ResistanceStatus::Unverifiable && state.dataMissing) {
+        return QObject::tr("⊘ não verificado: dados ausentes");
+    }
     switch (state.requirement) {
     case RequirementStatus::Meets:
         return QObject::tr("✔ atende ao requerido");

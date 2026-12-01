@@ -45,6 +45,21 @@ std::vector<Check> checkSupportMember(const SupportInput &in)
     }
 
     if (in.face == SupportInput::Flange) {
+        // Parte 1C — P9(b): limite de aplicacao adotado pelo programa para mesa esbelta do apoio (referencia: Tabela F.1)
+        if (in.bf > 0.0 && in.tf > 0.0 && in.fy > 0.0 && (ft > 0.0 || fc > 0.0)) {
+            const double lambda = in.bf / (2.0 * in.tf);
+            const double lambdaR = 0.56 * std::sqrt(kModulusE / in.fy);
+            if (lambda > lambdaR) {
+                Check slender;
+                slender.name = "Apoio: esbeltez da mesa (limite de aplicação)";
+                slender.clause = "limite de aplicação adotado pelo programa (referência: Tabela F.1)";
+                slender.status = CheckStatus::Unverifiable;
+                slender.reason = fmtn("mesa do apoio esbelta: bf/(2 tf) = %.2f > 0,56 sqrt(E/fy) = %.2f", lambda, lambdaR);
+                slender.lines.push_back(fmtn("bf/(2 tf) = %.1f / (2 × %.1f) = %.2f > λr = 0,56 √(%.0f / %.0f) = %.2f (limite de aplicação adotado pelo programa; referência: Tabela F.1).",
+                                             in.bf, in.tf, lambda, kModulusE, in.fy, lambdaR));
+                out.push_back(std::move(slender));
+            }
+        }
         // flexao local da mesa (so para tracao; dispensada se a carga atua em menos de 0,15 bf transversalmente)
         {
             double rd = 6.25 * in.tf * in.tf * in.fy / g;

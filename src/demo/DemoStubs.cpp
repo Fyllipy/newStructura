@@ -28,7 +28,11 @@ void MainWindow::createCommercialActions()
     m_dynamicsAction = make(tr("Dinamica"), "dynamics.svg", tr("Espectro de resposta, vibração de pisos e resposta no tempo."));
     m_modalAction = make(tr("Analise\nmodal"), "modal.svg", tr("Frequências naturais, períodos, participação de massa e formas modais."));
     m_connectionsAction = make(tr("Ligacoes"), "connection.svg", tr("Verificação de ligações parafusadas e soldadas, com os esforços da barra selecionada."));
-    m_copyConnectionsAction = make(tr("Copiar\nligações"), "connection-copy.svg", tr("Copia uma ligação para outros nós."));
+    m_connectionManagerAction = make(tr("Gerenciador de\nligações"), "connection.svg", tr("Gerenciador de ligações do modelo."));
+    m_newConnectionAction = make(tr("Nova\nligação"), "connection.svg", tr("Cria uma nova ligação."));
+    m_analyzeNodeAction = make(tr("Analisar\nnó"), "connection.svg", tr("Analisa o comportamento estrutural requerido de um nó."));
+    m_verifyAllConnectionsAction = make(tr("Verificar\ntodas"), "check-design.svg", tr("Verifica todas as ligações do modelo."));
+    m_copyConnectionsAction = make(tr("Replicar\nligações"), "connection-copy.svg", tr("Copia uma ligação para outros nós."));
     m_jointMomentRotationAction = make(tr("Gráfico\nMomento-Rotação"), "connection.svg", tr("Diagrama momento-rotação e classificação da rigidez da ligação."));
     m_nodeBehaviorAction = make(tr("Comportamento\ndo nó"), "connection.svg", tr("Comportamento estrutural requerido do nó, antes de definir a ligação."));
     m_exportDstvAction = make(tr("Exportar NC\n(DSTV)"), "dxf.svg", tr("Grava arquivos .nc1 (DSTV) das chapas das ligações para máquinas CNC."));
@@ -58,6 +62,9 @@ void MainWindow::onCheckConnections() {}
 // ligacoes (gerenciador/ficha): a Demonstrativa nao compila esses arquivos; os pontos de entrada chamados pela interface compartilhada ficam vazios
 void MainWindow::warnConnectionModelDivergences() {}
 void MainWindow::onConnectionProjectReplaced() {}
+void MainWindow::onNewConnectionFromRibbon() {}
+void MainWindow::onAnalyzeNodeFromRibbon() {}
+void MainWindow::onVerifyAllConnectionsFromRibbon() {}
 void MainWindow::notifyConnectionSheets() {}
 bool MainWindow::confirmDiscardConnectionDrafts() { return true; }
 void MainWindow::onOpenConnectionCalculator() {}

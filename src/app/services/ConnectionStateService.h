@@ -110,6 +110,8 @@ public:
     [[nodiscard]] static ConnectionState fromEvaluation(const Structura::App::ProjectData::NodeConnection &connection, const ConnectionService::Evaluation &evaluation);
     /// Impressao digital das entradas (secao 3 do plano). Muda quando QUALQUER entrada listada muda.
     [[nodiscard]] static QString fingerprint(const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
+    /// E4 (Fase 4 / C6): lista unica de chaves derivadas do modelo ou visuais, ignoradas na impressao digital e no diff de versoes.
+    [[nodiscard]] static bool isDerivedOrVisualKey(const QString &key);
     /// Atual se a impressao digital guardada coincide com a das entradas de agora.
     [[nodiscard]] static Freshness freshness(const ConnectionState &state, const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
 

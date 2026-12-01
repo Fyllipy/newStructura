@@ -64,6 +64,7 @@ public:
         std::function<QVector<ConnectionManagerModel::Pair>()> pairs;   ///< A1: pares viga/no/apoio do modelo (os sem ligacao viram linhas "proposta")
         std::function<QString(int nodeId)> levelOf;                      ///< A1: porticos/nivel do no (agrupamento)
         std::function<QString()> saveCsvPath;                            ///< A1: caminho para "Exportar quadro" (vazio = cancelado); sem isso, nao ha dialogo
+        std::function<bool(int nodeId)> openNodeScreen;                  ///< U1 (02_no): abre "No N — analise do requisito" ao criar/editar a partir de um no sem ligacao
     };
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
@@ -116,6 +117,7 @@ public:
     void openSheetForSelected(bool edit);
     /// "Editar a partir do no": abre em EDICAO a ligacao existente do no selecionado no modelo (mesmo id; nada e recriado). false se o no nao tem ligacao.
     bool editFromSelectedNode();
+    bool analyzeSelectedNode();   ///< Bloco 1 item 3: abre a tela "No N — analise do requisito" (02_no.html) para o no selecionado
 
     /// Relatorio de uma acao em lote: quantas mudaram de estado e quais.
     struct BatchReport {
@@ -200,6 +202,7 @@ private:
     QPushButton *m_replace {nullptr};
     QPushButton *m_copy {nullptr};
     QPushButton *m_create {nullptr};
+    QPushButton *m_analyzeNode {nullptr};
     bool m_syncing {false};
     BatchReport m_lastReport;
     BatchReport runBatch(const QList<int> &ids, bool full);
