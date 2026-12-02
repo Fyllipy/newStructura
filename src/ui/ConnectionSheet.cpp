@@ -1,6 +1,7 @@
 #include "ConnectionSheet.h"
 
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/ConnectionHistoryService.h"
 #include "app/services/MaterialLibrary.h"
 #include "ConnectionPreview.h"
 #include "ConnectionStyle.h"
@@ -11,12 +12,15 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTableWidget>
@@ -356,7 +360,12 @@ void ConnectionSheet::buildUi()
         auto *classScroll = new QScrollArea;
         classScroll->setWidgetResizable(true);
         classScroll->setFrameShape(QFrame::NoFrame);
+        classScroll->setStyleSheet(QStringLiteral("QScrollArea { background:#f7f9fc; border:none; }"));
+        classScroll->viewport()->setAutoFillBackground(true);
         auto *classPage = new QWidget;
+        classPage->setAutoFillBackground(true);
+        classPage->setStyleSheet(QStringLiteral("QWidget#classificationPage { background:#f7f9fc; }"));
+        classPage->setObjectName(QStringLiteral("classificationPage"));
         auto *classLayout = new QVBoxLayout(classPage);
         classLayout->setContentsMargins(8, 8, 8, 8);
         classLayout->setSpacing(8);
@@ -419,22 +428,100 @@ void ConnectionSheet::buildUi()
         m_directionalTable->setMaximumHeight(112);
         classLayout->addWidget(m_directionalTable);
 
-        // Secao desabilitada: Comparacao entre versoes (Fase 4 — ocupa o espaco do bloco do mockup 06_classificacao.html)
-        auto *verComp = new QWidget(classPage);
+        // A2 (Fase 4 / C6): bloco "Comparacao entre versoes" (habilitado quando cb.versions esta conectado; placeholder desabilitado quando nao)
+        auto *verComp = new QFrame(classPage);
+        m_versionComparisonSection = verComp;
         verComp->setObjectName(QStringLiteral("versionComparisonSection"));
-        verComp->setEnabled(false);
-        verComp->setMinimumHeight(76);
-        verComp->setStyleSheet(QStringLiteral("QWidget#versionComparisonSection { background:#f4f6fa; border:1px dashed #c8d2de; border-radius:4px; }"));
+        verComp->setAttribute(Qt::WA_StyledBackground, true);
         auto *verLayout = new QVBoxLayout(verComp);
-        verLayout->setContentsMargins(12, 10, 12, 10);
-        verLayout->setSpacing(4);
-        auto *verTitle = new QLabel(tr("Comparação entre versões"), verComp);
-        verTitle->setStyleSheet(QStringLiteral("border:none; color:#4b5563; font-weight:700; font-size:9.5pt;"));
-        auto *verLabel = new QLabel(tr("A comparação lado a lado entre versões da ligação (parâmetros, aproveitamento e curva M–θ) estará disponível na Fase 4 (histórico e versões)."), verComp);
-        verLabel->setWordWrap(true);
-        verLabel->setStyleSheet(QStringLiteral("border:none; color:#6b7788; font-style:italic; font-size:8.5pt;"));
-        verLayout->addWidget(verTitle);
-        verLayout->addWidget(verLabel);
+        verLayout->setContentsMargins(10, 8, 10, 8);
+        verLayout->setSpacing(6);
+        if (!m_cb.versions) {
+            verComp->setEnabled(false);
+            verComp->setMinimumHeight(76);
+            verComp->setStyleSheet(QStringLiteral("QFrame#versionComparisonSection { background:#f4f6fa; border:1px dashed #c8d2de; border-radius:4px; }"));
+            auto *verTitle = new QLabel(tr("Comparação entre versões"), verComp);
+            verTitle->setStyleSheet(QStringLiteral("border:none; color:#4b5563; font-weight:700; font-size:9.5pt;"));
+            auto *verLabel = new QLabel(tr("A comparação lado a lado entre versões da ligação (parâmetros, aproveitamento e curva M–θ) estará disponível na Fase 4 (histórico e versões)."), verComp);
+            verLabel->setWordWrap(true);
+            verLabel->setStyleSheet(QStringLiteral("border:none; color:#6b7788; font-style:italic; font-size:8.5pt;"));
+            verLayout->addWidget(verTitle);
+            verLayout->addWidget(verLabel);
+        } else {
+            verComp->setStyleSheet(QStringLiteral("QFrame#versionComparisonSection { background:#ffffff; border:1px solid #d5dce6; border-radius:4px; }"));
+            auto *verHdr = new QHBoxLayout;
+            auto *verTitle = new QLabel(tr("Comparação entre versões (recalculada sobre o modelo atual)"), verComp);
+            ConnectionStyle::markSectionHeader(verTitle);
+            verHdr->addWidget(verTitle);
+            verHdr->addStretch(1);
+            verHdr->addWidget(new QLabel(tr("Versão A:"), verComp));
+            m_compareVerACombo = new QComboBox(verComp);
+            m_compareVerACombo->setObjectName(QStringLiteral("compareVersionACombo"));
+            verHdr->addWidget(m_compareVerACombo);
+            verHdr->addWidget(new QLabel(tr("× Versão B:"), verComp));
+            m_compareVerBCombo = new QComboBox(verComp);
+            m_compareVerBCombo->setObjectName(QStringLiteral("compareVersionBCombo"));
+            verHdr->addWidget(m_compareVerBCombo);
+            verLayout->addLayout(verHdr);
+
+            connect(m_compareVerACombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+                if (!m_updatingCompareCombos) {
+                    refreshVersionComparison();
+                }
+            });
+            connect(m_compareVerBCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+                if (!m_updatingCompareCombos) {
+                    refreshVersionComparison();
+                }
+            });
+
+            m_compareIncompatibleLabel = new QLabel(verComp);
+            m_compareIncompatibleLabel->setObjectName(QStringLiteral("versionCompareIncompatibleLabel"));
+            m_compareIncompatibleLabel->setWordWrap(true);
+            m_compareIncompatibleLabel->setStyleSheet(QStringLiteral("QLabel { background:#fdecec; border-left:4px solid #c62828; color:#8b1a1a; padding:5px 8px; border-radius:3px; font-weight:600; }"));
+            m_compareIncompatibleLabel->hide();
+            verLayout->addWidget(m_compareIncompatibleLabel);
+
+            m_compareEraNotice = new QLabel(verComp);
+            m_compareEraNotice->setObjectName(QStringLiteral("versionCompareEraNotice"));
+            m_compareEraNotice->setWordWrap(true);
+            m_compareEraNotice->setStyleSheet(QStringLiteral("QLabel { background:#fff6e0; border-left:4px solid #e0a100; color:#7a4b00; padding:5px 8px; border-radius:3px; }"));
+            m_compareEraNotice->hide();
+            verLayout->addWidget(m_compareEraNotice);
+
+            auto *tablesRow = new QHBoxLayout;
+            tablesRow->setSpacing(10);
+
+            m_compareParamsTable = new QTableWidget(0, 4, verComp);
+            m_compareParamsTable->setObjectName(QStringLiteral("versionCompareParamsTable"));
+            m_compareParamsTable->setHorizontalHeaderLabels({tr("Parâmetro alterado"), tr("Versão A"), tr("Versão B"), tr("Δ")});
+            m_compareParamsTable->verticalHeader()->hide();
+            m_compareParamsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            m_compareParamsTable->setSelectionMode(QAbstractItemView::NoSelection);
+            m_compareParamsTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            m_compareParamsTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            m_compareParamsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+            m_compareParamsTable->horizontalHeader()->setStretchLastSection(true);
+            tablesRow->addWidget(m_compareParamsTable, 1);
+
+            m_compareResultsTable = new QTableWidget(0, 3, verComp);
+            m_compareResultsTable->setObjectName(QStringLiteral("versionCompareResultsTable"));
+            m_compareResultsTable->setHorizontalHeaderLabels({tr("Indicador (modelo atual)"), tr("Versão A"), tr("Versão B")});
+            m_compareResultsTable->verticalHeader()->hide();
+            m_compareResultsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            m_compareResultsTable->setSelectionMode(QAbstractItemView::NoSelection);
+            m_compareResultsTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            m_compareResultsTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            m_compareResultsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+            m_compareResultsTable->horizontalHeader()->setStretchLastSection(true);
+            tablesRow->addWidget(m_compareResultsTable, 1);
+            verLayout->addLayout(tablesRow);
+
+            m_compareChart = new MechanicalCurveWidget(verComp);
+            m_compareChart->setObjectName(QStringLiteral("versionCompareChart"));
+            m_compareChart->setMinimumHeight(190);
+            verLayout->addWidget(m_compareChart);
+        }
         classLayout->addWidget(verComp);
 
         m_classification->setParent(classPage);
@@ -444,11 +531,157 @@ void ConnectionSheet::buildUi()
         m_tabs->addTab(classScroll, tr("Classificação"));
     }
     {
-        auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
-        historyPage->setAlignment(Qt::AlignCenter);
-        const int history = m_tabs->addTab(historyPage, tr("Histórico"));
-        m_tabs->setTabEnabled(history, false);
-        m_tabs->setTabToolTip(history, tr("disponível na Fase 4"));
+        if (!m_cb.versions) {
+            auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
+            historyPage->setAlignment(Qt::AlignCenter);
+            const int history = m_tabs->addTab(historyPage, tr("Histórico"));
+            m_tabs->setTabEnabled(history, false);
+            m_tabs->setTabToolTip(history, tr("disponível na Fase 4"));
+        } else {
+            auto *historyPage = new QWidget;
+            historyPage->setObjectName(QStringLiteral("historyPage"));
+            auto *hl = new QVBoxLayout(historyPage);
+            hl->setContentsMargins(8, 8, 8, 8);
+            hl->setSpacing(6);
+
+            auto *histBar = new QHBoxLayout;
+            m_historyCompareCurrentBtn = new QPushButton(tr("Comparar com a atual"), historyPage);
+            m_historyCompareCurrentBtn->setObjectName(QStringLiteral("historyCompareCurrentButton"));
+            m_historyCompareTwoBtn = new QPushButton(tr("Comparar duas selecionadas"), historyPage);
+            m_historyCompareTwoBtn->setObjectName(QStringLiteral("historyCompareTwoButton"));
+            m_historyEditNoteBtn = new QPushButton(tr("Editar observação"), historyPage);
+            m_historyEditNoteBtn->setObjectName(QStringLiteral("historyEditNoteButton"));
+            m_historyPinBtn = new QPushButton(tr("Fixar marco"), historyPage);
+            m_historyPinBtn->setObjectName(QStringLiteral("historyPinButton"));
+            m_historyRestoreBtn = new QPushButton(tr("Restaurar como nova versão…"), historyPage);
+            m_historyRestoreBtn->setObjectName(QStringLiteral("historyRestoreButton"));
+            ConnectionStyle::markPrimaryButton(m_historyRestoreBtn);
+            for (auto *b : {m_historyCompareCurrentBtn, m_historyCompareTwoBtn, m_historyEditNoteBtn, m_historyPinBtn, m_historyRestoreBtn}) {
+                b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+                histBar->addWidget(b);
+            }
+            histBar->addStretch(1);
+            hl->addLayout(histBar);
+
+            m_historyTable = new QTableWidget(0, 7, historyPage);
+            m_historyTable->setObjectName(QStringLiteral("historyTable"));
+            m_historyTable->setHorizontalHeaderLabels({tr("Versão"), tr("Data/hora"), tr("Origem"), tr("Tipologia"),
+                                                       tr("Resistência na época"), tr("Requerido na época"), tr("Observação")});
+            m_historyTable->verticalHeader()->hide();
+            m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            m_historyTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+            m_historyTable->setSelectionMode(QAbstractItemView::ExtendedSelection);
+            m_historyTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            m_historyTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+            m_historyTable->horizontalHeader()->setStretchLastSection(true);
+            hl->addWidget(m_historyTable, 1);
+
+            connect(m_historyTable, &QTableWidget::itemSelectionChanged, this, [this]() { updateHistoryButtons(); });
+
+            auto selectedVersions = [this]() -> QList<int> {
+                QList<int> out;
+                if (!m_historyTable) {
+                    return out;
+                }
+                for (const QModelIndex &idx : m_historyTable->selectionModel()->selectedRows()) {
+                    if (const auto *it = m_historyTable->item(idx.row(), 0)) {
+                        const int v = it->data(Qt::UserRole).toInt();
+                        if (v > 0) {
+                            out.append(v);
+                        }
+                    }
+                }
+                std::sort(out.begin(), out.end());
+                return out;
+            };
+
+            connect(m_historyCompareCurrentBtn, &QPushButton::clicked, this, [this, selectedVersions]() {
+                const auto sel = selectedVersions();
+                if (sel.size() == 1) {
+                    compareVersionsInClassification(sel.first(), currentVersionNumber());
+                }
+            });
+            connect(m_historyCompareTwoBtn, &QPushButton::clicked, this, [this, selectedVersions]() {
+                const auto sel = selectedVersions();
+                if (sel.size() == 2) {
+                    compareVersionsInClassification(sel.first(), sel.last());
+                }
+            });
+            connect(m_historyEditNoteBtn, &QPushButton::clicked, this, [this, selectedVersions]() {
+                const auto sel = selectedVersions();
+                if (sel.size() != 1 || !m_cb.setVersionNote) {
+                    return;
+                }
+                const int targetVer = sel.first();
+                QString curNote;
+                for (const auto &v : m_cachedVersions) {
+                    if (v.versionNumber == targetVer) {
+                        curNote = v.note;
+                        break;
+                    }
+                }
+                std::optional<QString> nextNote;
+                if (m_cb.editNotePrompt) {
+                    nextNote = m_cb.editNotePrompt(curNote);
+                } else {
+                    bool ok = false;
+                    const QString txt = QInputDialog::getText(this, tr("Observação da versão v%1").arg(targetVer),
+                                                              tr("Observação:"), QLineEdit::Normal, curNote, &ok);
+                    if (ok) {
+                        nextNote = txt;
+                    }
+                }
+                if (nextNote.has_value() && m_cb.setVersionNote(m_base.id, targetVer, *nextNote)) {
+                    refreshHistoryTab();
+                }
+            });
+            connect(m_historyPinBtn, &QPushButton::clicked, this, [this, selectedVersions]() {
+                const auto sel = selectedVersions();
+                if (sel.size() != 1 || !m_cb.setVersionPinned) {
+                    return;
+                }
+                const int targetVer = sel.first();
+                bool currentlyPinned = false;
+                for (const auto &v : m_cachedVersions) {
+                    if (v.versionNumber == targetVer) {
+                        currentlyPinned = v.pinned;
+                        break;
+                    }
+                }
+                if (m_cb.setVersionPinned(m_base.id, targetVer, !currentlyPinned)) {
+                    refreshHistoryTab();
+                }
+            });
+            connect(m_historyRestoreBtn, &QPushButton::clicked, this, [this, selectedVersions]() {
+                const auto sel = selectedVersions();
+                if (sel.size() != 1 || !m_cb.restoreVersion) {
+                    return;
+                }
+                const int targetVer = sel.first();
+                const QString msg = tr("Restaurar a versão v%1 como uma nova versão (v%2) sem apagar o histórico anterior?")
+                                        .arg(targetVer).arg(currentVersionNumber() + 1);
+                const bool ok = m_cb.confirm ? m_cb.confirm(msg)
+                                             : (QMessageBox::question(this, tr("Restaurar versão"), msg, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes);
+                if (!ok) {
+                    return;
+                }
+                if (const auto restored = m_cb.restoreVersion(m_base.id, targetVer)) {
+                    m_base = *restored;
+                    m_draft = m_base;
+                    m_editing = false;
+                    m_undo.clear();
+                    rebuildEditor();
+                    refresh();
+                }
+            });
+
+            const int history = m_tabs->addTab(historyPage, tr("Histórico"));
+            m_tabs->setTabEnabled(history, true);
+            m_tabs->setTabToolTip(history, tr("Histórico de versões da ligação"));
+        }
+    }
+    if (m_tabs->tabBar()) {
+        m_tabs->tabBar()->raise();
     }
     root->addWidget(m_tabs, 1);
 
@@ -550,9 +783,15 @@ void ConnectionSheet::refresh()
     m_state = ConnectionStateService::compute(c, in);
     m_evaluation = ConnectionService::evaluate(c, m_forces.value_or(ConnectionService::Forces {}), in.context.lookup);
 
-    m_header->setText(m_editing ? tr("EDIÇÃO (rascunho): nada vale até Aplicar") : QString());
+    if (m_cb.versions) {
+        m_cachedVersions = m_cb.versions(m_base.id);
+    } else {
+        m_cachedVersions.clear();
+    }
+    m_header->setText(m_editing ? tr("EDIÇÃO (rascunho não aplicado): nada vale até Aplicar") : QString());
     m_header->setVisible(m_editing);
     m_title->setText(titleText());
+    setWindowTitle(hasUnsavedDraft() ? (titleText() + tr(" (rascunho não aplicado)")) : titleText());
     m_subtitle->setText(subtitleText());
     {
         using VS = ConnectionStateService::VisualState;
@@ -886,14 +1125,15 @@ void ConnectionSheet::refresh()
     m_checksGeo->setChecks(m_evaluation.checks);
     m_dimensions->setText(dimensionsText());
     QString notice;
-    for (const auto &check : m_evaluation.checks) {
-        if (check.name == "Perfil incompatível com a tipologia") {
-            notice = tr("Desenho indisponível: o perfil da barra não é compatível com esta tipologia.\n\n%1").arg(QString::fromStdString(check.reason));
-            break;
-        }
+    const auto profViolations = m_cb.modelMember ? ConnectionService::profileViolations(c, m_cb.modelMember) : QStringList {};
+    if (!profViolations.isEmpty()) {
+        notice = tr("Desenho indisponível: o perfil da barra não é compatível com esta tipologia.\n\n%1").arg(profViolations.join(QStringLiteral("\n")));
     }
     m_preview->setNotice(notice);
     m_geoPreview->setNotice(notice);
+    if (m_mechPreview) {
+        m_mechPreview->setNotice(notice);
+    }
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_fillDefaults->setVisible(!missingRequiredKeys().isEmpty());
     m_presumed->setText(presumedWarningText());
@@ -913,6 +1153,10 @@ void ConnectionSheet::refresh()
         m_banner->setText(tr("O modelo mudou durante a edição (seção, material, aço, comprimento, esforços, declarações ou outra ligação do nó). Aplicar está bloqueado; nada foi gravado."));
     } else if (m_reviewPending) {
         m_banner->setText(reviewText());
+    }
+    if (m_cb.versions) {
+        refreshHistoryTab();
+        refreshVersionComparison();
     }
 }
 
@@ -982,7 +1226,13 @@ QString ConnectionSheet::chartStatusText(bool positive) const
 
 QString ConnectionSheet::verificationsText() const
 {
-    return ConnectionService::memorialText(current(), m_forces, m_evaluation, ConnectionStateService::requirementVerdict(m_state));
+    const QString body = ConnectionService::memorialText(current(), m_forces, m_evaluation, ConnectionStateService::requirementVerdict(m_state));
+    if (!m_cb.versions) {
+        return body;
+    }
+    const QString tag = QStringLiteral("L-%1 · v%2").arg(m_base.id, 3, 10, QLatin1Char('0')).arg(currentVersionNumber());
+    const QString prefix = hasUnsavedDraft() ? tr("%1 (rascunho não aplicado)\n").arg(tag) : (tag + QLatin1Char('\n'));
+    return prefix + body;
 }
 
 QString ConnectionSheet::classificationText() const
@@ -1138,7 +1388,13 @@ void ConnectionSheet::setEditorGroupCollapsed(const QString &title, bool collaps
 
 QString ConnectionSheet::presumedWarningText() const
 {
-    return ConnectionService::presumedWarnings(current()).join(QLatin1Char(10));
+    QStringList lines = ConnectionService::presumedWarnings(current());
+    // Fase 5.1 (classe ii): declara explicitamente quando o desenho/3D usa dimensoes presumidas por chaves ausentes (sem efeito no calculo)
+    const QStringList missing = missingRequiredKeys();
+    if (!missing.isEmpty()) {
+        lines << tr("Desenho/3D exibido com dimensões presumidas para as chaves ausentes (%1) — não afeta o cálculo.").arg(missing.join(QStringLiteral(", ")));
+    }
+    return lines.join(QLatin1Char(10));
 }
 
 QStringList ConnectionSheet::missingRequiredKeys() const
@@ -1219,6 +1475,9 @@ bool ConnectionSheet::memorialExpanded() const
 
 QString ConnectionSheet::titleText() const
 {
+    if (m_cb.versions) {
+        return tr("L-%1 · v%2 — %3").arg(m_base.id, 3, 10, QLatin1Char('0')).arg(currentVersionNumber()).arg(ConnectionService::typeName(current().type));
+    }
     return tr("Ligação %1 — %2").arg(m_base.id).arg(ConnectionService::typeName(current().type));
 }
 
@@ -1248,6 +1507,339 @@ bool ConnectionSheet::historyTabEnabled() const
         }
     }
     return false;
+}
+
+int ConnectionSheet::currentVersionNumber() const
+{
+    int maxVer = 1;
+    for (const auto &v : m_cachedVersions) {
+        maxVer = std::max(maxVer, v.versionNumber);
+    }
+    return maxVer;
+}
+
+void ConnectionSheet::refreshHistoryTab()
+{
+    if (!m_historyTable || !m_cb.versions) {
+        return;
+    }
+    m_cachedVersions = m_cb.versions(m_base.id);
+    const int latest = currentVersionNumber();
+    QVector<Structura::App::ProjectData::ConnectionVersion> ordered = m_cachedVersions;
+    std::sort(ordered.begin(), ordered.end(), [](const auto &a, const auto &b) { return a.versionNumber > b.versionNumber; });
+
+    auto verdictColor = [](const QString &text) -> QColor {
+        if (text.contains(QStringLiteral("✔"))) {
+            return QColor(QStringLiteral("#1b7a3d"));
+        }
+        if (text.contains(QStringLiteral("✖"))) {
+            return QColor(QStringLiteral("#c62828"));
+        }
+        if (text.contains(QStringLiteral("⊘")) || text.contains(QStringLiteral("▲")) || text.contains(QStringLiteral("⁇"))) {
+            return QColor(QStringLiteral("#8a5a00"));
+        }
+        return QColor(QStringLiteral("#5b6777"));
+    };
+
+    m_historyTable->setRowCount(ordered.size());
+    for (int r = 0; r < ordered.size(); ++r) {
+        const auto &v = ordered.at(r);
+        QString verLabel = QStringLiteral("v%1").arg(v.versionNumber);
+        if (v.versionNumber == latest) {
+            verLabel += tr(" (atual)");
+        }
+        if (v.pinned) {
+            verLabel += QStringLiteral(" ★");
+        }
+        auto *verItem = new QTableWidgetItem(verLabel);
+        verItem->setData(Qt::UserRole, v.versionNumber);
+        m_historyTable->setItem(r, 0, verItem);
+
+        const QString dateStr = v.timestampEpoch > 0
+            ? QDateTime::fromSecsSinceEpoch(v.timestampEpoch).toString(QStringLiteral("dd/MM/yyyy HH:mm"))
+            : QStringLiteral("—");
+        m_historyTable->setItem(r, 1, new QTableWidgetItem(dateStr));
+        m_historyTable->setItem(r, 2, new QTableWidgetItem(v.origin.isEmpty() ? QStringLiteral("—") : v.origin));
+        m_historyTable->setItem(r, 3, new QTableWidgetItem(ConnectionService::typeName(v.snapshot.type)));
+
+        const QString resTxt = v.era.resistanceVerdict.isEmpty() ? tr("— sem registro") : v.era.resistanceVerdict;
+        auto *resItem = new QTableWidgetItem(resTxt);
+        resItem->setForeground(verdictColor(resTxt));
+        m_historyTable->setItem(r, 4, resItem);
+
+        const QString reqTxt = v.era.requirementVerdict.isEmpty() ? tr("— sem registro") : v.era.requirementVerdict;
+        auto *reqItem = new QTableWidgetItem(reqTxt);
+        reqItem->setForeground(verdictColor(reqTxt));
+        m_historyTable->setItem(r, 5, reqItem);
+
+        m_historyTable->setItem(r, 6, new QTableWidgetItem(v.note));
+    }
+
+    // Atualiza combos da comparacao (padrao: penultima x atual sempre que o conjunto de versoes muda)
+    if (m_compareVerACombo && m_compareVerBCombo) {
+        const bool countChanged = m_compareVerACombo->count() != ordered.size();
+        const int prevA = m_compareVerACombo->currentData().toInt();
+        const int prevB = m_compareVerBCombo->currentData().toInt();
+        m_updatingCompareCombos = true;
+        m_compareVerACombo->clear();
+        m_compareVerBCombo->clear();
+        for (const auto &v : ordered) {
+            const QString label = v.versionNumber == latest
+                ? tr("v%1 (atual) — %2").arg(v.versionNumber).arg(v.origin)
+                : tr("v%1 — %2").arg(v.versionNumber).arg(v.origin);
+            m_compareVerACombo->addItem(label, v.versionNumber);
+            m_compareVerBCombo->addItem(label, v.versionNumber);
+        }
+        const int defaultB = ordered.isEmpty() ? 0 : ordered.first().versionNumber;
+        const int defaultA = ordered.size() >= 2 ? ordered.at(1).versionNumber : defaultB;
+        const int idxA = m_compareVerACombo->findData((!countChanged && prevA > 0) ? prevA : defaultA);
+        const int idxB = m_compareVerBCombo->findData((!countChanged && prevB > 0) ? prevB : defaultB);
+        m_compareVerACombo->setCurrentIndex(idxA >= 0 ? idxA : (ordered.size() >= 2 ? 1 : 0));
+        m_compareVerBCombo->setCurrentIndex(idxB >= 0 ? idxB : 0);
+        m_updatingCompareCombos = false;
+    }
+
+    updateHistoryButtons();
+}
+
+void ConnectionSheet::updateHistoryButtons()
+{
+    if (!m_historyTable || !m_historyCompareCurrentBtn) {
+        return;
+    }
+    QList<int> sel;
+    for (const QModelIndex &idx : m_historyTable->selectionModel()->selectedRows()) {
+        if (const auto *it = m_historyTable->item(idx.row(), 0)) {
+            sel.append(it->data(Qt::UserRole).toInt());
+        }
+    }
+    const int latest = currentVersionNumber();
+    const bool one = sel.size() == 1;
+    const bool oneNotLatest = one && sel.first() != latest;
+    m_historyCompareCurrentBtn->setEnabled(oneNotLatest);
+    m_historyCompareTwoBtn->setEnabled(sel.size() == 2);
+    m_historyEditNoteBtn->setEnabled(one && static_cast<bool>(m_cb.setVersionNote));
+    m_historyPinBtn->setEnabled(one && static_cast<bool>(m_cb.setVersionPinned));
+    m_historyRestoreBtn->setEnabled(oneNotLatest && static_cast<bool>(m_cb.restoreVersion));
+}
+
+void ConnectionSheet::compareVersionsInClassification(int verA, int verB)
+{
+    if (!m_compareVerACombo || !m_compareVerBCombo) {
+        return;
+    }
+    m_updatingCompareCombos = true;
+    const int idxA = m_compareVerACombo->findData(verA);
+    const int idxB = m_compareVerBCombo->findData(verB);
+    if (idxA >= 0) {
+        m_compareVerACombo->setCurrentIndex(idxA);
+    }
+    if (idxB >= 0) {
+        m_compareVerBCombo->setCurrentIndex(idxB);
+    }
+    m_updatingCompareCombos = false;
+    refreshVersionComparison();
+    for (int i = 0; i < m_tabs->count(); ++i) {
+        if (m_tabs->tabText(i) == tr("Classificação")) {
+            m_tabs->setCurrentIndex(i);
+            break;
+        }
+    }
+}
+
+void ConnectionSheet::refreshVersionComparison()
+{
+    if (!m_compareVerACombo || !m_compareVerBCombo || !m_compareParamsTable || !m_compareResultsTable || !m_compareChart) {
+        return;
+    }
+    const int verA = m_compareVerACombo->currentData().toInt();
+    const int verB = m_compareVerBCombo->currentData().toInt();
+    const Structura::App::ProjectData::ConnectionVersion *vA = nullptr;
+    const Structura::App::ProjectData::ConnectionVersion *vB = nullptr;
+    for (const auto &v : m_cachedVersions) {
+        if (v.versionNumber == verA) {
+            vA = &v;
+        }
+        if (v.versionNumber == verB) {
+            vB = &v;
+        }
+    }
+    if (!vA || !vB) {
+        m_compareParamsTable->setRowCount(0);
+        m_compareResultsTable->setRowCount(0);
+        m_compareIncompatibleLabel->hide();
+        m_compareEraNotice->hide();
+        return;
+    }
+
+    // 1. Parametros alterados com rotulo legivel e unidade (nunca chave crua; ignora derivadas/visuais via lista unica)
+    auto readableLabel = [&](const QString &key) -> QString {
+        if (key == QLatin1String("type")) return tr("Tipologia");
+        if (key == QLatin1String("grade")) return tr("Parafuso");
+        if (key == QLatin1String("atEnd")) return tr("Extremidade da barra");
+        if (key == QLatin1String("nodeId")) return tr("Nó");
+        if (key == QLatin1String("memberId")) return tr("Viga");
+        auto findIn = [&](int type) -> QString {
+            for (const auto &f : ConnectionService::fields(type)) {
+                if (f.key == key) {
+                    const QString unit = f.suffix.trimmed();
+                    return unit.isEmpty() ? f.label : QStringLiteral("%1 (%2)").arg(f.label, unit);
+                }
+            }
+            return {};
+        };
+        if (const QString lbl = findIn(vB->snapshot.type); !lbl.isEmpty()) {
+            return lbl;
+        }
+        if (const QString lbl = findIn(vA->snapshot.type); !lbl.isEmpty()) {
+            return lbl;
+        }
+        return key;
+    };
+
+    const auto diffs = ConnectionHistoryService::diffParameters(vA->snapshot, vB->snapshot);
+    m_compareParamsTable->setRowCount(diffs.size());
+    for (int r = 0; r < diffs.size(); ++r) {
+        const auto &d = diffs.at(r);
+        m_compareParamsTable->setItem(r, 0, new QTableWidgetItem(readableLabel(d.key)));
+        m_compareParamsTable->setItem(r, 1, new QTableWidgetItem(d.key == QLatin1String("type") ? ConnectionService::typeName(d.valueA.toInt()) : d.valueA));
+        m_compareParamsTable->setItem(r, 2, new QTableWidgetItem(d.key == QLatin1String("type") ? ConnectionService::typeName(d.valueB.toInt()) : d.valueB));
+        const QString deltaStr = d.numeric ? QStringLiteral("%1%2").arg(d.delta > 0.0 ? QStringLiteral("+") : QString()).arg(QString::number(d.delta, 'g', 6)) : QStringLiteral("—");
+        m_compareParamsTable->setItem(r, 3, new QTableWidgetItem(deltaStr));
+    }
+
+    // 2. Checagem de compatibilidade com o modelo atual (E5)
+    const StateInputs baseIn = inputs(m_base);
+    const auto lookup = baseIn.context.lookup ? baseIn.context.lookup : m_cb.modelMember;
+    const auto compatA = ConnectionHistoryService::checkCompatibilityWithCurrentModel(*vA, m_base, lookup);
+    const auto compatB = ConnectionHistoryService::checkCompatibilityWithCurrentModel(*vB, m_base, lookup);
+
+    QStringList incompatMsgs;
+    if (!compatA.compatible) {
+        incompatMsgs << tr("v%1: %2 (%3)").arg(vA->versionNumber).arg(compatA.statusText, compatA.detail);
+    }
+    if (!compatB.compatible && verB != verA) {
+        incompatMsgs << tr("v%1: %2 (%3)").arg(vB->versionNumber).arg(compatB.statusText, compatB.detail);
+    }
+    if (!incompatMsgs.isEmpty()) {
+        m_compareIncompatibleLabel->setText(incompatMsgs.join(QLatin1Char('\n')));
+        m_compareIncompatibleLabel->show();
+    } else {
+        m_compareIncompatibleLabel->hide();
+    }
+
+    // 3. Aviso quando o fingerprint do modelo/analise na epoca difere do atual (mostra resumo da epoca a parte).
+    // A1(b): compara com `baseIn.context.analysisFingerprint` (do modelo/analise), nunca com `m_state.fingerprint` (que inclui a propria ligacao).
+    const QString currentModelFp = baseIn.context.analysisFingerprint;
+    QStringList eraNotices;
+    auto checkEra = [&](const Structura::App::ProjectData::ConnectionVersion &v) {
+        if (!v.era.modelFingerprint.isEmpty() && !currentModelFp.isEmpty() && v.era.modelFingerprint != currentModelFp) {
+            eraNotices << tr("O modelo mudou desde v%1 — resumo registrado na época: Resistência %2 | Requerido %3 | η = %4 | Sj,ini (+/−) = %5 / %6 kN·m/rad | Mj,Rd (+/−) = %7 / %8 kN·m")
+                              .arg(v.versionNumber)
+                              .arg(v.era.resistanceVerdict.isEmpty() ? tr("— sem registro") : v.era.resistanceVerdict)
+                              .arg(v.era.requirementVerdict.isEmpty() ? tr("— sem registro") : v.era.requirementVerdict)
+                              .arg(QString::number(v.era.etaMax, 'f', 2))
+                              .arg(QString::number(v.era.sjIniPos, 'f', 1))
+                              .arg(QString::number(v.era.sjIniNeg, 'f', 1))
+                              .arg(QString::number(v.era.mjRdPos, 'f', 1))
+                              .arg(QString::number(v.era.mjRdNeg, 'f', 1));
+        }
+    };
+    checkEra(*vA);
+    if (verB != verA) {
+        checkEra(*vB);
+    }
+    if (!eraNotices.isEmpty()) {
+        m_compareEraNotice->setText(eraNotices.join(QLatin1Char('\n')));
+        m_compareEraNotice->show();
+    } else {
+        m_compareEraNotice->hide();
+    }
+
+    // 4. Recalculo sobre o modelo atual (resistencia + resposta mecanica + requerido)
+    struct EvalPair {
+        bool compatible {true};
+        ConnectionState st;
+        ConnectionService::Evaluation ev;
+        ConnectionMechanicalBoth mech;
+    };
+    auto evalOnCurrentModel = [&](const Structura::App::ProjectData::ConnectionVersion &v, bool compat) -> EvalPair {
+        EvalPair ep;
+        ep.compatible = compat;
+        if (!compat) {
+            return ep;
+        }
+        StateInputs in = inputs(v.snapshot);
+        in.forces = m_cb.forces ? m_cb.forces(v.snapshot) : m_forces;
+        in.withMechanical = true;
+        ep.st = ConnectionStateService::compute(v.snapshot, in);
+        ep.ev = ConnectionService::evaluate(v.snapshot, in.forces.value_or(ConnectionService::Forces {}), in.context.lookup);
+        if (in.youngMPa > 0.0) {
+            ep.mech = ConnectionMechanicalResponseService::evaluateBoth(v.snapshot, in.youngMPa, 40);
+        }
+        return ep;
+    };
+    const EvalPair rA = evalOnCurrentModel(*vA, compatA.compatible);
+    const EvalPair rB = evalOnCurrentModel(*vB, compatB.compatible);
+
+    auto fmtVal = [](const EvalPair &ep, const std::function<QString(const EvalPair &)> &fn) -> QString {
+        return ep.compatible ? fn(ep) : ConnectionHistoryService::incompatibleModelStatusText();
+    };
+    auto fmtPair = [](double p, double n) {
+        return QStringLiteral("%1 / %2").arg(p > 0.0 ? QString::number(p, 'f', 1) : QStringLiteral("—"),
+                                             n > 0.0 ? QString::number(n, 'f', 1) : QStringLiteral("—"));
+    };
+
+    const QList<QPair<QString, std::function<QString(const EvalPair &)>>> rows {
+        {tr("Resistência"), [](const EvalPair &ep) { return ConnectionStateService::resistanceText(ep.st); }},
+        {tr("η máx"), [](const EvalPair &ep) { return ep.st.resistance == ResistanceStatus::Unverifiable ? QStringLiteral("—") : QString::number(ep.st.eta, 'f', 2); }},
+        {tr("Verificação governante"), [](const EvalPair &ep) { return ep.ev.governing.isEmpty() ? QStringLiteral("—") : ep.ev.governing; }},
+        {tr("Sj,ini (+ / −) (kN·m/rad)"), [&](const EvalPair &ep) { return fmtPair(ep.mech.positive.initialStiffnessKnm, ep.mech.negative.initialStiffnessKnm); }},
+        {tr("Mj,Rd (+ / −) (kN·m)"), [&](const EvalPair &ep) {
+             const double mp = ep.mech.positive.available ? ep.mech.positive.resistanceKnm : ep.mech.positive.nbrResistanceKnm;
+             const double mn = ep.mech.negative.available ? ep.mech.negative.resistanceKnm : ep.mech.negative.nbrResistanceKnm;
+             return fmtPair(mp, mn);
+         }},
+        {tr("Classe (+ / −)"), [](const EvalPair &ep) {
+             return QStringLiteral("%1 / %2").arg(ep.st.positiveClass.isEmpty() ? QStringLiteral("—") : ep.st.positiveClass,
+                                                  ep.st.negativeClass.isEmpty() ? QStringLiteral("—") : ep.st.negativeClass);
+         }},
+        {tr("Ao requerido"), [](const EvalPair &ep) { return ConnectionStateService::requirementText(ep.st); }},
+    };
+
+    m_compareResultsTable->setHorizontalHeaderLabels({tr("Indicador (modelo atual)"), tr("v%1").arg(verA), tr("v%1").arg(verB)});
+    m_compareResultsTable->setRowCount(rows.size());
+    for (int r = 0; r < rows.size(); ++r) {
+        m_compareResultsTable->setItem(r, 0, new QTableWidgetItem(rows.at(r).first));
+        m_compareResultsTable->setItem(r, 1, new QTableWidgetItem(fmtVal(rA, rows.at(r).second)));
+        m_compareResultsTable->setItem(r, 2, new QTableWidgetItem(fmtVal(rB, rows.at(r).second)));
+    }
+    // B2: exibe todas as linhas das tabelas de comparacao sem rolagem interna (rolagem apenas na aba)
+    auto fitTableHeight = [](QTableWidget *tbl) {
+        tbl->resizeRowsToContents();
+        const int hdr = std::max(tbl->horizontalHeader()->height(), tbl->horizontalHeader()->sizeHint().height());
+        int total = hdr + 6;
+        for (int r = 0; r < tbl->rowCount(); ++r) {
+            total += std::max(tbl->rowHeight(r), 24);
+        }
+        tbl->setFixedHeight(std::max(total, hdr + 32));
+    };
+    fitTableHeight(m_compareParamsTable);
+    fitTableHeight(m_compareResultsTable);
+
+    // 5. Curva M-teta sobreposta das duas versoes (setOverlaySeries)
+    if (rB.compatible) {
+        m_compareChart->setDual(MechanicalCurveWidget::seriesOf(rB.mech.positive), MechanicalCurveWidget::seriesOf(rB.mech.negative));
+    } else {
+        m_compareChart->setDual({}, {});
+    }
+    if (rA.compatible && verA != verB) {
+        m_compareChart->setOverlaySeries(MechanicalCurveWidget::seriesOf(rA.mech.positive),
+                                         MechanicalCurveWidget::seriesOf(rA.mech.negative),
+                                         QStringLiteral("v%1").arg(verA));
+    } else {
+        m_compareChart->clearOverlay();
+    }
 }
 
 bool ConnectionSheet::canNavigate(int direction) const

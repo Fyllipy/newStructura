@@ -123,6 +123,13 @@ void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
             item->setForeground(kState, QColor(0xcd, 0x32, 0x32));
         } else if (check->status == D::CheckStatus::Unverifiable) {
             item->setForeground(kState, QColor(0x8c, 0x5a, 0xb4));
+        } else if (check->status == D::CheckStatus::Complementary) {
+            item->setForeground(kState, QColor(QStringLiteral("#5b4bb7")));
+            QFont f = item->font(kState);
+            f.setItalic(true);
+            item->setFont(kState, f);
+        } else if (check->status == D::CheckStatus::Information) {
+            item->setForeground(kState, QColor(QStringLiteral("#6b7785")));
         }
         // memorial da verificacao: linha filha (expansivel)
         QStringList lines;

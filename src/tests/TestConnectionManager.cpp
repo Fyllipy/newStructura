@@ -16,11 +16,13 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QListWidget>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QTextStream>
+#include <QTimer>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -1538,6 +1540,209 @@ private slots:
         nodeScreen.setNodeData(assessment, 1, 1, {l1Inverse, l2});
         QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-1")), "Par 14-18 deve reconhecer cobertura do inverso L-1 (18->14) via ConnectionPairRules");
         QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
+    }
+
+    // Parte A (A2): segundo clique em "Verificar todas" com tudo atualizado nunca e silencioso:
+    // informa "Nada a reverificar" no resumo e na barra de status.
+    void a2_secondVerifyAllWhenAllCurrentReportsStatusAndNeverSilentlyNoOps()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        QString lastStatus;
+        auto cb = h.callbacks();
+        cb.statusMessage = [&](const QString &msg) { lastStatus = msg; };
+        ConnectionManagerPanel panel(cb);
+        panel.show();
+        QTest::qWait(30);
+
+        QPushButton *verifyBtn = nullptr;
+        for (auto *b : panel.findChildren<QPushButton *>()) {
+            if (b->text().contains(QStringLiteral("Verificar todas"))) {
+                verifyBtn = b;
+                break;
+            }
+        }
+        QVERIFY(verifyBtn != nullptr);
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        QVERIFY(panel.stateOf(h.connections.first().id).has_value());
+
+        lastStatus.clear();
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        QVERIFY2(lastStatus.contains(QStringLiteral("Nada a reverificar"), Qt::CaseInsensitive)
+                 || panel.summaryText().contains(QStringLiteral("atualizada"), Qt::CaseInsensitive),
+                 qPrintable(QStringLiteral("2o clique silencioso! status='%1' resumo='%2'").arg(lastStatus, panel.summaryText())));
+    }
+
+    // Parte A (A1): com 1.000 ligacoes, o botao "Verificar todas" roda em modo rapido (so resistencia, < 3 s folgado),
+    // deixando resposta mecanica/requerido sob demanda (NotComputed) sem travar a interface.
+    void a1_verifyAllButtonWith1000ConnectionsUsesFastResistanceMode()
+    {
+        Harness h;
+        h.connections = makeSet(1000);
+        auto cb = h.callbacks();
+        ConnectionManagerPanel panel(cb);
+        QPushButton *verifyBtn = nullptr;
+        for (auto *b : panel.findChildren<QPushButton *>()) {
+            if (b->text().contains(QStringLiteral("Verificar todas"))) {
+                verifyBtn = b;
+                break;
+            }
+        }
+        QVERIFY(verifyBtn != nullptr);
+        QElapsedTimer t;
+        t.start();
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        const qint64 ms = t.elapsed();
+        QVERIFY2(ms < 5000, qPrintable(QStringLiteral("Verificar todas (1.000) demorou %1 ms").arg(ms)));
+        const auto st = panel.stateOf(h.connections.first().id);
+        QVERIFY(st.has_value());
+        QCOMPARE(st->mechanical, MechanicalStatus::NotComputed);
+    }
+
+    // A1 + A2 (caminho real com 1.000 ligacoes): dois cliques seguidos no botao "Verificar todas".
+    // O 1o clique deve rodar resistencia em < 1000 ms; o 2o clique nao pode chamar forces nem finished,
+    // nao pode sobrescrever m_lastMs e deve exibir "Nada a reverificar: todas as 1000 ligacoes ja estao atualizadas."
+    void a1_a2_realTwoClicksOn1000ConnectionsFastAndSecondNeverRecomputes()
+    {
+        Harness h;
+        h.connections = makeSet(1000);
+        int forcesCalls = 0;
+        int pairsCalls = 0;
+        int finishedCalls = 0;
+        QString lastStatus;
+
+        auto cb = h.callbacks();
+        cb.forces = [&](const NodeConnection &, const QVector<NodeConnection> &) {
+            ++forcesCalls;
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.moment = 20.0e6;
+            return std::optional<ConnectionService::Forces>(f);
+        };
+        cb.pairs = [&]() {
+            ++pairsCalls;
+            return QVector<Structura::UI::ConnectionManagerModel::Pair> {};
+        };
+        cb.finished = [&]() { ++finishedCalls; };
+        cb.statusMessage = [&](const QString &msg) { lastStatus = msg; };
+
+        ConnectionManagerPanel panel(cb);
+        panel.show();
+        QApplication::processEvents();
+
+        QPushButton *verifyBtn = nullptr;
+        for (auto *b : panel.findChildren<QPushButton *>()) {
+            if (b->text().contains(QStringLiteral("Verificar todas"))) {
+                verifyBtn = b;
+                break;
+            }
+        }
+        QVERIFY(verifyBtn != nullptr);
+
+        // 1o clique
+        forcesCalls = 0;
+        pairsCalls = 0;
+        finishedCalls = 0;
+        QElapsedTimer t1;
+        t1.start();
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        const qint64 ms1 = t1.elapsed();
+        qInfo() << "[A1] 1o clique (1.000 ligacoes):" << ms1 << "ms | forcesCalls=" << forcesCalls << "pairsCalls=" << pairsCalls << "finishedCalls=" << finishedCalls;
+        QVERIFY2(ms1 < 1000, qPrintable(QStringLiteral("1o clique demorou %1 ms (meta < 1000 ms)").arg(ms1)));
+        QCOMPARE(pairsCalls, 0);   // verifyAll nao deve recalcular cb.pairs()
+
+        // 2o clique logo depois (nada mudou)
+        forcesCalls = 0;
+        pairsCalls = 0;
+        finishedCalls = 0;
+        lastStatus.clear();
+        QElapsedTimer t2;
+        t2.start();
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        const qint64 ms2 = t2.elapsed();
+        qInfo() << "[A2] 2o clique (1.000 ligacoes):" << ms2 << "ms | forcesCalls=" << forcesCalls << "finishedCalls=" << finishedCalls << "status=" << lastStatus;
+        QVERIFY2(forcesCalls == 0, qPrintable(QStringLiteral("2o clique chamou cb.forces %1 vezes quando nada mudou").arg(forcesCalls)));
+        QCOMPARE(finishedCalls, 0);
+        QVERIFY2(lastStatus.contains(QStringLiteral("Nada a reverificar: todas as 1000 ligações já estão atualizadas.")),
+                 qPrintable(QStringLiteral("Status esperado ausente: '%1'").arg(lastStatus)));
+        QVERIFY2(panel.summaryText().contains(QStringLiteral("Nada a reverificar")),
+                 qPrintable(QStringLiteral("Resumo esperado ausente: '%1'").arg(panel.summaryText())));
+    }
+
+    // A3: aviso explicito do limite de 50 ligacoes no resumo + acao "Calcular requerido e curva de todas"
+    // em segundo plano real com progresso e Cancelar testado por clique real.
+    void a3_over50NoticeAndBackgroundRequirementActionWithRealCancelClick()
+    {
+        Harness h;
+        h.connections = makeSet(120);
+        auto cb = h.callbacks();
+        ConnectionManagerPanel panel(cb);
+        panel.show();
+        QApplication::processEvents();
+
+        QPushButton *verifyBtn = nullptr;
+        QPushButton *calcReqBtn = nullptr;
+        for (auto *b : panel.findChildren<QPushButton *>()) {
+            if (b->text().contains(QStringLiteral("Verificar todas"))) {
+                verifyBtn = b;
+            }
+            if (b->text().contains(QStringLiteral("Calcular requerido e curva de todas"))) {
+                calcReqBtn = b;
+            }
+        }
+        QVERIFY(verifyBtn != nullptr);
+        QVERIFY2(calcReqBtn != nullptr, "Botao 'Calcular requerido e curva de todas' nao encontrado");
+
+        QTest::mouseClick(verifyBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        QVERIFY2(panel.summaryText().contains(QStringLiteral("requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)")),
+                 qPrintable(QStringLiteral("Resumo sem aviso do limite de 50 ligacoes: '%1'").arg(panel.summaryText())));
+
+        // Dispara o calculo em segundo plano e clica em Cancelar assim que o dialogo de progresso aparecer
+        bool clickedCancel = false;
+        QTimer cancelTimer;
+        cancelTimer.setInterval(15);
+        QObject::connect(&cancelTimer, &QTimer::timeout, [&]() {
+            for (QWidget *w : QApplication::topLevelWidgets()) {
+                if (auto *dlg = qobject_cast<QProgressDialog *>(w)) {
+                    if (dlg->isVisible()) {
+                        for (auto *btn : dlg->findChildren<QPushButton *>()) {
+                            if (btn->text().contains(QStringLiteral("Cancelar"))) {
+                                QTest::mouseClick(btn, Qt::LeftButton);
+                                clickedCancel = true;
+                                cancelTimer.stop();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        cancelTimer.start();
+
+        QTest::mouseClick(calcReqBtn, Qt::LeftButton);
+        QElapsedTimer waitT;
+        waitT.start();
+        while ((panel.isBackgroundRequirementRunning() || !clickedCancel) && waitT.elapsed() < 10000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+        cancelTimer.stop();
+        QVERIFY2(clickedCancel, "Botao 'Cancelar' do progresso em segundo plano nao apareceu ou nao foi clicado");
+        QVERIFY2(!panel.isBackgroundRequirementRunning(), "Calculo em segundo plano nao encerrou apos Cancelar");
+
+        int notComputed = 0;
+        for (const auto &c : h.connections) {
+            const auto st = panel.stateOf(c.id);
+            if (!st || st->mechanical == MechanicalStatus::NotComputed) {
+                ++notComputed;
+            }
+        }
+        QVERIFY2(notComputed > 0, "Apos clique real em Cancelar, parte das ligacoes deve permanecer sem requerido/curva calculados");
     }
 
     // Bloco 2 (U7): cobertura real de escala 150% e 200% (DPI 144/192) e resolucao 1366x768 no gerenciador.

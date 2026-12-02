@@ -78,6 +78,7 @@ void MainWindow::refreshConnectionNodeMembers() {}
 void MainWindow::storeNodeMembers(Structura::App::ProjectData::NodeConnection &) const {}
 QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() const { return {}; }
 void MainWindow::syncConnectionVisuals() {}
+Structura::App::ProjectData::ConnectionEraSummary MainWindow::computeConnectionEra(const Structura::App::ProjectData::NodeConnection &) { return {}; }
 void MainWindow::onCompositeFloor() {}
 void MainWindow::onGenerateDrawings() {}
 Structura::App::Services::SheetBuilder::Input MainWindow::buildSheetInput() { return {}; }

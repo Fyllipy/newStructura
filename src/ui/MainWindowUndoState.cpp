@@ -67,10 +67,12 @@ void MainWindow::applyState(const ModelState &state)
     if (m_shellDialog) {
         m_shellDialog->setModel(m_extras.shell);
     }
+    syncConnectionVisuals();
+    refreshConnectionManager();
 }
 
 // Impressao digital barata do estado: detecta se uma acao alterou algo (evita entradas vazias na pilha).
-quint64 MainWindow::stateFingerprint() const
+quint64 MainWindow::stateFingerprint(bool includeConnections) const
 {
     QByteArray bytes;
     auto num = [&bytes](double v) { bytes += QByteArray::number(v, 'g', 12) + ','; };
@@ -208,6 +210,32 @@ quint64 MainWindow::stateFingerprint() const
     bytes += '|';
     for (const auto &d : m_extras.dimensions) {
         for (int i = 0; i < 3; ++i) { num(d.a[static_cast<std::size_t>(i)]); num(d.b[static_cast<std::size_t>(i)]); num(d.offset[static_cast<std::size_t>(i)]); }
+    }
+    if (includeConnections) {
+        bytes += '|';
+        for (const auto &c : m_extras.connections) {
+            num(c.id); num(c.type); num(c.nodeId); num(c.memberId);
+            bytes += c.atEnd ? '1' : '0';
+            text(c.grade);
+            for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
+                text(it.key());
+                num(it.value());
+            }
+        }
+        bytes += '|';
+        for (const auto &h : m_extras.connectionHistories) {
+            num(h.connectionId); num(h.nextVersionNumber);
+            for (const auto &v : h.versions) {
+                num(v.versionNumber); num(static_cast<double>(v.timestampEpoch));
+                bytes += v.pinned ? '1' : '0';
+                text(v.origin); text(v.note);
+                num(v.snapshot.type);
+                for (auto it = v.snapshot.values.constBegin(); it != v.snapshot.values.constEnd(); ++it) {
+                    text(it.key());
+                    num(it.value());
+                }
+            }
+        }
     }
     bytes += '|' + QByteArray::fromStdString(Structura::Shell::fingerprint(m_extras.shell));
     return qHash(QCryptographicHash::hash(bytes, QCryptographicHash::Md5), 0);

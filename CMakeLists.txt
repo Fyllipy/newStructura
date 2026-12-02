@@ -574,9 +574,7 @@ set(STRUCTURA_DESIGN_SOURCES
     src/ui/ConnectionDialog.cpp
     src/ui/ConnectionCopyPanel.h
     src/ui/ConnectionCopyPanel.cpp
-    src/ui/NodeConnectionsDialog.h
     src/ui/PendingConnectionRequest.h
-    src/ui/NodeConnectionsDialog.cpp
     src/ui/MainWindowModal.cpp
     src/ui/ModalDialog.h
     src/ui/DynamicsDialog.h

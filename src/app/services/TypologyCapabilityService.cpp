@@ -53,7 +53,7 @@ TypologyRow build(int type, const QString &name, const QString &group, bool norm
 std::vector<TypologyRow> TypologyCapabilityService::list()
 {
     std::vector<TypologyRow> rows;
-    // mesma lista do configurador (NodeConnectionsDialog::chooseType): tipos legados e depois o catálogo
+    // mesma lista da escolha de tipologia (TypologySelectionDialog): tipos legados e depois o catálogo
     for (const int type : {NC::kShearTab, NC::kDoubleAngle, NC::kGusset, NC::kTubular, NC::kEndPlate, NC::kSplice, NC::kBasePlate, NC::kColdFormed}) {
         rows.push_back(build(type, ConnectionService::typeName(type), legacyGroup(type), true));   // verificações em ConnectionService
     }

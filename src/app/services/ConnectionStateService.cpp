@@ -59,6 +59,17 @@ bool ConnectionStateService::isDerivedOrVisualKey(const QString &key)
     return isIndexedPrefix(QLatin1String("nm")) || isIndexedPrefix(QLatin1String("ne"));
 }
 
+QString ConnectionStateService::storeyStampText(const QVector<MemberStamp> &storeyMembers)
+{
+    QVector<MemberStamp> sorted = storeyMembers;
+    std::sort(sorted.begin(), sorted.end(), [](const MemberStamp &a, const MemberStamp &b) { return a.memberId < b.memberId; });
+    QString out;
+    for (const MemberStamp &m : sorted) {
+        out += stampText(m);
+    }
+    return out;
+}
+
 QString ConnectionStateService::fingerprint(const NodeConnection &connection, const StateContext &ctx)
 {
     QString text = connectionText(connection) + QStringLiteral("#M");
@@ -68,10 +79,10 @@ QString ConnectionStateService::fingerprint(const NodeConnection &connection, co
         text += stampText(m);
     }
     text += QStringLiteral("#A");
-    QVector<MemberStamp> storeyMembers = ctx.storeyMembers;
-    std::sort(storeyMembers.begin(), storeyMembers.end(), [](const MemberStamp &a, const MemberStamp &b) { return a.memberId < b.memberId; });
-    for (const MemberStamp &m : storeyMembers) {
-        text += stampText(m);
+    if (!ctx.storeyFingerprint.isEmpty()) {
+        text += ctx.storeyFingerprint;
+    } else {
+        text += storeyStampText(ctx.storeyMembers);
     }
     text += QStringLiteral("#N");
     QVector<NodeConnection> others = ctx.sameNode;

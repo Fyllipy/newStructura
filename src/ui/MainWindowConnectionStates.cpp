@@ -9,7 +9,6 @@
 #include "ConnectionForces.h"
 #include "ConnectionManagerPanel.h"
 #include "ConnectionMarks.h"
-#include "NodeConnectionsDialog.h"
 #include "NodeRequirementPanel.h"
 #include "TypologySelectionDialog.h"
 #include "ViewOptionsBar.h"
@@ -30,6 +29,7 @@
 
 #include <QDialog>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QInputDialog>
 #include <QProgressDialog>
 #include <QMessageBox>
@@ -43,6 +43,7 @@
 
 #include <cmath>
 #include <memory>
+#include <mutex>
 
 using Structura::App::ProjectData::NodeConnection;
 using Structura::App::Services::ConnectionService;
@@ -51,14 +52,33 @@ using Structura::App::Services::StateInputs;
 
 namespace {
 
-/// Modelo montado UMA vez por operacao (dialogo aberto, "Verificar todas"): a avaliacao do requerido de cada no reaproveita a montagem.
+/// Modelo e indices montados UMA vez por operacao (dialogo aberto, "Verificar todas"): elimina O(N^2) em lotes grandes.
 struct StateSession {
+    std::mutex mutex;
+    bool indexed {false};
+    double lengthFactor {1000.0};
+    QHash<QUuid, std::array<double, 3>> nodePositions;
+    QHash<int, std::pair<QUuid, double>> nodeByExt;
+    QHash<int, Structura::App::Services::MemberStamp> baseStampByBarExt;
+    QHash<int, std::pair<QUuid, QUuid>> barNodesByExt;
+    QHash<qint64, QVector<int>> barsByLevelKey;
+    QHash<qint64, QString> storeyFpByLevel;
+    QHash<int, std::optional<ConnectionService::BeamInfo>> memberLookupCache;
+    std::map<int, std::string> memberLabels;
+    int indexedConnectionsCount {-1};
+    QHash<int, QVector<NodeConnection>> connectionsByNode;
+
     bool built {false};
     bool ok {false};
     Structura::App::Services::AnalysisService::BuildResult build;
     double forceToKn {1.0};
     QHash<int, Structura::Design::JointEngine::RequiredBehaviorAssessment> assessments;
 };
+
+qint64 levelKeyOf(double z)
+{
+    return static_cast<qint64>(std::llround(z * 1000.0));
+}
 
 } // namespace
 
@@ -86,115 +106,192 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
     return [this, session](const NodeConnection &c, const QVector<NodeConnection> &all) -> StateInputs {
         StateInputs in;
         StateContext &ctx = in.context;
-        ctx.lookup = [this](int memberId) { return connectionModelMember(memberId); };
         ctx.structuralSystem = m_extras.design.structuralSystem;
         ctx.bracingCondition = m_extras.design.bracingCondition;
         ctx.defaultSteel = m_extras.design.defaultSteel;
         ctx.defaultSteelDeclared = m_extras.design.defaultSteelDeclared;
         ctx.analysisFingerprint = m_analysisFingerprint;
-        for (const auto &other : all) {
-            if (other.nodeId == c.nodeId && other.id != c.id) {
+        if (!m_sceneController) {
+            ctx.lookup = [this](int memberId) { return connectionModelMember(memberId); };
+            return in;
+        }
+        // Indexa nos, barras, selos por barra, andares e secoes UMA unica vez por sessao (elimina O(N^2) em 1.000 ligacoes)
+        if (!session->indexed) {
+            session->indexed = true;
+            session->lengthFactor = SectionPropertiesService::unitFactors(m_materials).second;
+            const auto nodes = m_sceneController->nodeInfos();
+            session->nodePositions.reserve(nodes.size());
+            session->nodeByExt.reserve(nodes.size());
+            for (const auto &node : nodes) {
+                session->nodePositions.insert(node.id, {node.x, node.y, node.z});
+                session->nodeByExt.insert(node.externalId, {node.id, node.z});
+            }
+            QHash<QUuid, const MaterialInfo *> matById;
+            for (const auto &material : m_materials) {
+                matById.insert(material.uuid, &material);
+            }
+            QHash<QUuid, QString> sectionStampById;
+            QHash<QUuid, SectionInfo> sectionById;
+            for (const auto &sec : m_sections) {
+                sectionById.insert(sec.uuid, sec);
+                QStringList geometry;
+                QStringList keys = sec.geometry.keys();
+                std::sort(keys.begin(), keys.end());
+                for (const QString &k : keys) {
+                    geometry << QStringLiteral("%1=%2").arg(k).arg(sec.geometry.value(k), 0, 'g', 8);
+                }
+                sectionStampById.insert(sec.uuid, sec.name + QLatin1Char(' ') + sec.family + QLatin1Char(' ') + geometry.join(QLatin1Char(',')));
+            }
+            const auto bars = m_sceneController->bars();
+            session->baseStampByBarExt.reserve(bars.size());
+            session->barNodesByExt.reserve(bars.size());
+            session->memberLookupCache.reserve(bars.size());
+            for (const auto &bar : bars) {
+                MemberStamp m;
+                m.memberId = bar.externalId;
+                const auto section = sectionById.contains(bar.sectionId) ? sectionById.value(bar.sectionId) : connectionSectionInfo(bar.sectionId);
+                m.section = sectionStampById.value(bar.sectionId);
+                if (m.section.isEmpty()) {
+                    QStringList geometry;
+                    QStringList keys = section.geometry.keys();
+                    std::sort(keys.begin(), keys.end());
+                    for (const QString &k : keys) {
+                        geometry << QStringLiteral("%1=%2").arg(k).arg(section.geometry.value(k), 0, 'g', 8);
+                    }
+                    m.section = section.name + QLatin1Char(' ') + section.family + QLatin1Char(' ') + geometry.join(QLatin1Char(','));
+                }
+                if (const auto *mat = matById.value(bar.materialId, nullptr)) {
+                    m.material = mat->name;
+                    m.youngMPa = mat->youngModulus;
+                }
+                const auto info = connectionBeamInfo(section, bar.externalId);
+                m.fy = info.fy;
+                m.fu = info.fu;
+                const auto params = m_extras.design.paramsFor(bar.externalId);
+                m.steelName = params.steel.isEmpty() ? m_extras.design.defaultSteel : params.steel;
+                const auto a = session->nodePositions.constFind(bar.startNodeId);
+                const auto b = session->nodePositions.constFind(bar.endNodeId);
+                if (a != session->nodePositions.constEnd() && b != session->nodePositions.constEnd()) {
+                    m.lengthMm = std::sqrt(std::pow((*a)[0] - (*b)[0], 2) + std::pow((*a)[1] - (*b)[1], 2) + std::pow((*a)[2] - (*b)[2], 2)) * session->lengthFactor;
+                    const qint64 ka = levelKeyOf((*a)[2]);
+                    const qint64 kb = levelKeyOf((*b)[2]);
+                    session->barsByLevelKey[ka].append(bar.externalId);
+                    if (kb != ka) {
+                        session->barsByLevelKey[kb].append(bar.externalId);
+                    }
+                }
+                session->baseStampByBarExt.insert(bar.externalId, m);
+                session->barNodesByExt.insert(bar.externalId, {bar.startNodeId, bar.endNodeId});
+                session->memberLookupCache.insert(bar.externalId, info);
+                if (bar.externalId > 0) {
+                    session->memberLabels[bar.externalId] = section.name.toStdString();
+                }
+            }
+            // Pre-calcula o texto canonico de cada andar (1x por andar em vez de 150.000x)
+            for (auto it = session->barsByLevelKey.constBegin(); it != session->barsByLevelKey.constEnd(); ++it) {
+                QVector<MemberStamp> storey;
+                storey.reserve(it.value().size());
+                for (const int extId : it.value()) {
+                    const auto stIt = session->baseStampByBarExt.constFind(extId);
+                    if (stIt != session->baseStampByBarExt.constEnd()) {
+                        storey.append(*stIt);
+                    }
+                }
+                session->storeyFpByLevel.insert(it.key(), ConnectionStateService::storeyStampText(storey));
+            }
+        }
+        if (session->indexedConnectionsCount != all.size()) {
+            session->indexedConnectionsCount = all.size();
+            session->connectionsByNode.clear();
+            for (const auto &other : all) {
+                session->connectionsByNode[other.nodeId].append(other);
+            }
+        }
+        // Lookup em cache da sessao (thread-safe para calculo em segundo plano)
+        ctx.lookup = [session](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            const auto it = session->memberLookupCache.constFind(memberId);
+            return it == session->memberLookupCache.constEnd() ? std::nullopt : *it;
+        };
+        const auto sameNodeList = session->connectionsByNode.value(c.nodeId);
+        for (const auto &other : sameNodeList) {
+            if (other.id != c.id) {
                 ctx.sameNode.append(other);
             }
         }
-        if (!m_sceneController) {
-            return in;
-        }
-        const double lengthFactor = SectionPropertiesService::unitFactors(m_materials).second;
-        QHash<QUuid, std::array<double, 3>> position;
-        QUuid nodeUuid;
-        double nodeZ = 0.0;
-        for (const auto &node : m_sceneController->nodeInfos()) {
-            position.insert(node.id, {node.x, node.y, node.z});
-            if (node.externalId == c.nodeId) {
-                nodeUuid = node.id;
-                nodeZ = node.z;
-            }
-        }
-        auto stampOf = [&](const SceneController::BarInfo &bar) {
-            MemberStamp m;
-            m.memberId = bar.externalId;
-            const auto section = connectionSectionInfo(bar.sectionId);
-            QStringList geometry;
-            QStringList keys = section.geometry.keys();
-            std::sort(keys.begin(), keys.end());
-            for (const QString &k : keys) {
-                geometry << QStringLiteral("%1=%2").arg(k).arg(section.geometry.value(k), 0, 'g', 8);
-            }
-            m.section = section.name + QLatin1Char(' ') + section.family + QLatin1Char(' ') + geometry.join(QLatin1Char(','));
-            for (const auto &material : m_materials) {
-                if (material.uuid == bar.materialId) {
-                    m.material = material.name;
-                    m.youngMPa = material.youngModulus;
-                    break;
-                }
-            }
-            const auto info = connectionBeamInfo(section, bar.externalId);
-            m.fy = info.fy;
-            m.fu = info.fu;
-            const auto params = m_extras.design.paramsFor(bar.externalId);
-            m.steelName = params.steel.isEmpty() ? m_extras.design.defaultSteel : params.steel;
-            const auto a = position.constFind(bar.startNodeId);
-            const auto b = position.constFind(bar.endNodeId);
-            if (a != position.constEnd() && b != position.constEnd()) {
-                m.lengthMm = std::sqrt(std::pow((*a)[0] - (*b)[0], 2) + std::pow((*a)[1] - (*b)[1], 2) + std::pow((*a)[2] - (*b)[2], 2)) * lengthFactor;
-            }
-            m.continuousAtNode = !nodeUuid.isNull() && bar.startNodeId != nodeUuid && bar.endNodeId != nodeUuid;
-            m.skewDeg = c.values.value(QStringLiteral("skew"), 0.0);
-            return m;
-        };
+        const auto nodePair = session->nodeByExt.value(c.nodeId, {QUuid {}, 0.0});
+        const QUuid nodeUuid = nodePair.first;
+        const double nodeZ = nodePair.second;
+        const double skewDeg = c.values.value(QStringLiteral("skew"), 0.0);
         const int supportId = static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
-        for (const auto &bar : m_sceneController->bars()) {
-            if (bar.externalId == c.memberId || (supportId > 0 && bar.externalId == supportId)) {
-                ctx.members.append(stampOf(bar));
+        auto appendMemberStamp = [&](int extId) {
+            const auto stIt = session->baseStampByBarExt.constFind(extId);
+            if (stIt == session->baseStampByBarExt.constEnd()) {
+                return;
             }
-            // barras do andar do no (Kv/Kp): as que tocam o mesmo nivel
-            const auto a = position.constFind(bar.startNodeId);
-            const auto b = position.constFind(bar.endNodeId);
-            const bool onStorey = (a != position.constEnd() && std::abs((*a)[2] - nodeZ) < 1e-6) || (b != position.constEnd() && std::abs((*b)[2] - nodeZ) < 1e-6);
-            if (onStorey && bar.externalId != c.memberId && bar.externalId != supportId) {
-                ctx.storeyMembers.append(stampOf(bar));
+            MemberStamp m = *stIt;
+            const auto endpoints = session->barNodesByExt.value(extId);
+            m.continuousAtNode = !nodeUuid.isNull() && endpoints.first != nodeUuid && endpoints.second != nodeUuid;
+            m.skewDeg = skewDeg;
+            ctx.members.append(m);
+            if (extId == c.memberId && m.youngMPa > 0.0) {
+                in.youngMPa = m.youngMPa;
             }
+        };
+        appendMemberStamp(c.memberId);
+        if (supportId > 0 && supportId != c.memberId) {
+            appendMemberStamp(supportId);
         }
-        // resposta mecanica e requerido: o modelo e montado uma vez; o E vem do aco da viga NO MODELO (nada e presumido)
-        if (!session->built) {
-            session->built = true;
-            AnalysisService analysis;
-            session->build = analysis.buildModel(m_sceneController, m_materials, m_sections, m_supports, m_nodalLoads, m_memberLoads, m_extras);
-            session->ok = session->build.success;
-            session->forceToKn = SectionPropertiesService::unitFactors(m_materials).first / 1000.0;
-        }
-        if (!session->ok) {
-            return in;
-        }
-        auto assessmentIt = session->assessments.find(c.nodeId);
-        if (assessmentIt == session->assessments.end()) {
-            NodeBehaviorService::Options options;
-            options.structuralSystem = m_extras.design.structuralSystem;
-            options.bracing = m_extras.design.bracingCondition;
-            for (const auto &bar : m_sceneController->bars()) {
-                if (bar.externalId > 0) {
-                    options.memberLabels[bar.externalId] = connectionSectionInfo(bar.sectionId).name.toStdString();
+        ctx.storeyFingerprint = session->storeyFpByLevel.value(levelKeyOf(nodeZ));
+
+        // Requerido sob demanda (lazy): buildModel + NodeBehaviorService::assess so rodam quando `in.requirement` e realmente chamado
+        // (nunca no modo rapido de resistencia!). Protegido por mutex para permitir execucao em segundo plano real (QThread).
+        const int structuralSystem = m_extras.design.structuralSystem;
+        const int bracingCondition = m_extras.design.bracingCondition;
+        in.requirement = [this, session, c, structuralSystem, bracingCondition](const Structura::App::Services::ConnectionMechanicalBoth &both)
+            -> std::optional<Structura::Design::JointEngine::DirectionalComparison> {
+            Structura::Design::JointEngine::RequiredBehaviorAssessment assessment;
+            {
+                std::lock_guard<std::mutex> lock(session->mutex);
+                if (!session->built) {
+                    session->built = true;
+                    AnalysisService analysis;
+                    session->build = analysis.buildModel(m_sceneController, m_materials, m_sections, m_supports, m_nodalLoads, m_memberLoads, m_extras);
+                    session->ok = session->build.success;
+                    session->forceToKn = SectionPropertiesService::unitFactors(m_materials).first / 1000.0;
                 }
+                if (!session->ok) {
+                    return std::nullopt;
+                }
+                auto assessmentIt = session->assessments.find(c.nodeId);
+                if (assessmentIt == session->assessments.end()) {
+                    NodeBehaviorService::Options options;
+                    options.structuralSystem = structuralSystem;
+                    options.bracing = bracingCondition;
+                    options.memberLabels = session->memberLabels;
+                    assessmentIt = session->assessments.insert(c.nodeId, NodeBehaviorService::assess(session->build.model, c.nodeId, session->forceToKn, options));
+                }
+                assessment = assessmentIt.value();
             }
-            assessmentIt = session->assessments.insert(c.nodeId, NodeBehaviorService::assess(session->build.model, c.nodeId, session->forceToKn, options));
-        }
-        const auto assessment = assessmentIt.value();
-        for (const auto &member : assessment.members) {
-            if (member.memberId == c.memberId && !std::isnan(member.youngKnM2)) {
-                in.youngMPa = member.youngKnM2 / 1000.0;
-            }
-        }
-        for (auto &m : ctx.members) {
-            if (m.memberId == c.memberId && in.youngMPa > 0.0) {
-                m.youngMPa = in.youngMPa;
-            }
-        }
-        in.requirement = [c, assessment](const Structura::App::Services::ConnectionMechanicalBoth &both) {
-            return std::optional<Structura::Design::JointEngine::DirectionalComparison>(Structura::App::Services::ConnectionRequirementService::evaluateBoth(c, assessment, both));
+            return std::optional<Structura::Design::JointEngine::DirectionalComparison>(
+                Structura::App::Services::ConnectionRequirementService::evaluateBoth(c, assessment, both));
         };
         return in;
     };
+}
+
+Structura::App::ProjectData::ConnectionEraSummary MainWindow::computeConnectionEra(const NodeConnection &c)
+{
+    using namespace Structura::App::Services;
+    auto factory = connectionStateInputsFactory();
+    StateInputs in = factory(c, m_extras.connections);
+    in.forces = connectionForcesFor(c, m_extras.connections);
+    in.withMechanical = true;
+    const ConnectionState st = ConnectionStateService::compute(c, in);
+    ConnectionMechanicalBoth mech;
+    if (in.youngMPa > 0.0) {
+        mech = ConnectionMechanicalResponseService::evaluateBoth(c, in.youngMPa, 40);
+    }
+    return ConnectionHistoryService::eraFromState(&st, &mech, in.context.analysisFingerprint);
 }
 
 int MainWindow::createAndAddConnection(int type)
@@ -205,6 +302,10 @@ StateGuard guard(this, tr("Nova ligação"));
     NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
     if (fresh.memberId <= 0) {
         return 0;
+    }
+    // A3: Nova ligacao de chapa de extremidade (kEndPlate) nasce com 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
+    if (fresh.type == NodeConnection::kEndPlate && fresh.values.value(QStringLiteral("tRows"), 0.0) > 1.0) {
+        fresh.values[QStringLiteral("tRows")] = 1.0;
     }
     // uma ligacao por (no, viga): como no dialogo antigo, pergunta antes de substituir (a nova herda o numero da existente)
     const int existing = ConnectionService::duplicateOf(m_extras.connections, fresh.nodeId, fresh.memberId);
@@ -222,7 +323,7 @@ StateGuard guard(this, tr("Nova ligação"));
             }
         }
         Structura::App::Services::ConnectionHistoryService::recordVersion(
-            m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), {}, {}, 0, prevSnap);
+            m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), computeConnectionEra(fresh), {}, 0, prevSnap);
         m_connectionStates.remove(existing);
         syncConnectionVisuals();
         syncSolidVisuals();
@@ -232,7 +333,7 @@ StateGuard guard(this, tr("Nova ligação"));
     fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());   // coluna "Alterada"
     m_extras.connections.append(fresh);
     Structura::App::Services::ConnectionHistoryService::recordVersion(
-        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originCreation());
+        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originCreation(), computeConnectionEra(fresh));
     syncConnectionVisuals();
     syncSolidVisuals();
     return fresh.id;
@@ -286,7 +387,7 @@ void MainWindow::onConnectionManager()
                 ++changed;
                 c.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
                 Structura::App::Services::ConnectionHistoryService::recordVersion(
-                    m_extras, c, Structura::App::Services::ConnectionHistoryService::originModelDimensions(), {}, {}, 0, prev);
+                    m_extras, c, Structura::App::Services::ConnectionHistoryService::originModelDimensions(), computeConnectionEra(c), {}, 0, prev);
             }
         }
         if (changed > 0) {
@@ -311,10 +412,10 @@ void MainWindow::onConnectionManager()
         if (!m_sceneController || m_extras.connections.isEmpty()) {
             return pairs;
         }
-        QList<int> nodesWithConnection;
+        QSet<int> nodesWithConnection;
         for (const auto &c : m_extras.connections) {
-            if (c.nodeId > 0 && !nodesWithConnection.contains(c.nodeId)) {
-                nodesWithConnection.append(c.nodeId);
+            if (c.nodeId > 0) {
+                nodesWithConnection.insert(c.nodeId);
             }
         }
         if (nodesWithConnection.isEmpty()) {
@@ -379,7 +480,7 @@ void MainWindow::onConnectionManager()
                 changed.append(c.id);
                 c.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
                 Structura::App::Services::ConnectionHistoryService::recordVersion(
-                    m_extras, c, Structura::App::Services::ConnectionHistoryService::originModelDimensions(), {}, {}, 0, prev);
+                    m_extras, c, Structura::App::Services::ConnectionHistoryService::originModelDimensions(), computeConnectionEra(c), {}, 0, prev);
                 m_connectionStates.remove(c.id);
             }
         }
@@ -391,11 +492,22 @@ void MainWindow::onConnectionManager()
     cb.memorial = [this](const NodeConnection &c, const ConnectionState &state) {
         const auto forces = connectionForcesFor(c, m_extras.connections);
         const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), [this](int memberId) { return connectionModelMember(memberId); });
-        return ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state));
+        const auto vers = Structura::App::Services::ConnectionHistoryService::versionsOf(m_extras, c);
+        const int curVer = vers.isEmpty() ? 1 : vers.last().versionNumber;
+        const QString header = QStringLiteral("L-%1 · v%2\n").arg(c.id, 3, 10, QLatin1Char('0')).arg(curVer);
+        return header + ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state));
     };
     cb.progress = [this](int done, int total) {
-        // lote longo: barra de progresso com Cancelar; o resto da interface continua respondendo (processEvents)
+        // lote longo: barra de progresso com Cancelar; atualiza a cada ~50 ms (evita 2.000 processEvents em 1.000 ligacoes)
         static QPointer<QProgressDialog> dialog;
+        static QElapsedTimer throttle;
+        if (done == 0 || !throttle.isValid()) {
+            throttle.restart();
+        }
+        if (done > 0 && done < total && throttle.elapsed() < 50) {
+            return !(dialog && dialog->wasCanceled());
+        }
+        throttle.restart();
         if (!dialog) {
             dialog = new QProgressDialog(tr("Calculando ligações…"), tr("Cancelar"), 0, std::max(1, total), this);
             dialog->setWindowModality(Qt::NonModal);
@@ -404,7 +516,6 @@ void MainWindow::onConnectionManager()
         }
         dialog->setMaximum(std::max(1, total));
         dialog->setValue(done);
-        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::ExcludeSocketNotifiers);
         QCoreApplication::processEvents();
         const bool canceled = dialog && dialog->wasCanceled();
         if (done >= total || canceled) {
@@ -478,7 +589,7 @@ void MainWindow::onConnectionManager()
             fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
             c = fresh;
             Structura::App::Services::ConnectionHistoryService::recordVersion(
-                m_extras, c, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), {}, {}, 0, prev);
+                m_extras, c, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), computeConnectionEra(c), {}, 0, prev);
             m_connectionStates.remove(id);
             syncConnectionVisuals();
             syncSolidVisuals();
@@ -486,7 +597,7 @@ void MainWindow::onConnectionManager()
         }
         return false;
     };
-    auto pickTypeFn = [this]() -> int { return Structura::UI::NodeConnectionsDialog::pickConnectionType(this); };
+    auto pickTypeFn = [this]() -> int { return Structura::UI::TypologySelectionDialog::pickConnectionType(this); };
     cb.pickType = pickTypeFn;
     cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
     cb.copyConnections = [this]() { onCopyConnections(); };
@@ -594,6 +705,10 @@ void MainWindow::onConnectionManager()
                 const int supportId = p.second;
                 const auto beam = connectionModelMember(beamId).value_or(ConnectionService::BeamInfo {});
                 NodeConnection fresh = ConnectionService::makeDefault(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
+                // A3: Nova ligacao de chapa de extremidade nasce com 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
+                if (fresh.type == NodeConnection::kEndPlate && fresh.values.value(QStringLiteral("tRows"), 0.0) > 1.0) {
+                    fresh.values[QStringLiteral("tRows")] = 1.0;
+                }
                 fresh.nodeId = targetNodeId;
                 fresh.memberId = beamId;
                 fresh.atEnd = false;
@@ -620,13 +735,13 @@ void MainWindow::onConnectionManager()
                         }
                     }
                     Structura::App::Services::ConnectionHistoryService::recordVersion(
-                        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), {}, {}, 0, prevSnap);
+                        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originReplaceTypology(), computeConnectionEra(fresh), {}, 0, prevSnap);
                     m_connectionStates.remove(existing);
                 } else {
                     fresh.id = m_extras.allocateConnectionId();
                     m_extras.connections.append(fresh);
                     Structura::App::Services::ConnectionHistoryService::recordVersion(
-                        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originCreation());
+                        m_extras, fresh, Structura::App::Services::ConnectionHistoryService::originCreation(), computeConnectionEra(fresh));
                 }
                 if (createdFirstId <= 0) {
                     createdFirstId = fresh.id;
@@ -663,6 +778,7 @@ void MainWindow::onConnectionManager()
         m_connectionStates.insert(state.connectionId, state);
     };
     cb.finished = [this]() { syncConnectionVisuals(); };
+    cb.statusMessage = [this](const QString &msg) { showStatusMessage(msg, 6000); };
     m_connectionManagerPanel = new ConnectionManagerPanel(cb);
     m_workStack->insertWidget(0, m_connectionManagerPanel);   // A1: area de trabalho no topo do splitter (o modelo continua embaixo)
     // modelo -> gerenciador: a selecao de uma barra ou de um no no modelo seleciona a linha correspondente
@@ -762,9 +878,7 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
                 savedCopy = c;
             }
         }
-        const auto stIt = m_connectionStates.constFind(updated.id);
-        const auto era = Structura::App::Services::ConnectionHistoryService::eraFromState(
-            stIt != m_connectionStates.constEnd() ? &stIt.value() : nullptr, nullptr, m_connectionRunFingerprint);
+        const auto era = computeConnectionEra(savedCopy);
         Structura::App::Services::ConnectionHistoryService::recordVersion(
             m_extras, savedCopy, Structura::App::Services::ConnectionHistoryService::originEdit(), era, {}, 0, prevSnap);
         m_connectionStates.remove(updated.id);
@@ -816,6 +930,90 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
     };
     cb.confirm = [this](const QString &text) {
         return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+    };
+    cb.versions = [this](int id) {
+        for (const auto &c : m_extras.connections) {
+            if (c.id == id) {
+                return Structura::App::Services::ConnectionHistoryService::versionsOf(m_extras, c);
+            }
+        }
+        return QVector<Structura::App::ProjectData::ConnectionVersion> {};
+    };
+    cb.restoreVersion = [this](int id, int targetVersion) -> std::optional<NodeConnection> {
+        StateGuard guard(this, tr("Restaurar versão v%1 da ligação %2").arg(targetVersion).arg(id));
+        NodeConnection targetSnap;
+        if (const auto *h = Structura::App::Services::ConnectionHistoryService::findHistory(m_extras, id)) {
+            for (const auto &v : h->versions) {
+                if (v.versionNumber == targetVersion) {
+                    targetSnap = v.snapshot;
+                    targetSnap.id = id;
+                    break;
+                }
+            }
+        }
+        const auto era = targetSnap.id == id ? computeConnectionEra(targetSnap) : Structura::App::ProjectData::ConnectionEraSummary {};
+        if (!Structura::App::Services::ConnectionHistoryService::restoreVersion(m_extras, id, targetVersion, era)) {
+            return std::nullopt;
+        }
+        m_connectionStates.remove(id);
+        syncConnectionVisuals();
+        syncSolidVisuals();
+        if (m_connectionManagerPanel) {
+            m_connectionManagerPanel->reload();
+        }
+        for (const auto &c : m_extras.connections) {
+            if (c.id == id) {
+                showStatusMessage(tr("Versão v%1 da ligação %2 restaurada como nova versão.").arg(targetVersion).arg(id), 5000);
+                return c;
+            }
+        }
+        return std::nullopt;
+    };
+    cb.setVersionNote = [this](int id, int versionNumber, const QString &note) -> bool {
+        StateGuard guard(this, tr("Editar observação da versão v%1").arg(versionNumber));
+        auto *h = Structura::App::Services::ConnectionHistoryService::findHistory(m_extras, id);
+        if (!h) {
+            // Se era v1 implicita, materializa apenas quando o usuario edita explicitamente a observacao
+            for (const auto &c : m_extras.connections) {
+                if (c.id == id) {
+                    Structura::App::Services::ConnectionHistoryService::recordVersion(
+                        m_extras, c, Structura::App::Services::ConnectionHistoryService::originCreation(), {}, note);
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (auto &v : h->versions) {
+            if (v.versionNumber == versionNumber) {
+                v.note = note;
+                return true;
+            }
+        }
+        return false;
+    };
+    cb.setVersionPinned = [this](int id, int versionNumber, bool pinned) -> bool {
+        StateGuard guard(this, pinned ? tr("Fixar marco v%1").arg(versionNumber) : tr("Desafixar marco v%1").arg(versionNumber));
+        auto *h = Structura::App::Services::ConnectionHistoryService::findHistory(m_extras, id);
+        if (!h) {
+            for (const auto &c : m_extras.connections) {
+                if (c.id == id) {
+                    Structura::App::Services::ConnectionHistoryService::recordVersion(
+                        m_extras, c, Structura::App::Services::ConnectionHistoryService::originCreation());
+                    h = Structura::App::Services::ConnectionHistoryService::findHistory(m_extras, id);
+                    break;
+                }
+            }
+        }
+        if (!h) {
+            return false;
+        }
+        for (auto &v : h->versions) {
+            if (v.versionNumber == versionNumber) {
+                v.pinned = pinned;
+                return true;
+            }
+        }
+        return false;
     };
     if (!m_connectionSheet) {
         m_connectionSheet = new ConnectionSheet(cb);
@@ -877,6 +1075,20 @@ void MainWindow::refreshConnectionManager()
     if (m_connectionManagerPanel) {
         m_connectionManagerPanel->reload();
     }
+    if (m_connectionSheet && !m_connectionSheet->hasUnsavedDraft()) {
+        const int id = m_connectionSheet->currentConnectionId();
+        bool found = false;
+        for (const auto &c : m_extras.connections) {
+            if (c.id == id) {
+                m_connectionSheet->showConnection(c);
+                found = true;
+                break;
+            }
+        }
+        if (!found && m_workStack && m_workStack->currentIndex() == 1) {
+            showWorkPage(0);
+        }
+    }
 }
 
 void MainWindow::onNewConnectionFromRibbon()
@@ -899,6 +1111,6 @@ void MainWindow::onVerifyAllConnectionsFromRibbon()
 {
     onConnectionManager();
     if (m_connectionManagerPanel) {
-        m_connectionManagerPanel->verifyAll();
+        m_connectionManagerPanel->verifyAll(m_extras.connections.size() <= 50);
     }
 }

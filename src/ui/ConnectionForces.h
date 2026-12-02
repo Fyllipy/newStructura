@@ -16,25 +16,24 @@ namespace Structura::UI {
 inline EndForceEnvelope envelopeAt(const DesignRunData &run, int memberId, bool atEnd)
 {
     EndForceEnvelope env;
-    for (const auto &effects : run.effects) {
-        if (effects.memberId != memberId) {
+    const auto *effects = run.findEffects(memberId);
+    if (!effects) {
+        return env;
+    }
+    for (const auto &combo : effects->combos) {
+        if (combo.stations.empty()) {
             continue;
         }
-        for (const auto &combo : effects.combos) {
-            if (combo.stations.empty()) {
-                continue;
-            }
-            const auto &e = (atEnd ? combo.stations.back() : combo.stations.front()).e;
-            const double kN = 1.0 / 1000.0, kNm = 1.0 / 1e6;
-            env.n = std::max(env.n, e.N * kN);
-            env.nc = std::max(env.nc, -e.N * kN);
-            env.vy = std::max(env.vy, std::abs(e.Vy) * kN);
-            env.vz = std::max(env.vz, std::abs(e.Vz) * kN);
-            env.mx = std::max(env.mx, std::abs(e.Mx) * kNm);
-            env.my = std::max(env.my, std::abs(e.My) * kNm);
-            env.t = std::max(env.t, std::abs(e.T) * kNm);
-            env.ok = true;
-        }
+        const auto &e = (atEnd ? combo.stations.back() : combo.stations.front()).e;
+        const double kN = 1.0 / 1000.0, kNm = 1.0 / 1e6;
+        env.n = std::max(env.n, e.N * kN);
+        env.nc = std::max(env.nc, -e.N * kN);
+        env.vy = std::max(env.vy, std::abs(e.Vy) * kN);
+        env.vz = std::max(env.vz, std::abs(e.Vz) * kN);
+        env.mx = std::max(env.mx, std::abs(e.Mx) * kNm);
+        env.my = std::max(env.my, std::abs(e.My) * kNm);
+        env.t = std::max(env.t, std::abs(e.T) * kNm);
+        env.ok = true;
     }
     return env;
 }
@@ -43,6 +42,10 @@ inline EndForceEnvelope envelopeAt(const DesignRunData &run, int memberId, bool 
 /// alem dos esforcos por combinacao na extremidade da barra.
 inline std::optional<Structura::App::Services::ConnectionService::Forces> connectionForces(const DesignRunData &run, int memberId, bool atEnd)
 {
+    const auto *effects = run.findEffects(memberId);
+    if (!effects) {
+        return std::nullopt;
+    }
     const auto env = envelopeAt(run, memberId, atEnd);
     if (!env.ok) {
         return std::nullopt;
@@ -54,22 +57,18 @@ inline std::optional<Structura::App::Services::ConnectionService::Forces> connec
     forces.tension = std::max(0.0, env.n) * 1000.0;
     forces.compression = std::max(0.0, env.nc) * 1000.0;
     forces.moment = std::max(env.mx, env.my) * 1e6;
-    for (const auto &effects : run.effects) {
-        if (effects.memberId != memberId) {
+    forces.cases.reserve(static_cast<int>(effects->combos.size()));
+    for (const auto &combo : effects->combos) {
+        if (combo.stations.empty()) {
             continue;
         }
-        for (const auto &combo : effects.combos) {
-            if (combo.stations.empty()) {
-                continue;
-            }
-            const auto &e = (atEnd ? combo.stations.back() : combo.stations.front()).e;
-            ConnectionService::ForceCase fc;
-            fc.name = QString::fromStdString(combo.name);
-            fc.shear = std::hypot(e.Vy, e.Vz);
-            fc.axial = e.N;
-            fc.moment = std::max(std::abs(e.Mx), std::abs(e.My));
-            forces.cases.append(fc);
-        }
+        const auto &e = (atEnd ? combo.stations.back() : combo.stations.front()).e;
+        ConnectionService::ForceCase fc;
+        fc.name = QString::fromStdString(combo.name);
+        fc.shear = std::hypot(e.Vy, e.Vz);
+        fc.axial = e.N;
+        fc.moment = std::max(std::abs(e.Mx), std::abs(e.My));
+        forces.cases.append(fc);
     }
     return forces;
 }
@@ -104,12 +103,10 @@ inline void attachPanelData(Structura::App::Services::ConnectionService::Forces 
             const int id = static_cast<int>(v.value(QStringLiteral("nm%1").arg(i), 0.0) + 0.5);
             const bool atEnd = v.value(QStringLiteral("ne%1").arg(i), 0.0) != 0.0;
             const Structura::App::Services::DesignService::EndRecord *record = nullptr;
-            for (const auto &effects : run.effects) {
-                if (effects.memberId != id) {
-                    continue;
-                }
-                for (const auto &end : effects.ends) {
-                    if (end.combo == fc.name.toStdString()) {
+            if (const auto *effects = run.findEffects(id)) {
+                const std::string comboName = fc.name.toStdString();
+                for (const auto &end : effects->ends) {
+                    if (end.combo == comboName) {
                         record = &end;
                         break;
                     }
@@ -203,12 +200,17 @@ inline std::optional<Structura::App::Services::ConnectionService::Forces> connec
         return forces;
     }
     for (const auto &other : all) {
-        const bool same = other.memberId == connection.memberId && other.atEnd == connection.atEnd && other.nodeId == connection.nodeId && other.type == connection.type;
+        if (other.nodeId != connection.nodeId) {
+            continue;
+        }
+        const bool same = other.memberId == connection.memberId && other.atEnd == connection.atEnd && other.type == connection.type;
+        if (same || static_cast<int>(other.values.value(QStringLiteral("supMember"), 0.0) + 0.5) != host) {
+            continue;
+        }
         const int otherBase = Structura::App::Services::ConnectionCatalog::baseType(other.type);
         const auto *otherEntry = Structura::App::Services::ConnectionCatalog::find(other.type);
         const bool otherUses = otherBase == NodeConnection::kShearTab || otherBase == NodeConnection::kDoubleAngle || otherBase == NodeConnection::kGusset || (otherEntry && otherEntry->usesSupport && otherEntry->legacyType < 0);
-        if (same || !otherUses || other.nodeId != connection.nodeId
-            || static_cast<int>(other.values.value(QStringLiteral("supMember"), 0.0) + 0.5) != host) {
+        if (!otherUses) {
             continue;
         }
         const auto otherForces = connectionForces(run, other);

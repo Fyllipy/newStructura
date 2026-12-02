@@ -2,6 +2,7 @@
 
 #include "app/ISceneModelGateway.h"
 #include "app/services/ConnectionHistoryService.h"
+#include "app/services/ConnectionService.h"
 #include "app/services/DatModelIoService.h"
 #include "app/services/DimensionService.h"
 
@@ -763,6 +764,188 @@ private slots:
         const auto chkProfile = ConnectionHistoryService::checkCompatibilityWithCurrentModel(v1, extras.connections[0], incompatibleProfileLookup);
         QVERIFY(!chkProfile.compatible);
         QCOMPARE(chkProfile.statusText, QStringLiteral("⊘ não verificável — versão incompatível com o modelo atual"));
+    }
+
+    // Parte 1 (C1, C2) e Fase 5 (5.3): gera os .dat de conferencia em build-dev/tmp/ usando os proprios servicos do programa
+    // (DatModelIoService + ConnectionService::makeDefault), somente sob opcao explicita (STRUCTURA_GENERATE_TMP_DATS=1 — A4).
+    void generateConferenceAndScaleDatsInBuildTmp()
+    {
+        if (qEnvironmentVariableIsEmpty("STRUCTURA_GENERATE_TMP_DATS")) {
+            QSKIP("Defina STRUCTURA_GENERATE_TMP_DATS=1 para gerar os arquivos .dat em build-dev/tmp/");
+        }
+        const QDir rootDir(QStringLiteral(STRUCTURA_SOURCE_DIR));
+        QDir tmpDir(rootDir.filePath(QStringLiteral("build-dev/tmp")));
+        if (!tmpDir.exists()) {
+            QVERIFY(rootDir.mkpath(QStringLiteral("build-dev/tmp")));
+        }
+
+        // C1: copia de docs/architecture/joint_engine/visual/ref_perfis_W.dat -> build-dev/tmp/ref_perfis_W_teste_c6.dat
+        const QString refSrc = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"));
+        const QString c1Dst = tmpDir.filePath(QStringLiteral("ref_perfis_W_teste_c6.dat"));
+        if (QFile::exists(refSrc)) {
+            QFile::remove(c1Dst);
+            QVERIFY(QFile::copy(refSrc, c1Dst));
+        }
+
+        auto writeGridModel = [&](const QString &filePath, int nx, int ny, int nz, int targetConnections) {
+            MemoryGateway gw;
+            QVector<ProjectData::MaterialInfo> mats;
+            ProjectData::MaterialInfo steel;
+            steel.uuid = QUuid::createUuid();
+            steel.externalId = 1;
+            steel.name = QStringLiteral("A572 Gr.50");
+            steel.youngModulus = 2.0e11;
+            steel.shearModulus = 7.7e10;
+            steel.unitWeight = 78.5;
+            steel.fy = 345.0;
+            steel.fu = 450.0;
+            mats.append(steel);
+
+            QVector<ProjectData::SectionInfo> secs;
+            ProjectData::SectionInfo secW;
+            secW.uuid = QUuid::createUuid();
+            secW.externalId = 1;
+            secW.name = QStringLiteral("W310x38.7");
+            secW.family = QStringLiteral("W Laminado");
+            secW.area = 4.94e-3;
+            secW.iz = 8.51e-5;
+            secW.iy = 7.27e-6;
+            secW.j = 1.27e-7;
+            secW.geometry = {{QStringLiteral("d"), 310.0}, {QStringLiteral("bf"), 165.0}, {QStringLiteral("tw"), 5.8}, {QStringLiteral("tf"), 9.7}, {QStringLiteral("r"), 10.0}};
+            secs.append(secW);
+
+            QVector<ProjectData::NodeSupport> supports;
+            QVector<ProjectData::NodalLoad> nodalLoads;
+            QVector<ProjectData::MemberLoad> memberLoads;
+            ProjectData::ProjectExtras extras;
+            extras.design.defaultSteel = QStringLiteral("ASTM A572 Gr.50");
+            extras.design.defaultSteelDeclared = true;
+            extras.design.structuralSystem = 1;
+            extras.design.bracingCondition = 1;
+
+            ProjectData::LoadCase lc;
+            lc.name = QStringLiteral("CP");
+            lc.abbreviation = QStringLiteral("CP");
+            lc.selfWeight = true;
+            extras.loadCases.append(lc);
+            ProjectData::LoadCombination comb;
+            comb.name = QStringLiteral("ELU1");
+            comb.factors.append({QStringLiteral("CP"), 1.4});
+            extras.combinations.append(comb);
+
+            // Cria grade de nos (nx x ny x (nz+1))
+            QVector<QVector<QVector<QUuid>>> nodeUid(nx, QVector<QVector<QUuid>>(ny, QVector<QUuid>(nz + 1)));
+            QVector<QVector<QVector<int>>> nodeExt(nx, QVector<QVector<int>>(ny, QVector<int>(nz + 1, 0)));
+            int nextNodeId = 1;
+            for (int iz = 0; iz <= nz; ++iz) {
+                for (int iy = 0; iy < ny; ++iy) {
+                    for (int ix = 0; ix < nx; ++ix) {
+                        const int ext = nextNodeId++;
+                        nodeExt[ix][iy][iz] = ext;
+                        nodeUid[ix][iy][iz] = gw.addPointWithId(ix * 6.0, iy * 6.0, iz * 3.5, ext);
+                        if (iz == 0) {
+                            ProjectData::NodeSupport sup;
+                            sup.nodeId = ext;
+                            for (int d = 0; d < 6; ++d) {
+                                sup.restraints[d] = true;
+                            }
+                            supports.append(sup);
+                        }
+                    }
+                }
+            }
+
+            // Pilares verticais
+            int nextBarId = 1;
+            QHash<int, int> colAtNode;
+            for (int iz = 0; iz < nz; ++iz) {
+                for (int iy = 0; iy < ny; ++iy) {
+                    for (int ix = 0; ix < nx; ++ix) {
+                        const int bid = nextBarId++;
+                        const QUuid bu = gw.addBar(nodeUid[ix][iy][iz], nodeUid[ix][iy][iz + 1], steel.uuid, secW.uuid);
+                        gw.setBarExternalId(bu, bid);
+                        colAtNode.insert(nodeExt[ix][iy][iz + 1], bid);
+                    }
+                }
+            }
+
+            ConnectionService::BeamInfo beamInfo;
+            beamInfo.name = secW.name;
+            beamInfo.family = secW.family;
+            beamInfo.geometry = secW.geometry;
+            beamInfo.depth = 310.0;
+            beamInfo.bf = 165.0;
+            beamInfo.tf = 9.7;
+            beamInfo.tw = 5.8;
+            beamInfo.fy = 345.0;
+            beamInfo.fu = 450.0;
+
+            auto addBeamAndConnections = [&](int nA, QUuid uA, int nB, QUuid uB) {
+                const int bid = nextBarId++;
+                const QUuid bu = gw.addBar(uA, uB, steel.uuid, secW.uuid);
+                gw.setBarExternalId(bu, bid);
+                ProjectData::MemberLoad ml;
+                ml.memberId = bid;
+                ml.system = QStringLiteral("GLOBAL");
+                ml.qz = -15.0;
+                ml.loadCase = QStringLiteral("CP");
+                memberLoads.append(ml);
+                for (int end = 0; end < 2; ++end) {
+                    if (extras.connections.size() >= targetConnections) {
+                        break;
+                    }
+                    const int nid = end == 0 ? nA : nB;
+                    const int supBar = colAtNode.value(nid, 0);
+                    if (supBar <= 0) {
+                        continue;
+                    }
+                    const int type = (extras.connections.size() % 2 == 0) ? ProjectData::NodeConnection::kEndPlate : ProjectData::NodeConnection::kShearTab;
+                    auto conn = ConnectionService::makeDefault(type, beamInfo, 250.0, 400.0);
+                    if (type == ProjectData::NodeConnection::kEndPlate) {
+                        conn.values[QStringLiteral("tRows")] = 1.0;   // A3: 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
+                    }
+                    conn.id = extras.allocateConnectionId();
+                    conn.nodeId = nid;
+                    conn.memberId = bid;
+                    conn.atEnd = (end == 1);
+                    conn.values[QStringLiteral("supMember")] = static_cast<double>(supBar);
+                    conn.values[QStringLiteral("supConfirmed")] = 1.0;
+                    conn.values[QStringLiteral("supType")] = 1.0;
+                    conn.values[QStringLiteral("supD")] = 310.0;
+                    conn.values[QStringLiteral("supBf")] = 165.0;
+                    conn.values[QStringLiteral("supTf")] = 9.7;
+                    conn.values[QStringLiteral("supTw")] = 5.8;
+                    conn.values[QStringLiteral("supR")] = 10.0;
+                    conn.values[QStringLiteral("supFy")] = 345.0;
+                    conn.values[QStringLiteral("supFu")] = 450.0;
+                    extras.connections.append(conn);
+                }
+            };
+
+            // Vigas em X e em Y
+            for (int iz = 1; iz <= nz; ++iz) {
+                for (int iy = 0; iy < ny; ++iy) {
+                    for (int ix = 0; ix + 1 < nx; ++ix) {
+                        addBeamAndConnections(nodeExt[ix][iy][iz], nodeUid[ix][iy][iz], nodeExt[ix + 1][iy][iz], nodeUid[ix + 1][iy][iz]);
+                    }
+                }
+                for (int ix = 0; ix < nx; ++ix) {
+                    for (int iy = 0; iy + 1 < ny; ++iy) {
+                        addBeamAndConnections(nodeExt[ix][iy][iz], nodeUid[ix][iy][iz], nodeExt[ix][iy + 1][iz], nodeUid[ix][iy + 1][iz]);
+                    }
+                }
+            }
+
+            QCOMPARE(extras.connections.size(), targetConnections);
+            DatModelIoService io(true);
+            QString err;
+            QVERIFY2(io.save(filePath, &gw, mats, secs, supports, nodalLoads, memberLoads, extras, &err), qPrintable(err));
+        };
+
+        // C2: lote_10_ligacoes.dat (12 ligacoes em portico 3x2x2)
+        writeGridModel(tmpDir.filePath(QStringLiteral("lote_10_ligacoes.dat")), 3, 2, 2, 12);
+        // Fase 5 (5.3): lote_1000_ligacoes.dat (1.000 ligacoes em portico 8x7x6)
+        writeGridModel(tmpDir.filePath(QStringLiteral("lote_1000_ligacoes.dat")), 8, 7, 6, 1000);
     }
 };
 

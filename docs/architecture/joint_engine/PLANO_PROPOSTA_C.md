@@ -187,5 +187,5 @@ Campos iguais ao modelo já ficam travados. Dimensão ausente na seção do mode
 | C3 — gerenciador | **Concluída** | Painel flutuante, filtros, ir para, lote; verificar todas 1.000 em 0,24 s. |
 | C4a/C4b — ficha (leitura e edição) | **Concluída** | `ConnectionSheet` (5 abas + gráfico M–θ compartilhado), Aplicar/Reverter/Desfazer, regra de mudança do modelo (aviso do programa), editar a partir do nó. Paridade 58/58 com o diálogo antigo. |
 | C5 — marcas e ações em lote | **Concluída (com ressalva)** | Marcas com símbolo, dica, clique e duplo clique; filtros no 3D; lote com progresso, cancelamento, relatório e desfazer. **Ressalva:** projeção das marcas no VTK não foi verificada visualmente; marcas 3D por "zoom normal" só testadas pelo contrato (22 px / 14 px). |
-| Aposentadoria do diálogo antigo | **Feita na interface** | Retirado do ribbon e dos menus; código mantido sem acesso (commit único reversível). Remoção do código: depende de aprovação. |
-| C6 — histórico e versões | **Adiada** | Como planejado. |
+| Aposentadoria do diálogo antigo | **Concluída (Fase 5.2)** | Referências removidas do código, testes e `CMakeLists.txt` (0 ocorrências ativas). |
+| C6 — histórico e versões | **Concluída e conferida em tela** | Fase 4 concluída e conferida em tela em 01/12/2026 (`F4-1..F4-6`, `A1`, `A2`, `B1–B5` confirmados; `[CONNECTION_HISTORY]` preservado em round-trip). |

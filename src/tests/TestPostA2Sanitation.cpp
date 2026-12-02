@@ -9,12 +9,12 @@
 #include "design/TStub.h"
 #include "report/DocxWriter.h"
 #include "report/ReportHtml.h"
-#include "ui/NodeConnectionsDialog.h"
+#include "ui/ConnectionChecksTable.h"
+#include "ui/ConnectionSheet.h"
 
 #include <QApplication>
 #include <QLabel>
 #include <QPushButton>
-#include <QTableWidget>
 #include <QtTest>
 
 using namespace Structura::App::Services;
@@ -81,26 +81,27 @@ const D::Check *find(const std::vector<D::Check> &checks, D::CheckOrigin origin)
     return nullptr;
 }
 
-QTableWidget *verificationTable(QWidget *dialog)
+Structura::UI::ConnectionChecksTable *verificationTable(QWidget *sheet)
 {
-    for (auto *t : dialog->findChildren<QTableWidget *>()) {
-        if (t->columnCount() == 5 && t->horizontalHeaderItem(0) && t->horizontalHeaderItem(0)->text() == QStringLiteral("Verificação")) {
-            return t;
-        }
-    }
-    return nullptr;
+    return sheet ? sheet->findChild<Structura::UI::ConnectionChecksTable *>() : nullptr;
 }
 
-Structura::UI::NodeConnectionsDialog *openDialog(const NodeConnection &c, double momentKnm, double shearKn)
+Structura::UI::ConnectionSheet *openSheet(const NodeConnection &c, double momentKnm, double shearKn)
 {
-    Structura::UI::NodeConnectionsDialog::Callbacks cb;
-    cb.forces = [=](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>(forces(momentKnm, shearKn)); };
+    Structura::UI::ConnectionSheet::Callbacks cb;
+    cb.forces = [=](const NodeConnection &) { return std::optional<ConnectionService::Forces>(forces(momentKnm, shearKn)); };
     cb.modelMember = ConnectionService::withoutModel();   // sem modelo declarado
-    auto *dlg = new Structura::UI::NodeConnectionsDialog({c}, cb);
-    dlg->resize(1400, 900);
-    dlg->show();
+    cb.stateInputs = [=](const NodeConnection &) {
+        StateInputs in;
+        in.context.lookup = ConnectionService::withoutModel();
+        return in;
+    };
+    auto *sheet = new Structura::UI::ConnectionSheet(cb);
+    sheet->resize(1400, 900);
+    sheet->showConnection(c);
+    sheet->show();
     QApplication::processEvents();
-    return dlg;
+    return sheet;
 }
 
 QPushButton *buttonNamed(QWidget *w, const QString &text)
@@ -276,38 +277,40 @@ private slots:
                  QStringLiteral("Rigidez não calculável: informe ou confirme a seção do pilar e suas propriedades geométricas e mecânicas."));
     }
 
-    // ---------------------------------------------------------------- I4 + item 8: dialogo
+    // ---------------------------------------------------------------- I4 + item 8: ficha da ligacao
     void dialogGivesComplementaryItsOwnVisualIdentity()
     {
-        std::unique_ptr<Structura::UI::NodeConnectionsDialog> dlg(openDialog(connection(1, 700.0), 20.0, 20.0));
-        auto *table = verificationTable(dlg.get());
+        std::unique_ptr<Structura::UI::ConnectionSheet> sheet(openSheet(connection(1, 700.0), 20.0, 20.0));
+        auto *table = verificationTable(sheet.get());
         QVERIFY(table);
         const QColor indigo(QStringLiteral("#5b4bb7")), gray(QStringLiteral("#6b7785"));
         int complementary = 0, information = 0;
-        for (int r = 0; r < table->rowCount(); ++r) {
-            const auto *state = table->item(r, 4);
-            const QString text = state->text();
+        for (int r = 0; r < table->topLevelItemCount(); ++r) {
+            const auto *item = table->topLevelItem(r);
+            const QString text = item->text(Structura::UI::ConnectionChecksTable::kState);
             if (text.contains(QStringLiteral("MÉTODO COMPLEMENTAR"))) {
                 ++complementary;
-                QVERIFY(text.startsWith(QStringLiteral("◇ ")));
                 QVERIFY(text.contains(QStringLiteral("NÃO PARTICIPA DA APROVAÇÃO GLOBAL")));
-                QCOMPARE(state->foreground().color(), indigo);
-                QVERIFY(state->font().italic());
+                QCOMPARE(item->foreground(Structura::UI::ConnectionChecksTable::kState).color(), indigo);
+                QVERIFY(item->font(Structura::UI::ConnectionChecksTable::kState).italic());
             } else if (text.contains(QStringLiteral("INFORMAÇÃO"))) {
                 ++information;
-                QCOMPARE(state->foreground().color(), gray);   // INFORMACAO continua cinza: a cor do complementar e propria
+                QCOMPARE(item->foreground(Structura::UI::ConnectionChecksTable::kState).color(), gray);   // INFORMACAO continua cinza: a cor do complementar e propria
             }
         }
         QVERIFY(complementary >= 2);   // camada B + advertencia
         QVERIFY(information >= 1);
-        // a advertencia mostra a MENSAGEM, sem demanda/resistencia/indice
+        // a advertencia mostra a MENSAGEM (no detalhe expansivel), sem demanda/resistencia/indice
         bool foundWarning = false;
-        for (int r = 0; r < table->rowCount(); ++r) {
-            if (table->item(r, 0)->text().startsWith(QStringLiteral("Divergência entre metodologias: Camada A (NBR) = "))) {
+        for (int r = 0; r < table->topLevelItemCount(); ++r) {
+            const auto *item = table->topLevelItem(r);
+            const QString detail = table->detailAt(r);
+            if (item->text(Structura::UI::ConnectionChecksTable::kName).startsWith(QStringLiteral("Divergência entre metodologias"))
+                && detail.startsWith(QStringLiteral("Divergência entre metodologias: Camada A (NBR) = "))) {
                 foundWarning = true;
-                QCOMPARE(table->item(r, 2)->text(), QStringLiteral("-"));
-                QCOMPARE(table->item(r, 3)->text(), QStringLiteral("-"));
-                QVERIFY(!table->item(r, 4)->text().contains(QStringLiteral("η")));
+                QCOMPARE(item->text(Structura::UI::ConnectionChecksTable::kDemand), QStringLiteral("—"));
+                QCOMPARE(item->text(Structura::UI::ConnectionChecksTable::kResistance), QStringLiteral("—"));
+                QVERIFY(!item->text(Structura::UI::ConnectionChecksTable::kState).contains(QStringLiteral("η")));
             }
         }
         QVERIFY(foundWarning);
@@ -315,28 +318,23 @@ private slots:
 
     void oneRowGuidanceAndExplicitAction()
     {
-        std::unique_ptr<Structura::UI::NodeConnectionsDialog> dlg(openDialog(connection(2), 30.0, 40.0));
-        auto *button = buttonNamed(dlg.get(), QStringLiteral("Usar 1 fileira"));
+        std::unique_ptr<Structura::UI::ConnectionSheet> sheet(openSheet(connection(2), 30.0, 40.0));
+        sheet->beginEdit();
+        QApplication::processEvents();
+        QVERIFY(sheet->oneRowAvailable());
+        QVERIFY(sheet->oneRowNotice().contains(QStringLiteral("6.3.5.4")));
+        QVERIFY(sheet->oneRowNotice().contains(QStringLiteral("NÃO VERIFICÁVEL")));
+        auto *button = buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira"));
         QVERIFY(button);
-        QVERIFY(button->isVisible());
-        QLabel *notice = nullptr;
-        for (auto *l : dlg->findChildren<QLabel *>()) {
-            if (l->text().startsWith(QStringLiteral("Limite da verificação NBR da mesa do pilar"))) {
-                notice = l;
-            }
-        }
-        QVERIFY(notice);
-        QVERIFY(notice->isVisible());
-        QVERIFY(notice->text().contains(QStringLiteral("6.3.5.4")));
-        QVERIFY(notice->text().contains(QStringLiteral("NÃO VERIFICÁVEL")));
         // o padrao de 2 fileiras NAO foi alterado sozinho: nada mudou ate o clique
-        QCOMPARE(dlg->connections().first().values.value(QStringLiteral("tRows")), 2.0);
-        auto *table = verificationTable(dlg.get());
+        QCOMPARE(sheet->draft().values.value(QStringLiteral("tRows")), 2.0);
+        auto *table = verificationTable(sheet.get());
         QVERIFY(table);
         auto stateOfLayerA = [&](bool &unverifiable) {
-            for (int r = 0; r < table->rowCount(); ++r) {
-                if (table->item(r, 0)->text().startsWith(QStringLiteral("Efeito de alavanca - mesa do pilar"))) {
-                    unverifiable = table->item(r, 4)->text().contains(QStringLiteral("NÃO VERIFICÁVEL"));
+            for (int r = 0; r < table->topLevelItemCount(); ++r) {
+                const auto *item = table->topLevelItem(r);
+                if (item->text(Structura::UI::ConnectionChecksTable::kName).startsWith(QStringLiteral("Efeito de alavanca - mesa do pilar"))) {
+                    unverifiable = item->text(Structura::UI::ConnectionChecksTable::kState).contains(QStringLiteral("NÃO VERIFICÁVEL"));
                     return true;
                 }
             }
@@ -345,32 +343,33 @@ private slots:
         bool nv = false;
         QVERIFY(stateOfLayerA(nv));
         QVERIFY(nv);
-        const int rowsBefore = table->rowCount();
+        const int rowsBefore = table->topLevelItemCount();
         QTest::mouseClick(button, Qt::LeftButton);
         QApplication::processEvents();
         // acao explicita: dado, verificacoes e aviso atualizados de forma consistente e visivel
-        QCOMPARE(dlg->connections().first().values.value(QStringLiteral("tRows")), 1.0);
-        table = verificationTable(dlg.get());
+        QCOMPARE(sheet->draft().values.value(QStringLiteral("tRows")), 1.0);
         QVERIFY(stateOfLayerA(nv));
         QVERIFY(!nv);   // a camada A agora e avaliada
-        QVERIFY(table->rowCount() != 0 && rowsBefore != 0);
-        QVERIFY(!button->isVisible());
-        QVERIFY(notice->isVisible());
-        QVERIFY(notice->text().contains(QStringLiteral("alteradas de 2 para 1 por ação do usuário")));
+        QVERIFY(table->topLevelItemCount() != 0 && rowsBefore != 0);
+        QVERIFY(!sheet->oneRowAvailable());
     }
 
     void oneRowConnectionHasNoGuidanceButton()
     {
-        std::unique_ptr<Structura::UI::NodeConnectionsDialog> dlg(openDialog(connection(1), 20.0, 20.0));
-        auto *button = buttonNamed(dlg.get(), QStringLiteral("Usar 1 fileira"));
-        QVERIFY(button);
-        QVERIFY(!button->isVisible());
-        std::unique_ptr<Structura::UI::NodeConnectionsDialog> splice([&] {
+        std::unique_ptr<Structura::UI::ConnectionSheet> sheet(openSheet(connection(1), 20.0, 20.0));
+        sheet->beginEdit();
+        QApplication::processEvents();
+        QVERIFY(!sheet->oneRowAvailable());
+        QVERIFY(!buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira")));
+        std::unique_ptr<Structura::UI::ConnectionSheet> splice([&] {
             NodeConnection s = ConnectionService::makeDefault(135, ipe300(), 250.0, 400.0);
             s.id = 1;
-            return openDialog(s, 20.0, 30.0);
+            return openSheet(s, 20.0, 30.0);
         }());
-        QVERIFY(!buttonNamed(splice.get(), QStringLiteral("Usar 1 fileira"))->isVisible());   // a emenda viga-viga nao tem pilar
+        splice->beginEdit();
+        QApplication::processEvents();
+        QVERIFY(!splice->oneRowAvailable());
+        QVERIFY(!buttonNamed(splice.get(), QStringLiteral("Usar 1 fileira")));   // a emenda viga-viga nao tem pilar
     }
 
     // ---------------------------------------------------------------- I4: relatorio

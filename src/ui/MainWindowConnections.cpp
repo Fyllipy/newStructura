@@ -6,7 +6,6 @@
 #include "ConnectionDialog.h"
 #include "ConnectionForces.h"
 #include "DesignRunData.h"
-#include "NodeConnectionsDialog.h"
 #include "app/services/ConnectionCopyReport.h"
 #include "app/services/ConnectionHistoryService.h"
 #include "SelectionModel.h"
@@ -40,87 +39,7 @@ void MainWindow::onCheckConnections()
     if (!m_sceneController) {
         return;
     }
-    using Structura::UI::NodeConnectionsDialog;
-    using Structura::App::ProjectData::NodeConnection;
-
-    // analise de dimensionamento reaproveitada enquanto o modelo analisado nao muda
-    auto cache = std::make_shared<std::pair<QString, std::shared_ptr<DesignRunData>>>();
-    auto currentRun = [this, cache]() -> std::shared_ptr<DesignRunData> {
-        if (cache->second && cache->first == m_analysisFingerprint) {
-            return cache->second;
-        }
-        auto run = std::make_shared<DesignRunData>();
-        if (!buildDesignRun(*run)) {
-            return nullptr;
-        }
-        cache->first = m_analysisFingerprint;
-        cache->second = run;
-        return run;
-    };
-    // ajudantes de posicao/secao/apoio compartilhados com a copia de ligacoes (membros da janela)
-    using EndRef = ConnectionEndRef;
-    auto barsAtNode = [this](int nodeExternalId) { return connectionBarsAtNode(nodeExternalId); };
-    auto sectionInfoOf = [this](const QUuid &sectionId) { return connectionSectionInfo(sectionId); };
-    auto memberInfo = [this](const Structura::App::ProjectData::SectionInfo &section, int memberId) { return connectionBeamInfo(section, memberId); };
-    auto attachToSupport = [this](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId, int supportMemberId) {
-        attachConnectionToSupport(connection, beamBar, nodeId, supportMemberId);
-    };
-
-    NodeConnectionsDialog::Callbacks callbacks;
-    callbacks.forces = [this, currentRun](const NodeConnection &connection, const QVector<NodeConnection> &all) -> std::optional<ConnectionService::Forces> {
-        const auto run = currentRun();
-        if (!run) {
-            return std::nullopt;
-        }
-        NodeConnection withNode = connection;   // copia em edicao no dialogo: acrescenta as barras do no para o equilibrio
-        storeNodeMembers(withNode);
-        return Structura::UI::connectionForces(*run, withNode, all);
-    };
-    callbacks.focus = [this](const NodeConnection &connection) {
-        for (const auto &bar : m_sceneController->bars()) {
-            if (bar.externalId == connection.memberId) {
-                m_selectionModel->selectBars({bar.id});
-                focusMember(connection.memberId);
-                break;
-            }
-        }
-    };
-    callbacks.calculator = [this]() { onOpenConnectionCalculator(); };
-    callbacks.modelMember = [this](int memberId) { return connectionModelMember(memberId); };
-    callbacks.stateInputs = connectionStateInputsFactory();   // C0: contexto do modelo, E do aco e comparacao com o requerido
-    callbacks.stateChanged = [this](const Structura::App::Services::ConnectionState &state) { m_connectionStates.insert(state.connectionId, state); };
-    // Pede ao usuario a barra de apoio entre as que chegam ao no (exceto a propria), destacando-a no modelo enquanto escolhe.
-    // Retorna false se cancelado.
-    auto chooseSupport = [this](NodeConnection &connection, const SceneController::BarInfo &beamBar, int nodeId) -> bool { return chooseSupportOn(connection, beamBar, nodeId); };
-    callbacks.chooseSupport = [this, chooseSupport](NodeConnection &connection) -> bool {
-        for (const auto &bar : m_sceneController->bars()) {
-            if (bar.externalId == connection.memberId) {
-                return chooseSupport(connection, bar, connection.nodeId);
-            }
-        }
-        return false;
-    };
-    callbacks.create = [this](int catalogType) -> NodeConnection { return createConnectionFlow(catalogType); };
-
-    StateGuard guard(this, tr("Ligações"));
-    NodeConnectionsDialog dialog(m_extras.connections, callbacks, this);
-    if (m_pendingConnection.startsNewConnection()) {   // tipo 0 (chapa de cisalhamento) e valido: nao usar "type > 0" como sentinela
-        const int pendingType = m_pendingConnection.type;
-        QTimer::singleShot(0, &dialog, [&dialog, pendingType]() { dialog.startNewConnection(pendingType); });
-    }
-    const int dialogResult = dialog.exec();
-    m_pendingConnection = {};
-    if (dialogResult != QDialog::Accepted) {
-        return;
-    }
-    m_extras.connections = dialog.connections();
-    if (!m_extras.connections.isEmpty() && m_viewOptionsBar && !m_viewOptionsBar->isChecked(Structura::UI::ViewOptionsBar::kConnections)) {
-        m_viewOptionsBar->setChecked(Structura::UI::ViewOptionsBar::kConnections, true);   // mostra as ligacoes recem aplicadas
-        applyViewOption(Structura::UI::ViewOptionsBar::kConnections, true);
-    }
-    syncConnectionVisuals();
-    syncSolidVisuals();   // as barras se recuam ate a face do apoio
-    showStatusMessage(tr("%1 ligação(ões) gravada(s) no modelo.").arg(m_extras.connections.size()), 5000);
+    onConnectionManager();
 }
 
 Structura::App::ProjectData::NodeConnection MainWindow::createConnectionFlow(int catalogType)
@@ -1122,7 +1041,7 @@ void MainWindow::onCopyConnections()
         touchedNodes.insert(copy.nodeId);
         m_extras.connections.append(copy);
         Structura::App::Services::ConnectionHistoryService::recordVersion(
-            m_extras, copy, Structura::App::Services::ConnectionHistoryService::originReplica(source.id));
+            m_extras, copy, Structura::App::Services::ConnectionHistoryService::originReplica(source.id), computeConnectionEra(copy));
     }
     refreshConnectionNodeMembers();
 

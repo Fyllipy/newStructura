@@ -13,7 +13,9 @@
 #include <QVector>
 #include <QWidget>
 
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <optional>
 
 class QComboBox;
@@ -22,6 +24,7 @@ class QListWidget;
 class QLabel;
 class QPushButton;
 class QTableWidget;
+class QThread;
 
 namespace Structura::UI {
 
@@ -65,9 +68,11 @@ public:
         std::function<QString(int nodeId)> levelOf;                      ///< A1: porticos/nivel do no (agrupamento)
         std::function<QString()> saveCsvPath;                            ///< A1: caminho para "Exportar quadro" (vazio = cancelado); sem isso, nao ha dialogo
         std::function<bool(int nodeId)> openNodeScreen;                  ///< U1 (02_no): abre "No N — analise do requisito" ao criar/editar a partir de um no sem ligacao
+        std::function<void(const QString &)> statusMessage;              ///< A2: mensagem explicita na barra de status (nunca silencio)
     };
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
+    ~ConnectionManagerPanel() override;
 
     /// Altura do topo do splitter para um conteudo de `content` px: dentro de [minFraction, maxFraction] da altura `total`.
     [[nodiscard]] static int topHeightFor(int total, int content, double minFraction, double maxFraction);
@@ -81,6 +86,8 @@ public:
     /// Calcula o estado de TODAS as ligacoes (sincrono). Devolve o tempo em ms.
     /// `withRequirement` (padrao): calcula tambem requerido e resposta mecanica de todas (so o que mudou: estados com a mesma impressao digital sao mantidos). Falso = so resistencia (rapido).
     qint64 verifyAll(bool withRequirement = true);
+    void verifyAllRequirementInBackground();
+    [[nodiscard]] bool isBackgroundRequirementRunning() const { return m_bgRunning; }
     [[nodiscard]] qint64 lastVerifyMs() const { return m_lastMs; }
 
     // filtros (tambem acionaveis pela interface)
@@ -184,11 +191,18 @@ private:
     QString m_stateFilter {QStringLiteral("all")};
     int m_typeFilter {-1};
     qint64 m_lastMs {0};
+    bool m_bgRunning {false};
+    std::shared_ptr<std::atomic<bool>> m_bgCancel;
+    QThread *m_bgThread {nullptr};
+    QVector<ConnectionManagerModel::Pair> m_cachedPairs;
+    bool m_pairsDirty {true};
+    QString m_statusNote;
     QTableWidget *m_table {nullptr};
     QComboBox *m_stateCombo {nullptr};
     QComboBox *m_typeCombo {nullptr};
     QLabel *m_summary {nullptr};
     QPushButton *m_verifyAll {nullptr};
+    QPushButton *m_calcAllReq {nullptr};
     QPushButton *m_goTo {nullptr};
     QPushButton *m_open {nullptr};
     QPushButton *m_useModel {nullptr};

@@ -1048,6 +1048,88 @@ private slots:
             QVERIFY2(chk.status != D::CheckStatus::Unverifiable, "Mesa compacta (W310 do golden) nao deve disparar P9(b)");
         }
     }
+
+    // Fase 5.1 (I-1, I-2, I-3): fadiga e atrito com chaves ausentes bloqueiam como NAO VERIFICAVEL em vez de presumir db=20 ou chapa=120/40.5/19.
+    void f5_1_fatigueAndSlipMissingKeysBlockAsUnverifiableWithoutPresuming()
+    {
+        namespace D = Structura::Design::Connections;
+        using Structura::App::ProjectData::NodeConnection;
+        ConnectionService::BeamInfo b;
+        b.name = QStringLiteral("W310x38.7");
+        b.family = QStringLiteral("W Laminado");
+        b.depth = 310.0; b.bf = 165.0; b.tf = 9.7; b.tw = 5.8; b.fy = 345.0; b.fu = 450.0;
+
+        auto cFat = ConnectionService::makeDefault(NodeConnection::kShearTab, b, 250.0, 400.0);
+        cFat.values[QStringLiteral("fatOn")] = 1.0;
+        cFat.values[QStringLiteral("fatRange")] = 30.0;
+        cFat.values.remove(QStringLiteral("db"));
+        const auto evFat = ConnectionService::evaluateExact(cFat, ConnectionService::Forces {20.0e3, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0.0, 0});
+        bool foundFatUnv = false;
+        for (const auto &chk : evFat.checks) {
+            if (chk.status == D::CheckStatus::Unverifiable && chk.name.find("Fadiga") != std::string::npos) {
+                foundFatUnv = true;
+                break;
+            }
+        }
+        QVERIFY2(foundFatUnv, "Fadiga ligada sem db deve gerar NAO VERIFICAVEL explicito (5.1 I-2)");
+
+        auto cSlip = ConnectionService::makeDefault(NodeConnection::kShearTab, b, 250.0, 400.0);
+        cSlip.values[QStringLiteral("slip")] = 1.0;
+        cSlip.values.remove(QStringLiteral("db"));
+        const auto evSlip = ConnectionService::evaluateExact(cSlip, ConnectionService::Forces {20.0e3, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0.0, 0});
+        bool foundSlipUnv = false;
+        for (const auto &chk : evSlip.checks) {
+            if (chk.status == D::CheckStatus::Unverifiable && chk.name.find("atrito") != std::string::npos) {
+                foundSlipUnv = true;
+                break;
+            }
+        }
+        QVERIFY2(foundSlipUnv, "Atrito ligado sem db deve gerar NAO VERIFICAVEL explicito (5.1 I-3)");
+    }
+
+    // Parte B (B1: I-4..I-9 e B2: I-10): makeDefault sem geometria na secao NAO presume legT=6.35/b=60/bf=150/t=2.0/colBf=150;
+    // fadiga ligada sem fatCycles gera NAO VERIFICAVEL ("número de ciclos não informado").
+    void b1_b2_makeDefaultWithoutGeometryLeavesKeysMissingAndFatigueWithoutCyclesBlocks()
+    {
+        namespace D = Structura::Design::Connections;
+        using Structura::App::ProjectData::NodeConnection;
+        ConnectionService::BeamInfo empty;
+        empty.fy = 250.0;
+        empty.fu = 400.0;
+
+        const auto gusset = ConnectionService::makeDefault(NodeConnection::kGusset, empty, 250.0, 400.0);
+        QVERIFY2(!gusset.values.contains(QStringLiteral("legT")), "I-4: kGusset sem t/tf nao deve presumir legT=6.35");
+
+        const auto splice = ConnectionService::makeDefault(NodeConnection::kSplice, empty, 250.0, 400.0);
+        QVERIFY2(!splice.values.contains(QStringLiteral("bfl")), "I-6: kSplice sem bf nao deve presumir bfl=150");
+
+        const auto endPl = ConnectionService::makeDefault(NodeConnection::kEndPlate, empty, 250.0, 400.0);
+        QVERIFY2(!endPl.values.contains(QStringLiteral("bfl")), "I-7: kEndPlate sem bf nao deve presumir bfl=150");
+
+        const auto cf = ConnectionService::makeDefault(NodeConnection::kColdFormed, empty, 250.0, 400.0);
+        QVERIFY2(!cf.values.contains(QStringLiteral("t1")), "I-8: kColdFormed sem t/tw nao deve presumir t1=2.0");
+
+        const auto base = ConnectionService::makeDefault(NodeConnection::kBasePlate, empty, 250.0, 400.0);
+        QVERIFY2(!base.values.contains(QStringLiteral("colBf")), "I-9: kBasePlate sem bf nao deve presumir colBf=150");
+
+        // I-10: fadiga ligada sem fatCycles -> NAO VERIFICAVEL "número de ciclos não informado"
+        ConnectionService::BeamInfo valid;
+        valid.name = QStringLiteral("W310x38.7"); valid.family = QStringLiteral("W Laminado");
+        valid.depth = 310.0; valid.bf = 165.0; valid.tf = 9.7; valid.tw = 5.8; valid.fy = 345.0; valid.fu = 450.0;
+        auto cFat = ConnectionService::makeDefault(NodeConnection::kShearTab, valid, 250.0, 400.0);
+        cFat.values[QStringLiteral("fatOn")] = 1.0;
+        cFat.values[QStringLiteral("fatRange")] = 30.0;
+        cFat.values.remove(QStringLiteral("fatCycles"));
+        const auto evFat = ConnectionService::evaluateExact(cFat, ConnectionService::Forces {20.0e3, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0.0, 0});
+        bool foundNoCycles = false;
+        for (const auto &chk : evFat.checks) {
+            if (chk.status == D::CheckStatus::Unverifiable && chk.reason.find("ciclos") != std::string::npos) {
+                foundNoCycles = true;
+                break;
+            }
+        }
+        QVERIFY2(foundNoCycles, "I-10: fadiga ligada sem fatCycles deve gerar NAO VERIFICAVEL 'número de ciclos não informado'");
+    }
 };
 
 QTEST_GUILESS_MAIN(TestConnectionCatalog)

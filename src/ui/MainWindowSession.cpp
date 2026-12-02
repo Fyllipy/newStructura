@@ -64,7 +64,9 @@ void MainWindow::updateWindowTitle()
 
 quint64 MainWindow::quickFingerprint() const
 {
-    QByteArray bytes = QByteArray::number(stateFingerprint());
+    // A1(b): rigidez de NodeConnection NAO entra na analise global (apenas memberConnections entra);
+    // portanto editar ligacoes nao pode invalidar os resultados da analise estrutural.
+    QByteArray bytes = QByteArray::number(stateFingerprint(false));
     if (m_sceneController) {
         const auto geometry = m_sceneController->captureGeometry();
         for (const auto &n : geometry.nodes) {

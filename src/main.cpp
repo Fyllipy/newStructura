@@ -24,6 +24,7 @@
 #include <QPixmap>
 #include <QSplashScreen>
 #include <QSurfaceFormat>
+#include <QTranslator>
 
 #include <QVTKOpenGLNativeWidget.h>
 
@@ -147,6 +148,43 @@ void applyUiAutomationHooks(MainWindow &window)
     }
 }
 
+/// B4: traduz botoes padrao de QMessageBox e QDialogButtonBox para portugues (Sim/Nao/Cancelar/Fechar/Salvar/Aplicar)
+/// sem depender de arquivo qtbase_pt_BR.qm externo.
+class PortugueseUiTranslator final : public QTranslator
+{
+public:
+    using QTranslator::QTranslator;
+    QString translate(const char *context, const char *sourceText, const char *, int) const override
+    {
+        if (!context || !sourceText) {
+            return {};
+        }
+        const QByteArray ctx(context);
+        if (ctx != "QPlatformTheme" && ctx != "QDialogButtonBox" && ctx != "QMessageBox") {
+            return {};
+        }
+        const QByteArray src(sourceText);
+        if (src == "&Yes") return QStringLiteral("&Sim");
+        if (src == "Yes") return QStringLiteral("Sim");
+        if (src == "&No") return QStringLiteral("&Não");
+        if (src == "No") return QStringLiteral("Não");
+        if (src == "Yes to &All") return QStringLiteral("Sim para &todos");
+        if (src == "N&o to All") return QStringLiteral("N&ão para todos");
+        if (src == "&Cancel") return QStringLiteral("&Cancelar");
+        if (src == "Cancel") return QStringLiteral("Cancelar");
+        if (src == "&Close") return QStringLiteral("&Fechar");
+        if (src == "Close") return QStringLiteral("Fechar");
+        if (src == "&Save") return QStringLiteral("&Salvar");
+        if (src == "Save") return QStringLiteral("Salvar");
+        if (src == "&Apply") return QStringLiteral("&Aplicar");
+        if (src == "Apply") return QStringLiteral("Aplicar");
+        if (src == "Discard") return QStringLiteral("Descartar");
+        if (src == "Reset") return QStringLiteral("Redefinir");
+        if (src == "&Help") return QStringLiteral("A&juda");
+        return {};
+    }
+};
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -161,6 +199,8 @@ int main(int argc, char *argv[])
     Q_INIT_RESOURCE(resources);
 
     QApplication app(argc, argv);
+    PortugueseUiTranslator ptTranslator;
+    app.installTranslator(&ptTranslator);
     // identidade centralizada em cmake/ProductInfo.cmake; kAppId define a pasta de dados e as configuracoes do usuario (uma por edicao)
     app.setApplicationName(QString::fromUtf8(Structura::Product::kAppId));
     app.setApplicationVersion(QString::fromUtf8(Structura::Product::kVersion));

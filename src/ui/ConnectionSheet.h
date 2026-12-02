@@ -19,6 +19,7 @@
 #include <optional>
 #include <vector>
 
+class QComboBox;
 class QLabel;
 class QDoubleSpinBox;
 class QPushButton;
@@ -59,6 +60,17 @@ public:
         std::function<void(int connectionId)> openConnection;
         /// A2: pergunta antes de descartar um rascunho alterado ao navegar; true = pode descartar.
         std::function<bool(const QString &)> confirm;
+        /// Fase 4 (C6): historico de versoes da ligacao (mais antiga -> mais recente; retorna v1 implicita se sem historico).
+        /// Quando fornecido, habilita a aba "Historico" e o bloco "Comparacao entre versoes".
+        std::function<QVector<Structura::App::ProjectData::ConnectionVersion>(int connectionId)> versions;
+        /// Fase 4 (C6): restaura `targetVersion` criando v(N+1) ("Restauração de vK"); retorna a ligacao atualizada ou vazio.
+        std::function<std::optional<NodeConnection>(int connectionId, int targetVersion)> restoreVersion;
+        /// Fase 4 (C6): edita a observacao de uma versao (marca projeto modificado).
+        std::function<bool(int connectionId, int versionNumber, const QString &note)> setVersionNote;
+        /// Fase 4 (C6): alterna o marco fixado de uma versao (marca projeto modificado).
+        std::function<bool(int connectionId, int versionNumber, bool pinned)> setVersionPinned;
+        /// Fase 4 (C6): entrada de texto opcional para "Editar observacao" (quando vazio usa QInputDialog::getText).
+        std::function<std::optional<QString>(const QString &currentNote)> editNotePrompt;
     };
 
     explicit ConnectionSheet(Callbacks callbacks, QWidget *parent = nullptr);
@@ -162,6 +174,12 @@ private:
     void pushUndo();
     [[nodiscard]] const NodeConnection &current() const { return m_editing ? m_draft : m_base; }
     [[nodiscard]] Structura::App::Services::StateInputs inputs(const NodeConnection &c) const;
+    // Fase 4 (C6): aba Historico e bloco Comparacao entre versoes
+    [[nodiscard]] int currentVersionNumber() const;
+    void refreshHistoryTab();
+    void updateHistoryButtons();
+    void refreshVersionComparison();
+    void compareVersionsInClassification(int verA, int verB);
 
     Callbacks m_cb;
     class QTimer *m_watch {nullptr};
@@ -239,6 +257,23 @@ private:
     int m_overlayConnId {0};
     class ConnectionPreview *m_mechPreview {nullptr};
     QTableWidget *m_componentsTable {nullptr};
+    // Fase 4 (C6 — A1/A2): aba Historico e bloco Comparacao entre versoes na aba Classificacao
+    QWidget *m_versionComparisonSection {nullptr};
+    QComboBox *m_compareVerACombo {nullptr};
+    QComboBox *m_compareVerBCombo {nullptr};
+    QLabel *m_compareIncompatibleLabel {nullptr};
+    QLabel *m_compareEraNotice {nullptr};
+    QTableWidget *m_compareParamsTable {nullptr};
+    QTableWidget *m_compareResultsTable {nullptr};
+    class MechanicalCurveWidget *m_compareChart {nullptr};
+    bool m_updatingCompareCombos {false};
+    QTableWidget *m_historyTable {nullptr};
+    QPushButton *m_historyCompareCurrentBtn {nullptr};
+    QPushButton *m_historyCompareTwoBtn {nullptr};
+    QPushButton *m_historyEditNoteBtn {nullptr};
+    QPushButton *m_historyPinBtn {nullptr};
+    QPushButton *m_historyRestoreBtn {nullptr};
+    QVector<Structura::App::ProjectData::ConnectionVersion> m_cachedVersions;
 };
 
 } // namespace Structura::UI

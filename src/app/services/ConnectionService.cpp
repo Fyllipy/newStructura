@@ -979,51 +979,89 @@ NodeConnection ConnectionService::makeDefaultRaw(int type, const BeamInfo &beam,
     if (type == NodeConnection::kGusset) {
         const bool doubleAngle = beam.family == QLatin1String("Dupla Cantoneira T");   // duas cantoneiras com a chapa de no entre elas (corte duplo)
         const bool angle = beam.family.startsWith(QLatin1String("L ")) || doubleAngle;
-        double legT = beam.geometry.value(QStringLiteral("t"), beam.tf > 0 ? beam.tf : 6.35);
-        double ec = 0.25 * std::max(beam.depth, beam.geometry.value(QStringLiteral("b"), beam.bf));
+        // B1 (I-4, I-5): sem t/tf ou sem b/bf/d na secao, a chave fica ausente (nunca presumir legT=6.35 ou b=60.0)
+        const double legT = beam.geometry.value(QStringLiteral("t"), beam.tf > 0 ? beam.tf : 0.0);
+        double ec = 0.0;
+        bool hasEc = false;
         if (angle) {
-            const double b = beam.geometry.value(QStringLiteral("b"), beam.geometry.value(QStringLiteral("bf"), beam.geometry.value(QStringLiteral("d"), 60.0)));
-            ec = (b * b + b * legT - legT * legT) / (2.0 * (2.0 * b - legT));
+            const double b = beam.geometry.value(QStringLiteral("b"), beam.geometry.value(QStringLiteral("bf"), beam.geometry.value(QStringLiteral("d"), 0.0)));
+            if (b > 0.0 && legT > 0.0) {
+                ec = (b * b + b * legT - legT * legT) / (2.0 * (2.0 * b - legT));
+                hasEc = true;
+            }
+        } else {
+            const double span = std::max(beam.depth, beam.geometry.value(QStringLiteral("b"), beam.bf));
+            if (span > 0.0) {
+                ec = 0.25 * span;
+                hasEc = true;
+            }
         }
         c.values = {{"db", 20.0}, {"thread", 1.0}, {"rows", 3.0}, {"lines", 1.0}, {"pitch", 70.0}, {"gauge", 60.0}, {"endLeg", 35.0}, {"edgeLeg", 30.0},
-                    {"endG", 35.0}, {"edgeG", 40.0}, {"bars", angle ? 2.0 : 1.0}, {"barArea", doubleAngle ? 0.5 * beam.area : beam.area}, {"legT", legT}, {"ec", ec}, {"barFy", beam.fy},
+                    {"endG", 35.0}, {"edgeG", 40.0}, {"bars", angle ? 2.0 : 1.0}, {"barArea", doubleAngle ? 0.5 * beam.area : beam.area}, {"barFy", beam.fy},
                     {"barFu", beam.fu}, {"gT", 9.5}, {"gWidth", 200.0}, {"freeL", 80.0}, {"gFy", plateFy}, {"gFu", plateFu}, {"weldLeg", 6.0}, {"weldFw", 485.0},
                     {"weldAngle", 90.0}, {"supT", 12.0}, {"supFy", plateFy}, {"supFu", plateFu}};
+        if (legT > 0.0) {
+            c.values[QStringLiteral("legT")] = legT;
+        }
+        if (hasEc) {
+            c.values[QStringLiteral("ec")] = ec;
+        }
         return c;
     }
     if (type == NodeConnection::kSplice) {
-        const double flangeW = beam.bf > 0 ? beam.bf : 150.0;
-        c.values = {{"db", 20.0}, {"thread", 1.0}, {"beamD", beam.depth}, {"bfl", flangeW}, {"tfl", beam.tf}, {"tw", beam.tw}, {"beamArea", beam.area},
-                    {"beamFy", beam.fy}, {"beamFu", beam.fu}, {"gap", 10.0}, {"fRows", 3.0}, {"fLines", 2.0}, {"fPitch", 70.0}, {"fGauge", std::max(60.0, flangeW * 0.5)},
-                    {"fEnd", 40.0}, {"fEdge", 35.0}, {"opW", flangeW}, {"opT", 12.5}, {"ipT", 0.0}, {"ipW", std::max(20.0, (flangeW - beam.tw) / 2.0 - 15.0)},
+        // B1 (I-6): sem bf na secao, bfl/opW/fGauge/ipW ficam ausentes (nunca presumir 150 mm)
+        c.values = {{"db", 20.0}, {"thread", 1.0}, {"beamD", beam.depth}, {"tfl", beam.tf}, {"tw", beam.tw}, {"beamArea", beam.area},
+                    {"beamFy", beam.fy}, {"beamFu", beam.fu}, {"gap", 10.0}, {"fRows", 3.0}, {"fLines", 2.0}, {"fPitch", 70.0},
+                    {"fEnd", 40.0}, {"fEdge", 35.0}, {"opT", 12.5}, {"ipT", 0.0},
                     {"plateFy", plateFy}, {"plateFu", plateFu}, {"wRows", 3.0}, {"wCols", 1.0}, {"wPitch", 70.0}, {"wGauge", 60.0}, {"wEdgeH", 40.0}, {"wEdgeV", 35.0},
                     {"wpT", 6.3}};
+        if (beam.bf > 0.0) {
+            c.values[QStringLiteral("bfl")] = beam.bf;
+            c.values[QStringLiteral("fGauge")] = std::max(60.0, beam.bf * 0.5);
+            c.values[QStringLiteral("opW")] = beam.bf;
+            c.values[QStringLiteral("ipW")] = std::max(20.0, (beam.bf - beam.tw) / 2.0 - 15.0);
+        }
         return c;
     }
     if (type == NodeConnection::kEndPlate) {
-        const double bf = beam.bf > 0 ? beam.bf : 150.0;
+        // B1 (I-7): sem bf na secao, bfl/plateW/gauge ficam ausentes (nunca presumir 150 mm)
         const double tfl = beam.tf;   // sem tf informado: 0 (NAO VERIFICAVEL), nunca 10 mm presumido
         const double db = 20.0;
-        c.values = {{"db", db}, {"thread", 1.0}, {"tRows", 2.0}, {"sRows", 1.0}, {"pitch", 70.0}, {"gauge", std::max(3.0 * db, std::round(bf * 0.6))}, {"firstRow", 40.0}, {"edgeV", 35.0},
-                    {"plateW", std::round(bf + 20.0)}, {"plateT", 22.4}, {"plateFy", plateFy}, {"plateFu", plateFu},
-                    {"beamD", beam.depth}, {"bfl", bf}, {"tfl", tfl}, {"tw", beam.tw}, {"beamFy", beam.fy}, {"beamFu", beam.fu},
+        c.values = {{"db", db}, {"thread", 1.0}, {"tRows", 2.0}, {"sRows", 1.0}, {"pitch", 70.0}, {"firstRow", 40.0}, {"edgeV", 35.0},
+                    {"plateT", 22.4}, {"plateFy", plateFy}, {"plateFu", plateFu},
+                    {"beamD", beam.depth}, {"tfl", tfl}, {"tw", beam.tw}, {"beamFy", beam.fy}, {"beamFu", beam.fu},
                     {"weldF", std::min(12.0, std::max(5.0, std::round(tfl * 0.8)))}, {"weldW", 6.0}, {"weldFw", 485.0},
                     {"cont", 0.0}, {"contT", 9.5}, {"contW", 60.0}, {"doubler", 0.0},
                     {"supFy", plateFy}, {"supFu", plateFu}};
+        if (beam.bf > 0.0) {
+            c.values[QStringLiteral("bfl")] = beam.bf;
+            c.values[QStringLiteral("gauge")] = std::max(3.0 * db, std::round(beam.bf * 0.6));
+            c.values[QStringLiteral("plateW")] = std::round(beam.bf + 20.0);
+        }
         return c;
     }
     if (type == NodeConnection::kColdFormed) {
-        const double t = std::min(4.75, beam.geometry.value(QStringLiteral("t"), beam.tw > 0 ? beam.tw : 2.0));
-        c.values = {{"mode", 0.0}, {"memberNRd", std::round(beam.area * beam.fy / 1.20 / 100.0) / 10.0}, {"t1", t}, {"fy1", beam.fy}, {"fu1", beam.fu}, {"t2", 4.75},
+        // B1 (I-8): sem t/tw na secao, t1 fica ausente (nunca presumir 2.0 mm)
+        const double rawT = beam.geometry.value(QStringLiteral("t"), beam.tw > 0 ? beam.tw : 0.0);
+        c.values = {{"mode", 0.0}, {"memberNRd", std::round(beam.area * beam.fy / 1.20 / 100.0) / 10.0}, {"fy1", beam.fy}, {"fu1", beam.fu}, {"t2", 4.75},
                     {"fy2", plateFy}, {"fu2", plateFu}, {"d", 12.0}, {"n", 2.0}, {"lines", 1.0}, {"pitch", 40.0}, {"gauge", 40.0}, {"end1", 30.0}, {"end2", 30.0},
                     {"edge", 25.0}, {"fub", 400.0}, {"thread", 1.0}, {"planes", 1.0}, {"fss", 0.0}, {"fts", 0.0}, {"dh", 8.0}, {"dw", 0.0}, {"tw", 0.0}, {"tens", 0.0},
-                    {"leg", std::min(t, 3.0)}, {"lLong", 80.0}, {"lTrans", 0.0}, {"fw", 485.0}, {"cParallel", 1.0}, {"cRe", 6.0}, {"cTwo", 0.0}, {"cSalient", 0.0}, {"cW1", 3.0}, {"cW2", 3.0}, {"cH", 0.0}};
+                    {"lLong", 80.0}, {"lTrans", 0.0}, {"fw", 485.0}, {"cParallel", 1.0}, {"cRe", 6.0}, {"cTwo", 0.0}, {"cSalient", 0.0}, {"cW1", 3.0}, {"cW2", 3.0}, {"cH", 0.0}};
+        if (rawT > 0.0) {
+            const double t = std::min(4.75, rawT);
+            c.values[QStringLiteral("t1")] = t;
+            c.values[QStringLiteral("leg")] = std::min(t, 3.0);
+        }
         return c;
     }
     if (type == NodeConnection::kBasePlate) {
-        c.values = {{"colD", beam.depth}, {"colBf", beam.bf > 0 ? beam.bf : 150.0}, {"colTw", beam.tw}, {"colTf", beam.tf}, {"colFy", beam.fy}, {"colFu", beam.fu},
+        // B1 (I-9): sem bf na secao, colBf fica ausente (nunca presumir 150 mm)
+        c.values = {{"colD", beam.depth}, {"colTw", beam.tw}, {"colTf", beam.tf}, {"colFy", beam.fy}, {"colFu", beam.fu},
                     {"anchorD", 25.0}, {"anchors", 4.0}, {"anchorFub", 400.0}, {"plateT", 25.0}, {"plateFy", plateFy}, {"plateFu", plateFu}, {"fck", 25.0},
                     {"gammaC", 1.4}, {"blockN", 0.0}, {"blockB", 0.0}, {"mu", 0.45}, {"weldLeg", 6.0}, {"weldFw", 485.0}};
+        if (beam.bf > 0.0) {
+            c.values[QStringLiteral("colBf")] = beam.bf;
+        }
         return c;
     }
     c.values = {{"db", 20.0}, {"rows", 3.0}, {"pitch", 70.0}, {"edgeV", 35.0}, {"thread", 1.0},
@@ -1873,33 +1911,65 @@ static void appendFatigue(ConnectionService::Evaluation &e, const NodeConnection
     if (static_cast<int>(value(c, "fatOn", 0.0) + 0.5) == 0) {
         return;
     }
-    const double cycles = value(c, "fatCycles", 2.0e6);
+    // B2 (I-10): fadiga ligada sem fatCycles -> NAO VERIFICAVEL "número de ciclos não informado" (sem presumir 2e6)
+    if (!c.values.contains(QStringLiteral("fatCycles")) || value(c, "fatCycles", 0.0) <= 0.0) {
+        D::Check unv;
+        unv.name = "Fadiga";
+        unv.clause = "NBR 8800:2024, Anexo H";
+        unv.status = D::CheckStatus::Unverifiable;
+        unv.reason = "número de ciclos não informado";
+        e.checks.push_back(std::move(unv));
+        return;
+    }
+    const double cycles = value(c, "fatCycles", 0.0);
     const double range = value(c, "fatRange", 0.0) * 1000.0;   // N
     const auto *entry = ConnectionCatalog::find(c.type);
     const bool pin = entry && entry->family == ConnectionCatalog::Family::Pin;
     if (pin) {
-        const double net = std::max(1.0, (value(c, "plateB", 120.0) - value(c, "holeD", 40.5)) * value(c, "plateT", 19.0));
-        D::MaterialFatigueInput in;
-        in.tableCase = 3;
-        in.cycles = cycles;
-        in.stressRange = range / net;
-        for (auto check : D::checkMaterialFatigue(in)) {
-            check.lines.push_back(Structura::Design::Connections::detail::fmtn("Faixa de forca %.2f kN sobre a secao liquida (b - dh) t = %.0f mm2 (chapas ligadas por pino: caso 2.4, categoria E).", range / 1000.0, net));
-            e.checks.push_back(std::move(check));
+        // Fase 5.1 (I-1): nao presumir plateB=120, holeD=40.5, plateT=19 quando ausentes
+        const bool hasPinDims = c.values.contains(QStringLiteral("plateB")) && c.values.contains(QStringLiteral("holeD"))
+            && c.values.contains(QStringLiteral("plateT")) && value(c, "plateB", 0.0) > 0.0 && value(c, "plateT", 0.0) > 0.0;
+        if (!hasPinDims) {
+            D::Check unv;
+            unv.name = "Fadiga (chapa ligada por pino)";
+            unv.clause = "NBR 8800:2024, Anexo H";
+            unv.status = D::CheckStatus::Unverifiable;
+            unv.reason = "dados ausentes (plateB, holeD ou plateT)";
+            e.checks.push_back(std::move(unv));
+        } else {
+            const double net = std::max(1.0, (value(c, "plateB", 0.0) - value(c, "holeD", 0.0)) * value(c, "plateT", 0.0));
+            D::MaterialFatigueInput in;
+            in.tableCase = 3;
+            in.cycles = cycles;
+            in.stressRange = range / net;
+            for (auto check : D::checkMaterialFatigue(in)) {
+                check.lines.push_back(Structura::Design::Connections::detail::fmtn("Faixa de forca %.2f kN sobre a secao liquida (b - dh) t = %.0f mm2 (chapas ligadas por pino: caso 2.4, categoria E).", range / 1000.0, net));
+                e.checks.push_back(std::move(check));
+            }
         }
     } else {
         if (range > 0.0 || value(c, "fatPreload", 0.0) != 0.0) {
-            D::BoltFatigueInput in;
-            in.db = value(c, "db", 20.0);
-            in.pitch = value(c, "fatPitch", 0.0) > 0.0 ? value(c, "fatPitch", 0.0) : coarsePitch(in.db);
-            const int automatic = std::max(1, count(c, "rows", 1) * count(c, "lines", 1));
-            in.bolts = value(c, "fatBolts", 0.0) >= 1.0 ? static_cast<int>(value(c, "fatBolts", 0.0) + 0.5) : automatic;
-            in.forceRange = range;
-            in.cycles = cycles;
-            in.preloaded = value(c, "fatPreload", 0.0) != 0.0;
-            in.staticDesignForce = std::max(f.tension, std::max(f.axial, 0.0));
-            for (auto &check : D::checkBoltFatigue(in)) {
-                e.checks.push_back(std::move(check));
+            // Fase 5.1 (I-2): nao presumir db=20 mm quando ausente
+            if (!c.values.contains(QStringLiteral("db")) || value(c, "db", 0.0) <= 0.0) {
+                D::Check unv;
+                unv.name = "Fadiga (parafusos)";
+                unv.clause = "NBR 8800:2024, Anexo H";
+                unv.status = D::CheckStatus::Unverifiable;
+                unv.reason = "diâmetro db ausente";
+                e.checks.push_back(std::move(unv));
+            } else {
+                D::BoltFatigueInput in;
+                in.db = value(c, "db", 0.0);
+                in.pitch = value(c, "fatPitch", 0.0) > 0.0 ? value(c, "fatPitch", 0.0) : coarsePitch(in.db);
+                const int automatic = std::max(1, count(c, "rows", 1) * count(c, "lines", 1));
+                in.bolts = value(c, "fatBolts", 0.0) >= 1.0 ? static_cast<int>(value(c, "fatBolts", 0.0) + 0.5) : automatic;
+                in.forceRange = range;
+                in.cycles = cycles;
+                in.preloaded = value(c, "fatPreload", 0.0) != 0.0;
+                in.staticDesignForce = std::max(f.tension, std::max(f.axial, 0.0));
+                for (auto &check : D::checkBoltFatigue(in)) {
+                    e.checks.push_back(std::move(check));
+                }
             }
         }
         if (value(c, "fatStress", 0.0) > 0.0) {
@@ -2062,24 +2132,34 @@ ConnectionService::Evaluation ConnectionService::evaluateExactBeamFrame(const No
         appendSupportChecks(e, c, f);
         const int slip = static_cast<int>(value(c, "slip", 0.0) + 0.5);
         if (slip > 0) {
-            D::SlipInput in;
-            in.grade = gradeByName(c.grade);
-            in.db = value(c, "db", 20.0);
-            in.surfaceClass = static_cast<int>(value(c, "slipClass", 0.0) + 0.5);
-            in.fillers = value(c, "fillers", 0.0) != 0.0;
-            in.oversized = slip == 2;
-            if (c.type == NodeConnection::kGusset) {
-                in.bolts = count(c, "rows", 3) * count(c, "lines", 1);
-                in.planes = count(c, "bars", 1);
-                in.shear = std::max(f.tension, f.compression);
+            // Fase 5.1 (I-3): nao presumir db=20 mm quando ausente
+            if (!c.values.contains(QStringLiteral("db")) || value(c, "db", 0.0) <= 0.0) {
+                D::Check unv;
+                unv.name = "Ligação por atrito";
+                unv.clause = "NBR 8800:2024, 6.3.3.4";
+                unv.status = D::CheckStatus::Unverifiable;
+                unv.reason = "diâmetro db ausente";
+                e.checks.push_back(std::move(unv));
             } else {
-                in.bolts = count(c, "rows", 3);
-                in.planes = c.type == NodeConnection::kDoubleAngle ? 2 : 1;
-                in.shear = f.shear;
-                in.tension = std::max(f.axial, 0.0);
-            }
-            for (auto &check : D::checkSlip(in)) {
-                e.checks.push_back(std::move(check));
+                D::SlipInput in;
+                in.grade = gradeByName(c.grade);
+                in.db = value(c, "db", 0.0);
+                in.surfaceClass = static_cast<int>(value(c, "slipClass", 0.0) + 0.5);
+                in.fillers = value(c, "fillers", 0.0) != 0.0;
+                in.oversized = slip == 2;
+                if (c.type == NodeConnection::kGusset) {
+                    in.bolts = count(c, "rows", 3) * count(c, "lines", 1);
+                    in.planes = count(c, "bars", 1);
+                    in.shear = std::max(f.tension, f.compression);
+                } else {
+                    in.bolts = count(c, "rows", 3);
+                    in.planes = c.type == NodeConnection::kDoubleAngle ? 2 : 1;
+                    in.shear = f.shear;
+                    in.tension = std::max(f.axial, 0.0);
+                }
+                for (auto &check : D::checkSlip(in)) {
+                    e.checks.push_back(std::move(check));
+                }
             }
         }
     }

@@ -43,6 +43,25 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
     const double lengthFactor = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials).second;
     Structura::Geometry::DefaultLocalAxisProvider axisProvider;
     const auto allBars = m_sceneController->bars();
+    QHash<int, const SceneController::BarInfo *> barByExt;
+    barByExt.reserve(allBars.size());
+    for (const auto &bar : allBars) {
+        barByExt.insert(bar.externalId, &bar);
+    }
+    QHash<int, Structura::App::ProjectData::MemberPlacement> placementByMember;
+    for (const auto &candidate : m_extras.placements) {
+        placementByMember.insert(candidate.memberId, candidate);
+    }
+    QHash<int, std::optional<Structura::App::Services::ConnectionService::BeamInfo>> memberCache;
+    auto cachedMember = [&](int memberId) -> std::optional<Structura::App::Services::ConnectionService::BeamInfo> {
+        auto it = memberCache.constFind(memberId);
+        if (it != memberCache.constEnd()) {
+            return *it;
+        }
+        const auto info = connectionModelMember(memberId);
+        memberCache.insert(memberId, info);
+        return info;
+    };
     QHash<QUuid, const SectionInfo *> sectionsById;
     for (const auto &section : m_sections) {
         sectionsById.insert(section.uuid, &section);
@@ -66,13 +85,7 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
                 kPoint = std::array<double, 3> {k.x(), k.y(), k.z()};
             }
         }
-        Structura::App::ProjectData::MemberPlacement placement;
-        for (const auto &candidate : m_extras.placements) {
-            if (candidate.memberId == bar.externalId) {
-                placement = candidate;
-                break;
-            }
-        }
+        const auto placement = placementByMember.value(bar.externalId);
         const auto lcs = Structura::Geometry::rotatedAboutX(axisProvider.computeLCS(*start, *end, kPoint), placement.rotationDeg);
         BarFrame frame;
         const auto sectionIt = sectionsById.constFind(bar.sectionId);
@@ -92,16 +105,10 @@ QVector<MainWindow::ConnectionPlacementInfo> MainWindow::connectionPlacements() 
     for (int index = 0; index < m_extras.connections.size(); ++index) {
         const auto &connection = m_extras.connections.at(index);
         // Perfil incompatível com a tipologia (F6): sem solido da ligacao e sem recuo das barras (o solido desenharia um perfil I que nao existe no modelo)
-        if (!Structura::App::Services::ConnectionService::profileViolations(connection, [this](int memberId) { return connectionModelMember(memberId); }).isEmpty()) {
+        if (!Structura::App::Services::ConnectionService::profileViolations(connection, cachedMember).isEmpty()) {
             continue;
         }
-        const SceneController::BarInfo *bar = nullptr;
-        for (const auto &candidate : allBars) {
-            if (candidate.externalId == connection.memberId) {
-                bar = &candidate;
-                break;
-            }
-        }
+        const SceneController::BarInfo *bar = barByExt.value(connection.memberId, nullptr);
         if (!bar) {
             continue;
         }

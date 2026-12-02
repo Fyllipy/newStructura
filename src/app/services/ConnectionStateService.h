@@ -44,6 +44,7 @@ struct MemberStamp {
 struct StateContext {
     QVector<MemberStamp> members;          ///< viga e apoio da ligacao
     QVector<MemberStamp> storeyMembers;    ///< pilares e vigas do andar do no (Kv/Kp): so entram na impressao digital
+    QString storeyFingerprint;             ///< opcional: texto canonico pre-computado de storeyMembers (evita O(N^2) em lotes grandes)
     QVector<Structura::App::ProjectData::NodeConnection> sameNode;   ///< demais ligacoes do mesmo no (somam demanda no apoio)
     int structuralSystem {0};              ///< declaracoes do projeto
     int bracingCondition {0};
@@ -110,6 +111,8 @@ public:
     [[nodiscard]] static ConnectionState fromEvaluation(const Structura::App::ProjectData::NodeConnection &connection, const ConnectionService::Evaluation &evaluation);
     /// Impressao digital das entradas (secao 3 do plano). Muda quando QUALQUER entrada listada muda.
     [[nodiscard]] static QString fingerprint(const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
+    /// Texto canonico ordenado de `storeyMembers`, reutilizavel por andar em lotes grandes.
+    [[nodiscard]] static QString storeyStampText(const QVector<MemberStamp> &storeyMembers);
     /// E4 (Fase 4 / C6): lista unica de chaves derivadas do modelo ou visuais, ignoradas na impressao digital e no diff de versoes.
     [[nodiscard]] static bool isDerivedOrVisualKey(const QString &key);
     /// Atual se a impressao digital guardada coincide com a das entradas de agora.

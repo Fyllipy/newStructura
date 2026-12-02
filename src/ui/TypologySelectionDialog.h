@@ -58,6 +58,12 @@ public:
         QString reason;   ///< "✔ compatível" ou "⊘ <motivo>"
     };
 
+    static int pickConnectionType(QWidget *parent = nullptr)
+    {
+        TypologySelectionDialog picker({}, parent);
+        return picker.exec() == QDialog::Accepted ? picker.selectedType() : -1;
+    }
+
     explicit TypologySelectionDialog(const QVector<TargetPair> &pairs = {}, QWidget *parent = nullptr, bool enableAllTypes = true)
         : QDialog(parent)
         , m_pairs(pairs)

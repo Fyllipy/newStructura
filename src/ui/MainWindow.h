@@ -283,7 +283,7 @@ private:
     };
     ModelState captureState() const;
     void applyState(const ModelState &state);
-    quint64 stateFingerprint() const;
+    quint64 stateFingerprint(bool includeConnections = true) const;
 
     /// Empilha um comando de desfazer ao fim do escopo se a acao alterou o estado.
     class StateGuard
@@ -542,6 +542,7 @@ private:
     bool m_connectionHighlightActive {false};
     QVector<QPair<int, Structura::App::ProjectData::NodeConnection>> m_removedConnections;   ///< pilha de exclusoes (posicao e ligacao com o mesmo id) para "Desfazer exclusao"
     void openConnectionSheet(int connectionId, bool edit);   ///< C4: ficha da ligacao (leitura ou edicao), janela nao modal
+    Structura::App::ProjectData::ConnectionEraSummary computeConnectionEra(const Structura::App::ProjectData::NodeConnection &c);
     QLabel *m_connectionLegend {nullptr};   ///< legenda do glifo 3D (cor + simbolo + palavra)
     QHash<int, Structura::App::Services::ConnectionState> m_connectionStates;   ///< estado C0 mais recente por id de ligacao (em memoria; o 3D le daqui)
     std::shared_ptr<DesignRunData> m_connectionRun;

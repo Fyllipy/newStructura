@@ -6,44 +6,83 @@
 
 ## O que mudou em relação à 0.9.3
 
-### 1. Proposta C — Interface fiel aos mockups (Fase 3A: U0–U7)
+### 1. Proposta C — Interface fiel aos mockups (Fase 3A: U0–U7 e fechamento)
 - **Estilo visual unificado (`ConnectionStyle.h`, `_shared/proto.css`):** chips arredondados com borda e cor por estado, cabeçalhos em azul, cartões KPI, tabelas com separadores e destaque de seleção, botão primário azul aplicados de forma consistente em todas as telas de ligações.
 - **Gerenciador de ligações (`01_inicial.html`):**
   - área de trabalho no topo do splitter (mantendo o modelo 3D visível e interativo embaixo, com altura lembrada por página);
   - tabela de 9 colunas na ordem do mockup (`ID`, `Nó`, `Par`, `Tipologia`, `Requerido`, `Resistência`, `Resposta mecânica`, `Ao requerido`, `Alterada`);
-  - busca sem distinção de caixa/acentos, filtros salvos com contagens em uma linha, agrupamento (`Nenhum`, `Nó`, `Tipologia`, `Pórtico/nível`), linhas "proposta" para pares sem ligação, painel de resumo com selo ao lado do título e rolagem interna (sem corte em 1366×768), exportação CSV (UTF-8 com BOM) e destaque no 3D;
-  - correção da causa redundante no resumo e exibição explícita de `"⊘ não verificado: dados ausentes"` no requerido quando a ligação tem dados ausentes;
-  - correção de invalidação espúria (`⟳ desatualizada`) ao navegar nas abas da ficha e retornar ao gerenciador sem editar nada.
+  - busca sem distinção de caixa/acentos, filtros salvos com contagens em uma linha, agrupamento (`Nenhum`, `Nó`, `Tipologia`, `Pórtico/nível`), painel de resumo com selo ao lado do título e rolagem interna (sem corte em 1366×768), exportação CSV (UTF-8 com BOM) e destaque no 3D;
+  - **regra única de pares aplicáveis (`ConnectionPairRules.h`):** gerenciador e tela do nó usam a mesma regra de pares viga → pilar aplicáveis e cobertura (nunca propõe o pilar como viga, o inverso de um par já coberto ou pares viga–viga `"não aplicável"`);
+  - correção da causa redundante no resumo, exibição explícita de `"⊘ não verificado: dados ausentes"` no requerido quando há dados ausentes, e eliminação da marcação espúria `⟳ desatualizada` na primeira rodada de verificação.
 - **Tela do nó (`02_no.html` — `"Nó N — análise do requisito"`):**
   - acessível pelo botão **`Analisar nó`** (na ribbon e no gerenciador), pelo **duplo clique em linhas "proposta"** ou por `"Nova ligação"` / `"Editar a partir do nó"` em nó sem ligação;
-  - exibe tabela de barras do nó, Declarações do projeto (Sistema estrutural e Contraventamento, com aviso de continuidade implícita), tabela de pares do nó com meta de rigidez e situação, e botões `"Criar ligação para X → Y"`, `"Criar para os N pares viga–pilar"` e `"Localizar nós semelhantes"`.
+  - exibe barras do nó, Declarações do projeto (Sistema estrutural e Contraventamento, com aviso de continuidade implícita), pares do nó com meta de rigidez e cobertura exata, e botões `"Criar ligação para X → Y"`, `"Criar para os N pares viga–pilar"` e `"Localizar nós semelhantes"`.
 - **Escolha de tipologia (`03_tipologia.html`):**
-  - lista agrupada nos 3 grupos de capacidade mecânica (*Com resposta mecânica completa*, *Somente resistência — sem rigidez* e *Sem modelo mecânico*);
-  - busca, filtro `"Aplicáveis a todos os pares"` / `"Todas"`, desenho da tipologia, tabela `"Compatibilidade geométrica por par"` (regras F6 e domínio) e botão `"Aplicar aos N e abrir L-xxx"`.
+  - lista agrupada nos 3 grupos de capacidade mecânica (*Com resposta mecânica completa*, *Somente resistência — sem rigidez* e *Sem modelo mecânico*), filtro `"Aplicáveis a todos os pares"`, desenho, compatibilidade geométrica por par e botão `"Aplicar aos N e abrir L-xxx"`.
 - **Ficha da ligação (`04_configuracao.html`, `05_resultados.html`, `06_classificacao.html`):**
-  - **Geometria:** campos sempre visíveis e editáveis em grupos recolhíveis, largura limitada (~140–220 px) em 2 colunas quando há espaço, rótulo `"modelo: X mm"` nos campos divergentes (P12), e **desenho 2D em elevação com cotas ao vivo** para as tipologias `147`, `7`, `0` e `1` (demais tipologias mantêm o 3D esquemático + legenda);
-  - **Verificações:** tabela com barra de razão ordenada pelo aproveitamento e memorial expansível por linha e completo;
-  - **Resposta mecânica (`05_resultados.html`):** 4 cartões KPI (`Sj,ini (+/−)`, `Mj,Rd (+/−)`, `Meta rígida`, `Componente que limita`), gráfico M–θ com retas-limite rígida/rotulada e faixas sombreadas, sobreposição de outra ligação do mesmo nó, desenho com componente limitante destacado e tabela agrupada de componentes em splitter vertical com altura útil;
-  - **Classificação (`06_classificacao.html`):** dois cartões de veredito (Resistência e Comportamento requerido), régua logarítmica `Rotulada`–`Semirrígida`–`Rígida` com limites calculados e marcadores `Si (+)` / `Si (−)`, caixa `"Por que não atende"`, tabela direcional com símbolo + veredito na coluna Comparação, e espaços desabilitados reservados para a Fase 4 (`Comparação entre versões` e aba `Histórico`).
-- **Ribbon de ligações (`Ligações e mistas`):** `Gerenciador`, `Nova`, `Analisar nó`, `Replicar` e `Verificar todas`. As ações antigas `"Comportamento do nó"` e `"Gráfico momento-rotação"` tiveram seu código mantido para automação, mas saíram da ribbon principal por estarem unificadas na tela do nó e na ficha.
+  - **Geometria:** campos sempre visíveis e editáveis em grupos recolhíveis, largura limitada (~140–220 px) em 2 colunas quando há espaço, rótulo `"modelo: X mm"` nos campos divergentes (P12), e **desenho 2D em elevação com cotas ao vivo** para as tipologias `147`, `7`, `0` e `1`;
+  - **Verificações:** tabela com barra de razão ordenada pelo aproveitamento e memorial expansível;
+  - **Resposta mecânica (`05_resultados.html`):** 4 cartões KPI (`Sj,ini (+/−)`, `Mj,Rd (+/−)`, `Meta rígida`, `Componente que limita`), gráfico M–θ com limites rígido/rotulado, sobreposição de outra ligação do mesmo nó, desenho com componente limitante destacado e tabela agrupada de componentes;
+  - **Classificação (`06_classificacao.html`):** cartões de veredito (Resistência e Comportamento requerido sem corte no selo), régua logarítmica `Rotulada`–`Semirrígida`–`Rígida`, caixa `"Por que não atende"`, tabela direcional com larguras pelo conteúdo (sem vão central) e bloco **`Comparação entre versões`** ativo.
+- **Ribbon de ligações (`Ligações e mistas`):** `Gerenciador`, `Nova`, `Analisar nó`, `Replicar` e `Verificar todas`.
 
-### 2. Engenharia e validação de dados (Fase 3B)
-- **P1/P11 (chaves obrigatórias e avisos de presumidos):** regras ativas para tipos legados (0–7) e catálogo (101–192), `weldFw` como material com aviso visível e ação explícita `"Preencher com o valor padrão para eu revisar"` (desfazível).
-- **P4(a):** removido o clamp silencioso que forçava `rows = 2` em vigas rasas nos catálogos (`102`, `107`, `145` e variantes); valores fora de `[2; 12]` agora bloqueiam explicitamente por `domainViolations`.
-- **P12:** rótulo do campo divergente na aba Geometria exibe `"modelo: X mm"` (ou MPa) atualizado ao vivo.
-- **Pendências paradas por trava de golden (aguardando autorização):**
-  - **P8(a)** (ruptura 6.5.5 com `fu/γa2` no filete barra–chapa do nó de treliça): pronta para aplicação mediante autorização para atualizar a linha 2835 de `src/tests/golden/numerics.txt` (`metal-base 1229.6 N/mm → 1128.9 N/mm` no tipo 121; `Rd = 121.92 kN` e veredito inalterados; 0 mudanças nos 3 projetos de amostra).
-  - **P7(b)** (modo `Direct` = `"banzo não verificado"`) e **P9(b)** (mesa esbelta = `NÃO VERIFICÁVEL`): aguardam autorização de atualização do golden `numerics.txt` e confirmação do critério normativo de P9.
+### 2. Histórico e versões de ligações (Fase 4 — C6)
+- **Aba `Histórico` habilitada na ficha:** lista todas as versões da ligação (mais recente no topo) com `Versão` (`v3 (atual)`), `Data/hora`, `Origem`, `Tipologia`, `Resistência na época`, `Requerido na época` (vereditos separados, com símbolo + palavra + cor) e `Observação`.
+- **Ações no histórico:** `Comparar com a atual`, `Comparar duas selecionadas`, `Editar observação`, `Fixar marco` e `Restaurar como nova versão…` (com confirmação, criando `v(N+1)` com origem `"Restauração de vK"`, sem nunca apagar o histórico anterior).
+- **Bloco `Comparação entre versões` na aba `Classificação`:** seletores `Versão A × Versão B` recalculados **sobre o modelo atual**, exibindo apenas os parâmetros alterados com rótulo legível e unidade (ignorando chaves derivadas/visuais), indicadores de resistência/rigidez/requerido, curva M–θ sobreposta, aviso com resumo registrado na época quando o modelo mudou, e `⊘ "não verificável — versão incompatível com o modelo atual"` se a versão antiga não se aplica mais ao modelo atual.
+- **Versão visível e desfazer global:** cabeçalho da ficha e memorial exibem `L-001 · vN` (com indicação de rascunho não aplicado na barra de título durante edição); rascunho não cria versão; `Aplicar`, `Substituir tipologia`, `Usar dimensões do modelo` (individual ou lote — 1 versão por ligação afetada), `Replicar` (`v1`, `"Réplica de L-xxx"`) e `Restaurar` marcam o projeto como modificado e integram-se a `Ctrl+Z` / `Ctrl+Y`.
+- **Persistência sem limite automático de retenção:** gravada na seção `[CONNECTION_HISTORY]` do `.dat` usando o mesmo serializador de `[CONNECTIONS]`. Projetos sem histórico abrem com `v1` implícita em memória sem gravar nada até a primeira edição real.
+
+### 3. Mudanças de cálculo e validação de engenharia (Fase 3B e Fase 5.1)
+- **P1/P11 (chaves obrigatórias e avisos de presumidos):** regras ativas para tipos legados (`0–7`) e catálogo (`101–192`), `weldFw` tratado como material com aviso visível e ação explícita `"Preencher com o valor padrão para eu revisar"` (desfazível).
+- **P4(a) — Fileiras (`rows`) sem clamp silencioso:** removido o ajuste silencioso que forçava `rows = 2` em vigas rasas nos catálogos (`102`, `107`, `145` e variantes). *Efeito visível:* ligações com `rows` fora do domínio `[2; 12]` agora aparecem explicitamente bloqueadas como `NÃO VERIFICÁVEL — FORA DO DOMÍNIO` em vez de gerar mais fileiras do que o solicitado.
+- **P8(a) — Ruptura do metal-base na solda de filete barra–chapa (NBR 8800:2024, 6.5.5):** acrescentada a verificação de ruptura com `0,60·fu/γa2` junto ao escoamento `0,60·fy/γa1` no metal-base do filete barra–chapa no nó de treliça. *Efeito visível:* o memorial passa a refletir a resistência real do metal-base considerando `fu/γa2` (sem alterar projetos em aço MR250/A36 onde o escoamento governa).
+- **P7(b) — Nó de treliça soldado direto no banzo (tipo 121, modo `Direct`):** o programa não aprova mais em silêncio uma ligação cujo banzo não foi verificado como peça. *Efeito visível:* o tipo `121` no modo direto reporta `NÃO VERIFICÁVEL` com a verificação `"Banzo no nó (modo direto)"` e referência `"6.2.5 (modo direto: banzo não verificado)"`.
+- **P9(b) — Esbeltez da mesa do perfil de apoio (limite de aplicação adotado):** mesas de apoio com `bf/(2·tf) > 0,56·√(E/fy)` deixam de ser verificadas como mesa compacta. *Efeito visível:* perfis de apoio com mesa esbelta reportam `NÃO VERIFICÁVEL` rotulado como `"limite de aplicação adotado pelo programa (referência: Tabela F.1)"` (0 mudanças nos perfis laminados padrão dos projetos de referência).
+- **P12:** rótulo do campo divergente na aba Geometria exibe `"modelo: X mm"` atualizado ao vivo.
+- **I-1..I-3 (fadiga e atrito sem dados geométricos):** com fadiga ou atrito ligados e sem `db`, `plateB`, `holeD` ou `plateT`, o programa bloqueia como `NÃO VERIFICÁVEL` em vez de presumir valores fixos.
+- **I-4..I-9 (criação sem fallbacks de geometria):** removidos os valores substitutos em `makeDefaultRaw` (`legT=6.35`, `b=60`, `bf=150`, `t=2.0`, `colBf=150`) quando a seção da barra não informa a dimensão correspondente. *Efeito visível:* ligações criadas sobre seções sem geometria completa nascem como `⊘ Dados ausentes` até o engenheiro informar as dimensões.
+- **I-10 (fadiga sem número de ciclos):** com fadiga ligada (`fatOn != 0`) e `fatCycles` ausente ou ≤ 0, o programa bloqueia como `NÃO VERIFICÁVEL ("número de ciclos não informado")` em vez de presumir `2×10⁶`.
+- **Aviso de desenho/3D com dimensões presumidas (classe ii):** quando houver chaves ausentes, o preview 2D/3D da ficha declara explicitamente que o desenho utiliza valores substitutos, sem alterar o cálculo.
+
+### 4. Desempenho em escala e aposentadoria do diálogo legado (Fase 5.2 e 5.3)
+- **Aposentadoria definitiva de `NodeConnectionsDialog` (Fase 5.2):** todas as referências ativas removidas do código, dos testes e do `CMakeLists.txt` (`pickConnectionType` consolidado em `TypologySelectionDialog`; `onCheckConnections()` redirecionado para o Gerenciador).
+- **Desempenho em lote (`Verificar todas` e cálculo em segundo plano):**
+  - em projetos com **mais de 50 ligações**, `Verificar todas` executa em **modo rápido de resistência** (deixando resposta mecânica e requerido sob demanda ao abrir a ligação) e informa explicitamente no resumo: `"requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)"`;
+  - para calcular resposta mecânica e requerido de todas as ligações de uma vez em projetos grandes, o gerenciador oferece o botão **`"Calcular requerido e curva de todas"`**, executado em segundo plano real (`QThread`) com barra de progresso e **`Cancelar`**;
+  - se todas as ligações já estiverem atualizadas, um novo clique em `Verificar todas` não recalcula nada e exibe `"Nada a reverificar: todas as N ligações já estão atualizadas."` na barra de status e no resumo.
+- **Chapa de extremidade (`kEndPlate`) em `"Nova ligação"`:** criada com `1` fileira tracionada (`tRows = 1`), verificável imediatamente segundo a NBR 8800:2024 `6.3.5.4` (o engenheiro pode aumentar para 2+ fileiras na ficha quando desejar).
 
 ---
 
 ## Compatibilidade de arquivos
-- **Sem quebra de formato em relação à 0.9.3:** a chave `modifiedAt` (timestamp da última alteração) é opcional; ligações antigas sem registro exibem `"—"` na coluna `"Alterada"`.
-- **Edição Demonstrativa:** compilada com stubs atualizados para as novas ações da ribbon (`Gerenciador`, `Nova`, `Analisar nó`, `Replicar`, `Verificar todas`), sem incluir lógica de cálculo de ligações.
+- **Compatibilidade com a v0.9.3:**
+  - arquivos salvos na `0.9.3` abrem normalmente na `0.9.4` (ligações sem `modifiedAt` exibem `"—"` na coluna `Alterada`; ligações sem `[CONNECTION_HISTORY]` exibem `v1` implícita sem gravar nada até a primeira edição);
+  - **atenção (`I-4..I-9`):** ligações cujas seções não possuem geometria paramétrica completa agora abrem como `⊘ Dados ausentes` (não verificáveis) em vez de presumir dimensões padrão;
+  - arquivos salvos na `0.9.4` com `[CONNECTION_HISTORY]` **podem ser abertos e salvos na `0.9.3` preservando intacta a seção `[CONNECTION_HISTORY]`** (mecanismo `Section::Preserved` já presente na `0.9.3`), porém edições de ligação feitas na `0.9.3` não criam novas entradas no histórico.
+- **Edição Demonstrativa:** preserva `[CONNECTION_HISTORY]` intacto sem interpretá-lo (mesma política de `[CONNECTIONS]`), mantendo stubs atualizados para as ações da ribbon.
 
 ---
 
-## Validação (build-dev)
-- `ctest --test-dir build-dev -C Release --output-on-failure`: **59/59** (a preencher com o resultado final desta rodada).
-- `build-demo` (edição Demonstrativa): ver resultado registrado no relatório da rodada.
-- Próximos manifestos previstos para quando o dono decidir publicar: **Comercial = versão 10**, **Demo = versão 11** (`server/deploy/manifest_version.txt` permanece em `9` neste rascunho).
+## Validação e lista de verificação de release (antes de publicar a 0.9.4)
+- [x] **Fase 4 (C6) conferida em tela (01/12/2026):** `F4-1..F4-6`, `A1`, `A2` e `B1–B5` confirmados.
+- [x] **`ctest` (`build-dev`, Release):** `ctest --test-dir build-dev -C Release --output-on-failure` — **59/59** (100% verde, 0 falhas; `TestConnectionUiDefects` mantido ativo e refatorado sem `NodeConnectionsDialog`).
+- [ ] **`build-demo` (Edição Demonstrativa — pendência do dono do projeto):** compilar e testar a edição Demo fora do sandbox:
+  ```powershell
+  cmake --build build-demo --config Release
+  ctest --test-dir build-demo -C Release --output-on-failure
+  ```
+- [ ] **9 testes que exigem chave de produção (`build/` Release — pendência exclusiva do dono do projeto):** após compilar `build/` com a chave de produção, executar:
+  ```powershell
+  $env:STRUCTURA_TEST_DLL_KEY = (Get-Content -Raw dll_key.txt).Trim()
+  ctest --test-dir build -C Release --output-on-failure
+  ```
+- [ ] **Conferências manuais de tela (`M1–M7`):**
+  - `M1`: lote com progresso/cancelamento e desempenho usando `build-dev\tmp\lote_10_ligacoes.dat` e `build-dev\tmp\lote_1000_ligacoes.dat` (confirmar `< 1 s` para resistência em 1.000 ligações e mensagem explícita no 2º clique em `Verificar todas`);
+  - `M2`: excluir ligação e desfazer (`Ctrl+Z`);
+  - `M3`: criar `"Nova ligação"` do zero (inclusive `kEndPlate` nascendo verificável com 1 fileira);
+  - `M4`: descartar rascunho sem criar versão;
+  - `M5`: mudança no modelo durante edição na ficha (bloqueio explícito);
+  - `M6`: escalas de DPI `150%` / `200%`;
+  - `M7`: resolução `1366×768`.
+- [ ] **Manifests e tag (SOMENTE quando o dono do projeto mandar):** gerar instaladores finais, atualizar manifests (**Comercial = versão 10**, **Demo = versão 11**; `server/deploy/manifest_version.txt` permanece em `9` neste rascunho), criar tag `v0.9.4` e publicar.

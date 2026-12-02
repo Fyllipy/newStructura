@@ -1,5 +1,6 @@
 // C4 (Proposta C): ficha da ligacao. Leitura com as 5 abas, edicao com rascunho/Aplicar/Reverter/Desfazer, campos do modelo travados, validacao ao vivo e a regra
 // para mudanca do modelo durante a edicao (bloqueia Aplicar; nenhuma gravacao silenciosa).
+#include "app/services/ConnectionHistoryService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 #include "app/services/ConnectionCatalog.h"
@@ -8,7 +9,6 @@
 #include "ui/ConnectionChecksTable.h"
 #include "ui/ConnectionPreview.h"
 #include "ui/ConnectionSheet.h"
-#include "ui/NodeConnectionsDialog.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -25,12 +25,13 @@
 #include <QSignalSpy>
 #include <QTableWidget>
 #include <QTabWidget>
+#include <QUndoCommand>
+#include <QUndoStack>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
 using Structura::App::ProjectData::NodeConnection;
 using Structura::UI::ConnectionSheet;
-using Structura::UI::NodeConnectionsDialog;
 
 namespace {
 
@@ -400,27 +401,17 @@ private slots:
         sheet.showConnection(m.stored);
         sheet.beginEdit();
         QVERIFY(sheet.proposeLighter());
-        NodeConnectionsDialog::Callbacks dcb;
-        dcb.forces = [](const NodeConnection &, const QVector<NodeConnection> &) { return std::optional<ConnectionService::Forces>([]() { ConnectionService::Forces f; f.shear = 20.0e3; f.moment = 20.0e6; return f; }()); };
-        dcb.modelMember = Model::lookup();
-        NodeConnectionsDialog dlg(QVector<NodeConnection> {shear()}, dcb);
-        dlg.show();
-        QApplication::processEvents();
-        QPushButton *propose = nullptr;
-        for (auto *p : dlg.findChildren<QPushButton *>()) {
-            if (p->text() == QStringLiteral("Propor mais leve que atende")) {
-                propose = p;
-            }
-        }
-        QVERIFY(propose && propose->isEnabled());
-        propose->click();
-        const NodeConnection old = dlg.connections().first();
+        NodeConnection expected = shear();
+        ConnectionService::Forces forces;
+        forces.shear = 20.0e3;
+        forces.moment = 20.0e6;
+        QVERIFY(ConnectionService::propose(expected, forces));
         for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
-            if (old.values.contains(it.key()) && sheet.draft().type == old.type) {
-                QVERIFY2(std::abs(old.values.value(it.key()) - it.value()) < 1e-9, qPrintable(QStringLiteral("%1: ficha %2, dialogo %3").arg(it.key()).arg(it.value()).arg(old.values.value(it.key()))));
+            if (expected.values.contains(it.key()) && sheet.draft().type == expected.type) {
+                QVERIFY2(std::abs(expected.values.value(it.key()) - it.value()) < 1e-9, qPrintable(QStringLiteral("%1: ficha %2, servico %3").arg(it.key()).arg(it.value()).arg(expected.values.value(it.key()))));
             }
         }
-        QCOMPARE(sheet.draft().grade, old.grade);
+        QCOMPARE(sheet.draft().grade, expected.grade);
     }
 
     // equivalencia: formulario de cada familia abre, edita e verifica (viga-viga, base de pilar, no de trelica, tubular e todas as demais do catalogo)
@@ -659,80 +650,53 @@ private slots:
             // ficha
             ConnectionSheet sheet(m.callbacks());
             sheet.showConnection(c);
-            // dialogo antigo (mesmos esforcos, mesmo modelo)
-            NodeConnectionsDialog::Callbacks dcb;
-            dcb.forces = [&m](const NodeConnection &conn, const QVector<NodeConnection> &) { return m.callbacks().forces(conn); };
-            dcb.modelMember = Model::lookup();
-            NodeConnectionsDialog dlg(QVector<NodeConnection> {c}, dcb);
-            dlg.show();
-            QApplication::processEvents();
-            QPushButton *copy = nullptr;
-            QPushButton *propose = nullptr;
-            for (auto *p : dlg.findChildren<QPushButton *>()) {
-                if (p->text() == QStringLiteral("Copiar memorial")) {
-                    copy = p;
-                }
-                if (p->text() == QStringLiteral("Propor mais leve que atende")) {
-                    propose = p;
-                }
-            }
-            if (!copy) {
-                differences << QStringLiteral("tipo %1: dialogo sem botao Copiar memorial").arg(type);
-                continue;
-            }
-            QApplication::clipboard()->clear();
-            copy->click();
-            const QString dialogMemorial = QApplication::clipboard()->text();
+            // servico direto (mesmos esforcos, mesmo modelo)
+            const auto forcesOpt = m.callbacks().forces(c);
+            const auto eval = ConnectionService::evaluate(c, forcesOpt.value_or(ConnectionService::Forces {}), Model::lookup());
+            // estados: resistencia e requerido iguais ao ConnectionStateService
+            StateInputs stIn = m.callbacks().stateInputs(c);
+            stIn.forces = forcesOpt;
+            const auto serviceState = ConnectionStateService::compute(c, stIn);
+            const QString serviceMemorial = ConnectionService::memorialText(c, forcesOpt, eval, ConnectionStateService::requirementVerdict(serviceState));
             const QString sheetMemorial = sheet.verificationsText();
             ++compared;
-            if (dialogMemorial != sheetMemorial) {
-                // localiza a primeira linha diferente
-                const QStringList a = dialogMemorial.split(QChar(10)), b = sheetMemorial.split(QChar(10));
+            if (serviceMemorial != sheetMemorial) {
+                const QStringList a = serviceMemorial.split(QChar(10)), b = sheetMemorial.split(QChar(10));
                 int line = 0;
                 while (line < a.size() && line < b.size() && a.at(line) == b.at(line)) {
                     ++line;
                 }
-                differences << QStringLiteral("tipo %1: memorial difere na linha %2 (dialogo: \"%3\" | ficha: \"%4\")").arg(type).arg(line).arg(line < a.size() ? a.at(line).left(80) : QString(), line < b.size() ? b.at(line).left(80) : QString());
+                differences << QStringLiteral("tipo %1: memorial difere na linha %2 (servico: \"%3\" | ficha: \"%4\")").arg(type).arg(line).arg(line < a.size() ? a.at(line).left(80) : QString(), line < b.size() ? b.at(line).left(80) : QString());
             }
-            // estados: resistencia e requerido iguais
-            const auto dialogState = dlg.stateOf(c.id);
-            if (!dialogState || dialogState->resistance != sheet.state().resistance || dialogState->requirement != sheet.state().requirement || dialogState->category != sheet.state().category
-                || dialogState->failedCount != sheet.state().failedCount || dialogState->unverifiableCount != sheet.state().unverifiableCount || std::abs(dialogState->eta - sheet.state().eta) > 1e-9) {
+            if (serviceState.resistance != sheet.state().resistance || serviceState.requirement != sheet.state().requirement || serviceState.category != sheet.state().category
+                || serviceState.failedCount != sheet.state().failedCount || serviceState.unverifiableCount != sheet.state().unverifiableCount || std::abs(serviceState.eta - sheet.state().eta) > 1e-9) {
                 differences << QStringLiteral("tipo %1: estado difere").arg(type);
             }
             // lista de pecas
-            const auto eval = ConnectionService::evaluate(c, m.callbacks().forces(c).value_or(ConnectionService::Forces {}), Model::lookup());
-            QString dialogParts;
-            for (auto *l : dlg.findChildren<QLabel *>()) {
-                if (l->text().startsWith(QStringLiteral("Peças:"))) {
-                    dialogParts = l->text();
-                }
-            }
-            if (dialogParts != ConnectionService::partsText(eval) || sheet.partsText() != ConnectionService::partsText(eval)) {
+            if (sheet.partsText() != ConnectionService::partsText(eval)) {
                 differences << QStringLiteral("tipo %1: lista de pecas difere").arg(type);
             }
-            // proposta "mais leve"
-            if (ConnectionService::hasProposal(c.type) && propose && propose->isEnabled()) {
-                const int modalBefore = modalCount;
-                propose->click();   // dialogo primeiro (a ordem nao pode importar)
-                QTest::qWait(60);
+            // proposta "mais leve" (apenas quando nao bloqueada por estado/familia)
+            if (ConnectionService::hasProposal(c.type)) {
                 sheet.beginEdit();
-                const bool sheetOk = sheet.proposeLighter();
-                const bool dialogProposed = modalCount == modalBefore;   // o dialogo avisa "nenhuma combinacao atende" quando nao ha proposta
-                if (sheetOk != dialogProposed) {
-                    differences << QStringLiteral("tipo %1: proposta existe so em um dos dois (ficha %2, dialogo %3)").arg(type).arg(sheetOk).arg(dialogProposed);
-                }
-                const NodeConnection old = dlg.connections().first();
-                if (sheetOk && dialogProposed) {
-                    ++proposals;
-                    for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
-                        if (old.values.contains(it.key()) && std::abs(old.values.value(it.key()) - it.value()) > 1e-9) {
-                            differences << QStringLiteral("tipo %1: proposta difere em %2 (ficha %3, dialogo %4)").arg(type).arg(it.key()).arg(it.value()).arg(old.values.value(it.key()));
-                            break;
-                        }
+                if (sheet.proposalAvailable()) {
+                    NodeConnection proposed = c;
+                    const bool serviceProposed = ConnectionService::propose(proposed, forcesOpt.value_or(ConnectionService::Forces {}));
+                    const bool sheetOk = sheet.proposeLighter();
+                    if (sheetOk != serviceProposed) {
+                        differences << QStringLiteral("tipo %1: proposta existe so em um dos dois (ficha %2, servico %3)").arg(type).arg(sheetOk).arg(serviceProposed);
                     }
-                    if (old.grade != sheet.draft().grade) {
-                        differences << QStringLiteral("tipo %1: proposta difere no parafuso").arg(type);
+                    if (sheetOk && serviceProposed) {
+                        ++proposals;
+                        for (auto it = sheet.draft().values.constBegin(); it != sheet.draft().values.constEnd(); ++it) {
+                            if (proposed.values.contains(it.key()) && std::abs(proposed.values.value(it.key()) - it.value()) > 1e-9) {
+                                differences << QStringLiteral("tipo %1: proposta difere em %2 (ficha %3, servico %4)").arg(type).arg(it.key()).arg(it.value()).arg(proposed.values.value(it.key()));
+                                break;
+                            }
+                        }
+                        if (proposed.grade != sheet.draft().grade) {
+                            differences << QStringLiteral("tipo %1: proposta difere no parafuso").arg(type);
+                        }
                     }
                 }
             }
@@ -1340,6 +1304,302 @@ private slots:
             }
         }
         QVERIFY2(foundModelLabel, "Rotulo do campo divergente beamD deve mostrar 'modelo: 300 mm'");
+    }
+
+    // Fase 4 (A1-A5): aba Historico habilitada, Aplicar cria v2 visivel, Restaurar cria v3 com clique real,
+    // comparacao com rotulos legiveis (sem chave crua) e curva sobreposta, Ctrl+Z/Ctrl+Y, projeto modificado (dirty)
+    // e versao incompativel -> ⊘ "não verificável — versão incompatível com o modelo atual".
+    void f4_historyTabVersionComparisonRestoreUndoDirtyAndIncompatibleModel()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.id = 1;
+
+        Structura::App::ProjectData::ProjectExtras extras;
+        extras.connections.append(m.stored);
+        // Estado inicial limpo (arquivo sem historico -> deve mostrar v1 implicita sem gravar nada)
+        QUndoStack undoStack;
+        QVERIFY(undoStack.isClean());
+
+        struct ExtrasCmd final : public QUndoCommand {
+            Structura::App::ProjectData::ProjectExtras before;
+            Structura::App::ProjectData::ProjectExtras after;
+            std::function<void(const Structura::App::ProjectData::ProjectExtras &)> applyFn;
+            bool first {true};
+            ExtrasCmd(const QString &t, const Structura::App::ProjectData::ProjectExtras &b, const Structura::App::ProjectData::ProjectExtras &a,
+                      std::function<void(const Structura::App::ProjectData::ProjectExtras &)> fn)
+                : QUndoCommand(t), before(b), after(a), applyFn(std::move(fn)) {}
+            void undo() override { applyFn(before); }
+            void redo() override
+            {
+                if (first) {
+                    first = false;
+                    return;
+                }
+                applyFn(after);
+            }
+        };
+
+        ConnectionSheet *sheetPtr = nullptr;
+        auto applyProjectState = [&](const Structura::App::ProjectData::ProjectExtras &st) {
+            extras = st;
+            if (!extras.connections.isEmpty()) {
+                m.stored = extras.connections.first();
+                if (sheetPtr) {
+                    sheetPtr->showConnection(m.stored);
+                }
+            }
+        };
+
+        bool modelMemberRemoved = false;
+        auto cb = m.callbacks();
+        const int beamId = m.stored.memberId;
+        cb.modelMember = [orig = cb.modelMember, &modelMemberRemoved, beamId](int id) -> std::optional<ConnectionService::BeamInfo> {
+            if (modelMemberRemoved && id == beamId) {
+                return std::nullopt;
+            }
+            return orig(id);
+        };
+        cb.stateInputs = [origIn = cb.stateInputs, memberFn = cb.modelMember](const NodeConnection &c) {
+            StateInputs in = origIn(c);
+            in.context.lookup = memberFn;
+            return in;
+        };
+        cb.apply = [&](const NodeConnection &updated) {
+            const auto before = extras;
+            const NodeConnection prev = extras.connections[0];
+            extras.connections[0] = updated;
+            m.stored = updated;
+            ConnectionHistoryService::recordVersion(extras, updated, ConnectionHistoryService::originEdit(), {}, {}, 1733001000, prev);
+            undoStack.push(new ExtrasCmd(QStringLiteral("Editar ligação"), before, extras, applyProjectState));
+        };
+        cb.versions = [&](int connId) {
+            for (const auto &c : extras.connections) {
+                if (c.id == connId) {
+                    return ConnectionHistoryService::versionsOf(extras, c);
+                }
+            }
+            return QVector<Structura::App::ProjectData::ConnectionVersion> {};
+        };
+        cb.restoreVersion = [&](int connId, int targetVer) -> std::optional<NodeConnection> {
+            const auto before = extras;
+            const auto newVer = ConnectionHistoryService::restoreVersion(extras, connId, targetVer, {}, 1733002000);
+            if (!newVer) {
+                return std::nullopt;
+            }
+            m.stored = extras.connections[0];
+            undoStack.push(new ExtrasCmd(QStringLiteral("Restaurar versão"), before, extras, applyProjectState));
+            return m.stored;
+        };
+        cb.setVersionNote = [&](int connId, int verNum, const QString &note) {
+            const auto before = extras;
+            auto *h = ConnectionHistoryService::findHistory(extras, connId);
+            if (!h) {
+                return false;
+            }
+            for (auto &v : h->versions) {
+                if (v.versionNumber == verNum) {
+                    v.note = note;
+                    undoStack.push(new ExtrasCmd(QStringLiteral("Editar observação"), before, extras, applyProjectState));
+                    return true;
+                }
+            }
+            return false;
+        };
+        cb.setVersionPinned = [&](int connId, int verNum, bool pinned) {
+            const auto before = extras;
+            auto *h = ConnectionHistoryService::findHistory(extras, connId);
+            if (!h) {
+                return false;
+            }
+            for (auto &v : h->versions) {
+                if (v.versionNumber == verNum) {
+                    v.pinned = pinned;
+                    undoStack.push(new ExtrasCmd(QStringLiteral("Fixar marco"), before, extras, applyProjectState));
+                    return true;
+                }
+            }
+            return false;
+        };
+        cb.confirm = [](const QString &) { return true; };
+        cb.editNotePrompt = [](const QString &) { return std::optional<QString>(QStringLiteral("Marco estrutural aprovado")); };
+
+        ConnectionSheet sheet(cb);
+        sheetPtr = &sheet;
+        sheet.resize(1200, 760);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        QTest::qWait(50);
+
+        // 1. A1/A3: aba Historico habilitada, v1 implicita sem gravar nada em extras, cabecalho e memorial mostram "L-001 · v1"
+        QVERIFY2(sheet.historyTabEnabled(), "Aba Historico deve estar habilitada na Fase 4");
+        QVERIFY2(extras.connectionHistories.isEmpty(), "Arquivo sem historico nao deve gravar nada ao abrir");
+        QVERIFY2(sheet.titleText().contains(QStringLiteral("L-001 · v1")), qPrintable(sheet.titleText()));
+        QVERIFY2(sheet.verificationsText().contains(QStringLiteral("L-001 · v1")), "Memorial deve mostrar L-001 · v1");
+
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs != nullptr);
+        auto *histTable = sheet.findChild<QTableWidget *>(QStringLiteral("historyTable"));
+        QVERIFY2(histTable != nullptr, "Tabela historyTable deve existir na aba Historico");
+        QCOMPARE(histTable->rowCount(), 1);
+        QCOMPARE(histTable->columnCount(), 7);
+        QVERIFY(histTable->item(0, 0)->text().contains(QStringLiteral("v1 (atual)")));
+
+        // 2. Rascunho indica alteracao nao aplicada na barra de titulo e NAO cria versao
+        QVERIFY(sheet.editField(QStringLiteral("plateT"), 22.0));
+        QVERIFY(sheet.hasUnsavedDraft());
+        QVERIFY2(sheet.windowTitle().contains(QStringLiteral("rascunho")), qPrintable(sheet.windowTitle()));
+        QCOMPARE(histTable->rowCount(), 1);
+        QVERIFY(undoStack.isClean());
+
+        // 3. Aplicar cria v2 visivel na aba Historico (mais recente no topo), marca projeto modificado (dirty)
+        QVERIFY(sheet.applyEdit());
+        QVERIFY2(!undoStack.isClean(), "A4: criar versao por Aplicar deve marcar projeto como modificado");
+        QCOMPARE(histTable->rowCount(), 2);
+        QVERIFY(histTable->item(0, 0)->text().contains(QStringLiteral("v2 (atual)")));
+        QVERIFY(histTable->item(1, 0)->text().contains(QStringLiteral("v1")));
+        QVERIFY2(sheet.titleText().contains(QStringLiteral("L-001 · v2")), qPrintable(sheet.titleText()));
+
+        // 4. Ctrl+Z depois de Aplicar remove v2 da aba e Ctrl+Y devolve v2
+        undoStack.undo();
+        QApplication::processEvents();
+        QCOMPARE(histTable->rowCount(), 1);
+        QVERIFY(histTable->item(0, 0)->text().contains(QStringLiteral("v1 (atual)")));
+        undoStack.redo();
+        QApplication::processEvents();
+        QCOMPARE(histTable->rowCount(), 2);
+        QVERIFY(histTable->item(0, 0)->text().contains(QStringLiteral("v2 (atual)")));
+
+        // 5. Selecionar v1 (linha 1) com clique REAL de mouse no viewport e clicar em "Restaurar como nova versão…" -> cria v3
+        tabs->setCurrentIndex(tabs->count() - 1);
+        QApplication::processEvents();
+        const QRect v1Rect = histTable->visualRect(histTable->model()->index(1, 0));
+        QVERIFY(!v1Rect.isEmpty());
+        QTest::mouseClick(histTable->viewport(), Qt::LeftButton, Qt::NoModifier, v1Rect.center());
+        QApplication::processEvents();
+
+        auto *restoreBtn = sheet.findChild<QPushButton *>(QStringLiteral("historyRestoreButton"));
+        QVERIFY(restoreBtn != nullptr && restoreBtn->isEnabled());
+        QTest::mouseClick(restoreBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        QCOMPARE(histTable->rowCount(), 3);
+        QVERIFY(histTable->item(0, 0)->text().contains(QStringLiteral("v3 (atual)")));
+        QVERIFY(histTable->item(0, 2)->text().contains(QStringLiteral("Restauração de v1")));
+
+        // 6. A2: Comparacao entre versoes na aba Classificacao (v2 vs v3): apenas parametro alterado com rotulo legivel (nunca chave crua "tp")
+        auto *verComp = sheet.findChild<QWidget *>(QStringLiteral("versionComparisonSection"));
+        QVERIFY2(verComp != nullptr && verComp->isEnabled(), "Bloco Comparacao entre versoes deve estar habilitado na Fase 4");
+        auto *paramsTable = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareParamsTable"));
+        QVERIFY(paramsTable != nullptr);
+        QCOMPARE(paramsTable->rowCount(), 1);
+        const QString paramLabel = paramsTable->item(0, 0)->text();
+        QVERIFY2(paramLabel != QStringLiteral("plateT") && paramLabel.contains(QStringLiteral("mm")),
+                 qPrintable(QStringLiteral("Parametro alterado deve usar rotulo legivel com unidade, nunca chave crua: %1").arg(paramLabel)));
+
+        // 7. Versao incompativel com o modelo atual (barra 21 removida) -> ⊘ "não verificável — versão incompatível com o modelo atual"
+        modelMemberRemoved = true;
+        sheet.showConnection(m.stored);
+        QApplication::processEvents();
+        auto *incompatLbl = sheet.findChild<QLabel *>(QStringLiteral("versionCompareIncompatibleLabel"));
+        QVERIFY2(incompatLbl != nullptr && !incompatLbl->isHidden()
+                 && incompatLbl->text().contains(QStringLiteral("⊘ não verificável — versão incompatível com o modelo atual")),
+                 qPrintable(incompatLbl ? incompatLbl->text() : QStringLiteral("<null>")));
+    }
+
+    // Parte 1 (conferencia de 01/12 18:26): A1 (Sj,ini/Mj,Rd reais na epoca e sem aviso falso "modelo mudou"),
+    // A2 (v1 implicita = "— sem registro"; Restaurar grava resumo real), B2 (quadro sem rolagem interna), B5 (sem "( mm)").
+    void p1_conferenceFixesEraSummaryNoFalseModelChangedLayoutAndLabels()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.id = 1;
+
+        Structura::App::ProjectData::ProjectExtras extras;
+        extras.connections.append(m.stored);
+
+        auto cb = m.callbacks();
+        auto computeEra = [&](const NodeConnection &c) {
+            StateInputs in = cb.stateInputs(c);
+            in.forces = cb.forces(c);
+            in.withMechanical = true;
+            const ConnectionState st = ConnectionStateService::compute(c, in);
+            ConnectionMechanicalBoth mech;
+            if (in.youngMPa > 0.0) {
+                mech = ConnectionMechanicalResponseService::evaluateBoth(c, in.youngMPa, 40);
+            }
+            return ConnectionHistoryService::eraFromState(&st, &mech, in.context.analysisFingerprint);
+        };
+        cb.apply = [&](const NodeConnection &updated) {
+            const NodeConnection prev = extras.connections[0];
+            extras.connections[0] = updated;
+            m.stored = updated;
+            ConnectionHistoryService::recordVersion(extras, updated, ConnectionHistoryService::originEdit(), computeEra(updated), {}, 1733001000, prev);
+        };
+        cb.versions = [&](int connId) {
+            for (const auto &c : extras.connections) {
+                if (c.id == connId) {
+                    return ConnectionHistoryService::versionsOf(extras, c);
+                }
+            }
+            return QVector<Structura::App::ProjectData::ConnectionVersion> {};
+        };
+        cb.restoreVersion = [&](int connId, int targetVer) -> std::optional<NodeConnection> {
+            const auto *h = ConnectionHistoryService::findHistory(extras, connId);
+            if (!h) {
+                return std::nullopt;
+            }
+            NodeConnection targetSnap;
+            for (const auto &v : h->versions) {
+                if (v.versionNumber == targetVer) {
+                    targetSnap = v.snapshot;
+                    break;
+                }
+            }
+            const auto newVer = ConnectionHistoryService::restoreVersion(extras, connId, targetVer, computeEra(targetSnap), 1733002000);
+            if (!newVer) {
+                return std::nullopt;
+            }
+            m.stored = extras.connections[0];
+            return m.stored;
+        };
+        cb.confirm = [](const QString &) { return true; };
+
+        ConnectionSheet sheet(cb);
+        sheet.resize(1200, 760);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        QTest::qWait(40);
+
+        // A2: v1 implicita sem registro deve mostrar "— sem registro" (nunca "nao calculado")
+        auto *histTable = sheet.findChild<QTableWidget *>(QStringLiteral("historyTable"));
+        QVERIFY(histTable != nullptr && histTable->rowCount() == 1);
+        QCOMPARE(histTable->item(0, 4)->text(), QStringLiteral("— sem registro"));
+        QCOMPARE(histTable->item(0, 5)->text(), QStringLiteral("— sem registro"));
+
+        // A1(a) e A1(b): Aplicar cria v2 com Sj,ini/Mj,Rd reais e SEM aviso falso "O modelo mudou"
+        QVERIFY(sheet.editField(QStringLiteral("pitch"), 80.0));
+        QVERIFY(sheet.applyEdit());
+        QApplication::processEvents();
+
+        const auto *hist = ConnectionHistoryService::findHistory(extras, 1);
+        QVERIFY(hist != nullptr && hist->versions.size() == 2);
+        QVERIFY2(hist->versions.last().era.sjIniPos > 0.0 && hist->versions.last().era.mjRdPos > 0.0,
+                 "A1(a): resumo da epoca deve gravar Sj,ini e Mj,Rd reais");
+
+        auto *eraNotice = sheet.findChild<QLabel *>(QStringLiteral("versionCompareEraNotice"));
+        QVERIFY2(eraNotice != nullptr && eraNotice->isHidden(),
+                 qPrintable(QStringLiteral("A1(b): nao pode mostrar aviso 'O modelo mudou' logo apos Aplicar sem mudar o modelo: %1").arg(eraNotice ? eraNotice->text() : QString())));
+
+        // B5: rotulo do parametro alterado nao pode ter espaco sobrando "( mm)"
+        auto *paramsTable = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareParamsTable"));
+        QVERIFY(paramsTable != nullptr && paramsTable->rowCount() == 1);
+        QVERIFY2(!paramsTable->item(0, 0)->text().contains(QStringLiteral("( ")),
+                 qPrintable(QStringLiteral("B5: rotulo com espaco sobrando: %1").arg(paramsTable->item(0, 0)->text())));
+
+        // B2: quadro de indicadores sem rolagem interna (todas as 7 linhas visiveis)
+        auto *resTable = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareResultsTable"));
+        QVERIFY(resTable != nullptr && resTable->rowCount() == 7);
+        QCOMPARE(resTable->verticalScrollBarPolicy(), Qt::ScrollBarAlwaysOff);
     }
 };
 

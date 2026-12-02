@@ -18,11 +18,15 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMetaObject>
 #include <QMouseEvent>
+#include <QPointer>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSet>
 #include <QTableWidget>
+#include <QThread>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -220,6 +224,8 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
 
     auto *buttons = new QGridLayout;
     m_verifyAll = new QPushButton(tr("Verificar todas"));
+    m_calcAllReq = new QPushButton(tr("Calcular requerido e curva de todas"));
+    m_calcAllReq->setToolTip(tr("Calcula resposta mecânica (curva M–θ) e comparação ao requerido de todas as ligações em segundo plano, com progresso e Cancelar."));
     m_goTo = new QPushButton(tr("Ir para no modelo"));
     m_sheet = new QPushButton(tr("Ficha…"));
     m_edit = new QPushButton(tr("Editar…"));
@@ -278,7 +284,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         });
         m_more->setMenu(menu);
         int index = 0;
-        for (auto *b : {m_verifyAll, m_batch, m_create, m_analyzeNode, m_edit, m_remove, m_undoRemove, m_more}) {
+        for (auto *b : {m_verifyAll, m_calcAllReq, m_batch, m_create, m_analyzeNode, m_edit, m_remove, m_undoRemove, m_more}) {
             buttons->addWidget(b, 0, index++);
         }
     }
@@ -303,7 +309,11 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     connect(m_sumOpen, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
     connect(m_sumShow, &QPushButton::clicked, this, [this]() { goToSelected(); });
     connect(m_typeCombo, &QComboBox::currentIndexChanged, this, [this]() { setTypeFilter(m_typeCombo->currentData().toInt()); });
-    connect(m_verifyAll, &QPushButton::clicked, this, [this]() { verifyAll(); });
+    connect(m_verifyAll, &QPushButton::clicked, this, [this]() {
+        // A1: acima de 50 ligacoes roda resistencia rapida (< 1 s); requerido e resposta mecanica ficam sob demanda (ficha ou lote com progresso/Cancelar).
+        verifyAll(m_connections.size() <= 50);
+    });
+    connect(m_calcAllReq, &QPushButton::clicked, this, [this]() { verifyAllRequirementInBackground(); });
     connect(m_goTo, &QPushButton::clicked, this, [this]() { goToSelected(); });
     connect(m_open, &QPushButton::clicked, this, [this]() { openSelected(); });
     connect(m_sheet, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
@@ -389,10 +399,25 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     reload();
 }
 
+ConnectionManagerPanel::~ConnectionManagerPanel()
+{
+    if (m_bgCancel) {
+        m_bgCancel->store(true);
+    }
+    if (m_bgThread) {
+        m_bgThread->wait(5000);
+    }
+}
+
 void ConnectionManagerPanel::reset()
 {
+    if (m_bgCancel) {
+        m_bgCancel->store(true);
+    }
     m_states.clear();
     m_lastMs = 0;
+    m_statusNote.clear();
+    m_pairsDirty = true;
     m_inputsFn = nullptr;
     m_table->clearSelection();
     reload();
@@ -401,7 +426,12 @@ void ConnectionManagerPanel::reset()
 void ConnectionManagerPanel::reload()
 {
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    m_pairsDirty = true;
+    m_statusNote.clear();
     m_inputsFn = nullptr;   // o modelo pode ter mudado: a proxima selecao monta de novo
+    if (m_calcAllReq) {
+        m_calcAllReq->setVisible(m_connections.size() > 50);
+    }
     // tipologias presentes
     const QSet<int> before = [&] {
         QSet<int> s;
@@ -451,11 +481,15 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
     QElapsedTimer timer;
     timer.start();
     m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    if (m_calcAllReq) {
+        m_calcAllReq->setVisible(m_connections.size() > 50);
+    }
     const auto inputs = m_cb.stateInputsFactory ? m_cb.stateInputsFactory() : InputsFn {};
     m_inputsFn = inputs;
     const QHash<int, ConnectionState> previous = m_states;
     m_states.clear();
     int done = 0;
+    int recomputed = 0;
     const int total = m_connections.size();
     bool cancelled = false;
     for (int i = 0; i < m_connections.size(); ++i) {
@@ -469,11 +503,26 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
             }
             break;
         }
-        // os esforcos primeiro: pedir esforcos pode rodar a analise (muda analysisFingerprint) e gravar chaves de equilibrio do no (nmCount/nm0/ne0)
-        // em m_extras.connections; por isso relemos m_connections logo depois de forces() para o fingerprint bater com reload() (A1).
         const int connId = m_connections.at(i).id;
+        // A2: quando ja ha estado calculado na sessao, confere a impressao digital ANTES de recalcular esforcos (evita O(N) em 2o clique sem mudancas)
+        const auto old = previous.constFind(connId);
+        if (old != previous.constEnd() && (!withRequirement || old->mechanical != MechanicalStatus::NotComputed)) {
+            StateInputs checkIn = inputs ? inputs(m_connections.at(i), m_connections) : StateInputs {};
+            if (!checkIn.context.lookup) {
+                checkIn.context.lookup = m_cb.modelMember;
+            }
+            if (old->fingerprint == ConnectionStateService::fingerprint(m_connections.at(i), checkIn.context)) {
+                ConnectionState kept = old.value();
+                kept.freshness = Freshness::Current;
+                m_states.insert(connId, kept);
+                ++done;
+                continue;
+            }
+        }
+        // os esforcos primeiro: na 1a iteracao pedir esforcos pode rodar a analise e gravar chaves de equilibrio do no
+        // (nmCount/nm0/ne0) em m_extras.connections; relemos m_connections apenas em i == 0 (evita N copias de N ligacoes em lotes grandes).
         const auto computedForces = m_cb.forces ? m_cb.forces(m_connections.at(i), m_connections) : std::nullopt;
-        if (m_cb.connections) {
+        if (i == 0 && m_cb.connections) {
             const auto freshAll = m_cb.connections();
             if (freshAll.size() == m_connections.size()) {
                 m_connections = freshAll;
@@ -486,15 +535,18 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
         }
         in.forces = computedForces;
         // 1c: estado ja calculado com a MESMA impressao digital das entradas continua valido (requerido e resposta mecanica incluidos)
-        const auto old = previous.constFind(c.id);
         if (old != previous.constEnd() && old->fingerprint == ConnectionStateService::fingerprint(c, in.context) && (!withRequirement || old->mechanical != MechanicalStatus::NotComputed)) {
             ConnectionState kept = old.value();
             kept.freshness = Freshness::Current;
             m_states.insert(c.id, kept);
         } else {
             in.withMechanical = withRequirement;
+            if (!withRequirement) {
+                in.requirement = {};
+            }
             const auto state = ConnectionStateService::compute(c, in);
             m_states.insert(c.id, state);
+            ++recomputed;
             if (m_cb.stateChanged) {
                 m_cb.stateChanged(state);
             }
@@ -504,12 +556,140 @@ qint64 ConnectionManagerPanel::verifyAll(bool withRequirement)
     if (m_cb.progress && !cancelled) {
         m_cb.progress(total, total);
     }
-    m_lastMs = timer.elapsed();
+    const qint64 elapsed = timer.elapsed();
+    // A2: quando nada precisou ser recalculado, NAO sobrescreve m_lastMs, NAO refaz tabela nem 3D, e exibe aviso explicito no status e no resumo.
+    if (!cancelled && recomputed == 0 && total > 0) {
+        m_statusNote = tr("Nada a reverificar: todas as %1 ligações já estão atualizadas.").arg(total);
+        if (m_summary) {
+            m_summary->setText(summaryText());
+        }
+        if (m_cb.statusMessage) {
+            m_cb.statusMessage(m_statusNote);
+        }
+        return elapsed;
+    }
+    m_statusNote.clear();
+    m_lastMs = elapsed;
     rebuildTable();
+    if (!cancelled && total > 0) {
+        const QString note = tr("Verificadas %1 de %2 ligações (%3 ms)%4.").arg(recomputed).arg(total).arg(m_lastMs)
+                                 .arg(withRequirement ? QString() : tr(" — resistência (requerido/curva sob demanda)"));
+        if (m_cb.statusMessage) {
+            m_cb.statusMessage(note);
+        }
+    }
     if (m_cb.finished) {
         m_cb.finished();
     }
     return m_lastMs;
+}
+
+void ConnectionManagerPanel::verifyAllRequirementInBackground()
+{
+    if (m_bgRunning) {
+        return;
+    }
+    m_connections = m_cb.connections ? m_cb.connections() : QVector<NodeConnection> {};
+    if (m_connections.isEmpty()) {
+        return;
+    }
+    const auto inputs = m_cb.stateInputsFactory ? m_cb.stateInputsFactory() : InputsFn {};
+    m_inputsFn = inputs;
+    struct BgItem {
+        NodeConnection connection;
+        StateInputs inputs;
+    };
+    QVector<BgItem> items;
+    items.reserve(m_connections.size());
+    for (const auto &c : m_connections) {
+        const auto known = m_states.constFind(c.id);
+        if (known != m_states.constEnd() && known->mechanical != MechanicalStatus::NotComputed && known->freshness == Freshness::Current) {
+            continue;
+        }
+        StateInputs in = inputs ? inputs(c, m_connections) : StateInputs {};
+        if (!in.context.lookup) {
+            in.context.lookup = m_cb.modelMember;
+        }
+        in.forces = m_cb.forces ? m_cb.forces(c, m_connections) : std::nullopt;
+        in.withMechanical = true;
+        items.append({c, std::move(in)});
+    }
+    if (items.isEmpty()) {
+        m_statusNote = tr("Nada a calcular: todas as %1 ligações já têm requerido e curva atualizados.").arg(m_connections.size());
+        if (m_summary) {
+            m_summary->setText(summaryText());
+        }
+        if (m_cb.statusMessage) {
+            m_cb.statusMessage(m_statusNote);
+        }
+        return;
+    }
+
+    m_bgRunning = true;
+    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
+    m_bgCancel = cancelFlag;
+    const int total = items.size();
+
+    QPointer<QProgressDialog> dlg = new QProgressDialog(
+        tr("Calculando requerido e curva M–θ (%1 ligações)…").arg(total), tr("Cancelar"), 0, total, this);
+    dlg->setWindowModality(Qt::NonModal);
+    dlg->setMinimumDuration(0);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setValue(0);
+    dlg->show();
+    connect(dlg, &QProgressDialog::canceled, this, [cancelFlag]() { cancelFlag->store(true); });
+
+    QPointer<ConnectionManagerPanel> self(this);
+    auto *thread = QThread::create([self, dlg, cancelFlag, items = std::move(items), total]() mutable {
+        int done = 0;
+        QElapsedTimer timer;
+        timer.start();
+        for (int i = 0; i < items.size(); ++i) {
+            if (cancelFlag->load()) {
+                break;
+            }
+            const auto state = ConnectionStateService::compute(items.at(i).connection, items.at(i).inputs);
+            ++done;
+            const int currentDone = done;
+            QMetaObject::invokeMethod(self, [self, dlg, state, currentDone]() {
+                if (!self) {
+                    return;
+                }
+                self->m_states.insert(state.connectionId, state);
+                if (self->m_cb.stateChanged) {
+                    self->m_cb.stateChanged(state);
+                }
+                if (dlg) {
+                    dlg->setValue(currentDone);
+                }
+            }, Qt::QueuedConnection);
+        }
+        const bool wasCancelled = cancelFlag->load();
+        const qint64 elapsed = timer.elapsed();
+        QMetaObject::invokeMethod(self, [self, dlg, done, total, wasCancelled, elapsed]() {
+            if (dlg) {
+                dlg->close();
+            }
+            if (!self) {
+                return;
+            }
+            self->m_bgRunning = false;
+            self->m_bgThread = nullptr;
+            self->m_statusNote = wasCancelled
+                ? tr("Requerido e curva cancelados: %1 de %2 ligações calculadas (%3 ms).").arg(done).arg(total).arg(elapsed)
+                : tr("Requerido e curva calculados para %1 de %2 ligações (%3 ms).").arg(done).arg(total).arg(elapsed);
+            self->rebuildTable();
+            if (self->m_cb.statusMessage) {
+                self->m_cb.statusMessage(self->m_statusNote);
+            }
+            if (self->m_cb.finished) {
+                self->m_cb.finished();
+            }
+        }, Qt::QueuedConnection);
+    });
+    m_bgThread = thread;
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
 }
 
 void ConnectionManagerPanel::setStateFilter(const QString &key)
@@ -561,7 +741,11 @@ void ConnectionManagerPanel::feedModel()
             shown.append(c);
         }
     }
-    const QVector<ConnectionManagerModel::Pair> pairs = (m_typeFilter < 0 && m_cb.pairs) ? m_cb.pairs() : QVector<ConnectionManagerModel::Pair> {};
+    if (m_pairsDirty) {
+        m_cachedPairs = m_cb.pairs ? m_cb.pairs() : QVector<ConnectionManagerModel::Pair> {};
+        m_pairsDirty = false;
+    }
+    const QVector<ConnectionManagerModel::Pair> pairs = (m_typeFilter < 0) ? m_cachedPairs : QVector<ConnectionManagerModel::Pair> {};
     m_model.setData(shown, m_states, pairs, m_cb.levelOf);
     m_model.setSearch(m_search);
     m_model.setFilter(m_stateFilter);
@@ -823,6 +1007,12 @@ QString ConnectionManagerPanel::summaryText() const
                        .arg(m_visible.size()).arg(m_connections.size()).arg(passes).arg(fails).arg(unverifiable).arg(notRun).arg(stale).arg(reqMeets).arg(reqNot).arg(reqIndeterminate).arg(reqUnknown).arg(approved);
     if (m_lastMs > 0) {
         text += tr(" — última verificação: %1 ms").arg(m_lastMs);
+    }
+    if (m_connections.size() > 50 && reqUnknown > 0 && notRun < m_connections.size()) {
+        text += tr(" — requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)");
+    }
+    if (!m_statusNote.isEmpty()) {
+        text += QStringLiteral("  |  ") + m_statusNote;
     }
     return text;
 }

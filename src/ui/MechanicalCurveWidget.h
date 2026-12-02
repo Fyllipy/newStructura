@@ -101,7 +101,27 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.fillRect(rect(), palette().base());
-        const QRectF plot(70, 14, width() - 90, height() - 40);
+        const bool showLegend = m_dual && m_hasOverlay && !m_overlayLabel.isEmpty();
+        const double topMargin = showLegend ? 32.0 : 14.0;
+        const QRectF plot(70, topMargin, width() - 90, height() - (topMargin + 26.0));
+        if (showLegend) {
+            // B2: legenda propria acima da area do grafico (nunca sobrepoe Mj,Rd+ nem as curvas)
+            const double ly = 13.0;
+            double lx = plot.left() + 4.0;
+            p.setPen(QPen(QColor(30, 100, 190), 2.0, Qt::SolidLine));
+            p.drawLine(QPointF(lx, ly), QPointF(lx + 20.0, ly));
+            lx += 26.0;
+            p.setPen(palette().color(QPalette::Text));
+            const QString mainLbl = QObject::tr("Curva atual (+/−)");
+            p.drawText(QRectF(lx, 2.0, 130.0, 22.0), Qt::AlignLeft | Qt::AlignVCenter, mainLbl);
+            lx += p.fontMetrics().horizontalAdvance(mainLbl) + 20.0;
+            p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 2.0, Qt::DashLine));
+            p.drawLine(QPointF(lx, ly), QPointF(lx + 22.0, ly));
+            lx += 28.0;
+            p.setPen(QColor(0x6f, 0x42, 0xc1));
+            p.drawText(QRectF(lx, 2.0, std::max(80.0, plot.right() - lx), 22.0), Qt::AlignLeft | Qt::AlignVCenter,
+                       QObject::tr("Sobreposta: %1 (tracejada)").arg(m_overlayLabel));
+        }
         p.setPen(palette().color(QPalette::Mid));
         p.drawRect(plot);
         if (!m_dual) {
@@ -208,16 +228,12 @@ protected:
                 }
                 const double sign = k == 0 ? 1.0 : -1.0;
                 auto map = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
-                p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 1.6, Qt::DashLine));
+                p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 2.0, Qt::DashLine));
                 QPolygonF poly;
                 for (const auto &pt : ov.points) {
                     poly << map(pt.first, pt.second);
                 }
                 p.drawPolyline(poly);
-            }
-            if (!m_overlayLabel.isEmpty()) {
-                p.setPen(QColor(0x6f, 0x42, 0xc1));
-                p.drawText(plot.adjusted(8, 4, -8, -4), Qt::AlignRight | Qt::AlignTop, QObject::tr("Sobreposta: %1").arg(m_overlayLabel));
             }
         }
     }

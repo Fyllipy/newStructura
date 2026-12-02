@@ -23,9 +23,11 @@ inline QString sharedStyleSheet()
         "QTableWidget::item:selected:!active, QTreeWidget::item:selected:!active { background:#dcecf7; color:#1b2430; }"
         "QListWidget#savedFilters { background:#f2f5fa; border:1px solid #cbd4e2; color:#1b2430; }"
         "QListWidget#savedFilters::item:selected { background:#dcecf7; color:#1b2430; font-weight:600; }"
+        "QTabWidget::pane { border-top:1px solid #cbd4e2; background:#ffffff; }"
+        "QWidget#historyPage QPushButton { padding:3px 10px; }"
         "QPushButton[primary=\"true\"] { background:#0d7fb9; color:#ffffff; border:1px solid #0d7fb9; border-radius:4px; font-weight:600; padding:3px 10px; }"
         "QPushButton[primary=\"true\"]:hover { background:#0a6a9b; border-color:#0a6a9b; }"
-        "QPushButton:disabled, QPushButton[primary=\"true\"]:disabled { background:#d5dbe2; color:#7b8794; border:1px dashed #9aa5b1; }"
+        "QPushButton:disabled, QPushButton[primary=\"true\"]:disabled { background:#d5dbe2; color:#7b8794; border:1px dashed #9aa5b1; border-radius:4px; padding:2px 6px; }"
         "QLabel[sectionHeader=\"true\"] { font-weight:700; font-size:10pt; color:#0a6a9b; border-bottom:1px solid #cbd4e2; padding-bottom:1px; }"
         "QLabel[panelHeader=\"true\"] { background:#0d7fb9; color:#ffffff; font-weight:700; padding:4px 8px; }"
         "QFrame[card=\"true\"], QWidget[card=\"true\"] { background:#ffffff; border:1px solid #cbd4e2; border-radius:3px; }");

@@ -6,7 +6,6 @@
 #include "MainWindow.h"
 
 #include "JointAnalysisDialog.h"
-#include "NodeConnectionsDialog.h"
 #include "NodeBehaviorDialog.h"
 #include "app/services/JointTopologyAdapter.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
@@ -497,25 +496,6 @@ void MainWindow::runNodeFlowForAutomation(int nodeExternalId, const QString &pre
             } else {
                 behavior->reject();
                 st->log << QStringLiteral("    fim do fluxo: janela fechada sem novo pedido");
-            }
-            return;
-        }
-        if (auto *configurator = qobject_cast<Structura::UI::NodeConnectionsDialog *>(w)) {
-            const int visit = ++st->configuratorVisits;
-            const auto list = configurator->connections();
-            st->log << QStringLiteral("[configurador, visita %1] ligações na lista: %2").arg(visit).arg(list.size());
-            for (const auto &c : list) {
-                st->log << QStringLiteral("    id %1 | tipo %2 | nó %3 | viga %4 | extremidade %5 | apoio (barra) %6 | verificada %7")
-                               .arg(c.id).arg(c.type).arg(c.nodeId).arg(c.memberId).arg(c.atEnd ? QStringLiteral("fim") : QStringLiteral("início"))
-                               .arg(static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0))).arg(c.verified ? QStringLiteral("sim") : QStringLiteral("não"));
-            }
-            w->grab().save(QStringLiteral("%1_configurador%2.png").arg(prefix).arg(visit));
-            for (auto *button : w->findChildren<QPushButton *>()) {
-                if (button->text().contains(QStringLiteral("Aplicar e fechar"))) {
-                    st->log << QStringLiteral("    clique em \"Aplicar e fechar\"");
-                    button->click();
-                    break;
-                }
             }
             return;
         }
