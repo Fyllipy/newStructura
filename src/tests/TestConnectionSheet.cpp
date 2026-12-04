@@ -7,6 +7,7 @@
 #include "app/services/MaterialLibrary.h"
 #include "app/services/ConnectionRequiredKeys.h"
 #include "ui/ConnectionChecksTable.h"
+#include "design/EndPlateConnection.h"
 #include "ui/ConnectionPreview.h"
 #include "ui/ConnectionSheet.h"
 
@@ -27,6 +28,7 @@
 #include <QTabWidget>
 #include <QUndoCommand>
 #include <QUndoStack>
+#include <QRegularExpression>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -1032,6 +1034,67 @@ private slots:
         QVERIFY(sheet.applyEnabled());
         sheet.revertEdit();
         QVERIFY(!sheet.isModified());
+    }
+
+    // IM-3 (auditoria): a elevacao cotada representa a geometria REAL — mesmo numero de parafusos e mesma altura de chapa da lista de pecas, posicoes pelo passo real
+    void im3_elevationMatchesThePartsList()
+    {
+        using Structura::UI::ConnectionPreview;
+        ConnectionService::BeamInfo beam;
+        beam.family = QStringLiteral("W Laminado");
+        beam.depth = 310.0;
+        beam.bf = 165.0;
+        beam.tw = 5.8;
+        beam.tf = 9.7;
+        beam.area = 4940.0;
+        beam.fy = 345.0;
+        beam.fu = 450.0;
+        for (const int type : {static_cast<int>(NodeConnection::kEndPlate), 147, static_cast<int>(NodeConnection::kShearTab), static_cast<int>(NodeConnection::kDoubleAngle)}) {
+            NodeConnection c = ConnectionService::makeDefault(type, beam, 250.0, 400.0);
+            if (type == NodeConnection::kEndPlate || type == 147) {
+                c.values["tRows"] = 2.0;
+                c.values["sRows"] = 1.0;
+            } else {
+                c.values["rows"] = 4.0;
+            }
+            const auto e = ConnectionService::evaluate(c, ConnectionService::Forces {}, ConnectionService::withoutModel());
+            ConnectionService::Evaluation raw = ConnectionService::evaluateUngated(c, ConnectionService::Forces {});
+            int boltsInParts = 0;
+            double heightInParts = 0.0;
+            auto parts = raw.parts;
+            if (type == NodeConnection::kEndPlate || type == 147) {   // a lista de pecas da chapa de extremidade (a mesma funcao que a avaliacao usa)
+                parts = Structura::Design::Connections::partsEndPlate(ConnectionService::endPlateInput(c));
+            }
+            for (const auto &part : parts) {
+                const QString text = QString::fromStdString(part.description);
+                if (boltsInParts == 0 && text.startsWith(QStringLiteral("Parafuso"))) {
+                    boltsInParts = part.quantity;
+                }
+                const QRegularExpression chapa(QStringLiteral("^Chapa.* x (\\d+) mm|comprimento (\\d+) mm"));
+                const auto match = chapa.match(text);
+                if (heightInParts == 0.0 && match.hasMatch()) {
+                    heightInParts = (match.captured(1).isEmpty() ? match.captured(2) : match.captured(1)).toDouble();
+                }
+            }
+            const auto model = ConnectionPreview::elevation(c);
+            const QString where = QStringLiteral("tipo %1").arg(type);
+            QVERIFY2(model.faithful, qPrintable(where));
+            QVERIFY2(boltsInParts > 0 && heightInParts > 0.0, qPrintable(where));
+            QCOMPARE(static_cast<int>(model.boltRowsMm.size()) * model.boltsPerRow, boltsInParts);
+            QVERIFY2(std::abs(model.plateHeightMm - heightInParts) <= 0.5, qPrintable(where + QStringLiteral(" chapa %1 x pecas %2").arg(model.plateHeightMm).arg(heightInParts)));
+            // posicoes: fileiras consecutivas do mesmo lado distam exatamente o passo
+            const double pitch = c.values.value(QStringLiteral("pitch"));
+            bool pitchSeen = false;
+            for (int i = 1; i < model.boltRowsMm.size(); ++i) {
+                pitchSeen = pitchSeen || std::abs(std::abs(model.boltRowsMm.at(i) - model.boltRowsMm.at(i - 1)) - pitch) < 1e-6;
+            }
+            QVERIFY2(pitchSeen, qPrintable(where + QStringLiteral(" passo real")));
+            Q_UNUSED(e);
+        }
+        // sem a altura da viga nao ha como ser fiel: esquema sem cotas
+        NodeConnection poor = ConnectionService::makeDefault(NodeConnection::kEndPlate, beam, 250.0, 400.0);
+        poor.values.remove(QStringLiteral("beamD"));
+        QVERIFY(!ConnectionPreview::elevation(poor).faithful);
     }
 
     void sheetFitsCommonResolutions()

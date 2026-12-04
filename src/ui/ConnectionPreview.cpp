@@ -61,6 +61,55 @@ bool ConnectionPreview::supportsDimensioned2D() const
         || m_connection.type == 147;
 }
 
+ConnectionPreview::Elevation ConnectionPreview::elevation(const NodeConnection &c)
+{
+    Elevation out;
+    const bool endPlate = c.type == NodeConnection::kEndPlate || c.type == 147;
+    const bool shear = c.type == NodeConnection::kShearTab || c.type == NodeConnection::kDoubleAngle;
+    if (!endPlate && !shear) {
+        return out;
+    }
+    const auto &v = c.values;
+    auto has = [&v](const char *key) { return v.value(QString::fromLatin1(key), 0.0) > 0.0; };
+    const double pitch = v.value(QStringLiteral("pitch"), 0.0);
+    if (endPlate) {
+        if (!has("beamD") || !has("pitch") || !has("firstRow") || !has("edgeV") || !has("tRows")) {
+            return out;
+        }
+        const double d = v.value(QStringLiteral("beamD"));
+        const double firstRow = v.value(QStringLiteral("firstRow"));
+        const double edge = v.value(QStringLiteral("edgeV"));
+        const int tRows = std::max(1, static_cast<int>(v.value(QStringLiteral("tRows")) + 0.5));
+        const int sRows = std::max(1, static_cast<int>(v.value(QStringLiteral("sRows"), 1.0) + 0.5));
+        const auto input = Structura::App::Services::ConnectionService::endPlateInput(c);
+        out.beamDepthMm = d;
+        out.plateHeightMm = Structura::Design::Connections::endPlateHeight(input);
+        out.plateTopMm = d / 2.0 + firstRow + (tRows - 1) * pitch + edge;
+        out.plates = c.type == 147 ? 2 : 1;
+        out.boltsPerRow = 2;
+        for (int i = tRows - 1; i >= 0; --i) {
+            out.boltRowsMm.append(d / 2.0 + firstRow + i * pitch);
+        }
+        for (int j = 0; j < sRows; ++j) {
+            out.boltRowsMm.append(-(d / 2.0 + firstRow + j * pitch));
+        }
+    } else {
+        if (!has("beamDepth") || !has("pitch") || !has("edgeV") || !has("rows")) {
+            return out;
+        }
+        const int rows = std::max(1, static_cast<int>(v.value(QStringLiteral("rows")) + 0.5));
+        out.beamDepthMm = v.value(QStringLiteral("beamDepth"));
+        out.plateHeightMm = (rows - 1) * pitch + 2.0 * v.value(QStringLiteral("edgeV"));
+        out.plateTopMm = out.plateHeightMm / 2.0;
+        out.boltsPerRow = 1;
+        for (int i = 0; i < rows; ++i) {
+            out.boltRowsMm.append((rows - 1) * pitch / 2.0 - i * pitch);
+        }
+    }
+    out.faithful = out.plateHeightMm > 0.0;
+    return out;
+}
+
 QStringList ConnectionPreview::dimensionCallouts() const
 {
     QStringList out;
@@ -254,102 +303,110 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
         f.setPointSizeF(8.0);
         painter.setFont(f);
 
-        const double cy = r.center().y();
-        const double colX = r.left() + 18;
-        const double colW = std::min(46.0, r.width() * 0.14);
-        const double beamH = std::clamp(r.height() * 0.46, 56.0, 140.0);
-        const double beamTop = cy - beamH / 2.0;
-        const double beamBot = cy + beamH / 2.0;
-
-        // Pilar / apoio a esquerda
-        painter.setPen(QPen(QColor(0x4b, 0x55, 0x63), 1.2));
-        painter.setBrush(QColor(0xdc, 0xe3, 0xed));
-        painter.drawRect(QRectF(colX, r.top() + 10, colW, r.height() - 20));
-
-        if (m_connection.type == NodeConnection::kEndPlate || m_connection.type == 147) {
-            const double plateX = colX + colW + (m_connection.type == 147 ? 24.0 : 0.0);
-            const double plateWpx = 10.0;
-            const double ext = 18.0;
-            // Chapa de extremidade
-            painter.setBrush(QColor(0x7c, 0x9b, 0xbd));
-            painter.drawRect(QRectF(plateX, beamTop - ext, plateWpx, beamH + 2 * ext));
-            // Viga a direita
-            const double beamX = plateX + plateWpx;
-            const double beamLen = std::max(50.0, r.width() * 0.34);
-            painter.setBrush(QColor(0xe6, 0xec, 0xf5));
-            painter.drawRect(QRectF(beamX, beamTop, beamLen, beamH));
-            painter.setBrush(QColor(0x94, 0xa3, 0xb8));
-            painter.drawRect(QRectF(beamX, beamTop, beamLen, 8.0));
-            painter.drawRect(QRectF(beamX, beamBot - 8.0, beamLen, 8.0));
-
-            // Parafusos na elevacao
-            const int tRows = std::clamp(static_cast<int>(v.value(QStringLiteral("tRows"), 2.0) + 0.5), 1, 5);
-            painter.setPen(QPen(QColor(0x1b, 0x24, 0x30), 1.4));
-            for (int i = 0; i < tRows; ++i) {
-                const double by = beamTop + 14.0 + i * 16.0;
-                painter.drawLine(QPointF(plateX - 8, by), QPointF(plateX + plateWpx + 8, by));
-            }
-            // Vista frontal da chapa (direita)
-            const double fvX = beamX + beamLen + 26.0;
-            const double fvW = std::min(72.0, std::max(36.0, r.right() - fvX - 42.0));
-            if (fvW >= 34.0) {
-                painter.setPen(QPen(QColor(0x4b, 0x55, 0x63), 1.2));
-                painter.setBrush(QColor(0xe3, 0xeb, 0xf6));
-                painter.drawRect(QRectF(fvX, beamTop - ext, fvW, beamH + 2 * ext));
-                const double bx1 = fvX + fvW * 0.25;
-                const double bx2 = fvX + fvW * 0.75;
-                painter.setBrush(QColor(0x1b, 0x24, 0x30));
-                for (int i = 0; i < tRows; ++i) {
-                    const double by = beamTop + 14.0 + i * 16.0;
-                    painter.drawEllipse(QPointF(bx1, by), 3.0, 3.0);
-                    painter.drawEllipse(QPointF(bx2, by), 3.0, 3.0);
-                }
-                drawDimH(fvX, fvX + fvW, beamTop - ext - 10.0, QStringLiteral("bp=%1").arg(fmt(QStringLiteral("plateW"), 200.0)));
-                drawDimH(bx1, bx2, beamBot + ext + 12.0, QStringLiteral("g=%1").arg(fmt(QStringLiteral("gauge"), 100.0)));
-            }
-            drawDimV(beamX + beamLen + 4.0, beamTop, beamBot, QStringLiteral("d=%1").arg(fmt(QStringLiteral("beamD"), 300.0)));
-            drawDimH(plateX, plateX + plateWpx, beamBot + ext + 12.0, QStringLiteral("tp=%1").arg(fmt(QStringLiteral("plateT"), 16.0)));
-            if (m_connection.type == 147) {
-                drawDimH(colX + colW, plateX, beamTop - ext - 10.0, QStringLiteral("L=%1").arg(fmt(QStringLiteral("outDist"), 200.0)));
-            }
+        const Elevation model = elevation(m_connection);
+        if (!model.faithful) {
+            // sem dados para ser fiel: nenhuma cota (um desenho cotado errado engana)
+            painter.setPen(QColor(0x7a, 0x4b, 0x00));
+            painter.drawText(r, Qt::AlignCenter | Qt::TextWordWrap, tr("Elevação indisponível: faltam dados da ligação para desenhar em escala. Esquema e cotas: ver a prancha."));
         } else {
-            // Tipo 0 (Chapa de cisalhamento) e Tipo 1 (Cantoneira dupla)
-            const double gap = 10.0;
-            const double beamX = colX + colW + gap;
-            const double beamLen = std::max(70.0, r.width() * 0.56);
-            painter.setBrush(QColor(0xe6, 0xec, 0xf5));
-            painter.drawRect(QRectF(beamX, beamTop, beamLen, beamH));
-            painter.setBrush(QColor(0x94, 0xa3, 0xb8));
-            painter.drawRect(QRectF(beamX, beamTop, beamLen, 8.0));
-            painter.drawRect(QRectF(beamX, beamBot - 8.0, beamLen, 8.0));
-            // Chapa / cantoneira na alma
-            const double plateH = beamH * 0.68;
-            const double plateY = cy - plateH / 2.0;
-            const double plateL = 44.0;
-            painter.setBrush(QColor(0x7c, 0x9b, 0xbd));
-            painter.drawRect(QRectF(colX + colW, plateY, plateL, plateH));
-            const int rows = std::clamp(static_cast<int>(v.value(QStringLiteral("rows"), 3.0) + 0.5), 1, 8);
-            const double bx = colX + colW + plateL * 0.65;
-            painter.setBrush(QColor(0x1b, 0x24, 0x30));
-            for (int i = 0; i < rows; ++i) {
-                const double t = rows == 1 ? 0.5 : static_cast<double>(i) / (rows - 1);
-                const double by = plateY + 10.0 + t * std::max(10.0, plateH - 20.0);
-                painter.drawEllipse(QPointF(bx, by), 3.0, 3.0);
-            }
-            drawDimV(beamX + beamLen + 6.0, beamTop, beamBot, QStringLiteral("d=%1").arg(fmt(QStringLiteral("beamDepth"), 300.0)));
-            if (m_connection.type == NodeConnection::kShearTab) {
-                drawDimH(colX + colW, bx, plateY - 10.0, QStringLiteral("a=%1").arg(fmt(QStringLiteral("a"), 75.0)));
-                drawDimH(colX + colW, beamX, beamBot + 12.0, QStringLiteral("folga=%1").arg(fmt(QStringLiteral("setback"), 15.0)));
+            const bool endPlate = m_connection.type == NodeConnection::kEndPlate || m_connection.type == 147;
+            const double d = model.beamDepthMm;
+            const double topMm = std::max(model.plateTopMm, d / 2.0);
+            const double bottomMm = std::min(model.plateTopMm - model.plateHeightMm, -d / 2.0);
+            const double scale = std::max(0.02, (r.height() - 56.0) / (topMm - bottomMm));   // MESMA escala vertical para viga, chapa e fileiras
+            const double y0 = r.top() + 24.0;
+            auto py = [&](double mm) { return y0 + (topMm - mm) * scale; };
+            const double colW = std::min(26.0, r.width() * 0.07);
+            const double colX = r.left() + 6.0;
+            const double face = colX + colW;
+            painter.setPen(QPen(QColor(0x4b, 0x55, 0x63), 1.0));
+            painter.setBrush(QColor(0xdc, 0xe3, 0xed));
+            painter.drawRect(QRectF(colX, r.top() + 10, colW, r.height() - 20));
+            const double beamLen = std::max(46.0, r.width() * (endPlate ? 0.24 : 0.36));
+            const double tf = std::max(2.0, v.value(QStringLiteral("tfl"), 10.0) * scale);
+            auto beam = [&](double bx) {
+                painter.setPen(QPen(QColor(0x4b, 0x55, 0x63), 1.0));
+                painter.setBrush(QColor(0xe6, 0xec, 0xf5));
+                painter.drawRect(QRectF(bx, py(d / 2.0), beamLen, d * scale));
+                painter.setBrush(QColor(0x94, 0xa3, 0xb8));
+                painter.drawRect(QRectF(bx, py(d / 2.0), beamLen, tf));
+                painter.drawRect(QRectF(bx, py(-d / 2.0) - tf, beamLen, tf));
+            };
+            const double plateTopY = py(model.plateTopMm);
+            const double plateH = model.plateHeightMm * scale;
+            double beamX = 0.0;
+            double boltX = 0.0;
+            if (endPlate) {
+                const double tp = std::max(4.0, v.value(QStringLiteral("plateT"), 16.0) * scale);
+                const double gapPx = m_connection.type == 147 ? 22.0 : 0.0;   // trecho fora do no: comprimento indicado, nao em escala
+                const double plateX = face + gapPx;
+                beamX = plateX + model.plates * tp;
+                beam(beamX);
+                painter.setBrush(QColor(0x7c, 0x9b, 0xbd));
+                for (int i = 0; i < model.plates; ++i) {
+                    painter.drawRect(QRectF(plateX + i * tp, plateTopY, tp - 0.6, plateH));
+                }
+                painter.setPen(QPen(QColor(0x1b, 0x24, 0x30), 1.6));
+                for (const double row : model.boltRowsMm) {
+                    painter.drawLine(QPointF(plateX - 6, py(row)), QPointF(beamX + 6, py(row)));
+                }
+                drawDimH(plateX, beamX, py(bottomMm) + 14.0, model.plates > 1 ? QStringLiteral("2 x tp=%1").arg(fmt(QStringLiteral("plateT"), 16.0)) : QStringLiteral("tp=%1").arg(fmt(QStringLiteral("plateT"), 16.0)));
+                if (m_connection.type == 147) {
+                    drawDimH(face, plateX, plateTopY - 8.0, QStringLiteral("L=%1").arg(fmt(QStringLiteral("outDist"), 0.0)));
+                }
+                boltX = plateX;
+                // vista frontal da chapa, na mesma escala (largura limitada ao espaco disponivel)
+                const double bp = v.value(QStringLiteral("plateW"), 0.0);
+                const double frontX = beamX + beamLen + 62.0;
+                const double widthScale = bp > 0.0 ? std::min(scale, std::max(0.02, (r.right() - 52.0 - frontX) / bp)) : scale;
+                if (bp > 0.0 && r.right() - 40.0 - frontX > 24.0) {
+                    const double fw = bp * widthScale;
+                    painter.setPen(QPen(QColor(0x4b, 0x55, 0x63), 1.0));
+                    painter.setBrush(QColor(0xe3, 0xeb, 0xf6));
+                    painter.drawRect(QRectF(frontX, plateTopY, fw, plateH));
+                    const double g = v.value(QStringLiteral("gauge"), 0.0) * widthScale;
+                    const double radius = std::max(1.8, v.value(QStringLiteral("db"), 20.0) * scale / 2.0);
+                    painter.setBrush(QColor(0x1b, 0x24, 0x30));
+                    for (const double row : model.boltRowsMm) {
+                        painter.drawEllipse(QPointF(frontX + fw / 2.0 - g / 2.0, py(row)), radius, radius);
+                        painter.drawEllipse(QPointF(frontX + fw / 2.0 + g / 2.0, py(row)), radius, radius);
+                    }
+                    drawDimH(frontX, frontX + fw, plateTopY - 8.0, QStringLiteral("bp=%1").arg(fmt(QStringLiteral("plateW"), 0.0)));
+                    drawDimH(frontX + fw / 2.0 - g / 2.0, frontX + fw / 2.0 + g / 2.0, py(bottomMm) + 14.0, QStringLiteral("g=%1").arg(fmt(QStringLiteral("gauge"), 0.0)));
+                    drawDimV(frontX + fw + 5.0, plateTopY, plateTopY + plateH, QStringLiteral("hp=%1").arg(model.plateHeightMm, 0, 'f', 0));
+                }
+                drawDimV(beamX + beamLen + 5.0, py(d / 2.0), py(-d / 2.0), QStringLiteral("d=%1").arg(fmt(QStringLiteral("beamD"), 0.0)));
             } else {
-                drawDimH(colX + colW, bx, plateY - 10.0, QStringLiteral("ga=%1").arg(fmt(QStringLiteral("gaugeWeb"), 55.0)));
-                drawDimH(colX + colW, colX + colW + plateL, beamBot + 12.0, QStringLiteral("tL=%1").arg(fmt(QStringLiteral("angleT"), 9.5)));
+                const double a = v.value(QStringLiteral("a"), v.value(QStringLiteral("gaugeSupport"), 50.0));
+                const double eh = v.value(QStringLiteral("edgeH"), v.value(QStringLiteral("webEnd"), 35.0));
+                const double plateL = std::max(12.0, (a + eh) * scale);
+                beamX = face + std::max(3.0, v.value(QStringLiteral("setback"), 10.0) * scale);
+                beam(beamX);
+                painter.setBrush(QColor(0x7c, 0x9b, 0xbd));
+                painter.setOpacity(0.85);
+                painter.drawRect(QRectF(face, plateTopY, plateL, plateH));
+                painter.setOpacity(1.0);
+                boltX = face + a * scale;
+                painter.setBrush(QColor(0x1b, 0x24, 0x30));
+                const double radius = std::max(1.8, v.value(QStringLiteral("db"), 20.0) * scale / 2.0);
+                for (const double row : model.boltRowsMm) {
+                    painter.drawEllipse(QPointF(boltX, py(row)), radius, radius);
+                }
+                if (m_connection.type == NodeConnection::kShearTab) {
+                    drawDimH(face, boltX, plateTopY - 8.0, QStringLiteral("a=%1").arg(fmt(QStringLiteral("a"), 0.0)));
+                }
+                drawDimV(face + plateL + 5.0, plateTopY, plateTopY + plateH, QStringLiteral("hp=%1").arg(model.plateHeightMm, 0, 'f', 0));
+                drawDimV(beamX + beamLen + 5.0, py(d / 2.0), py(-d / 2.0), QStringLiteral("d=%1").arg(fmt(QStringLiteral("beamDepth"), 0.0)));
+            }
+            if (model.boltRowsMm.size() > 1 && std::abs(model.boltRowsMm.at(0) - model.boltRowsMm.at(1) - v.value(QStringLiteral("pitch"))) < 1e-6) {
+                drawDimV(boltX - 34.0, py(model.boltRowsMm.at(0)), py(model.boltRowsMm.at(1)), QStringLiteral("p=%1").arg(fmt(QStringLiteral("pitch"), 0.0)));
             }
         }
 
         // Linha inferior com o resumo das cotas (ex. p, ev, Ø, solda)
         painter.setPen(QColor(0x40, 0x4a, 0x58));
         painter.drawText(rect().adjusted(8, 4, -8, -4), Qt::AlignLeft | Qt::AlignBottom,
-                         tr("Elevação 2D cotada · ") + dimensionCallouts().join(QStringLiteral(" · ")));
+                         model.faithful ? tr("Elevação cotada (vertical em escala) · ") + dimensionCallouts().join(QStringLiteral(" · ")) : tr("Esquema sem cotas: ver a prancha"));
         painter.restore();
     } else {
         paintConnection(painter, QRectF(rect()).adjusted(6, 6, -6, -6), m_connection, m_eta, m_yaw, m_pitch, m_zoom);

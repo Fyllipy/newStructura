@@ -3,6 +3,7 @@
 #include "app/ProjectDataTypes.h"
 
 #include <QPixmap>
+#include <QVector>
 #include <QWidget>
 
 namespace Structura::UI {
@@ -24,6 +25,17 @@ public:
     [[nodiscard]] bool isDimensioned2D() const { return m_dimensioned2D; }
     [[nodiscard]] bool supportsDimensioned2D() const;
     [[nodiscard]] QStringList dimensionCallouts() const;
+    /// IM-3: geometria REAL da elevacao (mm), pelas mesmas formulas das pecas; `faithful` falso = sem dados para ser fiel (esquema sem cotas).
+    struct Elevation {
+        bool faithful {false};
+        double beamDepthMm {0.0};
+        double plateHeightMm {0.0};
+        double plateTopMm {0.0};          ///< topo da chapa acima do meio da viga
+        int plates {1};                    ///< chapas de extremidade iguais (2 na ligacao flangeada fora do no)
+        int boltsPerRow {1};
+        QVector<double> boltRowsMm;        ///< cota de cada fileira em relacao ao meio da viga (positivo para cima)
+    };
+    [[nodiscard]] static Elevation elevation(const Structura::App::ProjectData::NodeConnection &connection);
     /// U5 (05_resultados.html): destaca o componente que limita a resposta mecanica no desenho.
     void setHighlightedComponent(const QString &componentName);
     [[nodiscard]] QString highlightedComponent() const { return m_highlightedComponent; }
