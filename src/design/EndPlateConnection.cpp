@@ -237,6 +237,65 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
     return out;
 }
 
+std::vector<Check> checkColumnBehindBeam(const EndPlateInput &in, double bearingLength)
+{
+    std::vector<Check> out;
+    if (in.colDepth <= 0.0 || in.colFlangeWidth <= 0.0 || in.colFlangeThickness <= 0.0 || in.colWebThickness <= 0.0 || in.column.fy <= 0.0 || in.column.fu <= 0.0
+        || in.colDepth <= 2.0 * in.colFlangeThickness) {
+        Check c;
+        c.name = "Apoio: efeitos locais no pilar e painel de alma";
+        c.clause = "NBR 8800:2024, 5.7";
+        c.status = CheckStatus::Unverifiable;
+        c.reason = "dados do pilar ausentes ou não confirmados: " + (in.columnSource.empty() ? std::string("geometria não informada") : in.columnSource);
+        c.lines = {"A viga é soldada ao pilar: 5.7.2 a 5.7.7 se aplicam e não foram verificados. Escolha a barra de apoio ou informe e confirme a geometria e o aço do pilar."};
+        out.push_back(std::move(c));
+        return out;
+    }
+    Check info = informationCheck("Apoio: seção do pilar utilizada", "dados de entrada",
+                                  {std::string("Origem: ") + (in.columnSource.empty() ? std::string("informada pelo chamador") : in.columnSource),
+                                   fmtn("Pilar: d = %.1f mm; bf = %.1f mm; tf = %.2f mm; tw = %.2f mm; r = %.1f mm", in.colDepth, in.colFlangeWidth, in.colFlangeThickness, in.colWebThickness, in.colRadius),
+                                   fmtn("Aço do pilar: fy = %.0f MPa; fu = %.0f MPa", in.column.fy, in.column.fu),
+                                   std::string(in.atMemberEnd ? "Ligação na extremidade do pilar" : "Ligação em ponto intermediário do pilar") + "; momento e normal iguais aos da solda viga-apoio."});
+    out.push_back(std::move(info));
+    const double z = std::max(in.beamDepth - in.flangeThickness, 1.0);
+    const double ft = std::max(0.0, std::abs(in.moment) / z + in.axial / 2.0);
+    const double fc = std::max(0.0, std::abs(in.moment) / z - in.axial / 2.0);
+    SupportInput sup;
+    sup.face = SupportInput::Flange;
+    sup.d = in.colDepth;
+    sup.bf = in.colFlangeWidth;
+    sup.tf = in.colFlangeThickness;
+    sup.tw = in.colWebThickness;
+    sup.k = in.colFlangeThickness + in.colRadius;
+    sup.fy = in.column.fy;
+    sup.fu = in.column.fu;
+    sup.atMemberEnd = in.atMemberEnd;
+    sup.tension = ft;
+    sup.compression = fc;
+    sup.lengthAlong = bearingLength;
+    sup.lengthTransverse = in.flangeWidth;
+    sup.unbracedLength = in.colUnbraced;
+    sup.gammaA1 = in.gammaA1;
+    sup.pairForce = in.beamOnBothSides ? fc : 0.0;
+    detail::appendChecks(out, checkSupportMember(sup), "", "");
+    ColumnPanelInput pi;
+    pi.d = in.colDepth;
+    pi.bf = in.colFlangeWidth;
+    pi.tf = in.colFlangeThickness;
+    pi.tw = in.colWebThickness;
+    pi.radius = in.colRadius;
+    pi.fy = in.column.fy;
+    pi.doubler = in.doublerThickness;
+    pi.beamForce = std::max(ft, fc);
+    pi.panelShear = in.panelShear;
+    pi.axial = in.colAxial;
+    pi.gammaA1 = in.gammaA1;
+    for (Check c : checkColumnPanel(pi)) {
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
 std::vector<Part> partsEndPlate(const EndPlateInput &in)
 {
     std::vector<Part> parts;

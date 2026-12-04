@@ -1,6 +1,7 @@
 // Correcoes da conferencia NBR 8800:2024 (docs/architecture/joint_engine/CONFERENCIA_NBR8800_FASE8.md), um grupo de testes por item.
 #include <QtTest/QtTest>
 
+#include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
 
 #include <algorithm>
@@ -43,6 +44,57 @@ C::EndPlateInput endPlate()
     return in;
 }
 
+using Structura::App::Services::ConnectionService;
+using NC = Structura::App::ProjectData::NodeConnection;
+
+NC flanged(int type)
+{
+    ConnectionService::BeamInfo b;
+    b.name = "W 310 x 38,7";
+    b.family = "W Laminado";
+    b.depth = 310.0;
+    b.bf = 165.0;
+    b.tf = 9.7;
+    b.tw = 5.8;
+    b.geometry = {{"d", 310.0}, {"bf", 165.0}, {"tw", 5.8}, {"tf", 9.7}, {"r", 10.0}};
+    b.area = 4900.0;
+    b.fy = 345.0;
+    b.fu = 450.0;
+    NC c = ConnectionService::makeDefault(type, b, 250.0, 400.0);
+    c.type = type;
+    return c;
+}
+
+void giveColumn(NC &c)
+{
+    const QMap<QString, double> column {{"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}, {"supConfirmed", 1.0}};
+    for (auto it = column.begin(); it != column.end(); ++it) {
+        c.values[it.key()] = it.value();
+    }
+}
+
+ConnectionService::Evaluation evaluate(const NC &c)
+{
+    ConnectionService::Forces f;
+    f.shear = 80e3;
+    f.axial = 60e3;
+    f.tension = 60e3;
+    f.moment = 120e6;
+    return ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+}
+
+QStringList names(const ConnectionService::Evaluation &e, const char *prefix)
+{
+    QStringList out;
+    for (const auto &c : e.checks) {
+        const QString name = QString::fromStdString(c.name);
+        if (name.startsWith(QString::fromUtf8(prefix))) {
+            out << name;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 class TestNbrConference : public QObject
@@ -66,6 +118,65 @@ private slots:
         const C::Check *ok = find(limit, "Largura dos enrijecedores");
         QVERIFY(ok);
         QVERIFY(ok->ratio() <= 1.0 + 1e-9);
+    }
+
+    // I1 — a viga flangeada fora do no (147) e soldada ao pilar: 5.7 vale para o pilar; sem os dados dele nada e presumido
+    void i1_flangedBeamChecksTheColumn()
+    {
+        NC c = flanged(147);
+        for (const char *key : {"supD", "supBf", "supTf", "supTw", "supFy", "supFu"}) {
+            QVERIFY2(!c.values.contains(QString::fromLatin1(key)), key);   // sem valor presumido
+        }
+        QCOMPARE(c.values.value(QStringLiteral("supEnd"), -1.0), 1.0);   // extremidade ate o projetista escolher
+        QStringList fields;
+        for (const auto &f : ConnectionService::fields(147)) {
+            fields << f.key;
+        }
+        for (const char *key : {"supD", "supBf", "supTf", "supTw", "supR", "supFy", "supFu", "supEnd", "supLb", "bothSides", "supConfirmed"}) {
+            QVERIFY2(fields.contains(QString::fromLatin1(key)), key);
+        }
+        QVERIFY(!fields.contains(QStringLiteral("cont")));
+        const auto bare = evaluate(c);
+        QCOMPARE(names(bare, "Apoio: efeitos locais").size(), 1);
+        for (const auto &chk : bare.checks) {
+            if (QString::fromStdString(chk.name).startsWith(QStringLiteral("Apoio: efeitos locais"))) {
+                QVERIFY(chk.status == C::CheckStatus::Unverifiable);
+                QVERIFY(!chk.reason.empty());
+            }
+        }
+        QCOMPARE(bare.summary().unverifiable, 1);   // nunca aprovada sem o pilar
+        QCOMPARE(names(bare, "Parafusos tracionados").size(), 1);   // a junta continua verificada
+        giveColumn(c);
+        const auto full = evaluate(c);
+        QCOMPARE(names(full, "Apoio: efeitos locais").size(), 0);
+        QVERIFY2(!names(full, "Apoio: flexão local da mesa").isEmpty() || !names(full, "Apoio: flexao local da mesa").isEmpty(), qPrintable(names(full, "Apoio").join(';')));
+        QVERIFY(!names(full, "Painel de alma").isEmpty());
+        QCOMPARE(full.summary().unverifiable, 0);
+        // a junta nao depende do pilar
+        for (const auto &a : bare.checks) {
+            if (a.status == C::CheckStatus::Unverifiable) {
+                continue;
+            }
+            bool same = false;
+            for (const auto &b : full.checks) {
+                same = same || (a.name == b.name && std::abs(a.demand - b.demand) < 1e-9 && std::abs(a.resistance - b.resistance) < 1e-9);
+            }
+            QVERIFY2(same, a.name.c_str());
+        }
+        // pilar fino reprova
+        c.values["supTf"] = 5.0;
+        c.values["supTw"] = 3.0;
+        QVERIFY(evaluate(c).maxRatio > 1.0);
+        // sem esforco que reprove a junta, a falta do pilar deixa a ligacao NAO VERIFICAVEL, nunca aprovada
+        ConnectionService::Forces light;
+        light.shear = 5e3;
+        light.moment = 1e6;
+        const auto small = ConnectionService::evaluate(flanged(147), light, ConnectionService::withoutModel());
+        QVERIFY(small.incomplete());
+        // a emenda viga-viga (135) continua sem pilar
+        const auto splice = evaluate(flanged(135));
+        QCOMPARE(names(splice, "Apoio").size(), 0);
+        QCOMPARE(names(splice, "Painel de alma").size(), 0);
     }
 };
 

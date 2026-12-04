@@ -48,6 +48,7 @@ struct EndPlateInput {
     double colWebThickness {7.6};
     double colRadius {10.0};
     SteelProps column;
+    bool atMemberEnd {false};        ///< ligacao na extremidade do pilar (5.7.2.3, 5.7.3, 5.7.4, 5.7.6)
     double colUnbraced {0.0};        ///< comprimento destravado ℓ na altura da ligacao (mm); 0 = mesas contidas (5.7.5 dispensada)
     bool beamOnBothSides {false};    ///< viga tambem do outro lado do pilar, com momento de mesmo sentido: par de compressoes opostas (5.7.6)
     bool continuityPlates {false};   ///< enrijecedores horizontais alinhados com as mesas da viga (5.7.9)
@@ -68,6 +69,10 @@ struct EndPlateInput {
 };
 
 std::vector<Check> checkEndPlate(const EndPlateInput &input);
+/// Pilar atras de uma viga soldada direto a sua mesa (ligacao flangeada fora do no): forcas localizadas (5.7.2 a 5.7.6) e painel de alma (5.7.7) com
+/// as forcas das mesas, F = M/(d - tf) +/- N/2. `bearingLength` = comprimento de atuacao da mesa da viga (tf, mais as pernas quando a solda e de filete).
+/// Sem as dimensoes ou o aco do pilar: uma unica verificacao NAO VERIFICAVEL com a origem (`columnSource`); nada e presumido.
+std::vector<Check> checkColumnBehindBeam(const EndPlateInput &input, double bearingLength);
 std::vector<Part> partsEndPlate(const EndPlateInput &input);
 
 /// Altura total da chapa (mm): altura da viga mais o prolongamento acima e abaixo, ate a borda apos a ultima fileira.

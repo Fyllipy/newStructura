@@ -39,8 +39,15 @@ QVector<Cat::FieldDef> endPlateSpliceFields(const Cat::Entry &entry)
     if (entry.preset.value(QStringLiteral("outside"), 0.0) != 0.0) {
         list += catalog::outsideFields();
     }
+    // fora do no a viga e soldada ao pilar: os campos do pilar entram (enrijecedores e reforco ainda nao sao tratados nesta tipologia)
+    const bool column = entry.preset.value(QStringLiteral("outside"), 0.0) != 0.0;
+    static const QStringList columnFields {QStringLiteral("supD"), QStringLiteral("supBf"), QStringLiteral("supTf"), QStringLiteral("supTw"), QStringLiteral("supR"),
+                                           QStringLiteral("supFy"), QStringLiteral("supFu"), QStringLiteral("supEnd"), QStringLiteral("supLb"),
+                                           QStringLiteral("supConfirmed")};
     for (const auto &def : ConnectionService::fields(NodeConnection::kEndPlate)) {
         if (!columnKey(def.key)) {
+            list.append(def);
+        } else if (column && columnFields.contains(def.key)) {
             list.append(def);
         }
     }
@@ -58,6 +65,11 @@ NodeConnection endPlateSpliceDefault(const Cat::Entry &entry, const Cat::BeamInf
     c.values["doubler"] = 0.0;
     c.values["outside"] = entry.preset.value(QStringLiteral("outside"), 0.0);
     if (c.values["outside"] != 0.0) {
+        // o apoio e um pilar de verdade: nada do que e do pilar tem valor presumido
+        for (const char *key : {"supType", "supTf", "supFy", "supFu"}) {
+            c.values.remove(QString::fromLatin1(key));
+        }
+        c.values["supEnd"] = 1.0;   // ate o projetista escolher, extremidade do pilar (lado conservador)
         c.values["outDist"] = 220.0;   // face do apoio ate o plano da junta
         catalog::supportWeldDefaults(c);
     }
@@ -69,7 +81,17 @@ Cat::Evaluation endPlateSpliceEvaluate(const NodeConnection &c, const Cat::Force
     NodeConnection legacy = c;
     legacy.type = NodeConnection::kEndPlate;
     legacy.values["supTf"] = c.values.value(QStringLiteral("plateT"), 22.4);   // a outra chapa tem a mesma espessura
-    if (c.values.value(QStringLiteral("outside"), 0.0) == 0.0 && c.values.value(QStringLiteral("supMember"), 0.0) < 0.5) {
+    const bool outside = c.values.value(QStringLiteral("outside"), 0.0) != 0.0;
+    if (outside) {
+        // a junta e chapa contra chapa, como na emenda; o pilar (soldado a viga) e verificado a parte, abaixo
+        for (const char *key : {"supMember", "supConfirmedSig", "cont", "doubler"}) {
+            legacy.values.remove(QString::fromLatin1(key));
+        }
+        legacy.values["supType"] = 0.0;
+        legacy.values["supFy"] = c.values.value(QStringLiteral("plateFy"), 250.0);
+        legacy.values["supFu"] = c.values.value(QStringLiteral("plateFu"), 400.0);
+    }
+    if (outside || c.values.value(QStringLiteral("supMember"), 0.0) < 0.5) {
         // Emenda viga-viga: NAO ha pilar. O "apoio" e a outra chapa de extremidade, modelada de forma equivalente pelos mesmos parametros usados desde
         // sempre nesta tipologia (so a flexao da "mesa" e mantida; todas as verificacoes de pilar sao descartadas abaixo). Declarado e confirmado aqui,
         // e nao por valor padrao escondido em toEndPlate.
@@ -108,6 +130,16 @@ Cat::Evaluation endPlateSpliceEvaluate(const NodeConnection &c, const Cat::Force
             } else if (d.contains(QStringLiteral("arafuso")) && boltCount > 0) {
                 part.quantity = boltCount;
             }
+        }
+    }
+    if (outside) {
+        for (auto &check : ConnectionService::flangedColumnChecks(c, f)) {
+            e.checks.push_back(std::move(check));
+        }
+        e.maxRatio = D::worstRatio(e.checks);
+        e.governing.clear();
+        if (const auto *g = D::governing(e.checks)) {
+            e.governing = QString::fromStdString(g->name);
         }
     }
     catalog::appendSupportWeld(c, f, e);

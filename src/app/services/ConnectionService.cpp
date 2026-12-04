@@ -1173,6 +1173,20 @@ std::pair<double, double> ConnectionService::supportDemand(const NodeConnection 
 }
 
 /// Verificacao local do perfil de apoio (mesa ou alma onde a chapa esta soldada), quando a ligacao informa o perfil.
+std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnection &connection, const Forces &forces)
+{
+    NodeConnection c = connection;
+    c.type = NodeConnection::kEndPlate;
+    // arquivos antigos guardam em supTf a espessura da outra chapa: sem nenhuma outra dimensao do pilar, nao ha pilar informado
+    if (value(c, "supD", 0.0) == 0.0 && value(c, "supBf", 0.0) == 0.0 && value(c, "supTw", 0.0) == 0.0) {
+        c.values.remove(QStringLiteral("supTf"));
+    }
+    D::EndPlateInput in = toEndPlate(c, forces.shear, forces.axial, forces.moment);
+    in.atMemberEnd = value(c, "supEnd", 1.0) != 0.0;   // ausente = extremidade (lado conservador, como nas chapas soldadas ao apoio)
+    const bool fullPenetration = value(c, "supWeldKind", 0.0) < 0.5;
+    return D::checkColumnBehindBeam(in, in.flangeThickness + (fullPenetration ? 0.0 : 2.0 * value(c, "supWeldLegF", 8.0)));
+}
+
 static void appendSupportChecks(ConnectionService::Evaluation &e, const NodeConnection &c, const ConnectionService::Forces &f)
 {
     double along = 0.0, transverse = 0.0;

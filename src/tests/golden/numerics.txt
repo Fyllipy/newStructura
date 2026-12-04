@@ -2775,8 +2775,8 @@ peca Chapa de extremidade 22.4 mm, 185 x 530 mm 2 17.241112 0
 peca Parafuso d = 20 mm 6 0.289031850535 0
 peca Filete de solda 8 mm (mesas) e 6 mm (alma) 2 0 1229.6
 solidos 30 33206
-### Viga–pilar flangeada fora do nó tipo 147 campos 43
-descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade caso ELU1 max 1.40818082337
+### Viga–pilar flangeada fora do nó tipo 147 campos 53
+descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Apoio: flexão local da mesa caso ELU1 max 3.75024714885
 chk Parafusos tracionados | NBR 8800:2024, 6.3.3.1 | 107.4000999 144.862327916 kN 0.741394270308 000
    F_t = M/(d - tf) + N/2 = 429.6 kN na mesa tracionada; 4 parafusos: F_t,0,Sd = 107.4 kN (sem alavanca)
    F_t,Rd = 0,75 Ab fub / ga2 = 144.9 kN; z = d - tf = 300 mm
@@ -2820,6 +2820,23 @@ chk Distancia do parafuso a borda lateral | NBR 8800:2024, 6.3.11 | 43 26 mm 0.6
    (b - g)/2 = 43.0 mm >= 26.0 mm (Tabela 16)
 chk Distancia do parafuso a mesa da viga | detalhamento | 40 26.4 mm 0.66 100
    firstRow = 40 mm >= solda + 0,5 db + folga = 26 mm
+chk Apoio: seção do pilar utilizada | dados de entrada | 0 0 - 0 000
+   Origem: informada manualmente e confirmada pelo projetista
+   Pilar: d = 260.0 mm; bf = 146.0 mm; tf = 12.70 mm; tw = 7.60 mm; r = 10.0 mm
+   Aço do pilar: fy = 250 MPa; fu = 400 MPa
+   Ligação na extremidade do pilar; momento e normal iguais aos da solda viga-apoio.
+chk Apoio: flexão local da mesa | NBR 8800:2024, 5.7.2 | 429.6003996 114.552556818 kN 3.75024714885 000
+   R_d = 6,25 tf² fy/γa1 × 0,5 (extremidade) = 114.6 kN (tf = 12.7 mm, fy = 250 MPa)
+   Força de tração normal à mesa = 429.6 kN.
+chk Apoio: escoamento local da alma | NBR 8800:2024, 5.7.3 | 429.6003996 126.255 kN 3.40264068433 000
+   R_d = 1,10 (2,5 k + n) fy tw/γa1 = 126.3 kN (k = 22.7 mm, n = 10 mm, tw = 7.6 mm)
+chk Apoio: enrugamento da alma | NBR 8800:2024, 5.7.4 | 369.6003996 166.596866531 kN 2.21853152041 000
+   R_d = 166.6 kN (n/d = 0.04, tw/tf = 0.60)
+chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 429.6003996 269.454545455 kN 1.5943334668 000
+   F_Sd = F_mesas - V_pilar = 429.6 - 0.0 = 429.6 kN
+   V_Rd (5.4.3, Aw = dc tw = 260 x 7.6 mm): lambda = h/tw = 28.2; kv = 5.34; lambda_p = 71.9; lambda_r = 89.5; Vpl = 296.4 kN -> V_Rd = 269.5 kN
+   N_Sd = 0.0 kN <= 0,4 Np = 557.7 kN (Np = Ag fy, Ag = 5577 mm2): F_Rd = V_Rd
+   Cortante já atuante no pilar não informado (desprezado, a favor da segurança). Se não atender: chapas de reforço (5.7.7.2) ou enrijecedores diagonais (5.7.7.3).
 chk Solda viga-apoio - mesas (penetracao total) | Tabela 9 (penetracao total) | 429.6003996 501.975 kN 0.85582030898 000
    Solda de penetracao total: a resistencia e a do metal-base da mesa da viga (Tabela 9): bf tf fy / ga1 = 165 x 9.7 x 345 / 1.10 = 501.97 kN
    F = M/(d - tf) + N/2 = 120.00 kN.m / 0.300 m + 60.00 kN / 2 = 429.60 kN (a mesa tracionada governa; a comprimida e atendida pela mesma solda)
