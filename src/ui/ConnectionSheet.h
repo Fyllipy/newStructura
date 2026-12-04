@@ -141,6 +141,8 @@ public:
     [[nodiscard]] bool hasModelDivergence() const;   ///< o rascunho diverge das secoes/aco do modelo
     bool useModelDimensions();       ///< "Usar as dimensoes do modelo" por ligacao (edicao): grava no rascunho as dimensoes e o aco do modelo; false se nada diverge         ///< aplica a proposta mais leve ao RASCUNHO; false se bloqueada ou sem proposta
     [[nodiscard]] bool proposalAvailable() const;
+    /// Altura inicial do painel da ficha dentro da area de `total` px (a divisao escolhida pelo usuario prevalece).
+    [[nodiscard]] static int preferredTopHeight(int total);
     [[nodiscard]] QString memorial() const { return verificationsText(); }
     // ---- A3/A4: estrutura visivel (para testes) ----
     [[nodiscard]] class ConnectionChecksTable *checksTable() const { return m_checksVerif; }

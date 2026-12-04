@@ -452,7 +452,7 @@ void ConnectionSheet::buildUi()
         m_mechPreview = new ConnectionPreview(chartHost);
         m_mechPreview->setObjectName(QStringLiteral("mechanicalPreview"));
         m_mechPreview->setDimensioned2D(true);
-        m_mechPreview->setMinimumWidth(200);
+        m_mechPreview->setMinimumSize(200, 0);   // acompanha a altura do grafico (o minimo padrao de 200 px cortava o desenho no painel normal)
         m_mechPreview->setMaximumWidth(270);
         chartRow->addWidget(m_chart, 7);
         chartRow->addWidget(m_mechPreview, 3);
@@ -2281,6 +2281,11 @@ bool ConnectionSheet::useModelDimensions()
     return true;
 }
 
+int ConnectionSheet::preferredTopHeight(int total)
+{
+    return static_cast<int>(total * 0.80);   // o 3D fica com o restante; a divisoria continua arrastavel e a escolha e lembrada
+}
+
 bool ConnectionSheet::proposalAvailable() const
 {
     return m_editing && !m_oldVersion && ConnectionService::hasProposal(m_draft.type) && !ConnectionService::gateBlocked(m_evaluation);
@@ -2333,15 +2338,28 @@ void ConnectionSheet::fitMechanicalChart()
     for (auto *hint : m_mechViewport->findChildren<QLabel *>(QStringLiteral("kpiUnitHint"))) {
         hint->setVisible(!compact);
     }
+    // cartoes baixos no painel normal: o que se ganha em altura vai para a tabela de componentes
+    for (int i = 0; i < m_mechKpiRow->count(); ++i) {
+        if (auto *card = m_mechKpiRow->itemAt(i)->widget(); card && card->layout()) {
+            card->layout()->setContentsMargins(10, compact ? 2 : 8, 10, compact ? 2 : 8);
+        }
+    }
     m_mechKpiRow->invalidate();
     if (available >= 640) {
         m_mechChartHost->setMinimumHeight(0);
         m_mechChartHost->setMaximumHeight(QWIDGETSIZE_MAX);
+        m_componentsTable->setMinimumHeight(270);
         return;
     }
     auto *page = m_mechChartHost->window() ? m_mechChartHost->parentWidget()->parentWidget() : nullptr;
     const int above = (page && page->layout() ? page->layout()->contentsMargins().top() + page->layout()->spacing() : 12) + m_mechKpiRow->sizeHint().height();
-    m_mechChartHost->setFixedHeight(std::max(140, available - above - 4));
+    const int rest = available - above - 4;
+    // painel medio: o grafico fica fixo e a tabela de componentes aparece logo abaixo, com rolagem propria; painel muito baixo: so o grafico, a pagina rola
+    constexpr int kChartMin = 140;
+    constexpr int kTableMin = 76;
+    m_componentsTable->setMinimumHeight(kTableMin);
+    const int chart = rest >= kChartMin + kTableMin + 6 ? std::max(kChartMin, rest - 6 - std::max(kTableMin, rest * 2 / 5)) : std::max(140, rest);
+    m_mechChartHost->setFixedHeight(chart);
 }
 
 void ConnectionSheet::resizeEvent(QResizeEvent *event)

@@ -1638,6 +1638,31 @@ private slots:
         }
     }
 
+    // na altura normal da janela a ficha mostra o grafico inteiro E as primeiras linhas da tabela de componentes, sem rolar
+    void mechanicalTabShowsChartAndComponentRowsAtTheDefaultPanelHeight()
+    {
+        QVERIFY(ConnectionSheet::preferredTopHeight(640) >= 480);       // janela 900 px: a ficha recebe mais altura...
+        QVERIFY(640 - ConnectionSheet::preferredTopHeight(640) >= 120); // ...e o modelo 3D continua visivel
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        for (const QSize size : {QSize(1600, 520), QSize(1366, 560)}) {
+            sheet.resize(size);
+            sheet.show();
+            tabs->setCurrentIndex(2);
+            QTest::qWait(80);
+            auto *chart = sheet.findChild<QWidget *>(QStringLiteral("mechanicalChart"));
+            auto *table = sheet.findChild<QTableWidget *>(QStringLiteral("componentsTable"));
+            QVERIFY(chart && table && table->rowCount() > 0);
+            QVERIFY(chart->visibleRegion().boundingRect().height() >= chart->height() - 1 && chart->height() >= 140);
+            const int rowsVisible = table->viewport()->visibleRegion().boundingRect().height() / std::max(1, table->rowHeight(0));
+            QVERIFY2(rowsVisible >= 2, qPrintable(QStringLiteral("%1x%2: %3 linhas de componentes visiveis (grafico %4 px)").arg(size.width()).arg(size.height()).arg(rowsVisible).arg(chart->height())));
+        }
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;

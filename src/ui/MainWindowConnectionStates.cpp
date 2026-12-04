@@ -878,7 +878,7 @@ void MainWindow::showWorkPage(int page)
     m_workStack->setCurrentIndex(std::min(page, static_cast<int>(m_workStack->count()) - 1));
     m_workTitle->setText(page == 0 ? tr("Gerenciador de ligações") : tr("Ficha da ligação"));
     const int total = std::max(400, m_workSplitter->height());
-    // altura do topo: a LEMBRADA do usuario para esta pagina; senao a que o conteudo pede (gerenciador 35-60%; ficha ate 65%)
+    // altura do topo: a LEMBRADA do usuario para esta pagina; senao a que o conteudo pede (gerenciador 35-60%; ficha 80%)
     const QString key = page == 0 ? QStringLiteral("workSplitter/topFraction/manager") : QStringLiteral("workSplitter/topFraction/sheet");
     const double remembered = QSettings().value(key, 0.0).toDouble();
     int top = 0;
@@ -887,7 +887,7 @@ void MainWindow::showWorkPage(int page)
     } else if (page == 0 && m_connectionManagerPanel) {
         top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, m_connectionManagerPanel->preferredHeight(), 0.35, 0.60);
     } else {
-        top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, total, 0.50, 0.65);
+        top = Structura::UI::ConnectionSheet::preferredTopHeight(total);
     }
     if (!m_workTop->isVisible()) {
         m_workTop->show();
