@@ -98,6 +98,32 @@ private slots:
             }
         }
     }
+
+    void c2_doubleAngleWebBoltsAreNotDuplicated_data() { c1_doubleAngleHasTheSupportBolts_data(); }
+
+    void c2_doubleAngleWebBoltsAreNotDuplicated()
+    {
+        QFETCH(int, type);
+        const auto fab = FabricationModel::fromConnection(make(type));
+        QCOMPARE(boltsOnAxis(fab, 2), 3);   // um parafuso por fileira atravessa as duas cantoneiras e a alma
+        const auto web = platesOnAxis(fab, 2);
+        QCOMPARE(web.size(), 2);
+        for (const auto &p : web) {
+            QCOMPARE(p.holes.size(), size_t(3));
+            QCOMPARE(boLines(p), 3);
+        }
+        int bolts = 0;
+        for (const auto &b : fab.bolts) {
+            bolts += b.quantity;
+            for (std::size_t i = 0; i < b.positions.size(); ++i) {
+                for (std::size_t j = i + 1; j < b.positions.size(); ++j) {
+                    QVERIFY2(b.positions[i] != b.positions[j], "dois parafusos na mesma posicao");
+                }
+            }
+        }
+        QCOMPARE(bolts, 9);          // 3 na alma + 6 no apoio
+        QCOMPARE(fab.plateCount(), 4);
+    }
 };
 
 QTEST_MAIN(TestDetailing)

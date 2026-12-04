@@ -407,7 +407,11 @@ void doubleAngleFabrication(const NodeConnection &c, std::vector<Primitive> &out
     const double gs = val(c, "gaugeSupport", 40.0), se = val(c, "supEdge", 35.0), tp = val(c, "angleT", 9.5), supT = val(c, "supT", 12.0);
     const int rows = count(c, "rows", 3.0);
     const double height = (rows - 1) * pitch + 2.0 * edgeV, ls = gs + se;
-    out.erase(std::remove_if(out.begin(), out.end(), [](const Primitive &p) { return p.role == Role::Plate && p.kind == Kind::Box; }), out.end());
+    // os parafusos sao refeitos: o parafuso da alma atravessa as duas cantoneiras e existe uma vez so por fileira
+    out.erase(std::remove_if(out.begin(), out.end(), [](const Primitive &p) { return p.role == Role::Bolt || (p.role == Role::Plate && p.kind == Kind::Box); }), out.end());
+    for (int i = 0; i < rows; ++i) {
+        addBolt(out, {val(c, "gaugeWeb", 40.0), (i - (rows - 1) / 2.0) * pitch, 0.0}, 2, -webT / 2.0 - tp - 3.0, webT / 2.0 + tp + 3.0, db);
+    }
     for (const double side : {-1.0, 1.0}) {
         const double face = side * webT / 2.0;
         out.push_back(box(Role::Plate, tp / 2.0, 0.0, face + side * ls / 2.0, tp, height, ls));
