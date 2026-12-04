@@ -270,6 +270,9 @@ private:
     QComboBox *m_compareVerACombo {nullptr};
     QComboBox *m_compareVerBCombo {nullptr};
     QLabel *m_compareIncompatibleLabel {nullptr};
+    QLabel *m_compareSingleNotice {nullptr};
+    QWidget *m_compareSelectors {nullptr};
+    QWidget *m_compareBody {nullptr};
     QLabel *m_compareEraNotice {nullptr};
     QTableWidget *m_compareParamsTable {nullptr};
     QTableWidget *m_compareResultsTable {nullptr};

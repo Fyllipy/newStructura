@@ -771,6 +771,44 @@ private slots:
         QCOMPARE(proposed, 3);
     }
 
+    // com uma so versao nao ha v1 x v1: a Visao geral diz que so ha uma versao
+    void versionComparisonWithASingleVersionSaysSoInsteadOfComparingItWithItself()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.id = 1;
+        QVector<Structura::App::ProjectData::ConnectionVersion> versions;
+        Structura::App::ProjectData::ConnectionVersion v1;
+        v1.versionNumber = 1;
+        v1.snapshot = m.stored;
+        versions.append(v1);
+        auto cb = m.callbacks();
+        cb.versions = [&versions](int) { return versions; };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        auto *single = sheet.findChild<QLabel *>(QStringLiteral("versionCompareSingleNotice"));
+        QVERIFY(single);
+        QVERIFY(!single->isHidden());
+        QVERIFY2(single->text().contains(QStringLiteral("só há uma versão"), Qt::CaseInsensitive), qPrintable(single->text()));
+        auto *section = sheet.findChild<QWidget *>(QStringLiteral("versionComparisonSection"));
+        auto *comboA = sheet.findChild<QComboBox *>(QStringLiteral("compareVersionACombo"));
+        auto *table = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareParamsTable"));
+        auto *chart = sheet.findChild<QWidget *>(QStringLiteral("versionCompareChart"));
+        QVERIFY(section && comboA && table && chart);
+        QVERIFY(!comboA->isVisibleTo(section));
+        QVERIFY(!table->isVisibleTo(section));
+        QVERIFY(!chart->isVisibleTo(section));
+        // com a segunda versao a comparacao volta
+        auto v2 = v1;
+        v2.versionNumber = 2;
+        v2.snapshot.values["plateT"] += 3.0;
+        versions.append(v2);
+        sheet.showConnection(v2.snapshot);
+        QVERIFY(single->isHidden());
+        QVERIFY(comboA->isVisibleTo(section));
+        QVERIFY(table->isVisibleTo(section));
+    }
+
     // 147: quando nenhuma chapa atende tudo nao ha proposta parcial (nem so a solda); a ficha diz por que
     void endPlateWithoutPassingCandidateProposesNothingAndSaysSo()
     {

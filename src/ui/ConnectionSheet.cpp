@@ -612,15 +612,29 @@ void ConnectionSheet::buildUi()
             ConnectionStyle::markSectionHeader(verTitle);
             verHdr->addWidget(verTitle);
             verHdr->addStretch(1);
-            verHdr->addWidget(new QLabel(tr("Versão A:"), verComp));
-            m_compareVerACombo = new QComboBox(verComp);
+            m_compareSelectors = new QWidget(verComp);
+            auto *selectors = new QHBoxLayout(m_compareSelectors);
+            selectors->setContentsMargins(0, 0, 0, 0);
+            selectors->addWidget(new QLabel(tr("Versão A:"), m_compareSelectors));
+            m_compareVerACombo = new QComboBox(m_compareSelectors);
             m_compareVerACombo->setObjectName(QStringLiteral("compareVersionACombo"));
-            verHdr->addWidget(m_compareVerACombo);
-            verHdr->addWidget(new QLabel(tr("× Versão B:"), verComp));
-            m_compareVerBCombo = new QComboBox(verComp);
+            selectors->addWidget(m_compareVerACombo);
+            selectors->addWidget(new QLabel(tr("× Versão B:"), m_compareSelectors));
+            m_compareVerBCombo = new QComboBox(m_compareSelectors);
             m_compareVerBCombo->setObjectName(QStringLiteral("compareVersionBCombo"));
-            verHdr->addWidget(m_compareVerBCombo);
+            selectors->addWidget(m_compareVerBCombo);
+            verHdr->addWidget(m_compareSelectors);
             verLayout->addLayout(verHdr);
+            m_compareSingleNotice = new QLabel(verComp);
+            m_compareSingleNotice->setObjectName(QStringLiteral("versionCompareSingleNotice"));
+            m_compareSingleNotice->setWordWrap(true);
+            m_compareSingleNotice->setStyleSheet(QStringLiteral("border:none; color:#6b7788;"));
+            m_compareSingleNotice->hide();
+            verLayout->addWidget(m_compareSingleNotice);
+            m_compareBody = new QWidget(verComp);
+            auto *bodyLayout = new QVBoxLayout(m_compareBody);
+            bodyLayout->setContentsMargins(0, 0, 0, 0);
+            bodyLayout->setSpacing(6);
 
             connect(m_compareVerACombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
                 if (!m_updatingCompareCombos) {
@@ -633,24 +647,24 @@ void ConnectionSheet::buildUi()
                 }
             });
 
-            m_compareIncompatibleLabel = new QLabel(verComp);
+            m_compareIncompatibleLabel = new QLabel(m_compareBody);
             m_compareIncompatibleLabel->setObjectName(QStringLiteral("versionCompareIncompatibleLabel"));
             m_compareIncompatibleLabel->setWordWrap(true);
             m_compareIncompatibleLabel->setStyleSheet(QStringLiteral("QLabel { background:#fdecec; border-left:4px solid #c62828; color:#8b1a1a; padding:5px 8px; border-radius:3px; font-weight:600; }"));
             m_compareIncompatibleLabel->hide();
-            verLayout->addWidget(m_compareIncompatibleLabel);
+            bodyLayout->addWidget(m_compareIncompatibleLabel);
 
-            m_compareEraNotice = new QLabel(verComp);
+            m_compareEraNotice = new QLabel(m_compareBody);
             m_compareEraNotice->setObjectName(QStringLiteral("versionCompareEraNotice"));
             m_compareEraNotice->setWordWrap(true);
             m_compareEraNotice->setStyleSheet(QStringLiteral("QLabel { background:#fff6e0; border-left:4px solid #e0a100; color:#7a4b00; padding:5px 8px; border-radius:3px; }"));
             m_compareEraNotice->hide();
-            verLayout->addWidget(m_compareEraNotice);
+            bodyLayout->addWidget(m_compareEraNotice);
 
             auto *tablesRow = new QHBoxLayout;
             tablesRow->setSpacing(10);
 
-            m_compareParamsTable = new QTableWidget(0, 4, verComp);
+            m_compareParamsTable = new QTableWidget(0, 4, m_compareBody);
             m_compareParamsTable->setObjectName(QStringLiteral("versionCompareParamsTable"));
             m_compareParamsTable->setHorizontalHeaderLabels({tr("Parâmetro alterado"), tr("Versão A"), tr("Versão B"), tr("Δ")});
             m_compareParamsTable->verticalHeader()->hide();
@@ -662,7 +676,7 @@ void ConnectionSheet::buildUi()
             m_compareParamsTable->horizontalHeader()->setStretchLastSection(true);
             tablesRow->addWidget(m_compareParamsTable, 1);
 
-            m_compareResultsTable = new QTableWidget(0, 3, verComp);
+            m_compareResultsTable = new QTableWidget(0, 3, m_compareBody);
             m_compareResultsTable->setObjectName(QStringLiteral("versionCompareResultsTable"));
             m_compareResultsTable->setHorizontalHeaderLabels({tr("Indicador (modelo atual)"), tr("Versão A"), tr("Versão B")});
             m_compareResultsTable->verticalHeader()->hide();
@@ -673,12 +687,13 @@ void ConnectionSheet::buildUi()
             m_compareResultsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
             m_compareResultsTable->horizontalHeader()->setStretchLastSection(true);
             tablesRow->addWidget(m_compareResultsTable, 1);
-            verLayout->addLayout(tablesRow);
+            bodyLayout->addLayout(tablesRow);
 
-            m_compareChart = new MechanicalCurveWidget(verComp);
+            m_compareChart = new MechanicalCurveWidget(m_compareBody);
             m_compareChart->setObjectName(QStringLiteral("versionCompareChart"));
             m_compareChart->setMinimumHeight(190);
-            verLayout->addWidget(m_compareChart);
+            bodyLayout->addWidget(m_compareChart);
+            verLayout->addWidget(m_compareBody);
         }
         classLayout->addWidget(verComp);
 
@@ -1835,6 +1850,14 @@ void ConnectionSheet::refreshVersionComparison()
 {
     if (!m_compareVerACombo || !m_compareVerBCombo || !m_compareParamsTable || !m_compareResultsTable || !m_compareChart) {
         return;
+    }
+    const bool comparable = m_cachedVersions.size() >= 2;   // com uma so versao nao se compara a versao com ela mesma
+    m_compareSelectors->setVisible(comparable);
+    m_compareBody->setVisible(comparable);
+    m_compareSingleNotice->setVisible(!comparable);
+    if (!comparable) {
+        m_compareSingleNotice->setText(m_cachedVersions.isEmpty() ? tr("Ainda não há versão registrada desta ligação.")
+                                                                  : tr("Só há uma versão desta ligação: não há o que comparar."));
     }
     const int verA = m_compareVerACombo->currentData().toInt();
     const int verB = m_compareVerBCombo->currentData().toInt();
