@@ -460,6 +460,24 @@ private slots:
             QVERIFY2(!text.contains(QLatin1Char('?')), qPrintable(text.mid(text.indexOf(QLatin1Char('?')) - 60, 120)));
         }
     }
+
+    void m4_withoutAnalysisTheRatioIsNotCalculated()
+    {
+        for (const int type : {static_cast<int>(NC::kShearTab), static_cast<int>(NC::kEndPlate), 147, static_cast<int>(NC::kDoubleAngle)}) {
+            const QString text = detailText(make(type));
+            QVERIFY2(!text.contains(QStringLiteral("η = 0,00")), qPrintable(QString::number(type) + QLatin1Char(' ') + text));
+            QVERIFY2(text.contains(QStringLiteral("não calculado")), qPrintable(QString::number(type) + QLatin1Char(' ') + text));
+        }
+        // com esforcos da analise o valor continua
+        SheetBuilder::ConnectionDetail detail;
+        detail.connection = make(NC::kShearTab);
+        detail.hasForces = true;
+        detail.eta = 0.43;
+        Structura::Drawing::Sheet sheet;
+        internal::drawConnectionDetail(sheet, detail, 25.0, 50.0, 405.0, 281.0, true, 0.0, true);
+        QVERIFY(textOf(sheet).contains(QStringLiteral("η = 0,43")));
+        QVERIFY(!textOf(sheet).contains(QStringLiteral("não calculado")));
+    }
 };
 
 QTEST_MAIN(TestDetailing)

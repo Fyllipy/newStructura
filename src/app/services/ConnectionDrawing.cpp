@@ -241,7 +241,7 @@ void notesFinish(Sheet &s, const L &l, double rx0, double ry0, std::vector<std::
     if (d.hasForces) {
         lines.push_back("ESFORÇOS DE CÁLCULO: V = " + fmtNum(d.shearKN, 1) + " kN; N = " + fmtNum(d.axialKN, 1) + " kN; APROVEIT. η = " + etaLabel(d.eta));
     } else {
-        lines.push_back("APROVEITAMENTO η = " + etaLabel(d.eta));
+        lines.push_back("APROVEITAMENTO η: não calculado (sem esforços da análise)");
     }
     lines.push_back(std::string(norm) + " COTAS EM mm.");
     notesBlock(s, l, rx0 + 6.0, ry0 + 33.0, lines);
@@ -1882,7 +1882,7 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
         if (d.hasForces) {
             lines.push_back("Esforços: V = " + fmtNum(d.shearKN, 1) + " kN; N = " + fmtNum(d.axialKN, 1) + " kN; η = " + etaLabel(d.eta));
         } else {
-            lines.push_back("η = " + etaLabel(d.eta));
+            lines.push_back("η: não calculado (sem esforços da análise)");
         }
         if (outside) {
             lines.push_back("Junta a " + fmtNum(val(c, "outDist", 0.0), 0) + " mm da face do apoio; solda viga-apoio: mesas " + std::string(val(c, "supWeldKind", 0.0) < 0.5 ? "penetração total" : "filete " + fmtLeg(val(c, "supWeldLegF", 0.0)) + " mm") +
@@ -2116,6 +2116,8 @@ double drawConnectionDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
         }
         if (d.hasForces) {
             lines.push_back("ESFORÇOS DE CÁLCULO: V = " + fmtNum(d.shearKN, 1) + " kN; N = " + fmtNum(d.axialKN, 1) + " kN; APROVEIT. η = " + etaLabel(d.eta));
+        } else {
+            lines.push_back("APROVEITAMENTO η: não calculado (sem esforços da análise)");
         }
         lines.push_back("NBR 8800:2024 - 6.2, 6.3 E 6.5. COTAS EM mm.");
         notesBlock(s, l, rx0 + 6.0, 52.0, lines);
