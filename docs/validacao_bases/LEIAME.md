@@ -31,9 +31,9 @@ k13, k15, k16 (Tabela 6.11), montagem da Tabela 6.12, leff pela Tabela 6.6 (file
 | JRC 2.3.7, comprimentos do exemplo | HE 200 B, placa 420×420×30, 4 M22 | publicado 37902 | 37444 | −1,2 % | ≤ 5 % | sim |
 | JRC 2.3.7, comprimento comprimido bf + 2c | idem | publicado 37902 | 39239 | +3,5 % | ≤ 5 % | sim |
 | MEF no JRC 2.3.7 | prova do modelo MEF | publicado 37902 | MEF 32730 | −13,6 % | ≤ 20 % | sim |
-| (a) compressão e momento, sem tração | W310×165, placa 25, 4 Ø25, N −500 kN, M 30 | MEF 153341 | 127490 | −16,9 % | ≤ 20 % | sim |
-| (b) tração com alavanca | W250×146, placa 12,5, 4 Ø32, N −50 kN, M 40 | MEF 9335 | 16563 | **+77,4 %** | ≤ 20 % | **não** |
-| (c) placa espessa, sem alavanca | 200×200, placa 37,5, 4 Ø32, N −300 kN, M 80 | MEF 39910 | 41775 | +4,7 % | ≤ 20 % | sim |
+| (a) compressão e momento, sem tração | pilar d 310 × bf 165, placa 25, 4 Ø25, N −500 kN, M 30 | MEF 153341 | 127490 | −16,9 % | ≤ 20 % | sim |
+| (b) tração com alavanca | pilar d 258 × bf 146, placa 12,5, 4 Ø32, N −50 kN, M 40 | MEF 9335 | 16563 | **+77,4 %** | ≤ 20 % | **não** |
+| (c) placa espessa, sem alavanca | pilar d 200 × bf 200, placa 37,5, 4 Ø32, N −300 kN, M 80 | MEF 39910 | 41775 | +4,7 % | ≤ 20 % | sim |
 
 Convergência de malha: (a) 153341 → 152252 (−0,7 %); (b) 9335 → 9188 (−1,6 %); JRC 32464 (12 mm) → 32730 (15 mm). A reprovação do caso (b) não é de malha.
 
