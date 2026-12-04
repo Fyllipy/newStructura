@@ -224,8 +224,16 @@ void ConnectionSheet::buildUi()
     m_dimensions->setWordWrap(true);
     m_dimensions->setStyleSheet(QStringLiteral("color:#404a58; font-size:9pt;"));
     rightLayout->addWidget(m_fillDefaults);
+    // IM-5: a legenda tem area propria com rolagem e altura limitada; o desenho tem altura minima. Nunca um por cima do outro.
+    m_geoPreview->setMinimumHeight(60);
+    auto *legendScroll = new QScrollArea;
+    legendScroll->setWidgetResizable(true);
+    legendScroll->setFrameShape(QFrame::NoFrame);
+    legendScroll->setWidget(m_dimensions);
+    legendScroll->setMinimumHeight(18);
+    legendScroll->setMaximumHeight(64);
     rightLayout->addWidget(m_geoPreview, 1);
-    rightLayout->addWidget(m_dimensions);
+    rightLayout->addWidget(legendScroll);
     geoHorizontal->addWidget(leftHost);
     geoHorizontal->addWidget(rightHost);
     geoHorizontal->setStretchFactor(0, 3);

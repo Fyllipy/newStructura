@@ -1137,6 +1137,33 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("; "))));
     }
 
+    // IM-5 (auditoria): a legenda de dimensoes nunca cobre o desenho, em nenhuma altura da ficha
+    void im5_dimensionsLegendNeverCoversTheDrawing()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        tabs->setCurrentIndex(1);
+        sheet.show();
+        auto *preview = sheet.findChild<QWidget *>(QStringLiteral("geometryPreview"));
+        auto *legend = sheet.findChild<QWidget *>(QStringLiteral("dimensionsLegend"));
+        QVERIFY(preview && legend);
+        for (const QSize size : {QSize(1600, 385), QSize(1366, 300), QSize(1366, 460), QSize(1600, 900), QSize(900, 600)}) {
+            sheet.resize(size);
+            QTest::qWait(60);
+            const QRect drawing(preview->mapTo(&sheet, QPoint(0, 0)), preview->size());
+            // a legenda visivel e o que o recipiente dela deixa aparecer
+            const QRegion visible = legend->visibleRegion();
+            const QRect legendRect = visible.isEmpty() ? QRect() : visible.boundingRect().translated(legend->mapTo(&sheet, QPoint(0, 0)));
+            QVERIFY2(legendRect.isEmpty() || !drawing.intersects(legendRect),
+                     qPrintable(QStringLiteral("%1x%2: legenda (%3..%4) sobre o desenho (%5..%6)").arg(size.width()).arg(size.height()).arg(legendRect.top()).arg(legendRect.bottom()).arg(drawing.top()).arg(drawing.bottom())));
+            QVERIFY2(drawing.height() >= 40, qPrintable(QStringLiteral("%1x%2: desenho com altura %3").arg(size.width()).arg(size.height()).arg(drawing.height())));
+        }
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;
