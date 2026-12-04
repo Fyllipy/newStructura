@@ -364,11 +364,11 @@ chk Seção do pilar utilizada | dados de entrada | 0 0 - 0 000
 chk Parafusos tracionados | NBR 8800:2024, 6.3.3.1 | 107.4000999 144.862327916 kN 0.741394270308 000
    F_t = M/(d - tf) + N/2 = 429.6 kN na mesa tracionada; 4 parafusos: F_t,0,Sd = 107.4 kN (sem alavanca)
    F_t,Rd = 0,75 Ab fub / ga2 = 144.9 kN; z = d - tf = 300 mm
-chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 31.5432504434 mm 1.40818082337 100
-   b - 0,5 db = 93.6 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
-   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.168; alfa = 0.264
-   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 31.54 mm (adotada 22.40 mm)
-   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 34.58 mm
+chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 32.8133636294 mm 1.46488230488 100
+   b - 0,5 db = 100.0 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
+   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.157; alfa = 0.244
+   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 32.81 mm (adotada 22.40 mm)
+   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 35.74 mm
 chk Efeito de alavanca - mesa do pilar (NBR 8800:2024, 6.3.5.4) | NBR 8800:2024, 6.3.5.4 | 0 0 - 1000000000 000
    NÃO VERIFICÁVEL — DADOS INSUFICIENTES: ligacao com 2 fileiras tracionadas: a interacao entre fileiras ainda nao foi validada por MEF independente; a soma de larguras tributarias nao e usada para aprovar (metodologia aprovada: apenas 1 fileira)
      - 6.3.5.4 aplicado a mesa do pilar esta liberado somente para 1 fileira tracionada
@@ -2733,15 +2733,15 @@ peca Parafuso d = 20 mm (+ porca e arruelas) 6 0.419540520869 0
 peca Filete 6 mm tubo - chapa 2 0.137611183005 973.893722613
 solidos 24 7822
 ### Emenda de vigas I com chapa de topo tipo 135 campos 38
-descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade caso ELU1 max 1.40818082337
+descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade caso ELU1 max 1.46488230488
 chk Parafusos tracionados | NBR 8800:2024, 6.3.3.1 | 107.4000999 144.862327916 kN 0.741394270308 000
    F_t = M/(d - tf) + N/2 = 429.6 kN na mesa tracionada; 4 parafusos: F_t,0,Sd = 107.4 kN (sem alavanca)
    F_t,Rd = 0,75 Ab fub / ga2 = 144.9 kN; z = d - tf = 300 mm
-chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 31.5432504434 mm 1.40818082337 100
-   b - 0,5 db = 93.6 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
-   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.168; alfa = 0.264
-   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 31.54 mm (adotada 22.40 mm)
-   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 34.58 mm
+chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 32.8133636294 mm 1.46488230488 100
+   b - 0,5 db = 100.0 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
+   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.157; alfa = 0.244
+   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 32.81 mm (adotada 22.40 mm)
+   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 35.74 mm
 chk Cisalhamento do parafuso - parafusos da zona comprimida | 6.3.3.2 | 40 86.9173967493 kN 0.460207064362 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -2792,11 +2792,11 @@ descricao 2 chapas de extremidade 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1
 chk Parafusos tracionados | NBR 8800:2024, 6.3.3.1 | 107.4000999 144.862327916 kN 0.741394270308 000
    F_t = M/(d - tf) + N/2 = 429.6 kN na mesa tracionada; 4 parafusos: F_t,0,Sd = 107.4 kN (sem alavanca)
    F_t,Rd = 0,75 Ab fub / ga2 = 144.9 kN; z = d - tf = 300 mm
-chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 31.5432504434 mm 1.40818082337 100
-   b - 0,5 db = 93.6 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
-   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.168; alfa = 0.264
-   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 31.54 mm (adotada 22.40 mm)
-   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 34.58 mm
+chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 6.3.5.4 | 22.4 32.8133636294 mm 1.46488230488 100
+   b - 0,5 db = 100.0 mm; a = min(a ; 1,25 b) = 35.0 mm; delta = 1 - df/p = 0.762
+   beta = [(a + 0,5 db)/(b - 0,5 db)] (Ft,Rd/Ft,0,Sd - 1) = 0.157; alfa = 0.244
+   t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 32.81 mm (adotada 22.40 mm)
+   Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 35.74 mm
 chk Cisalhamento do parafuso - parafusos da zona comprimida | 6.3.3.2 | 40 86.9173967493 kN 0.460207064362 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte

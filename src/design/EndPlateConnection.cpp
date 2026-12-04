@@ -74,16 +74,17 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         c.lines.push_back(fmtn("F_t,Rd = 0,75 Ab fub / ga2 = %.1f kN; z = d - tf = %.0f mm", ftRd / 1e3, z));
         out.push_back(std::move(c));
     }
-    // efeito de alavanca (6.3.5): b ate a face da mesa da viga (descontada a solda), a ate a borda, p = largura tributaria
+    // efeito de alavanca (6.3.5.2, Figura 15): b ate a face da mesa da viga (sem desconto da solda), a ate a borda, p = largura tributaria com os
+    // tetos de 1,75 b: p = min(e_ext ; 1,75 b) + min(0,5 e_int ; 1,75 b), e_ext = borda lateral e e_int = gabarito
     {
         PryingInput pr;
         pr.db = in.db;
         pr.tensionForce = ft0;
         pr.boltResistance = ftRd;
         const double worstRow = in.firstRow + (std::max(1, in.tensionRows) - 1) * in.pitch;
-        pr.b = worstRow - 0.8 * in.weldFlangeLeg;
+        pr.b = worstRow;
         pr.a = in.edgeVertical;
-        pr.p = std::min(in.plateWidth / 2.0, in.gauge);
+        pr.p = std::min((in.plateWidth - in.gauge) / 2.0, 1.75 * pr.b) + std::min(0.5 * in.gauge, 1.75 * pr.b);
         pr.holeWidth = dh;
         pr.thickness = in.plateThickness;
         pr.fu = in.plate.fu;

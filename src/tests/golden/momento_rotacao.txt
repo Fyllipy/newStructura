@@ -1,6 +1,7 @@
 # Referencia de regressao da ferramenta momento-rotacao (14 casos). ORIGEM: saida da sonda ProbeMR com o gancho do A2 DESLIGADO (estado anterior ao A2, A1/M2 mantidos),
 # identica byte a byte a saida com o A2 ligado (docs/RELATORIO_AUDITORIA_POS_A2.md, secao 2). Unica alteracao posterior: a mensagem do caso C14 (pilar nao informado),
 # reescrita no saneamento pos-A2 (item 6). Qualquer outra diferenca e mudanca de calculo e deve ser justificada.
+# NBR 8800 I4/I5 (conferencia IM-19): alavanca com b ate a face e p com os tetos de 1,75 b; mudou so o Mj,Rd de nivel C (NBR) dos casos C08 a C12.
 === C01 IPE300 / col 260x146x12.7 / padrao (2 fileiras)
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=275836b8e85c
@@ -533,7 +534,7 @@ memoria (67 linhas):
 === C08 IPE400 / HEB300 / M24 / chapa 22 / 2 fileiras
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=7943302f5bb8
-Sj_ini=66600.9801462 MjRd_used=132.412680336 MjRd_EN=132.412680336 MjRd_NBR=124.303946188 nbrAvail=1 nbrBelowCurve=1
+Sj_ini=66600.9801462 MjRd_used=132.412680336 MjRd_EN=132.412680336 MjRd_NBR=113.141959184 nbrAvail=1 nbrBelowCurve=1
 metrics: onset=88.275120224 thOnset=0.00132543274934 thRes=0.00594148979633 secRes=22286.1075042 tanRes=6023.27229842 M_half=114.111892676 th_half=0.00342673313292
 curve(42 pts): (4.733688391e-05,3.152682865) (9.467376781e-05,6.30536573) (0.0001420106517,9.458048595) (0.0001893475356,12.61073146) (0.0002366844195,15.76341433) (0.0002840213034,18.91609719) (0.0003313581873,22.06878006) (0.0003786950712,25.22146292) (0.0004260319551,28.37414579) (0.0004733688391,31.52682865) (0.000520705723,34.67951152) (0.0005680426069,37.83219438) (0.0006153794908,40.98487725) (0.0006627163747,44.13756011) (0.0007100532586,47.29024298) (0.0007573901425,50.44292584) (0.0008047270264,53.59560871) (0.0008520639103,56.74829157) (0.0008994007942,59.90097444) (0.0009467376781,63.0536573) (0.000994074562,66.20634017) (0.001041411446,69.35902303) (0.00108874833,72.5117059) (0.001136085214,75.66438876) (0.001183422098,78.81707163) (0.001230758982,81.96975449) (0.001278095865,85.12243736) (0.001325432749,88.27512022) (0.001509195749,91.42780309) (0.001710888171,94.58048595) (0.001931573544,97.73316882) (0.002172340509,100.8858517) (0.002434302576,104.0385345) (0.002718597882,107.1912174) (0.003026388969,110.3439003) (0.003358862564,113.4965831) (0.003717229373,116.649266) (0.004102723874,119.8019489) (0.004516604128,122.9546317) (0.004960151586,126.1073146) (0.00543467091,129.2599975) (0.005941489796,132.4126803)
 classe: byStiffness=1 final=1 eta=9.99014702193
@@ -601,8 +602,8 @@ memoria (67 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 132.41 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 124.30 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
-|   ATENÇÃO (nível C): a ligação cadastrada resiste, pela NBR, a 124.30 kN.m, menos que o Mj,Rd da curva (132.41 kN.m): ela NÃO sustenta o momento da curva. Redimensione a ligação (etapa posterior) antes de adotar a curva como representativa.
+|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 113.14 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
+|   ATENÇÃO (nível C): a ligação cadastrada resiste, pela NBR, a 113.14 kN.m, menos que o Mj,Rd da curva (132.41 kN.m): ela NÃO sustenta o momento da curva. Redimensione a ligação (etapa posterior) antes de adotar a curva como representativa.
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd
@@ -614,7 +615,7 @@ memoria (67 linhas):
 === C09 idem, 1 fileira
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=d02b025bf54f
-Sj_ini=57413.8367932 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=161.249154449 nbrAvail=1 nbrBelowCurve=0
+Sj_ini=57413.8367932 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=144.131336788 nbrAvail=1 nbrBelowCurve=0
 metrics: onset=53.6310984848 thOnset=0.000934114518039 thRes=0.00418733570624 secRes=19211.8935215 tanRes=5192.40365447 M_half=69.3280976436 th_half=0.00241503099308
 curve(42 pts): (3.336123279e-05,1.915396374) (6.672246557e-05,3.830792749) (0.0001000836984,5.746189123) (0.0001334449311,7.661585498) (0.0001668061639,9.576981872) (0.0002001673967,11.49237825) (0.0002335286295,13.40777462) (0.0002668898623,15.323171) (0.0003002510951,17.23856737) (0.0003336123279,19.15396374) (0.0003669735607,21.06936012) (0.0004003347934,22.98475649) (0.0004336960262,24.90015287) (0.000467057259,26.81554924) (0.0005004184918,28.73094562) (0.0005337797246,30.64634199) (0.0005671409574,32.56173837) (0.0006005021902,34.47713474) (0.000633863423,36.39253111) (0.0006672246557,38.30792749) (0.0007005858885,40.22332386) (0.0007339471213,42.13872024) (0.0007673083541,44.05411661) (0.0008006695869,45.96951299) (0.0008340308197,47.88490936) (0.0008673920525,49.80030574) (0.0009007532853,51.71570211) (0.000934114518,53.63109848) (0.001063623681,55.54649486) (0.001205768818,57.46189123) (0.001361299463,59.37728761) (0.00153098285,61.29268398) (0.001715603737,63.20808036) (0.00191596424,65.12347673) (0.002132883675,67.03887311) (0.002367198401,68.95426948) (0.002619761678,70.86966585) (0.00289144352,72.78506223) (0.003183130559,74.7004586) (0.003495725913,76.61585498) (0.003830149059,78.53125135) (0.004187335706,80.44664773)
 classe: byStiffness=1 final=1 eta=8.61207551898
@@ -664,7 +665,7 @@ memoria (48 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 80.45 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 161.25 kN.m  (governa: Parafusos tracionados)
+|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 144.13 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd
@@ -676,7 +677,7 @@ memoria (48 linhas):
 === C10 idem, viga dos dois lados
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=879a1758f90c
-Sj_ini=90794.026319 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=161.249154449 nbrAvail=1 nbrBelowCurve=0
+Sj_ini=90794.026319 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=144.131336788 nbrAvail=1 nbrBelowCurve=0
 metrics: onset=53.6310984848 thOnset=0.000590689725516 thRes=0.00264787253725 secRes=30381.6164092 tanRes=8211.24767817 M_half=69.3280976436 th_half=0.0015271510793
 curve(42 pts): (2.109606163e-05,1.915396374) (4.219212325e-05,3.830792749) (6.328818488e-05,5.746189123) (8.43842465e-05,7.661585498) (0.0001054803081,9.576981872) (0.0001265763698,11.49237825) (0.0001476724314,13.40777462) (0.000168768493,15.323171) (0.0001898645546,17.23856737) (0.0002109606163,19.15396374) (0.0002320566779,21.06936012) (0.0002531527395,22.98475649) (0.0002742488011,24.90015287) (0.0002953448628,26.81554924) (0.0003164409244,28.73094562) (0.000337536986,30.64634199) (0.0003586330476,32.56173837) (0.0003797291093,34.47713474) (0.0004008251709,36.39253111) (0.0004219212325,38.30792749) (0.0004430172941,40.22332386) (0.0004641133558,42.13872024) (0.0004852094174,44.05411661) (0.000506305479,45.96951299) (0.0005274015406,47.88490936) (0.0005484976023,49.80030574) (0.0005695936639,51.71570211) (0.0005906897255,53.63109848) (0.000672585179,55.54649486) (0.0007624710228,57.46189123) (0.0008608212276,59.37728761) (0.0009681209551,61.29268398) (0.001084866449,63.20808036) (0.00121156493,65.12347673) (0.001348734494,67.03887311) (0.001496904016,68.95426948) (0.001656613056,70.86966585) (0.00182841177,72.78506223) (0.002012860822,74.7004586) (0.0022105313,76.61585498) (0.002422004639,78.53125135) (0.002647872537,80.44664773)
 classe: byStiffness=1 final=1 eta=13.6191039478
@@ -726,7 +727,7 @@ memoria (48 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 80.45 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 161.25 kN.m  (governa: Parafusos tracionados)
+|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 144.13 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd
@@ -738,7 +739,7 @@ memoria (48 linhas):
 === C11 idem, enrijecedores de continuidade + reforco de alma
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=f3561b976f16
-Sj_ini=110800.621413 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=161.249154449 nbrAvail=1 nbrBelowCurve=0
+Sj_ini=110800.621413 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=144.131336788 nbrAvail=1 nbrBelowCurve=0
 metrics: onset=53.6310984848 thOnset=0.000484032470222 thRes=0.00216976227904 secRes=37076.2495525 tanRes=10020.6079872 M_half=69.3280976436 th_half=0.00125140268636
 curve(42 pts): (1.728687394e-05,1.915396374) (3.457374787e-05,3.830792749) (5.186062181e-05,5.746189123) (6.914749575e-05,7.661585498) (8.643436968e-05,9.576981872) (0.0001037212436,11.49237825) (0.0001210081176,13.40777462) (0.0001382949915,15.323171) (0.0001555818654,17.23856737) (0.0001728687394,19.15396374) (0.0001901556133,21.06936012) (0.0002074424872,22.98475649) (0.0002247293612,24.90015287) (0.0002420162351,26.81554924) (0.000259303109,28.73094562) (0.000276589983,30.64634199) (0.0002938768569,32.56173837) (0.0003111637309,34.47713474) (0.0003284506048,36.39253111) (0.0003457374787,38.30792749) (0.0003630243527,40.22332386) (0.0003803112266,42.13872024) (0.0003975981005,44.05411661) (0.0004148849745,45.96951299) (0.0004321718484,47.88490936) (0.0004494587223,49.80030574) (0.0004667455963,51.71570211) (0.0004840324702,53.63109848) (0.0005511405592,55.54649486) (0.0006247962623,57.46189123) (0.000705387968,59.37728761) (0.0007933132356,61.29268398) (0.0008889787051,63.20808036) (0.0009928000112,65.12347673) (0.0011052017,67.03887311) (0.001226617152,68.95426948) (0.001357488501,70.86966585) (0.001498266564,72.78506223) (0.001649410771,74.7004586) (0.001811389092,76.61585498) (0.001984677975,78.53125135) (0.002169762279,80.44664773)
 classe: byStiffness=1 final=1 eta=16.620093212
@@ -787,7 +788,7 @@ memoria (47 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 80.45 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 161.25 kN.m  (governa: Parafusos tracionados)
+|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 144.13 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd
@@ -799,7 +800,7 @@ memoria (47 linhas):
 === C12 chapa fina 12 / M16 / 1 fileira
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=d82073a7138f
-Sj_ini=15518.7200779 MjRd_used=28.3821784922 MjRd_EN=28.3821784922 MjRd_NBR=43.5173639747 nbrAvail=1 nbrBelowCurve=0
+Sj_ini=15518.7200779 MjRd_used=28.3821784922 MjRd_EN=28.3821784922 MjRd_NBR=35.9784 nbrAvail=1 nbrBelowCurve=0
 metrics: onset=18.9214523282 thOnset=0.00121926629472 thRes=0.00546557964008 secRes=5192.89450731 tanRes=1403.48500198 M_half=24.4594709343 th_half=0.00315225364097
 curve(42 pts): (4.354522481e-05,0.6757661546) (8.709044962e-05,1.351532309) (0.0001306356744,2.027298464) (0.0001741808992,2.703064618) (0.0002177261241,3.378830773) (0.0002612713489,4.054596927) (0.0003048165737,4.730363082) (0.0003483617985,5.406129237) (0.0003919070233,6.081895391) (0.0004354522481,6.757661546) (0.0004789974729,7.4334277) (0.0005225426977,8.109193855) (0.0005660879225,8.78496001) (0.0006096331474,9.460726164) (0.0006531783722,10.13649232) (0.000696723597,10.81225847) (0.0007402688218,11.48802463) (0.0007838140466,12.16379078) (0.0008273592714,12.83955694) (0.0008709044962,13.51532309) (0.000914449721,14.19108925) (0.0009579949459,14.8668554) (0.001001540171,15.54262156) (0.001045085395,16.21838771) (0.00108863062,16.89415386) (0.001132175845,17.56992002) (0.00117572107,18.24568617) (0.001219266295,18.92145233) (0.001388309977,19.59721848) (0.001573846943,20.27298464) (0.001776855535,20.94875079) (0.001998337196,21.62451695) (0.002239316241,22.3002831) (0.002500839645,22.97604926) (0.00278397683,23.65181541) (0.003089819468,24.32758156) (0.003419481287,25.00334772) (0.003774097885,25.67911387) (0.004154826552,26.35488003) (0.004562846096,27.03064618) (0.004999356675,27.70641234) (0.00546557964,28.38217849)
 classe: byStiffness=1 final=1 eta=2.32780801168
@@ -849,7 +850,7 @@ memoria (48 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 28.38 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 43.52 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
+|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 35.98 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd

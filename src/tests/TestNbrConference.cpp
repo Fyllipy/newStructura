@@ -398,6 +398,41 @@ private slots:
         const auto thin = C::checkEndPlate(in);
         QVERIFY(find(thin, "Chapa de extremidade - rasgamento")->ratio() > 1.0);
     }
+
+    // I4 / I5 — alavanca na chapa de extremidade com os parametros da Figura 15: b ate a FACE da mesa (sem descontar a perna da solda) e
+    // p = min(e_ext ; 1,75 b) + min(0,5 e_int ; 1,75 b), com e_ext = borda lateral e e_int = gabarito
+    void i4_i5_leverUsesFaceDistanceAndLimitedTributaryWidth()
+    {
+        C::EndPlateInput in = endPlate();
+        in.plate = {250.0, 400.0};
+        in.plateWidth = 200.0;
+        in.gauge = 150.0;
+        in.firstRow = 35.0;
+        in.tensionRows = 1;
+        in.weldFlangeLeg = 8.0;
+        in.edgeVertical = 35.0;
+        in.moment = 20.0e6;   // parafusos com folga, para a verificacao da espessura aparecer
+        const auto checks = C::checkEndPlate(in);
+        const C::Check *lever = find(checks, "Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade");
+        QVERIFY(lever);
+        QString text;
+        for (const auto &line : lever->lines) {
+            text += QString::fromStdString(line) + QLatin1Char(' ');
+        }
+        QVERIFY2(text.contains(QStringLiteral("b - 0,5 db = 25.0 mm")), qPrintable(text));            // b = 35, nao 35 - 0,8 x 8 = 28,6
+        QVERIFY2(text.contains(QStringLiteral("delta = 1 - df/p = 0.745")), qPrintable(text));        // p = 25 + 61,25 = 86,25, nao 100
+        // quando os tetos nao governam: p = e_ext + 0,5 g = bp/2
+        in.plateWidth = 160.0;
+        in.gauge = 90.0;
+        in.firstRow = 40.0;
+        const auto wide = C::checkEndPlate(in);
+        const C::Check *free = find(wide, "Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade");
+        QString other;
+        for (const auto &line : free->lines) {
+            other += QString::fromStdString(line) + QLatin1Char(' ');
+        }
+        QVERIFY2(other.contains(QStringLiteral("delta = 1 - df/p = 0.725")), qPrintable(other));      // p = 35 + 45 = 80
+    }
 };
 
 QTEST_MAIN(TestNbrConference)
