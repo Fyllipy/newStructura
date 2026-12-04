@@ -567,7 +567,7 @@ private slots:
         const auto r = AS::NodeBehaviorService::assess(frame(1e-4, true), 2, kForceToKn, {});
         Structura::UI::NodeBehaviorDialog dialog(r);
         QCOMPARE(dialog.resultRowCount(), 1);
-        QCOMPARE(dialog.resultCell(0, 2), QString("Rotulado"));
+        QCOMPARE(dialog.resultCell(0, 2), QString("Rotulada"));
         QVERIFY(dialog.resultCell(0, 3).contains("liberação"));
         QVERIFY(dialog.memoryText().contains("COMPORTAMENTO ESTRUTURAL REQUERIDO DO NÓ 2"));
         QVERIFY(dialog.memoryText().contains("NÃO classifica uma ligação real"));

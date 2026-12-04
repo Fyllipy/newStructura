@@ -451,7 +451,7 @@ void ConnectionSheet::buildUi()
             verComp->setStyleSheet(QStringLiteral("QFrame#versionComparisonSection { background:#f4f6fa; border:1px dashed #c8d2de; border-radius:4px; }"));
             auto *verTitle = new QLabel(tr("Comparação entre versões"), verComp);
             verTitle->setStyleSheet(QStringLiteral("border:none; color:#4b5563; font-weight:700; font-size:9.5pt;"));
-            auto *verLabel = new QLabel(tr("A comparação lado a lado entre versões da ligação (parâmetros, aproveitamento e curva M–θ) estará disponível na Fase 4 (histórico e versões)."), verComp);
+            auto *verLabel = new QLabel(tr("A comparação lado a lado entre versões da ligação (parâmetros, aproveitamento e curva M–θ) não está disponível nesta janela."), verComp);
             verLabel->setWordWrap(true);
             verLabel->setStyleSheet(QStringLiteral("border:none; color:#6b7788; font-style:italic; font-size:8.5pt;"));
             verLayout->addWidget(verTitle);
@@ -541,11 +541,11 @@ void ConnectionSheet::buildUi()
     }
     {
         if (!m_cb.versions) {
-            auto *historyPage = new QLabel(tr("O histórico de alterações da ligação estará disponível na Fase 4."));
+            auto *historyPage = new QLabel(tr("O histórico de alterações da ligação não está disponível nesta janela."));
             historyPage->setAlignment(Qt::AlignCenter);
             const int history = m_tabs->addTab(historyPage, tr("Histórico"));
             m_tabs->setTabEnabled(history, false);
-            m_tabs->setTabToolTip(history, tr("disponível na Fase 4"));
+            m_tabs->setTabToolTip(history, tr("histórico indisponível nesta janela"));
         } else {
             auto *historyPage = new QWidget;
             historyPage->setObjectName(QStringLiteral("historyPage"));

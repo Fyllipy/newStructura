@@ -8,6 +8,7 @@
 #include "app/services/ConnectionRequiredKeys.h"
 #include "ui/ConnectionChecksTable.h"
 #include "design/EndPlateConnection.h"
+#include "design/jointengine/RequiredBehavior.h"
 #include "ui/ConnectionPreview.h"
 #include "ui/MechanicalCurveWidget.h"
 #include "ui/ConnectionSheet.h"
@@ -822,7 +823,7 @@ private slots:
         QVERIFY(!divergent.resistanceChipText().contains(QStringLiteral("✔")));
     }
 
-    void a2_historyTabIsDisabledAndSaysPhase4()
+    void a2_historyTabIsDisabledWithoutHistorySource()
     {
         Model m;
         m.stored = endPlate();
@@ -832,7 +833,7 @@ private slots:
         QVERIFY(!sheet.historyTabEnabled());
         auto *tabs = sheet.findChild<QTabWidget *>();
         QVERIFY(tabs);
-        QCOMPARE(tabs->tabToolTip(tabs->count() - 1), QStringLiteral("disponível na Fase 4"));
+        QCOMPARE(tabs->tabToolTip(tabs->count() - 1), QStringLiteral("histórico indisponível nesta janela"));
     }
 
     void a2_backAndNeighbourNavigationAskBeforeDiscardingADraft()
@@ -1195,6 +1196,27 @@ private slots:
         QVERIFY(preview);
         const QString callouts = preview->dimensionCallouts().join(QLatin1Char(' '));
         QVERIFY2(!point.match(callouts).hasMatch(), qPrintable(callouts));
+    }
+
+    // DE-3 (auditoria): nenhum texto de roteiro interno ("Fase 4") na ficha, e o requerido concorda com "ligacao" (Rígida)
+    void de3_noInternalPhaseTextsAndFeminineRequiredKind()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        QCOMPARE(QString::fromStdString(JE::requiredKindName(JE::RequiredKind::Rigid)), QStringLiteral("Rígida"));
+        QCOMPARE(QString::fromStdString(JE::requiredKindName(JE::RequiredKind::SemiRigid)), QStringLiteral("Semirrígida"));
+        QCOMPARE(QString::fromStdString(JE::requiredKindName(JE::RequiredKind::Pinned)), QStringLiteral("Rotulada"));
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        for (auto *label : sheet.findChildren<QLabel *>()) {
+            QVERIFY2(!label->text().contains(QStringLiteral("Fase 4")), qPrintable(label->text()));
+        }
+        for (auto *tabs : sheet.findChildren<QTabWidget *>()) {
+            for (int i = 0; i < tabs->count(); ++i) {
+                QVERIFY2(!tabs->tabToolTip(i).contains(QStringLiteral("Fase 4")), qPrintable(tabs->tabToolTip(i)));
+            }
+        }
     }
 
     void sheetFitsCommonResolutions()

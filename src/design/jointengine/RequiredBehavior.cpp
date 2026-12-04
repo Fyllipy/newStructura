@@ -47,9 +47,9 @@ std::string rotationalConditionName(RotationalCondition c)
 std::string requiredKindName(RequiredKind k)
 {
     switch (k) {
-    case RequiredKind::Rigid: return "Rígido";
-    case RequiredKind::SemiRigid: return "Semirrígido";
-    case RequiredKind::Pinned: return "Rotulado";
+    case RequiredKind::Rigid: return "Rígida";
+    case RequiredKind::SemiRigid: return "Semirrígida";
+    case RequiredKind::Pinned: return "Rotulada";
     case RequiredKind::Undetermined: return "Indeterminado";
     }
     return "?";
