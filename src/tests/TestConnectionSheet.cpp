@@ -31,6 +31,7 @@
 #include <QUndoCommand>
 #include <QUndoStack>
 #include <QRegularExpression>
+#include <QTextEdit>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -1550,6 +1551,62 @@ private slots:
         QVERIFY2(whyBox != nullptr && whyBox->text().contains(QStringLiteral("Por que não atende")), "Deve mostrar a explicacao 'Por que nao atende'");
         QVERIFY2(verComp != nullptr && !verComp->isEnabled(), "Secao 'Comparacao entre versoes' deve existir e estar desabilitada para a Fase 4");
         QVERIFY(!sheet.historyTabEnabled());
+    }
+
+    // DE-2 (mockup 06): os vereditos, a regua, o "por que" e a tabela direcional ficam na Visao geral; o "por que nao atende" e UMA frase com o % da meta
+    void de2_overviewShowsTheVerdictAndOneSentenceWithThePercentageOfTheTarget()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.stateInputs = [orig = cb.stateInputs](const NodeConnection &c) {
+            StateInputs in = orig(c);
+            in.youngMPa = 200000.0;
+            in.requirement = [](const ConnectionMechanicalBoth &) {
+                JE::DirectionalComparison dc;
+                dc.overall = JE::ComparisonOutcome::DoesNotMeet;
+                dc.status = JE::ValidityStatus::ValidWithCaveats;
+                dc.summary = "Não atende: nenhum dos dois sentidos atende ao requerido.";
+                auto makeDir = [](double si) {
+                    JE::ConnectionRequirementComparison r;
+                    r.outcome = JE::ComparisonOutcome::DoesNotMeet;
+                    r.required = JE::RequiredKind::Rigid;
+                    r.real.available = true;
+                    r.real.applicable = true;
+                    r.real.stiffnessKnm = si;
+                    r.real.initialStiffnessKnm = si;
+                    r.real.classLabel = "semirrígida";
+                    r.real.limits.sMin = 1415.8;
+                    r.real.limits.sMax = 70790.0;
+                    r.reasons = {"Si = 14200 kN·m/rad (η = Si/(EIv/Lv) = 5.01) está entre os limites: ligação SEMIRRÍGIDA; o modelo considera o nó rígido."};
+                    return r;
+                };
+                dc.positive = makeDir(14200.0);
+                dc.negative = makeDir(13600.0);
+                return std::optional<JE::DirectionalComparison>(dc);
+            };
+            return in;
+        };
+        ConnectionSheet sheet(cb);
+        sheet.resize(1200, 760);
+        sheet.showConnection(m.stored);
+        sheet.show();
+        QTest::qWait(50);
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        for (const char *name : {"verdictCardResistance", "verdictCardRequirement", "stiffnessRuler", "whyNotMeetingBox", "directionalTable"}) {
+            auto *widget = sheet.findChild<QWidget *>(QString::fromLatin1(name));
+            QVERIFY2(widget && tabs->widget(0)->isAncestorOf(widget), name);
+        }
+        const QString why = sheet.findChild<QLabel *>(QStringLiteral("whyNotMeetingBox"))->text();
+        QCOMPARE(why, QStringLiteral("Por que não atende: semirrígida nos dois sentidos; o nó requer rígida. Rigidez atual: 19 % da meta."));
+        const QString card = sheet.findChild<QLabel *>(QStringLiteral("verdictReqDetail"))->text();
+        QVERIFY2(card.contains(QStringLiteral("real semirrígida")) && card.contains(QStringLiteral("70790")), qPrintable(card));
+        // a aba Classificacao mostra a justificativa completa em texto
+        auto *classText = qobject_cast<QTextEdit *>(tabs->widget(4));
+        const bool fullText = classText && !classText->toPlainText().isEmpty() && classText->toPlainText() == sheet.classificationText();
+        QVERIFY2(fullText, "aba Classificacao sem o texto completo");
     }
 
     // U4 (Fase 3, Bloco 2): desenho 2D cotado sobre o desenho (04_configuracao.html) para tipologias 147, 7, 0 e 1,

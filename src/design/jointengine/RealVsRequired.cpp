@@ -29,7 +29,8 @@ std::string num(double v, const char *fmt = "%.5g")
         return "n/d";
     }
     char buf[64];
-    std::snprintf(buf, sizeof buf, fmt, v);
+    // numeros grandes saem por extenso (o %g cairia em "3.2041e+05")
+    std::snprintf(buf, sizeof buf, std::abs(v) >= 1.0e4 ? "%.0f" : fmt, v);
     return buf;
 }
 

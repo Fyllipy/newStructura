@@ -85,6 +85,115 @@ QString number(double v)
 
 } // namespace
 
+namespace {
+
+// ------------------------------------------------------------------------------------------------ DE-2: frases da "Visao geral" (so apresentacao)
+using DirectionResult = Structura::Design::JointEngine::ConnectionRequirementComparison;
+
+QString stiffnessText(double v)
+{
+    return QString::number(v, 'f', std::abs(v) >= 1000.0 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(','));
+}
+
+QString percentText(double ratio)
+{
+    const double percent = ratio * 100.0;
+    return percent < 1.0 ? QObject::tr("menos de 1") : QString::number(percent, 'f', 0);
+}
+
+QString requiredFeminine(Structura::Design::JointEngine::RequiredKind kind)
+{
+    using K = Structura::Design::JointEngine::RequiredKind;
+    switch (kind) {
+    case K::Rigid: return QObject::tr("rígida");
+    case K::SemiRigid: return QObject::tr("semirrígida");
+    case K::Pinned: return QObject::tr("rotulada");
+    case K::Undetermined: break;
+    }
+    return {};
+}
+
+bool hasStiffness(const DirectionResult &r)
+{
+    return r.real.available && std::isfinite(r.real.stiffnessKnm) && r.real.limits.sMin > 0.0 && r.real.limits.sMax > r.real.limits.sMin && !r.real.classLabel.empty();
+}
+
+/// "Por que não atende" em uma frase, com o quanto a rigidez representa da meta. Vazio quando faltam dados (o chamador usa a justificativa do núcleo).
+QString whyNotSentence(const DirectionResult &pos, const DirectionResult &neg)
+{
+    using O = Structura::Design::JointEngine::ComparisonOutcome;
+    using K = Structura::Design::JointEngine::RequiredKind;
+    const bool posFails = pos.outcome == O::DoesNotMeet && hasStiffness(pos);
+    const bool negFails = neg.outcome == O::DoesNotMeet && hasStiffness(neg);
+    if (!posFails && !negFails) {
+        return {};
+    }
+    const DirectionResult &first = posFails ? pos : neg;
+    const QString required = requiredFeminine(first.required);
+    if (required.isEmpty()) {
+        return {};
+    }
+    const QString posClass = QString::fromStdString(pos.real.classLabel);
+    const QString negClass = QString::fromStdString(neg.real.classLabel);
+    QString real;
+    if (posFails && negFails) {
+        real = posClass == negClass ? QObject::tr("%1 nos dois sentidos").arg(posClass) : QObject::tr("%1 no momento positivo e %2 no negativo").arg(posClass, negClass);
+    } else {
+        real = posFails ? QObject::tr("%1 no momento positivo").arg(posClass) : QObject::tr("%1 no momento negativo").arg(negClass);
+    }
+    double low = std::numeric_limits<double>::infinity();
+    double high = 0.0;
+    for (const DirectionResult *r : {&pos, &neg}) {
+        if (r->outcome == O::DoesNotMeet && hasStiffness(*r)) {
+            low = std::min(low, r->real.stiffnessKnm);
+            high = std::max(high, r->real.stiffnessKnm);
+        }
+    }
+    const double sMin = first.real.limits.sMin;
+    const double sMax = first.real.limits.sMax;
+    QString measure;
+    if (first.required == K::Rigid) {
+        measure = low < sMax ? QObject::tr("Rigidez atual: %1 % da meta.").arg(percentText(low / sMax))
+                             : QObject::tr("A rigidez atinge a meta, mas Kv/Kp = %1 < 0,1 (NBR 8800, 6.1.2.2).")
+                                   .arg(QString::number(first.real.kvKp, 'f', 3).replace(QLatin1Char('.'), QLatin1Char(',')));
+    } else if (first.required == K::Pinned) {
+        measure = QObject::tr("Rigidez atual: %1 % do limite de rotulada.").arg(percentText(high / sMin));
+    } else if (high >= sMax) {
+        measure = QObject::tr("Rigidez atual: %1 % do limite de rígida.").arg(percentText(high / sMax));
+    } else {
+        measure = QObject::tr("Rigidez atual: %1 % do mínimo de semirrígida.").arg(percentText(low / sMin));
+    }
+    return QObject::tr("%1; o nó requer %2. %3").arg(real, required, measure);
+}
+
+/// Linha do cartão "Comportamento requerido": "Requerido rígida · real semirrígida (13600 < 70790 kN·m/rad)".
+QString requirementCardLine(const DirectionResult &pos, const DirectionResult &neg)
+{
+    using K = Structura::Design::JointEngine::RequiredKind;
+    if (!hasStiffness(pos) && !hasStiffness(neg)) {
+        return {};
+    }
+    const DirectionResult &worst = !hasStiffness(neg) || (hasStiffness(pos) && pos.real.stiffnessKnm <= neg.real.stiffnessKnm) ? pos : neg;
+    const QString required = requiredFeminine(worst.required);
+    if (required.isEmpty()) {
+        return {};
+    }
+    const double si = worst.real.stiffnessKnm;
+    const double sMin = worst.real.limits.sMin;
+    const double sMax = worst.real.limits.sMax;
+    QString relation;
+    if (worst.required == K::Rigid) {
+        relation = QStringLiteral("%1 %2 %3").arg(stiffnessText(si), si < sMax ? QStringLiteral("<") : QStringLiteral("≥"), stiffnessText(sMax));
+    } else if (worst.required == K::Pinned) {
+        relation = QStringLiteral("%1 %2 %3").arg(stiffnessText(si), si > sMin ? QStringLiteral(">") : QStringLiteral("≤"), stiffnessText(sMin));
+    } else {
+        relation = QObject::tr("%1; faixa %2 a %3").arg(stiffnessText(si), stiffnessText(sMin), stiffnessText(sMax));
+    }
+    return QObject::tr("Requerido %1 · real %2 (%3 kN·m/rad)").arg(required, QString::fromStdString(worst.real.classLabel), relation);
+}
+
+} // namespace
+
 ConnectionSheet::ConnectionSheet(Callbacks callbacks, QWidget *parent)
     : QWidget(parent)
     , m_cb(std::move(callbacks))
@@ -266,13 +375,13 @@ void ConnectionSheet::buildUi()
     geoVertical->setStretchFactor(0, 3);
     geoVertical->setStretchFactor(1, 2);
     geometryLayout->addWidget(geoVertical);
-    auto *overviewPage = new QWidget;
+    auto *overviewPage = new QWidget;   // 3D e texto: ficam abaixo dos vereditos na "Visao geral" (inserida mais adiante)
+    overviewPage->setMinimumHeight(240);
     auto *overviewLayout = new QHBoxLayout(overviewPage);
     overviewLayout->setContentsMargins(0, 0, 0, 0);
     m_preview = new ConnectionPreview;
     overviewLayout->addWidget(m_preview, 1);
     overviewLayout->addWidget(m_overview, 1);
-    m_tabs->addTab(overviewPage, tr("Visão geral"));
     m_tabs->addTab(m_geometryPage, tr("Geometria"));
     {
         auto *mechScroll = new QScrollArea;
@@ -399,13 +508,14 @@ void ConnectionSheet::buildUi()
         classScroll->viewport()->setAutoFillBackground(true);
         auto *classPage = new QWidget;
         classPage->setAutoFillBackground(true);
-        classPage->setStyleSheet(QStringLiteral("QWidget#classificationPage { background:#f7f9fc; }"));
-        classPage->setObjectName(QStringLiteral("classificationPage"));
+        classPage->setStyleSheet(QStringLiteral("QWidget#verdictPage { background:#f7f9fc; }"));
+        classPage->setObjectName(QStringLiteral("verdictPage"));
         auto *classLayout = new QVBoxLayout(classPage);
         classLayout->setContentsMargins(8, 8, 8, 8);
         classLayout->setSpacing(8);
 
-        // Dois cartoes de veredito lado a lado (mockup 06_classificacao.html)
+        // DE-2 (mockup 06): vereditos, regua, "por que", sentidos e versoes formam a "Visao geral"
+        // Dois cartoes de veredito lado a lado
         auto *cardsRow = new QHBoxLayout;
         cardsRow->setSpacing(10);
         auto makeCard = [](const QString &objName, const QString &badgeObjName, const QString &heading, QLabel *&badgeOut, QLabel *&detailOut) {
@@ -423,6 +533,7 @@ void ConnectionSheet::buildUi()
             badgeOut->setWordWrap(false);
             badgeOut->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
             detailOut = new QLabel(card);
+            detailOut->setObjectName(badgeObjName == QLatin1String("verdictReqBadge") ? QStringLiteral("verdictReqDetail") : QStringLiteral("verdictResDetail"));
             detailOut->setWordWrap(true);
             detailOut->setStyleSheet(QStringLiteral("color:#404a58; font-size:8.5pt;"));
             vl->addWidget(hdr);
@@ -559,11 +670,12 @@ void ConnectionSheet::buildUi()
         }
         classLayout->addWidget(verComp);
 
-        m_classification->setParent(classPage);
-        m_classification->hide();   // texto preservado para classificationText() e leitura programatica
+        classLayout->addWidget(overviewPage);
         classLayout->addStretch(1);
         classScroll->setWidget(classPage);
-        m_tabs->addTab(classScroll, tr("Classificação"));
+        m_tabs->insertTab(0, classScroll, tr("Visão geral"));
+        m_tabs->setCurrentIndex(0);
+        m_tabs->addTab(m_classification, tr("Classificação"));   // justificativa completa (6.1), em texto
     }
     {
         if (!m_cb.versions) {
@@ -992,14 +1104,18 @@ void ConnectionSheet::refresh()
             fillDirRow(0, tr("Momento positivo (+)"), &pos, bothMechanical.positive);
             fillDirRow(1, tr("Momento negativo (−)"), &neg, bothMechanical.negative);
             if (dirComparison->overall == Structura::Design::JointEngine::ComparisonOutcome::DoesNotMeet) {
-                if (!pos.reasons.empty()) {
+                const QString sentence = whyNotSentence(pos, neg);
+                if (!sentence.isEmpty()) {
+                    whyLines << sentence;
+                } else if (!pos.reasons.empty()) {
                     whyLines << QString::fromStdString(pos.reasons.front());
                 } else if (!pos.summary.empty()) {
                     whyLines << QString::fromStdString(pos.summary);
                 }
-                if (!neg.reasons.empty() && (pos.reasons.empty() || neg.reasons.front() != pos.reasons.front())) {
-                    whyLines << QString::fromStdString(neg.reasons.front());
-                }
+            }
+            const QString detail = requirementCardLine(pos, neg);
+            if (!detail.isEmpty()) {
+                m_verdictReqDetail->setText(detail);
             }
         } else {
             fillDirRow(0, tr("Momento positivo (+)"), nullptr, bothMechanical.positive);
@@ -1685,7 +1801,7 @@ void ConnectionSheet::compareVersionsInClassification(int verA, int verB)
     m_updatingCompareCombos = false;
     refreshVersionComparison();
     for (int i = 0; i < m_tabs->count(); ++i) {
-        if (m_tabs->tabText(i) == tr("Classificação")) {
+        if (m_tabs->tabText(i) == tr("Visão geral")) {
             m_tabs->setCurrentIndex(i);
             break;
         }

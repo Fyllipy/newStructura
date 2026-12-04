@@ -112,6 +112,16 @@ private slots:
         QCOMPARE(outcome(RequiredKind::Rigid, 1.0e6, 0.2), ComparisonOutcome::Meets);
     }
 
+    // DE-2: nenhum texto da comparacao sai em notacao cientifica (antes: "eta = 3.2041e+05")
+    void largeNumbersAreNeverPrintedInScientificNotation()
+    {
+        const auto response = responseWith(3.2041e8);
+        const auto result = JE::compareRealWithRequired(itemOf(RequiredKind::Pinned), &response, {});
+        QCOMPARE(result.outcome, ComparisonOutcome::DoesNotMeet);
+        const QString text = QString::fromStdString(result.summary);
+        QVERIFY2(!text.contains(QStringLiteral("e+")), qPrintable(text));
+    }
+
     void semiRigidRequiredInsideAndOutsideTheBand()
     {
         QCOMPARE(outcome(RequiredKind::SemiRigid, 500.0 * kUp), ComparisonOutcome::Meets);
