@@ -19,6 +19,9 @@ namespace {
 
 double sq(double x) { return x * x; }
 
+const char *const kEndNotInformed =
+    "AVISO: posição da ligação no pilar não informada: considerada na extremidade (lado conservador, 5.7.2.3, 5.7.3, 5.7.4 e 5.7.6.3). Informe a posição no perfil de apoio.";
+
 double extensionTop(const EndPlateInput &in)
 {
     return in.firstRow + (std::max(1, in.tensionRows) - 1) * in.pitch + in.edgeVertical;
@@ -48,6 +51,9 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
                                    {std::string("Origem: ") + (in.columnSource.empty() ? std::string("informada pelo chamador") : in.columnSource),
                                     fmtn("Pilar: d = %.1f mm; bf = %.1f mm; tf = %.2f mm; tw = %.2f mm; r = %.1f mm", in.colDepth, in.colFlangeWidth, in.colFlangeThickness, in.colWebThickness, in.colRadius),
                                     fmtn("Aço do pilar: fy = %.0f MPa; fu = %.0f MPa", in.column.fy, in.column.fu)});
+        if (!in.memberEndInformed) {
+            sectionInfo.lines.push_back(kEndNotInformed);
+        }
         sectionInfo.origin = CheckOrigin::ColumnSectionInfo;
         out.push_back(std::move(sectionInfo));
     }
@@ -172,7 +178,7 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
     sup.k = in.colFlangeThickness + in.colRadius;
     sup.fy = in.column.fy;
     sup.fu = in.column.fu;
-    sup.atMemberEnd = false;
+    sup.atMemberEnd = in.atMemberEnd;
     sup.tension = ft;
     sup.compression = fc;
     sup.lengthAlong = in.flangeThickness + 2.0 * in.weldFlangeLeg + 2.0 * in.plateThickness;
@@ -256,6 +262,9 @@ std::vector<Check> checkColumnBehindBeam(const EndPlateInput &in, double bearing
                                    fmtn("Pilar: d = %.1f mm; bf = %.1f mm; tf = %.2f mm; tw = %.2f mm; r = %.1f mm", in.colDepth, in.colFlangeWidth, in.colFlangeThickness, in.colWebThickness, in.colRadius),
                                    fmtn("Aço do pilar: fy = %.0f MPa; fu = %.0f MPa", in.column.fy, in.column.fu),
                                    std::string(in.atMemberEnd ? "Ligação na extremidade do pilar" : "Ligação em ponto intermediário do pilar") + "; momento e normal iguais aos da solda viga-apoio."});
+    if (!in.memberEndInformed) {
+        info.lines.push_back(kEndNotInformed);
+    }
     out.push_back(std::move(info));
     const double z = std::max(in.beamDepth - in.flangeThickness, 1.0);
     const double ft = std::max(0.0, std::abs(in.moment) / z + in.axial / 2.0);

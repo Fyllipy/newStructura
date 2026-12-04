@@ -49,6 +49,7 @@ struct EndPlateInput {
     double colRadius {10.0};
     SteelProps column;
     bool atMemberEnd {false};        ///< ligacao na extremidade do pilar (5.7.2.3, 5.7.3, 5.7.4, 5.7.6)
+    bool memberEndInformed {true};   ///< falso: o arquivo nao diz a posicao; o chamador adota a extremidade e a memoria avisa
     double colUnbraced {0.0};        ///< comprimento destravado ℓ na altura da ligacao (mm); 0 = mesas contidas (5.7.5 dispensada)
     bool beamOnBothSides {false};    ///< viga tambem do outro lado do pilar, com momento de mesmo sentido: par de compressoes opostas (5.7.6)
     bool continuityPlates {false};   ///< enrijecedores horizontais alinhados com as mesas da viga (5.7.9)

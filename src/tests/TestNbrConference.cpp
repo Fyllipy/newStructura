@@ -178,6 +178,43 @@ private slots:
         QCOMPARE(names(splice, "Apoio").size(), 0);
         QCOMPARE(names(splice, "Painel de alma").size(), 0);
     }
+
+    // I3 — forca localizada perto da extremidade do pilar: a chapa de extremidade le `supEnd`; ausente = extremidade, com aviso
+    void i3_endPlateReadsThePositionOnTheColumn()
+    {
+        NC c = flanged(NC::kEndPlate);
+        giveColumn(c);
+        auto flangeBending = [](const ConnectionService::Evaluation &e) {
+            for (const auto &chk : e.checks) {
+                if (chk.name == "Apoio: flexão local da mesa") {
+                    return chk;
+                }
+            }
+            return C::Check {};
+        };
+        auto text = [](const ConnectionService::Evaluation &e) {
+            QString out;
+            for (const auto &chk : e.checks) {
+                for (const auto &line : chk.lines) {
+                    out += QString::fromStdString(line) + QLatin1Char(' ');
+                }
+            }
+            return out;
+        };
+        c.values["supEnd"] = 0.0;
+        const auto middle = evaluate(c);
+        c.values["supEnd"] = 1.0;
+        const auto end = evaluate(c);
+        c.values.remove(QStringLiteral("supEnd"));
+        const auto absent = evaluate(c);
+        const double full = flangeBending(middle).resistance;
+        QVERIFY(full > 0.0);
+        QVERIFY(std::abs(flangeBending(end).resistance - 0.5 * full) < 1e-6);      // 5.7.2.3
+        QVERIFY(std::abs(flangeBending(absent).resistance - 0.5 * full) < 1e-6);   // lado conservador
+        QVERIFY2(text(absent).contains(QStringLiteral("não informada: considerada na extremidade")), qPrintable(text(absent)));
+        QVERIFY(!text(end).contains(QStringLiteral("não informada: considerada na extremidade")));
+        QVERIFY(!text(middle).contains(QStringLiteral("não informada: considerada na extremidade")));
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

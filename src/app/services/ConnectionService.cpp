@@ -461,6 +461,8 @@ D::EndPlateInput toEndPlate(const NodeConnection &c, double shear, double axial,
         }
     }
     in.colUnbraced = value(c, "supLb", 0.0);
+    in.atMemberEnd = value(c, "supEnd", 1.0) != 0.0;   // ausente = extremidade (lado conservador, como nas chapas soldadas ao apoio), com aviso
+    in.memberEndInformed = c.values.contains(QStringLiteral("supEnd"));
     in.continuityPlates = value(c, "cont", 0.0) != 0.0;
     in.beamOnBothSides = value(c, "bothSides", 0.0) != 0.0;
     in.stiffenerThickness = value(c, "contT", 9.5);
@@ -1181,8 +1183,7 @@ std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnectio
     if (value(c, "supD", 0.0) == 0.0 && value(c, "supBf", 0.0) == 0.0 && value(c, "supTw", 0.0) == 0.0) {
         c.values.remove(QStringLiteral("supTf"));
     }
-    D::EndPlateInput in = toEndPlate(c, forces.shear, forces.axial, forces.moment);
-    in.atMemberEnd = value(c, "supEnd", 1.0) != 0.0;   // ausente = extremidade (lado conservador, como nas chapas soldadas ao apoio)
+    const D::EndPlateInput in = toEndPlate(c, forces.shear, forces.axial, forces.moment);
     const bool fullPenetration = value(c, "supWeldKind", 0.0) < 0.5;
     return D::checkColumnBehindBeam(in, in.flangeThickness + (fullPenetration ? 0.0 : 2.0 * value(c, "supWeldLegF", 8.0)));
 }
