@@ -198,8 +198,10 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         s.lines.push_back(fmtn("Diferenca a absorver = max(F_Sd - F_Rd) nos estados-limite locais (5.7.2 a 5.7.5) = %.1f kN", diff / 1e3));
         s.lines.push_back(fmtn("2 enrijecedores %.0f x %.1f mm: A fy / ga1 = %.1f kN (flambagem do enrijecedor, 5.7.9.4, e solda a conferir no detalhamento)", in.stiffenerWidth, in.stiffenerThickness, stiffRd / 1e3));
         out.push_back(std::move(s));
-        Check w = detail::minimumRule("Largura dos enrijecedores", "NBR 8800:2024, 5.7.9.5-a", 2.0 * in.stiffenerWidth + in.colWebThickness, in.flangeWidth / 3.0);
-        w.lines.push_back(fmtn("2 bs + tw = %.1f mm >= bf/3 = %.1f mm", 2.0 * in.stiffenerWidth + in.colWebThickness, in.flangeWidth / 3.0));
+        // 5.7.9.5-a: a largura de CADA enrijecedor somada a metade da espessura da alma
+        const double widthSum = in.stiffenerWidth + in.colWebThickness / 2.0;
+        Check w = detail::minimumRule("Largura dos enrijecedores", "NBR 8800:2024, 5.7.9.5-a", widthSum, in.flangeWidth / 3.0);
+        w.lines.push_back(fmtn("bs + tw/2 = %.1f mm >= bf/3 = %.1f mm", widthSum, in.flangeWidth / 3.0));
         out.push_back(std::move(w));
         const double tMin = std::max(in.flangeThickness / 2.0, in.stiffenerWidth / 16.0);
         Check t = detail::minimumRule("Espessura dos enrijecedores", "NBR 8800:2024, 5.7.9.5-b", in.stiffenerThickness, tMin);
