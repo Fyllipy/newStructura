@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="400" viewBox="0 0 680 400" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="680" height="400" fill="#ffffff" />
+  <text x="340" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e293b">Calibração 1 fileira — WT7_M12 (Girão Coelho et al., 2004) — Convergência de malha</text>
+  <line x1="68" y1="348.0" x2="652" y2="348.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="352.0" text-anchor="end" font-size="11" fill="#475569">0</text>
+  <line x1="68.0" y1="38" x2="68.0" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="68.0" y="366" text-anchor="middle" font-size="11" fill="#475569">0.0</text>
+  <line x1="68" y1="286.0" x2="652" y2="286.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="290.0" text-anchor="end" font-size="11" fill="#475569">24</text>
+  <line x1="184.8" y1="38" x2="184.8" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="184.8" y="366" text-anchor="middle" font-size="11" fill="#475569">1.5</text>
+  <line x1="68" y1="224.0" x2="652" y2="224.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="228.0" text-anchor="end" font-size="11" fill="#475569">49</text>
+  <line x1="301.6" y1="38" x2="301.6" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="301.6" y="366" text-anchor="middle" font-size="11" fill="#475569">2.9</text>
+  <line x1="68" y1="162.0" x2="652" y2="162.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="166.0" text-anchor="end" font-size="11" fill="#475569">73</text>
+  <line x1="418.4" y1="38" x2="418.4" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="418.4" y="366" text-anchor="middle" font-size="11" fill="#475569">4.4</text>
+  <line x1="68" y1="100.0" x2="652" y2="100.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="104.0" text-anchor="end" font-size="11" fill="#475569">97</text>
+  <line x1="535.2" y1="38" x2="535.2" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="535.2" y="366" text-anchor="middle" font-size="11" fill="#475569">5.8</text>
+  <line x1="68" y1="38.0" x2="652" y2="38.0" stroke="#e2e8f0" stroke-width="1" />
+  <text x="60" y="42.0" text-anchor="end" font-size="11" fill="#475569">122</text>
+  <line x1="652.0" y1="38" x2="652.0" y2="348" stroke="#e2e8f0" stroke-width="1" />
+  <text x="652.0" y="366" text-anchor="middle" font-size="11" fill="#475569">7.3</text>
+  <rect x="68" y="38" width="584" height="310" fill="none" stroke="#64748b" stroke-width="1.2" />
+  <text x="360" y="390" text-anchor="middle" font-size="12" fill="#334155">Deslocamento Δ (mm)</text>
+  <text x="18" y="193" text-anchor="middle" font-size="12" fill="#334155" transform="rotate(-90 18 193)">Carga total F (kN)</text>
+  <line x1="68" y1="91.7" x2="652" y2="91.7" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="6,4" />
+  <line x1="68" y1="101.1" x2="652" y2="101.1" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="4,3" />
+  <line x1="68" y1="128.0" x2="652" y2="128.0" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="2,3" />
+  <polyline fill="none" stroke="#94a3b8" stroke-width="2.2" points="68.0,348.0 78.4,316.6 88.8,285.4 99.2,254.4 114.8,208.6 138.2,160.9 173.2,127.8 214.8,114.8 256.4,107.0 297.9,101.6 339.5,98.4 381.1,95.7 422.7,93.1 464.2,90.7 505.8,88.7 547.4,88.7 589.0,90.0 624.2,91.4" />
+  <polyline fill="none" stroke="#0f172a" stroke-width="2.2" points="68.0,348.0 78.4,316.7 88.8,285.5 104.4,238.9 127.8,179.5 162.8,132.6 204.4,115.6 246.0,107.6 287.6,101.7 329.1,98.3 370.7,95.5 412.3,92.9 453.8,90.4 495.4,88.3 537.0,88.1 578.6,89.4 615.8,90.9" />
+  <polyline fill="none" stroke="#16a34a" stroke-width="2.2" points="68.0,348.0 78.4,316.7 88.8,285.6 104.4,239.2 127.8,179.4 162.8,132.8 204.4,116.4 246.0,108.4 287.6,102.5 329.1,99.1 370.7,96.3 412.3,93.8 453.8,91.3 495.4,89.2 537.0,88.8 578.6,90.0 619.0,91.6" />
+  <rect x="409" y="212" width="235" height="118" fill="#ffffff" fill-opacity="0.9" stroke="#cbd5e1" rx="4" />
+  <line x1="417" y1="222" x2="439" y2="222" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4" />
+  <text x="445" y="226" font-size="10.5" fill="#1e293b">Ensaio F_max = 100.6 kN</text>
+  <line x1="417" y1="240" x2="439" y2="240" stroke="#0284c7" stroke-width="2" stroke-dasharray="4,3" />
+  <text x="445" y="244" font-size="10.5" fill="#1e293b">NBR 6.3.5.4 (γ=1) = 96.9 kN</text>
+  <line x1="417" y1="258" x2="439" y2="258" stroke="#7c3aed" stroke-width="2" stroke-dasharray="2,3" />
+  <text x="445" y="262" font-size="10.5" fill="#1e293b">EN T-stub (γ=1) = 86.4 kN</text>
+  <line x1="417" y1="276" x2="439" y2="276" stroke="#94a3b8" stroke-width="2" />
+  <text x="445" y="280" font-size="10.5" fill="#1e293b">MEF nt=2 (C3D20R)</text>
+  <line x1="417" y1="294" x2="439" y2="294" stroke="#0f172a" stroke-width="2" />
+  <text x="445" y="298" font-size="10.5" fill="#1e293b">MEF nt=3 (referência)</text>
+  <line x1="417" y1="312" x2="439" y2="312" stroke="#16a34a" stroke-width="2" />
+  <text x="445" y="316" font-size="10.5" fill="#1e293b">MEF nt=4 (C3D20R)</text>
+</svg>

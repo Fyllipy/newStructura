@@ -1,0 +1,11 @@
+# Saidas pesadas e malhas geradas ficam em build-dev/tmp/mef_fase6/
+__pycache__/
+*.pyc
+*.frd
+*.dat
+*.cvg
+*.sta
+*.12d
+*.rout
+*.inp
+*.liml
