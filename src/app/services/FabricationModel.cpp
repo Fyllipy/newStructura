@@ -392,7 +392,7 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
     std::map<std::pair<long, long>, int> weldGroups;
     std::map<std::pair<long, long>, std::array<double, 3>> weldSample;
     for (const Primitive &p : prims) {
-        if (p.role != Role::Weld || p.kind != Kind::Box) {
+        if (p.role != Role::Weld || p.kind != Kind::Box || p.penetration) {
             continue;
         }
         double smallest = 1e300, largest = 0.0;
@@ -414,6 +414,28 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
         w.totalLength = w.length * w.quantity;
         w.position = weldSample[kv.first];
         out.welds.push_back(w);
+    }
+    // penetracao total: lista propria (espessura da peca e comprimento da junta), nunca como filete
+    std::map<std::pair<long, long>, int> grooveGroups;
+    for (const Primitive &p : prims) {
+        if (p.role != Role::Weld || p.kind != Kind::Box || !p.penetration) {
+            continue;
+        }
+        const double thickness = std::min({p.size[0], p.size[1], p.size[2]}), length = std::max({p.size[0], p.size[1], p.size[2]});
+        const std::pair<long, long> key {std::lround(thickness * 10.0), std::lround(length * 10.0)};
+        const auto it = grooveGroups.find(key);
+        if (it == grooveGroups.end()) {
+            FabWeld w;
+            w.mark = QStringLiteral("P%1").arg(out.grooveWelds.size() + 1);
+            w.leg = key.first / 10.0;
+            w.length = key.second / 10.0;
+            w.position = p.a;
+            grooveGroups.emplace(key, static_cast<int>(out.grooveWelds.size()));
+            out.grooveWelds.push_back(w);
+        }
+        FabWeld &w = out.grooveWelds[grooveGroups.at(key)];
+        w.quantity += 1;
+        w.totalLength = w.length * w.quantity;
     }
     return out;
 }
@@ -480,6 +502,17 @@ FabBom FabricationModel::bom(const QVector<Structura::App::ProjectData::NodeConn
             }
             out.welds[it->second].totalLength += w.totalLength;
             out.welds[it->second].beads += w.quantity;
+        }
+        for (const FabWeld &w : fab.grooveWelds) {
+            auto row = std::find_if(out.grooveWelds.begin(), out.grooveWelds.end(), [&w](const FabBom::WeldRow &r) { return std::lround(r.leg * 10.0) == std::lround(w.leg * 10.0); });
+            if (row == out.grooveWelds.end()) {
+                FabBom::WeldRow fresh;
+                fresh.leg = w.leg;
+                out.grooveWelds.push_back(fresh);
+                row = out.grooveWelds.end() - 1;
+            }
+            row->totalLength += w.totalLength;
+            row->beads += w.quantity;
         }
     }
     std::sort(out.plates.begin(), out.plates.end(), [](const FabBom::PlateRow &a, const FabBom::PlateRow &b) {

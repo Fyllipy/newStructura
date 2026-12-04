@@ -185,11 +185,14 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
         for (const auto &w : fab.welds) {
             rows.push_back({w.mark.toStdString(), numTrim(w.leg), numTrim(w.length), std::to_string(w.quantity), numTrim(w.totalLength)});
         }
+        for (const auto &w : fab.grooveWelds) {
+            rows.push_back({w.mark.toStdString(), "pen. total", numTrim(w.length), std::to_string(w.quantity), numTrim(w.totalLength)});
+        }
         if (rows.size() == 1) {
             rows.push_back({"—", "", "", "", ""});
         }
         if (fits(rows.size())) {
-            table(s, lineLayer, textLayer, x0, y, {width * 0.15, width * 0.2, width * 0.22, width * 0.18, width * 0.25}, rows, "SOLDAS DE FILETE (mm)");
+            table(s, lineLayer, textLayer, x0, y, {width * 0.15, width * 0.2, width * 0.22, width * 0.18, width * 0.25}, rows, fab.grooveWelds.isEmpty() ? "SOLDAS DE FILETE (mm)" : "SOLDAS (mm; P = penetração total)");
             y -= rowH * static_cast<double>(rows.size()) + 8.0;
         }
     }
@@ -221,7 +224,7 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
         }
         return n;
     }();
-    const std::size_t tableRows = std::max<std::size_t>({static_cast<std::size_t>(fab.bolts.size()) + 1, static_cast<std::size_t>(fab.welds.size()) + 1, memberRows + 1, 3}) + 1;
+    const std::size_t tableRows = std::max<std::size_t>({static_cast<std::size_t>(fab.bolts.size()) + 1, static_cast<std::size_t>(fab.welds.size() + fab.grooveWelds.size()) + 1, memberRows + 1, 3}) + 1;
     const double tableH = std::min(12.0 + 4.6 * static_cast<double>(tableRows), (ry1 - ry0) * 0.45);
 
     s.text({rx0 + 1.0, ry1 - 4.0}, "PEÇAS DA LIGAÇÃO — NÓ " + std::to_string(d.connection.nodeId) + ", VIGA " + std::to_string(d.connection.memberId), 3.4, textLayer, TextAlign::Left, 0.0, true);
@@ -315,10 +318,13 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
         for (const auto &w : fab.welds) {
             rows.push_back({w.mark.toStdString(), numTrim(w.leg), numTrim(w.length), std::to_string(w.quantity), numTrim(w.totalLength)});
         }
-        if (fab.welds.empty()) {
+        for (const auto &w : fab.grooveWelds) {
+            rows.push_back({w.mark.toStdString(), "pen. total", numTrim(w.length), std::to_string(w.quantity), numTrim(w.totalLength)});
+        }
+        if (rows.size() == 1) {
             rows.push_back({"—", "", "", "", ""});
         }
-        table(s, lineLayer, textLayer, rx0 + 4.0 + third, ty, {third * 0.2, third * 0.2, third * 0.2, third * 0.15, third * 0.25}, rows, "SOLDAS DE FILETE (mm)");
+        table(s, lineLayer, textLayer, rx0 + 4.0 + third, ty, {third * 0.2, third * 0.2, third * 0.2, third * 0.15, third * 0.25}, rows, fab.grooveWelds.isEmpty() ? "SOLDAS DE FILETE (mm)" : "SOLDAS (mm; P = penetração total)");
     }
     {
         std::vector<std::vector<std::string>> rows {{"PERFIL", "A", "B", "Ø"}};
@@ -402,10 +408,13 @@ void drawConnectionBomSheet(Sheet &s, const std::vector<SheetBuilder::Connection
         for (const auto &w : bom.welds) {
             rows.push_back({numTrim(w.leg), std::to_string(w.beads), num(w.totalLength / 1000.0, 2)});
         }
-        if (bom.welds.isEmpty()) {
+        for (const auto &w : bom.grooveWelds) {
+            rows.push_back({"pen. total (t = " + numTrim(w.leg) + ")", std::to_string(w.beads), num(w.totalLength / 1000.0, 2)});
+        }
+        if (rows.size() == 1) {
             rows.push_back({"—", "", ""});
         }
-        table(s, lineLayer, textLayer, rx0 + 2.0, y, {width * 0.16, width * 0.16, width * 0.24}, rows, "SOLDAS DE FILETE");
+        table(s, lineLayer, textLayer, rx0 + 2.0, y, {width * 0.16, width * 0.16, width * 0.24}, rows, bom.grooveWelds.isEmpty() ? "SOLDAS DE FILETE" : "SOLDAS (filete e penetração total)");
     }
 }
 

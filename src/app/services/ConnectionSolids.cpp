@@ -468,12 +468,34 @@ void endPlateWeldFabrication(const NodeConnection &c, std::vector<Primitive> &ou
     }
 }
 
+/// Solda da viga ao apoio das ligacoes fora do no (plano s = -outDist): filetes nos mesmos trechos das chapas; mesas em penetracao total
+/// (`supWeldKind` = 0) nao sao filete.
+void supportWeldFabrication(const NodeConnection &c, std::vector<Primitive> &out)
+{
+    const double face = -val(c, "outDist", 260.0), d = val(c, "beamD", 300.0), bf = val(c, "bfl", 150.0), tf = val(c, "tfl", 10.0);
+    out.erase(std::remove_if(out.begin(), out.end(),
+                             [face](const Primitive &p) { return p.role == Role::Weld && std::abs(p.a[0] - p.size[0] / 2.0 - face) < 1e-6; }),
+              out.end());
+    const bool cjp = val(c, "supWeldKind", 0.0) < 0.5;
+    addBeamToPlateWelds(out, c, face, 1.0, cjp ? 0.0 : val(c, "supWeldLegF", 8.0), val(c, "supWeldLegW", 6.0));
+    if (cjp) {
+        for (const double side : {-1.0, 1.0}) {
+            Primitive weld = box(Role::Weld, face + tf / 2.0, side * (d / 2.0 - tf / 2.0), 0.0, tf, tf, bf);
+            weld.penetration = true;
+            out.push_back(weld);
+        }
+    }
+}
+
 } // namespace
 
 std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
 {
     std::vector<Primitive> out = build(c, true);
     const auto *entry = ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::find(c.type) : nullptr;
+    if (val(c, "outside", 0.0) != 0.0) {
+        supportWeldFabrication(c, out);
+    }
     if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
         endPlateWeldFabrication(c, out, true);
     } else if (basicType(c) == NodeConnection::kEndPlate) {

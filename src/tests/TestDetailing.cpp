@@ -217,6 +217,43 @@ private slots:
         QCOMPARE(beadsOf(fab, 6.0, 310.0 - 2.0 * 9.7), 4);        // alma, nas duas chapas
         QCOMPARE(fab.plateCount(), 2);
     }
+
+    void c5_fullPenetrationIsNotListedAsFillet()
+    {
+        NC c = make(147);
+        c.values["beamD"] = 310.0;
+        c.values["bfl"] = 165.0;
+        c.values["tfl"] = 9.7;
+        c.values["tw"] = 5.8;
+        c.values["weldF"] = 8.0;
+        c.values["weldW"] = 6.0;
+        c.values["supWeldKind"] = 0.0;
+        c.values["supWeldLegW"] = 5.0;
+        const auto fab = FabricationModel::fromConnection(c);
+        // filetes: 2 chapas x (6 nas mesas + 2 na alma) + 2 da alma no apoio; as mesas no apoio sao penetracao total
+        QCOMPARE(beads(fab), 18);
+        QCOMPARE(fab.grooveWelds.size(), 1);
+        QCOMPARE(fab.grooveWelds.first().quantity, 2);
+        QVERIFY(std::abs(fab.grooveWelds.first().length - 165.0) < 0.11);
+        const auto bom = FabricationModel::bom({c});
+        int bomBeads = 0, grooves = 0;
+        for (const auto &w : bom.welds) {
+            bomBeads += w.beads;
+        }
+        for (const auto &w : bom.grooveWelds) {
+            grooves += w.beads;
+        }
+        QCOMPARE(bomBeads, 18);
+        QCOMPARE(grooves, 2);
+        // com filete nas mesas do apoio: nenhum de penetracao, e a mesa do apoio tem os tres cordoes
+        c.values["supWeldKind"] = 1.0;
+        c.values["supWeldLegF"] = 7.0;
+        const auto fillet = FabricationModel::fromConnection(c);
+        QCOMPARE(fillet.grooveWelds.size(), 0);
+        QCOMPARE(beadsOf(fillet, 7.0, 165.0), 2);
+        QCOMPARE(beadsOf(fillet, 7.0, (165.0 - 5.8) / 2.0), 4);
+        QCOMPARE(beads(fillet), 24);
+    }
 };
 
 QTEST_MAIN(TestDetailing)

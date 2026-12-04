@@ -76,7 +76,8 @@ struct FabAssembly {
     QVector<FabPart> plateInstances;    ///< cada chapa fisica (quantidade 1) com a marca do seu grupo, na ordem dos solidos
     QVector<FabPart> parts;             ///< chapas marcadas (quantidade agrupada) seguidas das pecas de perfil
     QVector<FabBolt> bolts;
-    QVector<FabWeld> welds;
+    QVector<FabWeld> welds;            ///< so filetes
+    QVector<FabWeld> grooveWelds;      ///< soldas de penetracao total (marca "P"; `leg` = espessura da peca)
     QVector<FabCope> copes;             ///< recortes das mesas do perfil ligado
     double endAngleDeg {0.0};           ///< corte inclinado da extremidade (angulo entre o eixo e a normal da face do apoio)
     double plateMassKg {0.0};
@@ -111,7 +112,8 @@ struct FabBom {
     };
     QVector<PlateRow> plates;
     QVector<BoltRow> bolts;
-    QVector<WeldRow> welds;
+    QVector<WeldRow> welds;            ///< so filetes
+    QVector<WeldRow> grooveWelds;      ///< penetracao total (`leg` = espessura da peca)
     double plateMassKg {0.0};
     double boltMassKg {0.0};
     int connectionCount {0};
