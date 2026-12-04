@@ -801,6 +801,32 @@ private slots:
         QVERIFY(none && none->isHidden());
     }
 
+    // o memorial diz o mesmo que a ficha para a ancoragem: limite do metodo, nunca "dados insuficientes"
+    void anchorageMemorialSaysMethodLimitLikeTheSheet()
+    {
+        for (const int type : {4, 172, 173}) {
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 1;
+            c.nodeId = 10;
+            c.memberId = 14;
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.axial = -200.0e3;
+            f.compression = 200.0e3;
+            f.moment = 20.0e6;
+            QVERIFY(ConnectionService::propose(c, f));
+            const auto evaluation = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+            const QString memorial = ConnectionService::memorialText(c, f, evaluation, ConnectionService::RequirementVerdict::Indeterminate);
+            QVERIFY2(!memorial.contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(memorial));
+            QVERIFY(memorial.contains(QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem")));
+            for (const auto &check : evaluation.checks) {
+                if (check.name == "Ancoragem dos chumbadores no concreto") {
+                    QCOMPARE(QString::fromStdString(check.statusLabel()), QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO"));
+                }
+            }
+        }
+    }
+
     // diagnostico: ConnectionService::propose deve ser deterministico (mesma entrada, mesmo resultado, em qualquer ordem)
     void proposeIsDeterministic()
     {

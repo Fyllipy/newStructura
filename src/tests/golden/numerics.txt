@@ -293,7 +293,7 @@ chk Perna maxima ao longo de bordas (solda pilar-placa) | 6.2.6.2.2 | 8.2 6 mm 0
 chk Comprimento minimo efetivo (solda pilar-placa) | 6.2.6.2.3 | 648.4 40 mm 0.0616903146206 100
    L = 648.4 mm >= max(4a ; 40) = 40.0 mm
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
+   NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
@@ -2166,7 +2166,7 @@ chk Solda nervura - mesa do pilar (dois filetes, V + M) | NBR 8800:2024, 6.2.5 |
 chk Solda nervura - placa de base (dois filetes) | NBR 8800:2024, 6.2.5 | 344.41023801 215.555555556 MPa 1.59777945469 000
    tau = F/(2 te c) = 344.4 MPa
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
+   NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
@@ -2238,7 +2238,7 @@ chk Solda nervura - mesa do pilar (dois filetes, V + M) | NBR 8800:2024, 6.2.5 |
 chk Solda nervura - placa de base (dois filetes) | NBR 8800:2024, 6.2.5 | 394.521786655 215.555555556 MPa 1.83025571128 000
    tau = F/(2 te c) = 394.5 MPa
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
+   NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 400 x 510 mm 1 40.035 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 8 2.50372049052 0

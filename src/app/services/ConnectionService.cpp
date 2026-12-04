@@ -1714,8 +1714,11 @@ void appendAnchorageLimit(const Structura::App::ProjectData::NodeConnection &c, 
     if (ConnectionCatalog::baseType(c.type) != Structura::App::ProjectData::NodeConnection::kBasePlate || e.checks.empty()) {
         return;
     }
-    e.checks.push_back(D::unverifiableCheck(kAnchorageCheckName, "NBR 6118:2023 (não implementado)",
-                                            "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte"));
+    D::Check anchorage = D::unverifiableCheck(kAnchorageCheckName, "NBR 6118:2023 (não implementado)",
+                                              "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte");
+    anchorage.unverifiableKind = "LIMITE DO MÉTODO";   // nao falta dado: a verificacao nao esta implementada (mesma categoria da ficha)
+    anchorage.lines.front() = anchorage.statusLabel() + ": " + anchorage.reason;
+    e.checks.push_back(std::move(anchorage));
     e.maxRatio = D::reportedRatio(e.checks);   // sem reprovacao: sentinela de nao verificavel; com reprovacao: a maior razao calculada
 }
 }

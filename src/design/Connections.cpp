@@ -48,7 +48,7 @@ Check minimumCheck(const std::string &name, const std::string &clause, double ad
 std::string Check::statusLabel() const
 {
     switch (status) {
-    case CheckStatus::Unverifiable: return "NÃO VERIFICÁVEL — DADOS INSUFICIENTES";
+    case CheckStatus::Unverifiable: return "NÃO VERIFICÁVEL — " + (unverifiableKind.empty() ? std::string("DADOS INSUFICIENTES") : unverifiableKind);
     case CheckStatus::NotApplicable: return "NÃO APLICÁVEL — COM JUSTIFICATIVA";
     case CheckStatus::Information: return "INFORMAÇÃO";
     case CheckStatus::Complementary: return "MÉTODO COMPLEMENTAR — NÃO PARTICIPA DA APROVAÇÃO GLOBAL";

@@ -60,6 +60,7 @@ struct Check {
     std::vector<std::string> lines;   ///< memoria: formulas e valores substituidos
     CheckStatus status {CheckStatus::Evaluated};
     std::string reason;               ///< Unverifiable: o que falta ou esta invalido; NotApplicable: justificativa
+    std::string unverifiableKind;     ///< Unverifiable: categoria quando NAO e dado ausente (ex.: "LIMITE DO MÉTODO"); vazio = dados insuficientes
     CheckOrigin origin {CheckOrigin::Design};   ///< papel da verificacao (nao muda o calculo nem a aprovacao)
     double ratio() const
     {
