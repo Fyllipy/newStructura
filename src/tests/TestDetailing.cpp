@@ -1,0 +1,104 @@
+// Detalhamento para fabricacao (IM-20): contagem de parafusos, furos, cordoes e pecas por tipologia (0, 1, 152, 7, 147).
+#include <QtTest/QtTest>
+
+#include "app/services/ConnectionCatalog.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/DstvExporter.h"
+#include "app/services/FabricationModel.h"
+
+using namespace Structura::App::Services;
+using NC = Structura::App::ProjectData::NodeConnection;
+
+namespace {
+
+ConnectionService::BeamInfo beam()
+{
+    ConnectionService::BeamInfo b;
+    b.name = "W 310 x 38,7";
+    b.family = "W Laminado";
+    b.depth = 310.0;
+    b.bf = 165.0;
+    b.tf = 9.7;
+    b.tw = 5.8;
+    b.geometry = {{"d", 310.0}, {"bf", 165.0}, {"tw", 5.8}, {"tf", 9.7}, {"r", 10.0}};
+    b.area = 4900.0;
+    b.fy = 345.0;
+    b.fu = 450.0;
+    return b;
+}
+
+NC make(int type)
+{
+    NC c = ConnectionService::makeDefault(type, beam(), 250.0, 400.0);
+    c.id = 1;
+    if (type == NC::kShearTab || type == NC::kDoubleAngle || type == 152) {
+        c.values["rows"] = 3.0;
+        c.values["pitch"] = 70.0;
+        c.values["edgeV"] = 35.0;
+        c.values["db"] = 20.0;
+    }
+    return c;
+}
+
+int boltsOnAxis(const FabAssembly &f, int axis)
+{
+    int n = 0;
+    for (const auto &b : f.bolts) {
+        n += b.axis == axis ? b.quantity : 0;
+    }
+    return n;
+}
+
+QVector<FabPart> platesOnAxis(const FabAssembly &f, int axis)
+{
+    QVector<FabPart> out;
+    for (const auto &p : f.plateInstances) {
+        if (p.thicknessAxis == axis) {
+            out.append(p);
+        }
+    }
+    return out;
+}
+
+int boLines(const FabPart &p)
+{
+    const QString nc1 = DstvExporter::plateToNc1(p, "X", "A36", {});
+    return nc1.count(QRegularExpression(QStringLiteral("\n  v [0-9.]+ [0-9.]+ 22\.00")));
+}
+
+} // namespace
+
+class TestDetailing : public QObject
+{
+    Q_OBJECT
+private slots:
+    void c1_doubleAngleHasTheSupportBolts_data()
+    {
+        QTest::addColumn<int>("type");
+        QTest::newRow("cantoneira dupla (1)") << static_cast<int>(NC::kDoubleAngle);
+        QTest::newRow("apelido 152") << 152;
+    }
+
+    void c1_doubleAngleHasTheSupportBolts()
+    {
+        QFETCH(int, type);
+        const NC c = make(type);
+        const auto fab = FabricationModel::fromConnection(c);
+        QCOMPARE(boltsOnAxis(fab, 0), 6);   // 2 abas x 3 parafusos no apoio
+        const auto support = platesOnAxis(fab, 0);
+        QCOMPARE(support.size(), 2);
+        const double gs = c.values.value("gaugeSupport"), se = c.values.value("supEdge");
+        for (const auto &p : support) {
+            QCOMPARE(p.holes.size(), size_t(3));
+            QCOMPARE(boLines(p), 3);
+            QVERIFY(std::abs(p.height - (gs + se)) < 1e-9);   // a aba vai do dorso da cantoneira ate a borda
+            for (const auto &h : p.holes) {
+                // linha de furos a gaugeSupport do dorso (e a supEdge da borda livre), nos dois lados
+                QVERIFY2(std::abs(h.b - gs) < 1e-9 || std::abs(h.b - se) < 1e-9, qPrintable(QString::number(h.b)));
+            }
+        }
+    }
+};
+
+QTEST_MAIN(TestDetailing)
+#include "TestDetailing.moc"

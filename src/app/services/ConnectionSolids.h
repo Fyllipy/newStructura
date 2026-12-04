@@ -46,6 +46,9 @@ public:
 
     /// `context` acrescenta as pecas ligadas (viga, pilar, banzo e diagonais) para vistas isoladas da ligacao.
     [[nodiscard]] static std::vector<Primitive> build(const Structura::App::ProjectData::NodeConnection &connection, bool context = false);
+    /// Solidos usados pelo detalhamento para fabricacao (modelo de pecas, listas, pranchas e DSTV): os de `build(connection, true)` com as pecas,
+    /// os parafusos e os cordoes completos. A vista 3D continua com `build` (esquematica; o golden fixa a sua soma de verificacao).
+    [[nodiscard]] static std::vector<Primitive> fabrication(const Structura::App::ProjectData::NodeConnection &connection);
     /// Malha triangulada no referencial global; `eta` > 0 colore chapas pela utilizacao (verde ate 0,7, amarelo ate 1, vermelho acima).
     static void append(Mesh &mesh, const std::vector<Primitive> &primitives, const Frame &frame, double eta);
     /// Maior distancia (mm) de um ponto das pecas a origem da ligacao.

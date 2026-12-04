@@ -196,7 +196,7 @@ int FabAssembly::plateCount() const
 FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::NodeConnection &connection)
 {
     FabAssembly out;
-    const auto prims = ConnectionSolids::build(connection, true);
+    const auto prims = ConnectionSolids::fabrication(connection);
     const auto bolts = collectBolts(prims);
     const QString material = connection.values.contains(QStringLiteral("plateFy")) ? QStringLiteral("fy %1 MPa").arg(fmt(connection.values.value(QStringLiteral("plateFy")))) : QString();
 

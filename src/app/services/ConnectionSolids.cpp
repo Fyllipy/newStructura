@@ -392,6 +392,42 @@ std::vector<Primitive> ConnectionSolids::build(const NodeConnection &c, bool con
     return out;
 }
 
+namespace {
+
+/// Tipologia basica da ligacao (as do catalogo que reaproveitam uma anterior, como a 152, valem pela basica).
+int basicType(const NodeConnection &c)
+{
+    return ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::baseType(c.type) : c.type;
+}
+
+/// Cantoneira dupla: a aba do apoio vai do dorso (face da alma) ate a borda e leva os parafusos do apoio (eixo s).
+void doubleAngleFabrication(const NodeConnection &c, std::vector<Primitive> &out)
+{
+    const double db = val(c, "db", 20.0), pitch = val(c, "pitch", 70.0), edgeV = val(c, "edgeV", 35.0), webT = val(c, "webT", 6.0);
+    const double gs = val(c, "gaugeSupport", 40.0), se = val(c, "supEdge", 35.0), tp = val(c, "angleT", 9.5), supT = val(c, "supT", 12.0);
+    const int rows = count(c, "rows", 3.0);
+    const double height = (rows - 1) * pitch + 2.0 * edgeV, ls = gs + se;
+    out.erase(std::remove_if(out.begin(), out.end(), [](const Primitive &p) { return p.role == Role::Plate && p.kind == Kind::Box; }), out.end());
+    for (const double side : {-1.0, 1.0}) {
+        const double face = side * webT / 2.0;
+        out.push_back(box(Role::Plate, tp / 2.0, 0.0, face + side * ls / 2.0, tp, height, ls));
+        for (int i = 0; i < rows; ++i) {
+            addBolt(out, {0.0, (i - (rows - 1) / 2.0) * pitch, face + side * gs}, 0, -supT, tp, db);
+        }
+    }
+}
+
+} // namespace
+
+std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
+{
+    std::vector<Primitive> out = build(c, true);
+    if (basicType(c) == NodeConnection::kDoubleAngle) {
+        doubleAngleFabrication(c, out);
+    }
+    return out;
+}
+
 double ConnectionSolids::extent(const std::vector<Primitive> &primitives)
 {
     double best = 0.0;

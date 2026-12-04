@@ -1586,7 +1586,7 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
     using namespace Structura::Drawing;
     const L l = layers(s);
     const NodeConnection &c = d.connection;
-    auto prims = ConnectionSolids::build(c, true);
+    auto prims = ConnectionSolids::fabrication(c);
     if (const auto *supportEntry = ConnectionCatalog::find(c.type); supportEntry && supportEntry->usesSupport) {
         addSupportContext(c, prims);
     }
