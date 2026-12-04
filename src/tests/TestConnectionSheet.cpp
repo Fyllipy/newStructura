@@ -1352,6 +1352,67 @@ private slots:
         QVERIFY(sheet.verificationsText().contains(anchorage));
     }
 
+    // IM-6: grafico M-teta com eixos graduados em mrad e kN.m, limites rotulados, 2/3 Mj,Rd, legenda e os dois sentidos no 1o quadrante, sem corte
+    void im6_curveHasAxesLimitsLegendAndBothDirectionsInTheFirstQuadrant()
+    {
+        using Chart = Structura::UI::MechanicalCurveWidget;
+        Chart::Series pos;
+        pos.available = true;
+        pos.sIni = 10000.0;
+        pos.mjRd = 40.0;
+        pos.points = {{0.0, 0.0}, {0.002667, 26.67}, {0.006, 35.0}, {0.012, 40.0}};
+        Chart::Series neg = pos;
+        neg.mjRd = 38.0;
+        neg.points = {{0.0, 0.0}, {0.002533, 25.33}, {0.006, 33.0}, {0.011, 38.0}};
+        Chart chart;
+        chart.setMinimumHeight(140);   // como na ficha
+        chart.setDual(pos, neg);
+        chart.setStiffnessLimits(640.0, 32000.0);
+        for (const QSize size : {QSize(900, 380), QSize(560, 180)}) {
+            chart.resize(size);
+            chart.grab();
+            QStringList all;
+            for (const auto &text : chart.drawnTexts()) {
+                all << text.text;
+                QVERIFY2(QRectF(0, 0, size.width(), size.height()).contains(text.rect),
+                         qPrintable(QStringLiteral("cortado em %1x%2: %3 [%4 %5 %6 %7]").arg(size.width()).arg(size.height()).arg(text.text).arg(text.rect.x()).arg(text.rect.y()).arg(text.rect.width()).arg(text.rect.height())));
+            }
+            const QString joined = all.join(QLatin1Char('|'));
+            for (const char *expected : {"Rotação θ (mrad)", "|M| (kN·m)", "limite rígida", "limite rotulada", "2/3 Mj,Rd", "Mj,Rd", "Positivo", "Negativo"}) {
+                QVERIFY2(joined.contains(QString::fromUtf8(expected)), qPrintable(QStringLiteral("%1 ausente: %2").arg(QString::fromUtf8(expected), joined)));
+            }
+            QVERIFY2(all.contains(QStringLiteral("0")) && all.size() >= 12, qPrintable(joined));   // marcas graduadas
+            for (const bool positive : {true, false}) {
+                const QPointF end = chart.curveEndPixel(positive);
+                QVERIFY2(end.x() > chart.plotRect().left() && end.x() <= chart.plotRect().right() && end.y() >= chart.plotRect().top() && end.y() < chart.plotRect().bottom(), "1o quadrante");
+                QVERIFY2(end.x() > chart.plotRect().center().x(), "origem no canto inferior esquerdo: a curva vai ate a direita");
+            }
+        }
+    }
+
+    // IM-6: na altura normal do painel o grafico aparece inteiro, sem rolar
+    void im6_chartIsNotCutInTheNormalPanelHeight()
+    {
+        Model m;
+        m.stored = endPlate();
+        auto callbacks = m.callbacks();
+        ConnectionSheet sheet(callbacks);
+        sheet.showConnection(m.stored);
+        auto *tabs = sheet.findChild<QTabWidget *>();
+        QVERIFY(tabs);
+        for (const QSize size : {QSize(1600, 389), QSize(1366, 420), QSize(1500, 900)}) {
+            sheet.resize(size);
+            sheet.show();
+            tabs->setCurrentIndex(2);
+            QTest::qWait(80);
+            auto *chart = sheet.findChild<QWidget *>(QStringLiteral("mechanicalChart"));
+            QVERIFY(chart);
+            const QRect visible = chart->visibleRegion().boundingRect();
+            QVERIFY2(visible.height() >= chart->height() - 1 && chart->height() >= 140,
+                     qPrintable(QStringLiteral("%1x%2: visivel %3 de %4").arg(size.width()).arg(size.height()).arg(visible.height()).arg(chart->height())));
+        }
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;

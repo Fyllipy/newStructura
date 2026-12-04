@@ -6,6 +6,7 @@
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "ui/DecimalDisplay.h"
 
+#include <QFontMetricsF>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QWidget>
@@ -17,8 +18,8 @@
 
 namespace Structura::UI {
 
-/// Curva(s) M–θ do método dos componentes: eixos, curva, tangente inicial (Sj,ini) e os pontos de 2/3 Mj,Rd e Mj,Rd. Somente leitura. No modo DUPLO (Incremento 5) o
-/// sentido positivo ocupa o 1º quadrante e o negativo o 3º, cada um só se foi CALCULADO; um sentido indisponível mostra a mensagem e nenhuma curva (nada é espelhado).
+/// Curva(s) M–θ do método dos componentes: eixos graduados, limites de classificação, tangente inicial (Sj,ini) e os pontos de 2/3 Mj,Rd e Mj,Rd. Somente leitura. No modo
+/// DUPLO (Incremento 5) os dois sentidos são desenhados em módulo no 1º quadrante (mockup 05), cada um só se foi CALCULADO (nada é espelhado de um para o outro).
 class MechanicalCurveWidget final : public QWidget
 {
 public:
@@ -38,6 +39,16 @@ public:
             return dir + QObject::tr(" INDISPONÍVEL") + QStringLiteral(": ") + message;
         }
     };
+    /// Texto efetivamente desenhado no ultimo paint (retangulo em coordenadas do widget): usado pelos testes.
+    struct DrawnText {
+        QString text;
+        QRectF rect;
+    };
+    [[nodiscard]] const std::vector<DrawnText> &drawnTexts() const { return m_drawn; }
+    [[nodiscard]] QRectF plotRect() const { return m_plot; }
+    /// Pixel do ultimo ponto da curva de um sentido no ultimo paint (nulo se nao desenhada).
+    [[nodiscard]] QPointF curveEndPixel(bool positive) const { return positive ? m_endPos : m_endNeg; }
+
     explicit MechanicalCurveWidget(QWidget *parent = nullptr) : QWidget(parent) { setMinimumHeight(210); }
     void setData(const std::vector<std::pair<double, double>> &points, double sIni, double mjRd, const QString &message)
     {
@@ -97,196 +108,273 @@ public:
     }
 
 protected:
+    // IM-6 (mockup 05_resultados): eixos graduados (mrad, kN·m), limites rotulados, 2/3 Mj,Rd, legenda e os dois sentidos em modulo no 1o quadrante.
     void paintEvent(QPaintEvent *) override
     {
+        m_drawn.clear();
+        m_endPos = m_endNeg = QPointF();
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.fillRect(rect(), palette().base());
-        const bool showLegend = m_dual && m_hasOverlay && !m_overlayLabel.isEmpty();
-        const double topMargin = showLegend ? 32.0 : 14.0;
-        const QRectF plot(70, topMargin, width() - 90, height() - (topMargin + 26.0));
-        if (showLegend) {
-            // B2: legenda propria acima da area do grafico (nunca sobrepoe Mj,Rd+ nem as curvas)
-            const double ly = 13.0;
-            double lx = plot.left() + 4.0;
-            p.setPen(QPen(QColor(30, 100, 190), 2.0, Qt::SolidLine));
-            p.drawLine(QPointF(lx, ly), QPointF(lx + 20.0, ly));
-            lx += 26.0;
-            p.setPen(palette().color(QPalette::Text));
-            const QString mainLbl = QObject::tr("Curva atual (+/−)");
-            p.drawText(QRectF(lx, 2.0, 130.0, 22.0), Qt::AlignLeft | Qt::AlignVCenter, mainLbl);
-            lx += p.fontMetrics().horizontalAdvance(mainLbl) + 20.0;
-            p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 2.0, Qt::DashLine));
-            p.drawLine(QPointF(lx, ly), QPointF(lx + 22.0, ly));
-            lx += 28.0;
-            p.setPen(QColor(0x6f, 0x42, 0xc1));
-            p.drawText(QRectF(lx, 2.0, std::max(80.0, plot.right() - lx), 22.0), Qt::AlignLeft | Qt::AlignVCenter,
-                       QObject::tr("Sobreposta: %1 (tracejada)").arg(m_overlayLabel));
-        }
-        p.setPen(palette().color(QPalette::Mid));
-        p.drawRect(plot);
-        if (!m_dual) {
-            paintSingle(p, plot);
-            return;
-        }
-        double maxTheta = 1e-12, maxM = 1e-12;
+        QFont small = font();
+        small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.0));
+        p.setFont(small);
+        const QFontMetricsF fm(small);
+        const double h = fm.height();
+        const bool overlay = m_hasOverlay;
+        const std::vector<const Series *> shown {&m_pos, &m_neg};
+        double maxTheta = 0.0, maxM = 0.0;
         for (const Series *s : {&m_pos, &m_neg, &m_overlayPos, &m_overlayNeg}) {
-            if ((s == &m_overlayPos || s == &m_overlayNeg) && !m_hasOverlay) {
+            if ((s == &m_overlayPos || s == &m_overlayNeg) && !overlay) {
                 continue;
             }
             if (s->available) {
                 for (const auto &pt : s->points) {
-                    maxTheta = std::max(maxTheta, pt.first);
-                    maxM = std::max(maxM, pt.second);
+                    maxTheta = std::max(maxTheta, std::abs(pt.first) * 1000.0);
+                    maxM = std::max(maxM, std::abs(pt.second));
                 }
             }
         }
-        const QPointF o = plot.center();
-        const bool anySeries = m_pos.available || m_neg.available;
-        const double sx = plot.width() / 2.0 * 0.96 / maxTheta, sy = plot.height() / 2.0 * 0.96 / maxM;
-        // Faixas sombreadas e retas-limite rigida (sMax) / rotulada (sMin) no 1o e 3o quadrantes
-        if (anySeries && std::isfinite(m_sMin) && std::isfinite(m_sMax) && m_sMin > 0.0 && m_sMax > m_sMin) {
-            p.save();
-            p.setClipRect(plot);
-            for (const double sign : {1.0, -1.0}) {
-                auto mapQ = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
-                const double thRig = std::min(maxTheta, maxM / m_sMax);
-                const double mRig = thRig * m_sMax;
-                const double thPin = std::min(maxTheta, maxM / m_sMin);
-                const double mPin = thPin * m_sMin;
-                // Zona rigida (entre o eixo M e a reta sMax)
-                QPolygonF rigZone;
-                rigZone << mapQ(0, 0) << mapQ(0, maxM) << mapQ(thRig, mRig);
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(0x27, 0xae, 0x60, 26));
-                p.drawPolygon(rigZone);
-                // Zona rotulada (entre a reta sMin e o eixo theta)
-                QPolygonF pinZone;
-                pinZone << mapQ(0, 0) << mapQ(thPin, mPin) << mapQ(maxTheta, 0);
-                p.setBrush(QColor(0x7f, 0x8c, 0x8d, 26));
-                p.drawPolygon(pinZone);
-                p.setPen(QPen(QColor(0x27, 0xae, 0x60, 150), 1.0, Qt::DashDotLine));
-                p.drawLine(mapQ(0, 0), mapQ(thRig, mRig));
-                p.setPen(QPen(QColor(0x7f, 0x8c, 0x8d, 150), 1.0, Qt::DashDotLine));
-                p.drawLine(mapQ(0, 0), mapQ(thPin, mPin));
+        const bool anyCurve = maxTheta > 0.0 && maxM > 0.0;
+        const double left = std::max(46.0, fm.horizontalAdvance(QStringLiteral("0000,0")) + h + 6.0);
+        const QRectF plot(left, h * 0.6, std::max(40.0, width() - left - 14.0), std::max(30.0, height() - h * 0.6 - 2.0 * h - 8.0));
+        m_plot = plot;
+        p.setPen(palette().color(QPalette::Mid));
+        p.drawRect(plot);
+        const QColor ink = palette().color(QPalette::Text);
+        const QColor grid(0xe6, 0xe9, 0xee);
+        if (!anyCurve) {   // sem nenhuma curva calculada nao ha escala a mostrar
+            QStringList messages;
+            if (m_dual) {
+                messages << m_pos.statusLine(true) << m_neg.statusLine(false);
+            } else {
+                messages << (m_pos.message.isEmpty() ? QObject::tr("Curva indisponível") : m_pos.message);
             }
-            p.restore();
+            p.setPen(ink);
+            text(p, plot.adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWordWrap, messages.join(QStringLiteral("\n\n")));
+            return;
         }
-        p.setPen(QPen(palette().color(QPalette::Mid), 1, Qt::DotLine));
-        p.drawLine(QPointF(plot.left(), o.y()), QPointF(plot.right(), o.y()));
-        p.drawLine(QPointF(o.x(), plot.top()), QPointF(o.x(), plot.bottom()));
-        p.setPen(palette().color(QPalette::Text));
-        if (anySeries) {   // sem nenhuma curva calculada nao ha escala a mostrar
-            p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("+%1 kN·m").arg(maxM, 0, 'g', 4)));
-            p.drawText(QRectF(2, plot.bottom() - 12, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("−%1").arg(maxM, 0, 'g', 4)));
-            p.drawText(QRectF(plot.right() - 130, plot.bottom() + 4, 130, 18), Qt::AlignRight, decimalComma(QStringLiteral("+%1 rad").arg(maxTheta, 0, 'g', 4)));
-            p.drawText(QRectF(plot.left(), plot.bottom() + 4, 130, 18), Qt::AlignLeft, decimalComma(QStringLiteral("−%1 rad").arg(maxTheta, 0, 'g', 4)));
+        const double stepX = niceStep(maxTheta * 1.05 / std::max(2.0, std::floor(plot.width() / 70.0)));
+        const double stepY = niceStep(maxM * 1.15 / std::max(2.0, std::floor(plot.height() / (h * 2.0))));
+        const double xMax = std::ceil(maxTheta * 1.05 / stepX) * stepX;
+        const double yMax = std::ceil(maxM * 1.15 / stepY) * stepY;
+        const auto map = [&](double mrad, double m) { return QPointF(plot.left() + mrad / xMax * plot.width(), plot.bottom() - m / yMax * plot.height()); };
+
+        // marcas e grade
+        for (double v = 0.0; v <= xMax + stepX * 1e-6; v += stepX) {
+            const double px = map(v, 0).x();
+            p.setPen(QPen(grid, 1));
+            p.drawLine(QPointF(px, plot.top()), QPointF(px, plot.bottom()));
+            p.setPen(ink);
+            const QString label = number(v);
+            const double w = fm.horizontalAdvance(label) + 4.0;
+            text(p, QRectF(std::min(px - w / 2.0, width() - w - 1.0), plot.bottom() + 2.0, w, h), Qt::AlignCenter, label);
         }
+        for (double v = 0.0; v <= yMax + stepY * 1e-6; v += stepY) {
+            const double py = map(0, v).y();
+            p.setPen(QPen(grid, 1));
+            p.drawLine(QPointF(plot.left(), py), QPointF(plot.right(), py));
+            p.setPen(ink);
+            text(p, QRectF(h + 2.0, std::clamp(py - h / 2.0, 0.0, height() - h), left - h - 6.0, h), Qt::AlignRight | Qt::AlignVCenter, number(v));
+        }
+        // titulos dos eixos
+        p.setPen(ink);
+        const QString xTitle = QObject::tr("Rotação θ (mrad)");
+        text(p, QRectF(plot.left(), std::min(plot.bottom() + h + 3.0, height() - h), plot.width(), h), Qt::AlignCenter, xTitle);
+        const QString yTitle = QObject::tr("|M| (kN·m)");
+        p.save();
+        p.translate(1.0, plot.center().y());
+        p.rotate(-90.0);
+        const double yw = fm.horizontalAdvance(yTitle) + 4.0;
+        p.drawText(QRectF(-yw / 2.0, 0.0, yw, h), Qt::AlignCenter, yTitle);
+        p.restore();
+        m_drawn.push_back({yTitle, QRectF(1.0, std::clamp(plot.center().y() - yw / 2.0, 0.0, std::max(0.0, height() - yw)), h, std::min(yw, double(height())))});
+
+        // limites de classificacao: M = S theta (S em kN.m/rad, theta em mrad)
+        const bool limits = std::isfinite(m_sMin) && std::isfinite(m_sMax) && m_sMin > 0.0 && m_sMax > m_sMin;
+        if (limits) {
+            const auto exitPoint = [&](double s) {
+                const double xAtTop = yMax / s * 1000.0;
+                return xAtTop <= xMax ? QPointF(xAtTop, yMax) : QPointF(xMax, s * xMax / 1000.0);
+            };
+            const QPointF rig = exitPoint(m_sMax), pin = exitPoint(m_sMin);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0x2f, 0x6f, 0xb0, 28));
+            p.drawPolygon(QPolygonF() << map(0, 0) << map(0, yMax) << map(rig.x(), rig.y()));
+            QPolygonF pinZone;
+            pinZone << map(0, 0) << map(pin.x(), pin.y());
+            if (pin.x() < xMax) {
+                pinZone << map(xMax, yMax);
+            }
+            pinZone << map(xMax, 0);
+            p.setBrush(QColor(0x7f, 0x8c, 0x8d, 28));
+            p.drawPolygon(pinZone);
+            p.setPen(QPen(QColor(0x4a, 0x6d, 0x95), 1.0, Qt::DashLine));
+            p.drawLine(map(0, 0), map(rig.x(), rig.y()));
+            p.setPen(QPen(QColor(0x7f, 0x8c, 0x8d), 1.0, Qt::DashLine));
+            p.drawLine(map(0, 0), map(pin.x(), pin.y()));
+            p.setPen(QColor(0x4a, 0x6d, 0x95));
+            const QString rigText = QObject::tr("limite rígida %1").arg(number(m_sMax));
+            const double rw = fm.horizontalAdvance(rigText) + 4.0;
+            text(p, QRectF(std::min(map(rig.x(), rig.y()).x() + 4.0, plot.right() - rw), plot.top() + 1.0, rw, h), Qt::AlignLeft | Qt::AlignVCenter, rigText);
+            p.setPen(QColor(0x6b, 0x77, 0x88));
+            const QString pinText = QObject::tr("limite rotulada %1").arg(number(m_sMin));
+            const double pw = fm.horizontalAdvance(pinText) + 4.0;
+            const double pinY = map(pin.x(), pin.y()).y();
+            if (pin.x() < xMax) {   // reta que sai pelo topo: rotulo junto da saida (nao disputa o canto do Mj,Rd)
+                text(p, QRectF(std::min(map(pin.x(), pin.y()).x() + 4.0, plot.right() - pw), plot.top() + 1.0, pw, h), Qt::AlignLeft | Qt::AlignVCenter, pinText);
+            } else {
+                text(p, QRectF(plot.right() - pw - 2.0, std::clamp(pinY - h - 1.0, plot.top() + h + 1.0, plot.bottom() - h), pw, h), Qt::AlignRight | Qt::AlignVCenter, pinText);
+            }
+        }
+
+        // curvas
+        const QColor colors[2] = {QColor(30, 100, 190), QColor(217, 130, 43)};
+        const auto polyOf = [&](const Series &s) {
+            QPolygonF poly;
+            if (!s.points.empty() && (std::abs(s.points.front().first) > 0.0 || std::abs(s.points.front().second) > 0.0)) {
+                poly << map(0, 0);
+            }
+            for (const auto &pt : s.points) {
+                poly << map(std::abs(pt.first) * 1000.0, std::abs(pt.second));
+            }
+            return poly;
+        };
         for (int k = 0; k < 2; ++k) {
-            const Series &s = k == 0 ? m_pos : m_neg;
-            const double sign = k == 0 ? 1.0 : -1.0;
-            const QColor color = k == 0 ? QColor(30, 100, 190) : QColor(217, 130, 43);
-            auto map = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
+            const Series &s = *shown[static_cast<std::size_t>(k)];
             if (!s.available) {
-                p.setPen(palette().color(QPalette::Text));
-                const QRectF quadrant = k == 0 ? QRectF(o.x(), plot.top(), plot.width() / 2, plot.height() / 2) : QRectF(plot.left(), o.y(), plot.width() / 2, plot.height() / 2);
-                p.drawText(quadrant.adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap,
-                           s.statusLine(k == 0));
                 continue;
             }
-            p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
-            const double thetaMax = std::min(maxTheta, maxM / std::max(s.sIni, 1e-12));
-            p.drawLine(map(0, 0), map(thetaMax, thetaMax * s.sIni));
-            p.setPen(QPen(color, 2));
-            QPolygonF poly;
-            for (const auto &pt : s.points) {
-                poly << map(pt.first, pt.second);
+            if (s.sIni > 0.0) {   // tangente inicial (Sj,ini)
+                const double mTop = std::min(s.mjRd, s.sIni * xMax / 1000.0);
+                p.setPen(QPen(QColor(150, 150, 150), 1, Qt::DotLine));
+                p.drawLine(map(0, 0), map(mTop / s.sIni * 1000.0, mTop));
             }
+            p.setPen(QPen(colors[k], 2.0, k == 0 ? Qt::SolidLine : Qt::DashLine));
+            p.setBrush(Qt::NoBrush);
+            const QPolygonF poly = polyOf(s);
             p.drawPolyline(poly);
-            p.setPen(QPen(color, 1));
-            p.setBrush(color);
-            for (const double ratio : {2.0 / 3.0, 1.0}) {
-                const double m = ratio * s.mjRd;
-                double theta = 0.0;
-                for (std::size_t i = 1; i < s.points.size(); ++i) {
-                    if (s.points[i].second >= m) {
-                        const double t = (m - s.points[i - 1].second) / std::max(s.points[i].second - s.points[i - 1].second, 1e-12);
-                        theta = s.points[i - 1].first + t * (s.points[i].first - s.points[i - 1].first);
-                        break;
-                    }
-                }
-                p.drawEllipse(map(theta, m), 3.5, 3.5);
-            }
-            const QPointF end = map(s.points.back().first, s.points.back().second);
-            p.drawText(end + (k == 0 ? QPointF(-96, 16) : QPointF(6, -6)), decimalComma(QStringLiteral("Mj,Rd%1 = %2").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−")).arg(s.mjRd, 0, 'g', 4)));
-        }
-        // Sobreposicao de outra ligacao do mesmo no (U5)
-        if (m_hasOverlay) {
-            for (int k = 0; k < 2; ++k) {
-                const Series &ov = k == 0 ? m_overlayPos : m_overlayNeg;
-                if (!ov.available) {
-                    continue;
-                }
-                const double sign = k == 0 ? 1.0 : -1.0;
-                auto map = [&](double theta, double m) { return QPointF(o.x() + sign * theta * sx, o.y() - sign * m * sy); };
-                p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 2.0, Qt::DashLine));
-                QPolygonF poly;
-                for (const auto &pt : ov.points) {
-                    poly << map(pt.first, pt.second);
-                }
-                p.drawPolyline(poly);
+            if (!poly.isEmpty()) {
+                (k == 0 ? m_endPos : m_endNeg) = poly.back();
             }
         }
+        if (overlay) {
+            p.setPen(QPen(QColor(0x6f, 0x42, 0xc1), 1.6, Qt::DashDotLine));
+            for (const Series *s : {&m_overlayPos, &m_overlayNeg}) {
+                if (s->available) {
+                    p.drawPolyline(polyOf(*s));
+                }
+            }
+        }
+        // 2/3 Mj,Rd e Mj,Rd (um rotulo quando os dois sentidos coincidem)
+        const bool both = m_pos.available && m_neg.available;
+        const bool same = both && std::abs(m_pos.mjRd - m_neg.mjRd) <= 1e-3 * std::max(m_pos.mjRd, 1e-9);
+        int labelled = 0;
+        for (int k = 0; k < 2; ++k) {
+            const Series &s = *shown[static_cast<std::size_t>(k)];
+            if (!s.available || !(s.mjRd > 0.0)) {
+                continue;
+            }
+            p.setPen(QPen(ink, 1, Qt::DotLine));
+            p.drawLine(map(0, s.mjRd), map(xMax, s.mjRd));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0x1d, 0x24, 0x30));
+            const double twoThirds = 2.0 / 3.0 * s.mjRd;
+            const QPointF knee = map(thetaAt(s, twoThirds) * 1000.0, twoThirds);
+            p.drawEllipse(knee, 3.5, 3.5);
+            p.drawEllipse(map(thetaAt(s, s.mjRd) * 1000.0, s.mjRd), 3.5, 3.5);
+            if (k == 1 && same) {
+                continue;
+            }
+            p.setPen(ink);
+            const QString kneeText = QObject::tr("2/3 Mj,Rd");
+            const double kw = fm.horizontalAdvance(kneeText) + 4.0;
+            if (labelled == 0) {
+                text(p, QRectF(std::min(knee.x() + 6.0, plot.right() - kw), std::min(knee.y() + 2.0, plot.bottom() - h), kw, h), Qt::AlignLeft | Qt::AlignVCenter, kneeText);
+            }
+            const QString name = same || !both ? QStringLiteral("Mj,Rd") : QStringLiteral("Mj,Rd%1").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−"));
+            const QString mText = QStringLiteral("%1 = %2").arg(name, number(s.mjRd));
+            const double mw = fm.horizontalAdvance(mText) + 4.0;
+            const double my = map(0, s.mjRd).y();
+            // rotulo acima da linha; o segundo (valores diferentes) vai abaixo para nao sobrepor
+            const double top = labelled == 0 ? my - h - 1.0 : my + 2.0;
+            text(p, QRectF(plot.right() - mw - 2.0, std::clamp(top, plot.top(), plot.bottom() - h), mw, h), Qt::AlignRight | Qt::AlignVCenter, mText);
+            ++labelled;
+        }
+        paintLegend(p, plot, h, colors);
     }
 
 private:
-    void paintSingle(QPainter &p, const QRectF &plot)
+    static double niceStep(double raw)
     {
-        if (m_pos.points.size() < 2) {
-            p.setPen(palette().color(QPalette::Text));
-            p.drawText(plot, Qt::AlignCenter | Qt::TextWordWrap, m_pos.message.isEmpty() ? QObject::tr("Curva indisponível") : m_pos.message);
-            return;
-        }
-        double maxTheta = 0.0, maxM = 0.0;
-        for (const auto &pt : m_pos.points) {
-            maxTheta = std::max(maxTheta, pt.first);
-            maxM = std::max(maxM, pt.second);
-        }
-        maxTheta = std::max(maxTheta, 1e-12);
-        maxM = std::max(maxM, 1e-12);
-        auto map = [&](double theta, double m) { return QPointF(plot.left() + theta / maxTheta * plot.width(), plot.bottom() - m / maxM * plot.height()); };
-        p.setPen(QPen(palette().color(QPalette::Text), 1));
-        p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("%1 kN·m").arg(maxM, 0, 'g', 4)));
-        p.drawText(QRectF(2, plot.bottom() - 10, 66, 18), Qt::AlignRight, QStringLiteral("0"));
-        p.drawText(QRectF(plot.right() - 120, plot.bottom() + 4, 120, 18), Qt::AlignRight, decimalComma(QStringLiteral("%1 rad").arg(maxTheta, 0, 'g', 4)));
-        p.drawText(QRectF(plot.left(), plot.bottom() + 4, 60, 18), Qt::AlignLeft, QStringLiteral("0"));
-        p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
-        const double thetaMax = std::min(maxTheta, maxM / std::max(m_pos.sIni, 1e-12));
-        p.drawLine(map(0, 0), map(thetaMax, thetaMax * m_pos.sIni));
-        p.setPen(QPen(QColor(30, 100, 190), 2));
-        QPolygonF poly;
-        for (const auto &pt : m_pos.points) {
-            poly << map(pt.first, pt.second);
-        }
-        p.drawPolyline(poly);
-        p.setPen(QPen(QColor(200, 60, 40), 1));
-        p.setBrush(QColor(200, 60, 40));
-        for (const double ratio : {2.0 / 3.0, 1.0}) {
-            const double m = ratio * m_pos.mjRd;
-            double theta = 0.0;
-            for (std::size_t i = 1; i < m_pos.points.size(); ++i) {
-                if (m_pos.points[i].second >= m) {
-                    const double t = (m - m_pos.points[i - 1].second) / std::max(m_pos.points[i].second - m_pos.points[i - 1].second, 1e-12);
-                    theta = m_pos.points[i - 1].first + t * (m_pos.points[i].first - m_pos.points[i - 1].first);
-                    break;
-                }
+        const double base = std::pow(10.0, std::floor(std::log10(std::max(raw, 1e-12))));
+        for (const double f : {1.0, 2.0, 2.5, 5.0, 10.0}) {
+            if (raw <= f * base) {
+                return f * base;
             }
-            p.drawEllipse(map(theta, m), 3.5, 3.5);
-            p.drawText(map(theta, m) + (ratio < 1.0 ? QPointF(6, 14) : QPointF(-52, 16)), ratio < 1.0 ? QObject::tr("2/3 Mj,Rd") : QObject::tr("Mj,Rd"));
         }
+        return 10.0 * base;
+    }
+    static QString number(double v) { return decimalComma(QString::number(v, 'f', std::abs(v) >= 100.0 || std::abs(v - std::round(v)) < 1e-9 ? 0 : (std::abs(v * 10.0 - std::round(v * 10.0)) < 1e-9 ? 1 : 2))); }
+    /// Rotacao (rad, em modulo) na qual a curva alcanca o momento `m`.
+    static double thetaAt(const Series &s, double m)
+    {
+        double prevTheta = 0.0, prevM = 0.0;
+        for (const auto &pt : s.points) {
+            const double theta = std::abs(pt.first), moment = std::abs(pt.second);
+            if (moment >= m - 1e-9) {
+                return prevTheta + (m - prevM) / std::max(moment - prevM, 1e-12) * (theta - prevTheta);
+            }
+            prevTheta = theta;
+            prevM = moment;
+        }
+        return prevTheta;
+    }
+    void paintLegend(QPainter &p, const QRectF &plot, double h, const QColor (&colors)[2])
+    {
+        struct Entry {
+            QString label;
+            QPen pen;
+        };
+        std::vector<Entry> entries;
+        const auto entry = [](const QString &name, const Series &s) { return s.available ? name : (s.resistanceOnly ? QObject::tr("%1: só resistência").arg(name) : QObject::tr("%1: indisponível").arg(name)); };
+        entries.push_back({m_dual ? entry(QObject::tr("Positivo"), m_pos) : QObject::tr("Curva"), QPen(colors[0], 2.0)});
+        if (m_dual) {
+            entries.push_back({entry(QObject::tr("Negativo"), m_neg), QPen(colors[1], 2.0, Qt::DashLine)});
+        }
+        if (m_hasOverlay && !m_overlayLabel.isEmpty()) {
+            entries.push_back({QObject::tr("Sobreposta: %1").arg(m_overlayLabel), QPen(QColor(0x6f, 0x42, 0xc1), 1.6, Qt::DashDotLine)});
+        }
+        double widest = 0.0;
+        for (const Entry &e : entries) {
+            widest = std::max(widest, QFontMetricsF(p.font()).horizontalAdvance(e.label));
+        }
+        const double w = std::min(widest + 40.0, plot.width() - 4.0);
+        const double height = h * static_cast<double>(entries.size()) + 4.0;
+        // canto inferior direito, acima do rotulo do limite rotulada (a curva sobe a partir da origem: o canto fica livre)
+        const QRectF box(plot.right() - w - 3.0, std::max(plot.top() + 1.0, plot.bottom() - height - h - 4.0), w, height);
+        p.setPen(QPen(QColor(0xcf, 0xd6, 0xe0), 1));
+        p.setBrush(QColor(255, 255, 255, 225));
+        p.drawRect(box);
+        double y = box.top() + 2.0;
+        for (const Entry &e : entries) {
+            p.setPen(e.pen);
+            p.drawLine(QPointF(box.left() + 6.0, y + h / 2.0), QPointF(box.left() + 28.0, y + h / 2.0));
+            p.setPen(palette().color(QPalette::Text));
+            text(p, QRectF(box.left() + 34.0, y, box.width() - 36.0, h), Qt::AlignLeft | Qt::AlignVCenter, e.label);
+            y += h;
+        }
+    }
+    void text(QPainter &p, const QRectF &box, int flags, const QString &value)
+    {
+        m_drawn.push_back({value, p.boundingRect(box, flags, value)});
+        p.drawText(box, flags, value);
     }
 
     bool m_dual {false};
+    std::vector<DrawnText> m_drawn;
+    QRectF m_plot;
+    QPointF m_endPos, m_endNeg;
     Series m_pos;
     Series m_neg;
     double m_sMin {0.0};

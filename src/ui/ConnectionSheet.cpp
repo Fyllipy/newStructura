@@ -302,6 +302,7 @@ void ConnectionSheet::buildUi()
             valOut->setWordWrap(true);
             valOut->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#0a6a9b; font-size:12pt; font-weight:700;"));
             auto *unitLbl = new QLabel(unitHint, card);
+            unitLbl->setObjectName(QStringLiteral("kpiUnitHint"));
             unitLbl->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#6b7788; font-size:8pt;"));
             vl->addWidget(hdr);
             vl->addWidget(valOut);
@@ -323,7 +324,6 @@ void ConnectionSheet::buildUi()
         m_overlayLayout->setContentsMargins(0, 0, 0, 0);
         m_overlayLayout->setSpacing(6);
         m_overlayStrip->hide();
-        mechanicalLayout->addWidget(m_overlayStrip);
 
         // Splitter vertical: grafico + desenho menor lado a lado em cima; tabela de componentes (>= 8 linhas) embaixo
         auto *mechSplit = new QSplitter(Qt::Vertical, mechanicalPage);
@@ -332,7 +332,8 @@ void ConnectionSheet::buildUi()
         chartRow->setContentsMargins(0, 0, 0, 0);
         chartRow->setSpacing(10);
         m_chart = new MechanicalCurveWidget(chartHost);
-        m_chart->setMinimumHeight(210);
+        m_chart->setObjectName(QStringLiteral("mechanicalChart"));
+        m_chart->setMinimumHeight(140);
         m_mechPreview = new ConnectionPreview(chartHost);
         m_mechPreview->setObjectName(QStringLiteral("mechanicalPreview"));
         m_mechPreview->setDimensioned2D(true);
@@ -363,6 +364,12 @@ void ConnectionSheet::buildUi()
         mechSplit->setStretchFactor(0, 4);
         mechSplit->setStretchFactor(1, 5);
         mechanicalLayout->addWidget(mechSplit, 1);
+        mechanicalLayout->addWidget(m_overlayStrip);
+        // IM-6: o grafico (e o desenho ao lado) cabem na area visivel; a tabela e a sobreposicao ficam abaixo, na rolagem
+        mechScroll->viewport()->installEventFilter(this);
+        m_mechViewport = mechScroll->viewport();
+        m_mechChartHost = chartHost;
+        m_mechKpiRow = kpiRow;
 
         m_mechanical->setParent(mechanicalPage);
         m_mechanical->hide();   // texto preservado para mechanicalText() sem roubar altura da tabela de componentes
@@ -2135,6 +2142,35 @@ int ConnectionSheet::desiredEditorColumns() const
         return 2;
     }
     return width() >= 960 ? 2 : 1;
+}
+
+bool ConnectionSheet::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_mechViewport && (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
+        fitMechanicalChart();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void ConnectionSheet::fitMechanicalChart()
+{
+    if (!m_mechViewport || !m_mechChartHost || !m_mechKpiRow) {
+        return;
+    }
+    const int available = m_mechViewport->height();
+    const bool compact = available < 420;   // painel baixo (faixa normal): cartoes sem a linha de unidade
+    for (auto *hint : m_mechViewport->findChildren<QLabel *>(QStringLiteral("kpiUnitHint"))) {
+        hint->setVisible(!compact);
+    }
+    m_mechKpiRow->invalidate();
+    if (available >= 640) {
+        m_mechChartHost->setMinimumHeight(0);
+        m_mechChartHost->setMaximumHeight(QWIDGETSIZE_MAX);
+        return;
+    }
+    auto *page = m_mechChartHost->window() ? m_mechChartHost->parentWidget()->parentWidget() : nullptr;
+    const int above = (page && page->layout() ? page->layout()->contentsMargins().top() + page->layout()->spacing() : 12) + m_mechKpiRow->sizeHint().height();
+    m_mechChartHost->setFixedHeight(std::max(140, available - above - 4));
 }
 
 void ConnectionSheet::resizeEvent(QResizeEvent *event)

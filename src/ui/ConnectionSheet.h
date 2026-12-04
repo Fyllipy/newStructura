@@ -165,6 +165,7 @@ signals:
 
 protected:
     void resizeEvent(class QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, class QEvent *event) override;
 
 private:
     void buildUi();
@@ -253,6 +254,10 @@ private:
     QLabel *m_kpiMjRd {nullptr};
     QLabel *m_kpiRigidTarget {nullptr};
     QLabel *m_kpiLimiting {nullptr};
+    QWidget *m_mechViewport {nullptr};                 ///< IM-6: area visivel da aba Resposta mecanica
+    QWidget *m_mechChartHost {nullptr};
+    class QHBoxLayout *m_mechKpiRow {nullptr};
+    void fitMechanicalChart();
     QWidget *m_overlayStrip {nullptr};
     QHBoxLayout *m_overlayLayout {nullptr};
     int m_overlayConnId {0};
