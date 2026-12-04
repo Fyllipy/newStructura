@@ -215,6 +215,35 @@ private slots:
         QVERIFY(!text(end).contains(QStringLiteral("não informada: considerada na extremidade")));
         QVERIFY(!text(middle).contains(QStringLiteral("não informada: considerada na extremidade")));
     }
+
+    // Escolha da combinacao: uma verificacao NAO VERIFICAVEL (aqui, a alavanca na mesa do pilar sem os dados) nao pode fazer o programa ficar
+    // so com a PRIMEIRA combinacao e esconder a reprovacao da seguinte
+    void cases_anUnverifiableCheckDoesNotHideTheWorseCombination()
+    {
+        NC c = flanged(NC::kEndPlate);
+        giveColumn(c);
+        c.values["supEnd"] = 0.0;
+        ConnectionService::Forces f;
+        f.shear = 80e3;
+        f.moment = 120e6;
+        ConnectionService::ForceCase a;
+        a.name = "A";
+        a.shear = 80e3;
+        a.moment = 20e6;   // tudo atende
+        ConnectionService::ForceCase b;
+        b.name = "B";
+        b.shear = 80e3;
+        b.moment = 120e6;   // flexao local da mesa: 399,6 kN > 229,1 kN
+        for (const auto &cases : {QVector<ConnectionService::ForceCase> {a, b}, QVector<ConnectionService::ForceCase> {b, a}}) {
+            f.cases = cases;
+            const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+            QVERIFY2(e.summary().unverifiable > 0, "o caso de teste precisa ter uma verificacao nao verificavel");
+            const C::Check *bending = find(e.checks, "Apoio: flexão local da mesa");
+            QVERIFY(bending);
+            QVERIFY2(bending->ratio() > 1.0, qPrintable(QStringLiteral("%1 primeiro: demanda %2").arg(QString::fromStdString(cases.first().name.toStdString())).arg(bending->demand)));
+            QVERIFY(e.summary().failed > 0);
+        }
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

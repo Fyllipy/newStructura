@@ -504,6 +504,21 @@ QVector<ConnectionService::ForceCase> casesOf(const ConnectionService::Forces &f
     return {single};
 }
 
+/// Gravidade de uma combinacao para escolher a mais desfavoravel: reprovada pesa mais que nao verificavel, que pesa mais que atendida; dentro de
+/// cada classe vale a maior razao CALCULADA. `D::worstRatio` nao serve aqui: devolve a sentinela de nao verificavel sempre que ha uma verificacao
+/// ⊘, todas as combinacoes empatam e so a primeira era considerada.
+std::pair<int, double> caseSeverity(const std::vector<D::Check> &checks)
+{
+    const auto summary = D::summarize(checks);
+    double worst = 0.0;
+    for (const D::Check &check : checks) {
+        if (check.status == D::CheckStatus::Evaluated) {
+            worst = std::max(worst, check.ratio());
+        }
+    }
+    return {summary.failed > 0 ? 2 : summary.unverifiable > 0 ? 1 : 0, worst};
+}
+
 std::vector<D::Check> checksOf(const NodeConnection &c, const ConnectionService::ForceCase &fc)
 {
     switch (c.type) {
@@ -2208,12 +2223,12 @@ ConnectionService::Evaluation ConnectionService::evaluateExactBeamFrame(const No
     case NodeConnection::kBasePlate:
     case NodeConnection::kTubular: {
         // avalia cada combinacao e fica com a mais desfavoravel
-        double worst = -1.0;
+        std::pair<int, double> worst {-1, 0.0};
         for (const ForceCase &fc : casesOf(f)) {
             auto checks = checksOf(c, fc);
-            const double ratio = D::worstRatio(checks);
-            if (ratio > worst) {
-                worst = ratio;
+            const auto severity = caseSeverity(checks);
+            if (severity > worst) {
+                worst = severity;
                 e.checks = std::move(checks);
                 e.governingCase = fc.name;
             }
