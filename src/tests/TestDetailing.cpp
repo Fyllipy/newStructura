@@ -66,6 +66,24 @@ int boLines(const FabPart &p)
     return nc1.count(QRegularExpression(QStringLiteral("\n  v [0-9.]+ [0-9.]+ 22\.00")));
 }
 
+int beads(const FabAssembly &f)
+{
+    int n = 0;
+    for (const auto &w : f.welds) {
+        n += w.quantity;
+    }
+    return n;
+}
+
+double weldLength(const FabAssembly &f)
+{
+    double s = 0.0;
+    for (const auto &w : f.welds) {
+        s += w.totalLength;
+    }
+    return s;
+}
+
 } // namespace
 
 class TestDetailing : public QObject
@@ -123,6 +141,25 @@ private slots:
         }
         QCOMPARE(bolts, 9);          // 3 na alma + 6 no apoio
         QCOMPARE(fab.plateCount(), 4);
+    }
+
+    void c3_shearTabHasWeldOnBothFaces()
+    {
+        const auto fab = FabricationModel::fromConnection(make(NC::kShearTab));
+        const double H = 2 * 70.0 + 2 * 35.0;
+        QCOMPARE(beads(fab), 2);
+        QVERIFY(std::abs(weldLength(fab) - 2.0 * H) < 1e-9);
+        const auto bom = FabricationModel::bom({make(NC::kShearTab)});
+        QCOMPARE(bom.welds.size(), 1);
+        QCOMPARE(bom.welds.first().beads, 2);
+        QVERIFY(std::abs(bom.welds.first().totalLength - 2.0 * H) < 1e-9);
+        int bolts = 0;
+        for (const auto &b : fab.bolts) {
+            bolts += b.quantity;
+        }
+        QCOMPARE(bolts, 3);
+        QCOMPARE(fab.plateCount(), 1);
+        QCOMPARE(fab.plateInstances.first().holes.size(), size_t(3));
     }
 };
 

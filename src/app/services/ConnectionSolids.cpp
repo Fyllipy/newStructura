@@ -421,6 +421,14 @@ void doubleAngleFabrication(const NodeConnection &c, std::vector<Primitive> &out
     }
 }
 
+/// Chapa de cisalhamento: filete nas duas faces da chapa (como o calculo, a nota e o simbolo de solda); `build` desenha um so.
+void shearTabFabrication(const NodeConnection &c, std::vector<Primitive> &out)
+{
+    const double pitch = val(c, "pitch", 70.0), edgeV = val(c, "edgeV", 35.0), webT = val(c, "webT", 6.0), weld = val(c, "weldLeg", 6.0);
+    const double height = (count(c, "rows", 3.0) - 1) * pitch + 2.0 * edgeV;
+    out.push_back(box(Role::Weld, weld / 2.0, 0.0, webT / 2.0 - weld / 2.0, weld, height, weld));
+}
+
 } // namespace
 
 std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
@@ -428,6 +436,8 @@ std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
     std::vector<Primitive> out = build(c, true);
     if (basicType(c) == NodeConnection::kDoubleAngle) {
         doubleAngleFabrication(c, out);
+    } else if (basicType(c) == NodeConnection::kShearTab) {
+        shearTabFabrication(c, out);
     }
     return out;
 }
