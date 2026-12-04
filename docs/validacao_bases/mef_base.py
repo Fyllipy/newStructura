@@ -12,7 +12,7 @@ Modelo (unidades N, mm, MPa):
   - base do bloco engastada; graute considerado parte da fundacao (mesmo Ec);
   - contato unilateral sem atrito entre a face inferior da placa e o topo do bloco;
   - chumbadores: mola nao linear SO DE TRACAO, k = E As / Lb, entre a area da arruela no topo da placa e um ponto fixo; sem protensao;
-  - furos da placa e cordoes de solda nao modelados; arruela imposta como media dos deslocamentos verticais dos nos sob ela;
+  - furos da placa nao modelados; solda de filete entre pilar e placa como degrau retangular perna x perna (limite superior da rigidez do cordao); arruela imposta como media dos deslocamentos verticais dos nos sob ela;
   - momento e forca normal PROPORCIONAIS no topo de um trecho de pilar (corpo rigido na secao extrema);
   - rotacao da base = inclinacao (minimos quadrados) dos nos da secao do pilar a uma altura h acima da placa, menos a rotacao elastica do trecho M h / (E I).
 Com elasticidade linear, contato sem atrito e carga proporcional, a resposta e proporcional a carga: Sj = M / theta independe do nivel aplicado.
@@ -60,6 +60,11 @@ def build(case, fine=1.0):
     xin = [-lx / 2, lx / 2, -d / 2, d / 2, -d / 2 + tf, d / 2 - tf, 0.0, -xa, xa, -xa - washer / 2, -xa + washer / 2, xa - washer / 2, xa + washer / 2]
     xin = [x for x in xin if -lx / 2 - 1e-9 <= x <= lx / 2 + 1e-9]
     yin = [0.0, ly / 2, bf / 2, tw / 2, ya, ya - washer / 2, ya + washer / 2]
+    w = case.get("weld", 0.0)
+    if w:
+        xin += [-d / 2 - w, d / 2 + w, -d / 2 + tf + w, d / 2 - tf - w, -d / 2 + tf - w, d / 2 - tf + w]
+        xin = [x for x in xin if -lx / 2 - 1e-9 <= x <= lx / 2 + 1e-9]
+        yin += [bf / 2 + w, tw / 2 + w]
     yin = [y for y in yin if -1e-9 <= y <= ly / 2 + 1e-9]
     xp = grid(xin, size)
     yp = grid(yin, size)
@@ -92,7 +97,7 @@ def build(case, fine=1.0):
         step *= 1.45
     zc = sorted(zc + low + [0.0])
     zp = [tp * i / 4.0 for i in range(5)]
-    zcol = [tp] + [tp + v for v in grid([0.0, zm, hc], max(size, 20.0))[1:]]
+    zcol = [tp] + [tp + v for v in grid([0.0, zm, hc] + ([w] if w else []), max(size, 20.0))[1:]]
 
     nodes = []
     elements = {"CONC": [], "PLATE": [], "COLUMN": []}
@@ -121,12 +126,24 @@ def build(case, fine=1.0):
     conc_faces = block("CONC", xc, yc, zc, lambda x, y: True, conc_ids)
     plate_faces = block("PLATE", xp, yp, zp, lambda x, y: True, steel_ids)
 
-    def in_section(x, y):
-        flange = d / 2 - tf <= abs(x) <= d / 2 and y <= bf / 2
-        web = abs(x) <= d / 2 - tf and y <= tw / 2
+    flange_only = case.get("section") == "flange"      # so a mesa do lado x > 0 (T-stub comprimido ou tracionado isolado)
+    weld = case.get("weld", 0.0)                       # perna da solda (a mesma que o programa usa em m = a1 - 0,8 perna)
+
+    def in_section(x, y, extra=0.0):
+        flange = d / 2 - tf - extra <= (x if flange_only else abs(x)) <= d / 2 + extra and y <= bf / 2 + extra
+        web = not flange_only and abs(x) <= d / 2 - tf and y <= tw / 2 + extra
         return flange or web
 
     block("COLUMN", xp, yp, zcol, in_section, steel_ids)
+    if weld:
+        zw = [tp, zcol[1]]
+        have = set()
+        for j in range(len(yp) - 1):
+            for i in range(len(xp) - 1):
+                xm, ym = (xp[i] + xp[i + 1]) / 2, (yp[j] + yp[j + 1]) / 2
+                if in_section(xm, ym):
+                    have.add((i, j))
+        block("COLUMN", xp, yp, zw, lambda x, y: in_section(x, y, weld) and not in_section(x, y), steel_ids)
 
     return {"nodes": nodes, "elements": elements, "conc_ids": conc_ids, "steel_ids": steel_ids,
             "conc_faces": conc_faces, "plate_faces": plate_faces, "xp": xp, "yp": yp, "zc": zc,
@@ -152,9 +169,10 @@ def write_inp(case, mesh, path):
         refs.append((ref, ground, under))
 
     top = [n for (x, y, z), n in steel.items() if abs(z - mesh["top"]) < 1e-6]
-    nodes.append((0.0, 0.0, mesh["top"]))
+    xref = case["d"] / 2 - case["tf"] / 2 if case.get("section") == "flange" else 0.0
+    nodes.append((xref, 0.0, mesh["top"]))
     refn = len(nodes)
-    nodes.append((0.0, 0.0, mesh["top"] + 1.0))
+    nodes.append((xref, 0.0, mesh["top"] + 1.0))
     rotn = len(nodes)
 
     out.append("*NODE, NSET=NALL")
@@ -205,8 +223,12 @@ def write_inp(case, mesh, path):
             "*SOLID SECTION, ELSET=ECONC, MATERIAL=CONCRETO"]
     for i in range(len(refs)):
         # mola so de tracao: forca nula no encurtamento, k na tracao (meio modelo: um chumbador por lado)
-        out += ["*SPRING, ELSET=EANCH%d, NONLINEAR" % (i + 1), "",
-                "0.0, -10.0", "0.0, 0.0", "%.3f, 10.0" % (10.0 * k)]
+        out += ["*SPRING, ELSET=EANCH%d, NONLINEAR" % (i + 1), ""]
+        f0 = case.get("preload", 0.0)                  # protensao por chumbador (N); 0 = sem protensao
+        if f0:
+            out += ["0.0, %.9f" % (-f0 / k - 10.0), "0.0, %.9f" % (-f0 / k), "%.3f, 0.0" % f0, "%.3f, 10.0" % (f0 + 10.0 * k)]
+        else:
+            out += ["0.0, -10.0", "0.0, 0.0", "%.3f, 10.0" % (10.0 * k)]
     out += ["*SURFACE INTERACTION, NAME=INT", "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR", "%.1f" % case.get("penalty", 30000.0),
             "*CONTACT PAIR, INTERACTION=INT, TYPE=SURFACE TO SURFACE", "SPLATE, SCONC"]
 
@@ -220,16 +242,30 @@ def write_inp(case, mesh, path):
     out += ["*RIGID BODY, NSET=NTOP, REF NODE=%d, ROT NODE=%d" % (refn, rotn)]
     out += ["*BOUNDARY", "NFIX, 1, 3", "NSYM, 2, 2", "NGROUND, 1, 3", "NREF, 1, 2", "NCENTER, 1, 1",
             "%d, 2, 2" % refn, "%d, 1, 1" % rotn, "%d, 3, 3" % rotn]
+    if case.get("fixrot"):
+        out.append("%d, 2, 2" % rotn)                  # sem rotacao no topo (so deslocamento vertical)
     n_half, m_half = case["N"] / 2.0, case["M"] / 2.0
-    out += ["*STEP, NLGEOM, INC=200", "*STATIC", "0.5, 1.0, 1e-6, 1.0",
-            "*CLOAD", "%d, 3, %.3f" % (refn, n_half), "%d, 2, %.3f" % (rotn, m_half),
+    base_nodes = [n for (x, y, z), n in steel.items() if abs(z - tp) < 1e-6 and y <= case["bf"] / 2 + 1e-6
+                  and case["d"] / 2 - case["tf"] - 1e-6 <= abs(x) <= case["d"] / 2 + 1e-6]
+    if case.get("detail"):
+        nset("NFLG", base_nodes)
+        top_layer = [first["CONC"] + e for (i, j, k_), e in mesh["conc_faces"].items() if k_ == last_k]
+        out.append("*ELSET, ELSET=ETOP")
+        for i in range(0, len(top_layer), 8):
+            out.append(", ".join(map(str, top_layer[i:i + 8])))
+    out += ["*STEP, NLGEOM, INC=200", "*STATIC", "0.5, 1.0, 1e-6, 1.0", "*CLOAD", "%d, 3, %.3f" % (refn, n_half)]
+    if not case.get("fixrot"):
+        out.append("%d, 2, %.3f" % (rotn, m_half))
+    if case.get("detail"):
+        out += ["*NODE PRINT, NSET=NFLG, FREQUENCY=1000", "U", "*EL PRINT, ELSET=ETOP, FREQUENCY=1000", "S"]
+    out += [
             "*NODE PRINT, NSET=NSEC, FREQUENCY=1000", "U",
             "*NODE PRINT, NSET=NREF, FREQUENCY=1000", "U",
             "*NODE PRINT, NSET=NFIX, TOTALS=ONLY, FREQUENCY=1000", "RF",
             "*END STEP"]
     with open(path, "w", newline="\n") as f:
         f.write("\n".join(out) + "\n")
-    return {"nodes": len(nodes), "elements": eid, "section": section, "refs": [r[0] for r in refs]}
+    return {"nodes": len(nodes), "elements": eid, "section": section, "refs": [r[0] for r in refs], "flange": base_nodes}
 
 
 def read_dat(path):
@@ -318,10 +354,11 @@ def program_geometry(cid, d, bf, tw, tf, db, a1, a2, en, a3, block_min, tp, grou
 # JRC 2015, exemplo 2.3.7 (F. Wald): HE 200 B, placa 420 x 420 x 30, bloco 1600 x 1600 x 1000, 4 M22, N = 500 kN, e = 220,4 mm
 JRC = {"id": "JRC237", "d": 200.0, "bf": 200.0, "tw": 9.0, "tf": 15.0, "lx": 420.0, "ly": 420.0, "tp": 30.0,
        "blockN": 1600.0, "blockB": 1600.0, "blockH": 1000.0, "xa": 160.0, "ya": 120.0, "db": 22.0, "As": 303.0, "Lb": 219.5,
-       "Ec": 31000.0, "washer": 44.0, "N": -500e3, "M": 110.2e6, "mesh": 12.0}
+       "Ec": 31000.0, "washer": 44.0, "N": -500e3, "M": 110.2e6, "mesh": 12.0,
+       "weld": 8.5}                       # garganta 6 mm do exemplo (m = 53,2 mm)
 JRC_SJ_PUBLISHED = 37902.0
 
-# tres casos do portao, na geometria que o programa monta
+# casos do portao, na geometria que o programa monta; solda de 6 mm de perna, como na conta do programa
 CASES = {
     "JRC237": dict(JRC, mesh=15.0),
     # (a) compressao com momento, sem tracao nos chumbadores
@@ -330,7 +367,11 @@ CASES = {
     "B_PRY": program_geometry("B_PRY", 258, 146, 6.1, 9.1, 32, 65, 130, 60, 190, 525, 12.5, 50, 9.5, 32, 30000, -50, 40),
     # (c) outra geometria: placa espessa, sem alavanca
     "C_THICK": program_geometry("C_THICK", 200, 200, 9.0, 15.0, 32, 65, 130, 60, 190, 525, 37.5, 30, 9.5, 32, 27000, -300, 80),
+    # (d) definido antes de qualquer conta, para o dominio sem tracao (e = M/N = 67 mm < braco comprimido de 118 mm)
+    "D_COMP": program_geometry("D_COMP", 250, 170, 7.0, 12.0, 25, 50, 100, 50, 160, 600, 31.5, 30, 8.0, 25, 26000, -900, 60),
 }
+for _name in ("A_COMP", "B_PRY", "C_THICK", "D_COMP"):
+    CASES[_name]["weld"] = 6.0
 
 
 def main():

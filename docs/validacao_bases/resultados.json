@@ -1,13 +1,52 @@
 [
  {
+  "id": "JRC237",
+  "ok": true,
+  "nodes": 18644,
+  "elements": 14948,
+  "theta_total": 0.004912783150244742,
+  "theta_column": 0.0019035613828371572,
+  "theta": 0.0030092217674075853,
+  "Sj_kNm_rad": 36620.76394420615,
+  "anchor_force_kN": [
+   196.8611899407745,
+   0.0
+  ],
+  "axial_check_kN": 696.8611999999999,
+  "case": {
+   "id": "JRC237",
+   "d": 200.0,
+   "bf": 200.0,
+   "tw": 9.0,
+   "tf": 15.0,
+   "lx": 420.0,
+   "ly": 420.0,
+   "tp": 30.0,
+   "blockN": 1600.0,
+   "blockB": 1600.0,
+   "blockH": 1000.0,
+   "xa": 160.0,
+   "ya": 120.0,
+   "db": 22.0,
+   "As": 303.0,
+   "Lb": 219.5,
+   "Ec": 31000.0,
+   "washer": 44.0,
+   "N": -500000.0,
+   "M": 110200000.0,
+   "mesh": 15.0,
+   "weld": 8.5
+  }
+ },
+ {
   "id": "A_COMP",
   "ok": true,
-  "nodes": 10819,
-  "elements": 7822,
-  "theta_total": 0.0007225208899075466,
+  "nodes": 13787,
+  "elements": 10214,
+  "theta_total": 0.000709889341342766,
   "theta_column": 0.0005268781314524002,
-  "theta": 0.00019564275845514634,
-  "Sj_kNm_rad": 153340.71261767604,
+  "theta": 0.0001830112098903658,
+  "Sj_kNm_rad": 163924.3848394408,
   "anchor_force_kN": [
    0.0,
    0.0
@@ -37,18 +76,19 @@
    "mesh": 15.0,
    "grout": 50,
    "washerT": 8.0,
-   "nutH": 25
+   "nutH": 25,
+   "weld": 6.0
   }
  },
  {
   "id": "A_COMP_fina",
   "ok": true,
-  "nodes": 19594,
-  "elements": 14950,
-  "theta_total": 0.0007239202495189707,
+  "nodes": 22805,
+  "elements": 17650,
+  "theta_total": 0.000710678060639763,
   "theta_column": 0.0005268781314524002,
-  "theta": 0.00019704211806657044,
-  "Sj_kNm_rad": 152251.71295542273,
+  "theta": 0.0001837999291873628,
+  "Sj_kNm_rad": 163220.95515835844,
   "anchor_force_kN": [
    0.0,
    0.0
@@ -78,23 +118,24 @@
    "mesh": 15.0,
    "grout": 50,
    "washerT": 8.0,
-   "nutH": 25
+   "nutH": 25,
+   "weld": 6.0
   }
  },
  {
   "id": "B_PRY",
   "ok": true,
-  "nodes": 12253,
-  "elements": 9278,
-  "theta_total": 0.005304763453103421,
+  "nodes": 15504,
+  "elements": 11938,
+  "theta_total": 0.00481888207029368,
   "theta_column": 0.0010199385947762096,
-  "theta": 0.004284824858327211,
-  "Sj_kNm_rad": 9335.270710601679,
+  "theta": 0.00379894347551747,
+  "Sj_kNm_rad": 10529.243264023935,
   "anchor_force_kN": [
-   170.57448507547315,
+   163.48094654630307,
    0.0
   ],
-  "axial_check_kN": 220.5744,
+  "axial_check_kN": 213.481,
   "case": {
    "id": "B_PRY",
    "d": 258,
@@ -119,64 +160,31 @@
    "mesh": 15.0,
    "grout": 50,
    "washerT": 9.5,
-   "nutH": 32
+   "nutH": 32,
+   "weld": 6.0
   }
  },
  {
-  "id": "B_PRY_fina",
+  "id": "B_PRY_fina75",
   "ok": true,
-  "nodes": 22734,
-  "elements": 18006,
-  "theta_total": 0.005373338689558188,
-  "theta_column": 0.0010199385947762096,
-  "theta": 0.004353400094781979,
-  "Sj_kNm_rad": 9188.220501015821,
-  "anchor_force_kN": [
-   170.2683437390485,
-   0.0
-  ],
-  "axial_check_kN": 220.26839999999999,
-  "case": {
-   "id": "B_PRY",
-   "d": 258,
-   "bf": 146,
-   "tw": 6.1,
-   "tf": 9.1,
-   "lx": 518,
-   "ly": 260,
-   "tp": 12.5,
-   "blockN": 768,
-   "blockB": 510,
-   "blockH": 800.0,
-   "xa": 194.0,
-   "ya": 65.0,
-   "db": 32,
-   "As": 603.1857894892403,
-   "Lb": 344.0,
-   "Ec": 30000,
-   "washer": 64.0,
-   "N": -50000.0,
-   "M": 40000000.0,
-   "mesh": 15.0,
-   "grout": 50,
-   "washerT": 9.5,
-   "nutH": 32
-  }
+  "Sj_kNm_rad": 10475.725075311677,
+  "nodes": 21195,
+  "nota": "caso B_PRY com fator de malha 0,75 (com 0,7 o resolvedor spooles falha)"
  },
  {
   "id": "C_THICK",
   "ok": true,
-  "nodes": 11061,
-  "elements": 8406,
-  "theta_total": 0.0033864235393623035,
+  "nodes": 14174,
+  "elements": 10978,
+  "theta_total": 0.003279383215736561,
   "theta_column": 0.0013818957407166295,
-  "theta": 0.0020045277986456738,
-  "Sj_kNm_rad": 39909.648573619525,
+  "theta": 0.0018974874750199314,
+  "Sj_kNm_rad": 42161.01610850405,
   "anchor_force_kN": [
-   159.47440355101978,
+   158.27580252593685,
    0.0
   ],
-  "axial_check_kN": 459.4744,
+  "axial_check_kN": 458.2758,
   "case": {
    "id": "C_THICK",
    "d": 200,
@@ -201,45 +209,406 @@
    "mesh": 15.0,
    "grout": 30,
    "washerT": 9.5,
-   "nutH": 32
+   "nutH": 32,
+   "weld": 6.0
   }
  },
  {
-  "id": "JRC237",
+  "id": "C_THICK_fina",
   "ok": true,
-  "nodes": 16601,
-  "elements": 13256,
-  "theta_total": 0.005270525367020483,
-  "theta_column": 0.0019035613828371572,
-  "theta": 0.003366963984183326,
-  "Sj_kNm_rad": 32729.782830370714,
+  "nodes": 23855,
+  "elements": 19162,
+  "theta_total": 0.003283956214081576,
+  "theta_column": 0.0013818957407166295,
+  "theta": 0.0019020604733649465,
+  "Sj_kNm_rad": 42059.651162652845,
   "anchor_force_kN": [
-   201.11410898405467,
+   158.2595424345113,
    0.0
   ],
-  "axial_check_kN": 701.1142,
+  "axial_check_kN": 458.2596,
   "case": {
-   "id": "JRC237",
-   "d": 200.0,
-   "bf": 200.0,
+   "id": "C_THICK",
+   "d": 200,
+   "bf": 200,
    "tw": 9.0,
    "tf": 15.0,
-   "lx": 420.0,
-   "ly": 420.0,
-   "tp": 30.0,
-   "blockN": 1600.0,
-   "blockB": 1600.0,
-   "blockH": 1000.0,
-   "xa": 160.0,
-   "ya": 120.0,
-   "db": 22.0,
-   "As": 303.0,
-   "Lb": 219.5,
-   "Ec": 31000.0,
-   "washer": 44.0,
-   "N": -500000.0,
-   "M": 110200000.0,
-   "mesh": 15.0
+   "lx": 460,
+   "ly": 260,
+   "tp": 37.5,
+   "blockN": 710,
+   "blockB": 510,
+   "blockH": 800.0,
+   "xa": 165.0,
+   "ya": 65.0,
+   "db": 32,
+   "As": 603.1857894892403,
+   "Lb": 349.0,
+   "Ec": 27000,
+   "washer": 64.0,
+   "N": -300000.0,
+   "M": 80000000.0,
+   "mesh": 15.0,
+   "grout": 30,
+   "washerT": 9.5,
+   "nutH": 32,
+   "weld": 6.0
   }
+ },
+ {
+  "id": "D_COMP",
+  "ok": true,
+  "nodes": 12115,
+  "elements": 9074,
+  "theta_total": 0.001683437399227089,
+  "theta_column": 0.00110640149106454,
+  "theta": 0.0005770359081625489,
+  "Sj_kNm_rad": 103979.66426570843,
+  "anchor_force_kN": [
+   0.0,
+   0.0
+  ],
+  "axial_check_kN": 900.0,
+  "case": {
+   "id": "D_COMP",
+   "d": 250,
+   "bf": 170,
+   "tw": 7.0,
+   "tf": 12.0,
+   "lx": 450,
+   "ly": 200,
+   "tp": 31.5,
+   "blockN": 670,
+   "blockB": 420,
+   "blockH": 800.0,
+   "xa": 175.0,
+   "ya": 50.0,
+   "db": 25,
+   "As": 368.1553890925539,
+   "Lb": 282.0,
+   "Ec": 26000,
+   "washer": 50.0,
+   "N": -900000.0,
+   "M": 60000000.0,
+   "mesh": 15.0,
+   "grout": 30,
+   "washerT": 8.0,
+   "nutH": 25,
+   "weld": 6.0
+  }
+ },
+ {
+  "id": "D_COMP_fina",
+  "ok": true,
+  "nodes": 19055,
+  "elements": 14814,
+  "theta_total": 0.0016856701088631884,
+  "theta_column": 0.00110640149106454,
+  "theta": 0.0005792686177986484,
+  "Sj_kNm_rad": 103578.88923452052,
+  "anchor_force_kN": [
+   0.0,
+   0.0
+  ],
+  "axial_check_kN": 900.0,
+  "case": {
+   "id": "D_COMP",
+   "d": 250,
+   "bf": 170,
+   "tw": 7.0,
+   "tf": 12.0,
+   "lx": 450,
+   "ly": 200,
+   "tp": 31.5,
+   "blockN": 670,
+   "blockB": 420,
+   "blockH": 800.0,
+   "xa": 175.0,
+   "ya": 50.0,
+   "db": 25,
+   "As": 368.1553890925539,
+   "Lb": 282.0,
+   "Ec": 26000,
+   "washer": 50.0,
+   "N": -900000.0,
+   "M": 60000000.0,
+   "mesh": 15.0,
+   "grout": 30,
+   "washerT": 8.0,
+   "nutH": 25,
+   "weld": 6.0
+  }
+ },
+ {
+  "id": "B_C1",
+  "ok": true,
+  "uz_flange": -0.03560161703703704,
+  "anchor_force_kN": [
+   0.21888118714356722,
+   0.0
+  ],
+  "N_kN": -100.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 0.08194990357841714,
+   "entre_as_mesas": 59.50380341907005,
+   "fora_da_mesa_comprimida": 40.634764489615414
+  },
+  "contato_total_kN": 100.22051781226388,
+  "contato_centro_x_mm": 123.72473818029876,
+  "componente": true
+ },
+ {
+  "id": "B_E",
+  "ok": true,
+  "uz_flange": 0.42412428296296295,
+  "anchor_force_kN": [
+   164.87997636782322,
+   0.0
+  ],
+  "N_kN": -50.0,
+  "M_kNm": 40.0,
+  "Sj_kNm_rad": 10844.489971616547,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 54.79791343049144,
+   "entre_as_mesas": 43.1769964915702,
+   "fora_da_mesa_comprimida": 116.89742808164489
+  },
+  "contato_total_kN": 214.87233800370655,
+  "contato_centro_x_mm": 37.78930643874513,
+  "componente": true
+ },
+ {
+  "id": "B_F",
+  "ok": true,
+  "uz_flange": 0.4110661309259259,
+  "anchor_force_kN": [
+   163.48094654630307,
+   0.0
+  ],
+  "N_kN": -50.0,
+  "M_kNm": 40.0,
+  "Sj_kNm_rad": 10529.243264023935,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 53.52267636430356,
+   "entre_as_mesas": 48.16738655176578,
+   "fora_da_mesa_comprimida": 111.78383513694588
+  },
+  "contato_total_kN": 213.47389805301523,
+  "contato_centro_x_mm": 39.217537363572625,
+  "componente": true
+ },
+ {
+  "id": "B_L",
+  "ok": true,
+  "uz_flange": 0.332633257037037,
+  "anchor_force_kN": [
+   188.75185706561453,
+   0.0
+  ],
+  "N_kN": -50.0,
+  "M_kNm": 40.0,
+  "Sj_kNm_rad": 12555.920850058237,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 76.68404649093985,
+   "entre_as_mesas": 57.43595447463688,
+   "fora_da_mesa_comprimida": 104.62535088776715
+  },
+  "contato_total_kN": 238.7453518533439,
+  "contato_centro_x_mm": 14.570537838811898,
+  "componente": true
+ },
+ {
+  "id": "B_P",
+  "ok": true,
+  "uz_flange": 0.3233243075925926,
+  "anchor_force_kN": [
+   190.7442100183868,
+   66.90870646415331
+  ],
+  "N_kN": -50.0,
+  "M_kNm": 40.0,
+  "Sj_kNm_rad": 12550.265083060356,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 78.43010648134415,
+   "entre_as_mesas": 57.454859556430456,
+   "fora_da_mesa_comprimida": 171.76917022521323
+  },
+  "contato_total_kN": 307.65413626298783,
+  "contato_centro_x_mm": 52.23693982032219,
+  "componente": true
+ },
+ {
+  "id": "B_SW",
+  "ok": true,
+  "uz_flange": 0.463575724375,
+  "anchor_force_kN": [
+   170.57448507547315,
+   0.0
+  ],
+  "N_kN": -50.0,
+  "M_kNm": 40.0,
+  "Sj_kNm_rad": 9335.270710601679,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 58.90575853216912,
+   "entre_as_mesas": 54.67573978863862,
+   "fora_da_mesa_comprimida": 106.980644655165
+  },
+  "contato_total_kN": 220.56214297597273,
+  "contato_centro_x_mm": 31.54180529892638,
+  "componente": true
+ },
+ {
+  "id": "B_T1",
+  "ok": true,
+  "uz_flange": 0.261353837037037,
+  "anchor_force_kN": [
+   665.7665290692906,
+   665.7665290692906
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 565.1525012240127,
+   "entre_as_mesas": 1.2275091758746381,
+   "fora_da_mesa_comprimida": 565.1525012240127
+  },
+  "contato_total_kN": 1131.5325116239,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
+ },
+ {
+  "id": "B_T2",
+  "ok": true,
+  "uz_flange": 0.9496530148148148,
+  "anchor_force_kN": [
+   160.49722842139442,
+   160.49722842139442
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 60.480153623263696,
+   "entre_as_mesas": 0.03409182729010941,
+   "fora_da_mesa_comprimida": 60.480153623263696
+  },
+  "contato_total_kN": 120.99439907381749,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
+ },
+ {
+  "id": "B_T3",
+  "ok": true,
+  "uz_flange": 0.9616682666666667,
+  "anchor_force_kN": [
+   157.7843757849077,
+   157.7843757849077
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 57.76530944251874,
+   "entre_as_mesas": 0.031280082580488866,
+   "fora_da_mesa_comprimida": 57.76530944251874
+  },
+  "contato_total_kN": 115.56189896761798,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
+ },
+ {
+  "id": "C_C1",
+  "ok": true,
+  "uz_flange": -0.024351771388888888,
+  "anchor_force_kN": [
+   0.6729727365100991,
+   0.0
+  ],
+  "N_kN": -100.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": -0.004447481824419761,
+   "entre_as_mesas": 57.909301905355825,
+   "fora_da_mesa_comprimida": 42.77048347993112
+  },
+  "contato_total_kN": 100.67533790346252,
+  "contato_centro_x_mm": 90.76865794143454,
+  "componente": true
+ },
+ {
+  "id": "C_F",
+  "ok": true,
+  "uz_flange": 0.059004597222222226,
+  "anchor_force_kN": [
+   158.27580252593685,
+   0.0
+  ],
+  "N_kN": -300.0,
+  "M_kNm": 80.0,
+  "Sj_kNm_rad": 42161.01610850405,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": -0.04925402506221775,
+   "entre_as_mesas": 152.4667810750621,
+   "fora_da_mesa_comprimida": 305.9070563238092
+  },
+  "contato_total_kN": 458.32458337380905,
+  "contato_centro_x_mm": 118.46426471383684,
+  "componente": true
+ },
+ {
+  "id": "C_T1",
+  "ok": true,
+  "uz_flange": 0.04081937361111111,
+  "anchor_force_kN": [
+   256.18579786546087,
+   256.18579786546087
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 156.10453669154623,
+   "entre_as_mesas": 0.16248418568805847,
+   "fora_da_mesa_comprimida": 156.10453669154623
+  },
+  "contato_total_kN": 312.37155756878053,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
+ },
+ {
+  "id": "C_T2",
+  "ok": true,
+  "uz_flange": 0.2937481361111111,
+  "anchor_force_kN": [
+   105.64849224359331,
+   105.64849224359331
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 5.647268918668476,
+   "entre_as_mesas": 0.0024217816294175892,
+   "fora_da_mesa_comprimida": 5.647268918668476
+  },
+  "contato_total_kN": 11.296959618966369,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
+ },
+ {
+  "id": "C_T3",
+  "ok": true,
+  "uz_flange": 0.2938828,
+  "anchor_force_kN": [
+   105.00491201779478,
+   105.00491201779478
+  ],
+  "N_kN": 200.0,
+  "M_kNm": 0.0,
+  "contato_kN": {
+   "fora_da_mesa_tracionada": 5.003761580656695,
+   "entre_as_mesas": 0.0021564964160134307,
+   "fora_da_mesa_comprimida": 5.003761580656695
+  },
+  "contato_total_kN": 10.009679657729404,
+  "contato_centro_x_mm": 0.0,
+  "componente": true
  }
 ]

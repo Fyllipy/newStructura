@@ -301,8 +301,8 @@ private slots:
         QVERIFY(std::abs(both.leverArm - 185.0) < 1e-9);
     }
 
-    // Portao das bases (docs/validacao_bases): conta pela EN, com as funcoes do programa, contra os tres modelos MEF (CalculiX) na geometria que o programa monta.
-    // (a) e (c) ficam dentro de 20 %; (b), com alavanca, nao. Por isso as tipologias de base continuam sem rigidez.
+    // Portao das bases (docs/validacao_bases): conta pela EN, com as funcoes do programa, contra quatro modelos MEF (CalculiX, com a solda) na geometria que o programa monta.
+    // So (c) fica dentro de 20 %: sem tracao nos chumbadores (a) e (d) saem mais de 20 % abaixo e o caso com alavanca (b) mais de 20 % acima. Por isso as bases continuam sem rigidez.
     void baseStiffnessAgainstTheMefCasesKeepsTheGateClosed()
     {
         struct Case {
@@ -327,13 +327,14 @@ private slots:
         const double lb25 = JC::anchorElongationLength(25.0, 50.0, 25.0, 8.0, 25.0);
         const double lbB = JC::anchorElongationLength(32.0, 50.0, 12.5, 9.5, 32.0);
         const double lbC = JC::anchorElongationLength(32.0, 30.0, 37.5, 9.5, 32.0);
-        const Case a {310, 165, 9.7, 25.0, 200, 30000, as25, lb25, 50 - 0.8 * 6, 50, 100, 205, -500e3, 30e6, 153341};
-        const Case b {258, 146, 9.1, 12.5, 260, 30000, as32, lbB, 65 - 0.8 * 6, 65, 130, 194, -50e3, 40e6, 9335};
-        const Case c {200, 200, 15.0, 37.5, 260, 27000, as32, lbC, 65 - 0.8 * 6, 65, 130, 165, -300e3, 80e6, 39910};
+        const Case a {310, 165, 9.7, 25.0, 200, 30000, as25, lb25, 50 - 0.8 * 6, 50, 100, 205, -500e3, 30e6, 163924};
+        const Case b {258, 146, 9.1, 12.5, 260, 30000, as32, lbB, 65 - 0.8 * 6, 65, 130, 194, -50e3, 40e6, 10529};
+        const Case c {200, 200, 15.0, 37.5, 260, 27000, as32, lbC, 65 - 0.8 * 6, 65, 130, 165, -300e3, 80e6, 42161};
+        const Case d {250, 170, 12.0, 31.5, 200, 26000, as25, JC::anchorElongationLength(25.0, 30.0, 31.5, 8.0, 25.0), 50 - 0.8 * 6, 50, 100, 175, -900e3, 60e6, 103980};
         const auto error = [&](const Case &x) { return (stiffness(x) - x.mefKnm) / x.mefKnm; };
-        qInfo() << "Sj EN (a, b, c):" << stiffness(a) << stiffness(b) << stiffness(c);
-        QVERIFY2(std::abs(error(a)) <= 0.20, qPrintable(QString::number(error(a))));
+        qInfo() << "Sj EN (a, b, c, d):" << stiffness(a) << stiffness(b) << stiffness(c) << stiffness(d);
         QVERIFY2(std::abs(error(c)) <= 0.20, qPrintable(QString::number(error(c))));
+        QVERIFY2(error(a) < -0.20 && error(d) < -0.20, "o dominio sem tracao passou a fechar: rever o portao das bases");
         QVERIFY2(error(b) > 0.20, "o caso com alavanca passou a fechar: rever o portao das bases");
         NC base;
         base.type = NC::kBasePlate;
