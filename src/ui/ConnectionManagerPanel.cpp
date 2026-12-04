@@ -56,6 +56,30 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
 
+    // A1: faixa de rascunho ativo na ficha (garante que o rascunho nunca fique inalcancavel ao trocar de tela)
+    m_draftBanner = new QWidget;
+    m_draftBanner->setObjectName(QStringLiteral("activeDraftBanner"));
+    m_draftBanner->setStyleSheet(QStringLiteral(
+        "#activeDraftBanner { background:#fff7e0; border:1px solid #d4a017; border-radius:4px; }"));
+    auto *draftRow = new QHBoxLayout(m_draftBanner);
+    draftRow->setContentsMargins(8, 4, 8, 4);
+    draftRow->setSpacing(8);
+    m_draftLabel = new QLabel;
+    m_draftLabel->setObjectName(QStringLiteral("activeDraftLabel"));
+    m_draftLabel->setStyleSheet(QStringLiteral("color:#6b4f00; font-weight:600;"));
+    m_returnToDraft = new QPushButton(tr("Voltar ao rascunho"));
+    m_returnToDraft->setObjectName(QStringLiteral("returnToDraftButton"));
+    ConnectionStyle::markPrimaryButton(m_returnToDraft);
+    connect(m_returnToDraft, &QPushButton::clicked, this, [this]() {
+        if (m_cb.returnToDraft) {
+            m_cb.returnToDraft();
+        }
+    });
+    draftRow->addWidget(m_draftLabel, 1);
+    draftRow->addWidget(m_returnToDraft);
+    m_draftBanner->hide();
+    root->addWidget(m_draftBanner);
+
     auto *filters = new QHBoxLayout;
     m_searchEdit = new QLineEdit;
     m_searchEdit->setPlaceholderText(tr("Buscar (nó, viga, tipologia, estado, causa…)"));
@@ -419,6 +443,7 @@ void ConnectionManagerPanel::reset()
     m_statusNote.clear();
     m_pairsDirty = true;
     m_inputsFn = nullptr;
+    setActiveDraftConnectionId(0);
     m_table->clearSelection();
     reload();
 }
@@ -731,6 +756,20 @@ void ConnectionManagerPanel::setTypeFilter(int type)
         m_typeCombo->blockSignals(false);
     }
     rebuildTable();
+}
+
+void ConnectionManagerPanel::setActiveDraftConnectionId(int connectionId)
+{
+    m_activeDraftId = connectionId > 0 ? connectionId : 0;
+    if (!m_draftBanner || !m_draftLabel) {
+        return;
+    }
+    if (m_activeDraftId > 0) {
+        m_draftLabel->setText(tr("Rascunho não aplicado na L-%1").arg(m_activeDraftId, 3, 10, QLatin1Char('0')));
+        m_draftBanner->show();
+    } else {
+        m_draftBanner->hide();
+    }
 }
 
 void ConnectionManagerPanel::feedModel()

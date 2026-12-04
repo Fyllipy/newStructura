@@ -125,7 +125,7 @@ Structura::App::ProjectData::NodeConnection MainWindow::createConnectionFlow(int
             if (type == NodeConnection::kTubular || trussNode) {
                 connection = makeBracedConnection(catalogType, bar, nodeId, true);
             } else {
-                connection = ConnectionService::makeDefault(catalogType, beam, plateFy, plateFu);
+                connection = ConnectionService::interactiveDefaults(catalogType, beam, plateFy, plateFu);
                 if (type == NodeConnection::kShearTab || type == NodeConnection::kDoubleAngle || type == NodeConnection::kGusset || type == NodeConnection::kEndPlate
                     || Structura::App::Services::ConnectionCatalog::find(type) != nullptr) {
                     if (!chooseSupportOn(connection, bar, nodeId)) {

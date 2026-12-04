@@ -9,12 +9,19 @@
 //      (geometria invalida), e as de razao >= 1e8.
 // Codigo de saida: 0 = nada a sinalizar; 1 = ha divergencia, violacao de dominio ou verificacao invalida; 2 = erro de leitura/uso.
 #include "app/ISceneModelGateway.h"
+#include "app/services/AnalysisService.h"
+#include "app/services/ConnectionMechanicalResponseService.h"
+#include "app/services/ConnectionRequirementService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
 #include "app/services/DatModelIoService.h"
 #include "app/services/MaterialLibrary.h"
+#include "app/services/NodeBehaviorService.h"
+#include "app/services/SectionPropertiesService.h"
 #include "design/Connections.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QTextStream>
 
 #include <cmath>
@@ -154,6 +161,26 @@ int main(int argc, char **argv)
             }
             return std::nullopt;
         };
+        const auto [forceFactor, lengthFactor] = SectionPropertiesService::unitFactors(materials);
+        const double stressToMPa = (lengthFactor > 0.0) ? (forceFactor / (lengthFactor * lengthFactor)) : 1.0;
+        const double forceToKn = forceFactor / 1000.0;
+        AnalysisService analysis;
+        const auto build = analysis.buildModel(&gateway, materials, sections, supports, nodal, member, extras);
+        QHash<int, Structura::Design::JointEngine::RequiredBehaviorAssessment> assessments;
+        auto youngMPaOf = [&](int memberId) -> double {
+            for (const auto &bar : gateway.bars()) {
+                if (bar.externalId != memberId) {
+                    continue;
+                }
+                for (const auto &mat : materials) {
+                    if (mat.uuid == bar.materialId) {
+                        return mat.youngModulus * stressToMPa;
+                    }
+                }
+            }
+            return 0.0;
+        };
+
         for (const auto &c : extras.connections) {
             out << "-- ligacao " << c.id << " tipo " << c.type << " (" << ConnectionService::typeName(c.type) << ") no " << c.nodeId << " viga " << c.memberId
                 << " | gravado: eta=" << QString::number(c.eta, 'g', 6) << " verificada=" << (c.verified ? 1 : 0) << "\n";
@@ -205,6 +232,33 @@ int main(int argc, char **argv)
             const auto summary = gated.summary();
             out << "   estado (V=" << shearKn << " kN, M=" << momentKnm << " kN.m): " << gated.statusText() << " | reprovadas " << summary.failed << ", nao verificaveis "
                 << summary.unverifiable << ", razao reportada " << QString::number(gated.maxRatio, 'g', 6) << "\n";
+            if (build.success && c.nodeId > 0) {
+                if (!assessments.contains(c.nodeId)) {
+                    NodeBehaviorService::Options opt;
+                    opt.structuralSystem = extras.design.structuralSystem;
+                    opt.bracing = extras.design.bracingCondition;
+                    assessments.insert(c.nodeId, NodeBehaviorService::assess(build.model, c.nodeId, forceToKn, opt));
+                }
+                const auto &assess = assessments[c.nodeId];
+                const double youngMPa = youngMPaOf(c.memberId);
+                StateInputs stIn;
+                stIn.context.lookup = lookup;
+                stIn.forces = forces;
+                stIn.youngMPa = youngMPa;
+                stIn.withMechanical = true;
+                stIn.requirement = [&](const ConnectionMechanicalBoth &both) {
+                    return std::optional<Structura::Design::JointEngine::DirectionalComparison>(
+                        ConnectionRequirementService::evaluateBoth(c, assess, both));
+                };
+                const auto st = ConnectionStateService::compute(c, stIn);
+                const auto mech = youngMPa > 0.0 ? ConnectionMechanicalResponseService::evaluateBoth(c, youngMPa, 40) : ConnectionMechanicalBoth {};
+                const auto comp = ConnectionRequirementService::evaluateBoth(c, assess, mech);
+                out << "   requerido: " << ConnectionStateService::requirementText(st)
+                    << " | classe: (+ " << (st.positiveClass.isEmpty() ? QStringLiteral("—") : st.positiveClass)
+                    << " / - " << (st.negativeClass.isEmpty() ? QStringLiteral("—") : st.negativeClass) << ")"
+                    << " | Si+: " << QString::number(mech.positive.initialStiffnessKnm, 'f', 1) << " kN.m/rad"
+                    << " | meta rigida: " << QString::number(comp.positive.real.limits.sMax, 'f', 1) << " kN.m/rad\n";
+            }
         }
     }
     return exitCode;

@@ -3,6 +3,7 @@
 #include "app/ISceneModelGateway.h"
 #include "app/services/ConnectionHistoryService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
 #include "app/services/DatModelIoService.h"
 #include "app/services/DimensionService.h"
 
@@ -900,10 +901,7 @@ private slots:
                         continue;
                     }
                     const int type = (extras.connections.size() % 2 == 0) ? ProjectData::NodeConnection::kEndPlate : ProjectData::NodeConnection::kShearTab;
-                    auto conn = ConnectionService::makeDefault(type, beamInfo, 250.0, 400.0);
-                    if (type == ProjectData::NodeConnection::kEndPlate) {
-                        conn.values[QStringLiteral("tRows")] = 1.0;   // A3: 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
-                    }
+                    auto conn = ConnectionService::interactiveDefaults(type, beamInfo, 250.0, 400.0);
                     conn.id = extras.allocateConnectionId();
                     conn.nodeId = nid;
                     conn.memberId = bid;
@@ -946,6 +944,85 @@ private slots:
         writeGridModel(tmpDir.filePath(QStringLiteral("lote_10_ligacoes.dat")), 3, 2, 2, 12);
         // Fase 5 (5.3): lote_1000_ligacoes.dat (1.000 ligacoes em portico 8x7x6)
         writeGridModel(tmpDir.filePath(QStringLiteral("lote_1000_ligacoes.dat")), 8, 7, 6, 1000);
+    }
+
+    // B3: abrir e verificar um .dat que grava supMember SEM supType nao pode preencher supType/supD/... sozinho
+    // nem alterar qualquer chave da ligacao (applyModelDimensions so roda em acoes explicitas do usuario).
+    void b3_openingAndVerifyingDatWithSupMemberWithoutSupTypeNeverMutatesKeys()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("old_sup_no_type.dat"));
+        const QString refPath = QStringLiteral(STRUCTURA_SOURCE_DIR "/docs/architecture/joint_engine/visual/ref_perfis_W.dat");
+        if (!QFileInfo::exists(refPath)) {
+            QSKIP("ref_perfis_W.dat ausente");
+        }
+        DatModelIoService io(true);
+        MemoryGateway gwLoaded;
+        Loaded loaded;
+        QString err;
+        QStringList warn;
+        QVERIFY2(io.load(refPath, &gwLoaded, loaded.materials, loaded.sections, loaded.supports, loaded.nodal, loaded.member, loaded.extras, loaded.lastMaterial, loaded.lastSection, &err, &warn), qPrintable(err));
+
+        ProjectData::NodeConnection oldConn = loaded.extras.connections.first();
+        oldConn.id = 9;
+        oldConn.type = ProjectData::NodeConnection::kEndPlate;
+        oldConn.values[QStringLiteral("supMember")] = 18.0;
+        oldConn.values.remove(QStringLiteral("supType"));
+        oldConn.values.remove(QStringLiteral("supD"));
+        oldConn.values.remove(QStringLiteral("supBf"));
+        oldConn.values.remove(QStringLiteral("supTf"));
+        oldConn.values.remove(QStringLiteral("supTw"));
+        loaded.extras.connections = {oldConn};
+
+        QVERIFY2(io.save(path, &gwLoaded, loaded.materials, loaded.sections, loaded.supports, loaded.nodal, loaded.member, loaded.extras, &err), qPrintable(err));
+
+        // Reabre o .dat e roda verificacoes (somente leitura)
+        MemoryGateway gwReopened;
+        Loaded reopened;
+        QVERIFY2(io.load(path, &gwReopened, reopened.materials, reopened.sections, reopened.supports, reopened.nodal, reopened.member, reopened.extras, reopened.lastMaterial, reopened.lastSection, &err, &warn), qPrintable(err));
+        QCOMPARE(reopened.extras.connections.size(), 1);
+        const ProjectData::NodeConnection &c = reopened.extras.connections.first();
+        const auto keysBefore = c.values;
+        QVERIFY(!c.values.contains(QStringLiteral("supType")));
+        QVERIFY(!c.values.contains(QStringLiteral("supD")));
+        QCOMPARE(c.values.value(QStringLiteral("supMember")), 18.0);
+
+        auto lookup = [&](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+            for (const auto &bar : gwReopened.bars()) {
+                if (bar.externalId != memberId) continue;
+                for (const auto &sec : reopened.sections) {
+                    if (sec.uuid == bar.sectionId) {
+                        ConnectionService::BeamInfo info;
+                        info.name = sec.name; info.family = sec.family; info.geometry = sec.geometry;
+                        info.depth = sec.geometry.value(QStringLiteral("d"), 0.0);
+                        info.bf = sec.geometry.value(QStringLiteral("bf"), 0.0);
+                        info.tw = sec.geometry.value(QStringLiteral("tw"), 0.0);
+                        info.tf = sec.geometry.value(QStringLiteral("tf"), 0.0);
+                        info.fy = 345.0; info.fu = 450.0;
+                        return info;
+                    }
+                }
+            }
+            return std::nullopt;
+        };
+
+        ConnectionService::Forces f; f.shear = 20.0e3; f.moment = 20.0e6;
+        const auto ev = ConnectionService::evaluate(c, f, lookup);
+        QVERIFY(ev.incomplete());   // nao presumiu nem preencheu supType sozinho
+        const auto divs = ConnectionService::modelDivergences(c, lookup);
+        Q_UNUSED(divs);
+        StateInputs stIn;
+        stIn.context.lookup = lookup;
+        stIn.forces = f;
+        stIn.withMechanical = false;
+        const auto st = ConnectionStateService::compute(c, stIn);
+        QCOMPARE(st.resistance, ResistanceStatus::Unverifiable);
+
+        // Nenhuma chave alterada ou criada pela abertura/verificacao
+        QCOMPARE(c.values, keysBefore);
+        QVERIFY(!c.values.contains(QStringLiteral("supType")));
+        QVERIFY(!c.values.contains(QStringLiteral("supD")));
     }
 };
 

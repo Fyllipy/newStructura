@@ -968,6 +968,15 @@ NodeConnection ConnectionService::makeDefault(int type, const BeamInfo &beam, do
     return c;
 }
 
+NodeConnection ConnectionService::interactiveDefaults(int type, const BeamInfo &beam, double plateFy, double plateFu)
+{
+    NodeConnection c = makeDefault(type, beam, plateFy, plateFu);
+    if (c.type == NodeConnection::kEndPlate && c.values.value(QStringLiteral("tRows"), 0.0) > 1.0) {
+        c.values[QStringLiteral("tRows")] = 1.0;
+    }
+    return c;
+}
+
 NodeConnection ConnectionService::makeDefaultRaw(int type, const BeamInfo &beam, double plateFy, double plateFu)
 {
     if (ConnectionCatalog::isCatalog(type)) {
@@ -1558,6 +1567,36 @@ int ConnectionService::applyModelDimensions(NodeConnection &c, const MemberLooku
 {
     int changed = 0;
     bool supportChanged = false;
+    // A2: quando ha barra de apoio vinculada (supMember > 0) sem geometria/supType preenchidos ainda, popula a partir da secao do apoio no modelo
+    const int linkedSupport = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
+    if (linkedSupport > 0 && lookup && value(c, "supType", 0.0) < 0.5) {
+        if (const auto sup = lookup(linkedSupport)) {
+            const double d = sup->geometry.value(QStringLiteral("d"), sup->depth);
+            const double bf = sup->geometry.value(QStringLiteral("bf"), sup->bf);
+            const double tf = sup->geometry.value(QStringLiteral("tf"), sup->tf);
+            const double tw = sup->geometry.value(QStringLiteral("tw"), sup->tw);
+            if (d > 0.0 && bf > 0.0 && tf > 0.0 && tw > 0.0) {
+                c.values[QStringLiteral("supType")] = 1.0;
+                c.values[QStringLiteral("supD")] = d;
+                c.values[QStringLiteral("supBf")] = bf;
+                c.values[QStringLiteral("supTf")] = tf;
+                c.values[QStringLiteral("supTw")] = tw;
+                if (const double r = sup->geometry.value(QStringLiteral("r"), 0.0); r > 0.0) {
+                    c.values[QStringLiteral("supR")] = r;
+                }
+                if (sup->fy > 0.0) {
+                    c.values[QStringLiteral("supFy")] = sup->fy;
+                }
+                if (sup->fu > 0.0) {
+                    c.values[QStringLiteral("supFu")] = sup->fu;
+                }
+                c.values[QStringLiteral("supOffset")] = d / 2.0;
+                c.values[QStringLiteral("supT")] = tf;
+                ++changed;
+                supportChanged = true;
+            }
+        }
+    }
     for (const ModelDivergence &d : modelDivergences(c, lookup)) {
         c.values[d.key] = d.model;
         ++changed;
@@ -2334,6 +2373,27 @@ QString ConnectionService::Evaluation::resistanceLabel() const
     return statusText();
 }
 
+QString ConnectionService::unverifiableCategoryForCheck(const D::Check &check)
+{
+    const QString name = QString::fromStdString(check.name), reason = QString::fromStdString(check.reason);
+    if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
+        return QObject::tr("PERFIL INCOMPATÍVEL");
+    }
+    if (name == QStringLiteral("Divergência com o modelo")) {
+        return QObject::tr("DIVERGÊNCIA COM O MODELO");
+    }
+    if (name == QStringLiteral("Geometria fora do domínio da tipologia")) {
+        return QObject::tr("FORA DO DOMÍNIO");
+    }
+    if (reason.contains(QStringLiteral("a peça não cabe")) || reason.contains(QStringLiteral("o furo não cabe"))) {
+        return QObject::tr("PEÇA QUE NÃO CABE");
+    }
+    if (reason.contains(QStringLiteral("ainda nao foi validada")) || reason.contains(QStringLiteral("ainda não foi validada")) || reason.contains(QStringLiteral("metodologia aprovada"))) {
+        return QObject::tr("LIMITE DO MÉTODO");   // metodo ainda nao liberado para esta configuracao (nao e dado ausente)
+    }
+    return QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
+}
+
 QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
 {
     int total = 0;
@@ -2349,21 +2409,7 @@ QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)
     if (!first) {
         return evaluation.checks.empty() ? QObject::tr("NENHUMA VERIFICAÇÃO EXECUTADA") : QString();
     }
-    const QString name = QString::fromStdString(first->name), reason = QString::fromStdString(first->reason);
-    QString category;
-    if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
-        category = QObject::tr("PERFIL INCOMPATÍVEL");
-    } else if (name == QStringLiteral("Divergência com o modelo")) {
-        category = QObject::tr("DIVERGÊNCIA COM O MODELO");
-    } else if (name == QStringLiteral("Geometria fora do domínio da tipologia")) {
-        category = QObject::tr("FORA DO DOMÍNIO");
-    } else if (reason.contains(QStringLiteral("a peça não cabe")) || reason.contains(QStringLiteral("o furo não cabe"))) {
-        category = QObject::tr("PEÇA QUE NÃO CABE");
-    } else if (reason.contains(QStringLiteral("ainda nao foi validada")) || reason.contains(QStringLiteral("ainda não foi validada")) || reason.contains(QStringLiteral("metodologia aprovada"))) {
-        category = QObject::tr("LIMITE DO MÉTODO");   // metodo ainda nao liberado para esta configuracao (nao e dado ausente)
-    } else {
-        category = QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
-    }
+    const QString category = unverifiableCategoryForCheck(*first);
     return total > 1 ? category + QStringLiteral(" +%1").arg(total - 1) : category;
 }
 

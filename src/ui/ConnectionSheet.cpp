@@ -1329,6 +1329,9 @@ void ConnectionSheet::setDraftValue(const QString &key, double value)
     m_draft.values.remove(QStringLiteral("pad_") + key);   // o usuario revisou o campo: deixa de ser "padrao (revisar)"
     m_draft.verified = false;
     refresh();
+    if (key == QLatin1String("tRows") && m_draft.type == NodeConnection::kEndPlate) {
+        QTimer::singleShot(0, this, [this]() { rebuildEditor(); });
+    }
 }
 
 bool ConnectionSheet::undo()
@@ -1985,8 +1988,9 @@ bool ConnectionSheet::oneRowAvailable() const
 QString ConnectionSheet::oneRowNotice() const
 {
     const int rows = static_cast<int>(m_draft.values.value(QStringLiteral("tRows"), 2.0) + 0.5);
-    return tr("Limite da verificação NBR da mesa do pilar: o efeito de alavanca (NBR 8800:2024, 6.3.5.4) só está liberado para 1 fileira tracionada. Com %1 fileiras essa "
-              "verificação obrigatória fica NÃO VERIFICÁVEL. \"Usar 1 fileira\" reduz a resistência da ligação.").arg(rows);
+    return tr("Limite da verificação NBR da mesa do pilar: alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; "
+              "a norma não impõe esse limite (NBR 8800:2024, 6.3.5.4). Com %1 fileiras essa verificação obrigatória fica NÃO VERIFICÁVEL. "
+              "\"Usar 1 fileira tracionada\" reduz a capacidade dos parafusos tracionados.").arg(rows);
 }
 
 bool ConnectionSheet::useOneRow()
@@ -2132,11 +2136,11 @@ void ConnectionSheet::rebuildEditor()
     }
     const bool readOnlyResult = m_oldVersion;
     const NodeConnection &c = m_draft;
-    if (oneRowAvailable()) {
+    if (!readOnlyResult && c.type == NodeConnection::kEndPlate && c.values.value(QStringLiteral("tRows"), 2.0) >= 1.5) {
         auto *notice = new QLabel(oneRowNotice());
         notice->setWordWrap(true);
         notice->setStyleSheet(QStringLiteral("QLabel { color:#7a4b00; background:#fff6e0; border-left:4px solid #e0a100; padding:6px 8px; }"));
-        auto *button = new QPushButton(tr("Usar 1 fileira"));
+        auto *button = new QPushButton(tr("Usar 1 fileira tracionada"));
         connect(button, &QPushButton::clicked, this, [this]() { ensureDraft(); useOneRow(); });
         m_editorForm->addRow(notice);
         m_editorForm->addRow(button);

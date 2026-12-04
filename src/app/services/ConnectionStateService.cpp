@@ -161,7 +161,11 @@ ConnectionState ConnectionStateService::fromEvaluation(const NodeConnection &con
             break;
         }
         if (state.resistance == ResistanceStatus::Unverifiable && check.status == D::CheckStatus::Unverifiable) {
-            state.cause = QString::fromStdString(check.name) + QStringLiteral(": ") + QString::fromStdString(check.reason);
+            if (check.origin == D::CheckOrigin::ColumnFlangeLeverNbr && check.reason.find("fileiras tracionadas") != std::string::npos) {
+                state.cause = QObject::tr("alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite");
+            } else {
+                state.cause = QString::fromStdString(check.name) + QStringLiteral(": ") + QString::fromStdString(check.reason);
+            }
             break;
         }
     }

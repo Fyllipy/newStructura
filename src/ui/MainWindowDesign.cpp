@@ -137,7 +137,12 @@ void MainWindow::onDesignSettings()
                                  || settings.geometricImperfection != m_extras.design.geometricImperfection
                                  || (settings.geometricImperfection && settings.imperfectionRatio != m_extras.design.imperfectionRatio)
                                  || (settings.secondOrder && (settings.stabilityFunctions != m_extras.design.stabilityFunctions || settings.loadSteps != m_extras.design.loadSteps));
-    m_extras.design = settings;
+    {
+        StateGuard guard(this, tr("Alterar parâmetros de dimensionamento"));
+        m_extras.design = settings;
+    }
+    notifyConnectionSheets();
+    refreshConnectionManager();
     showStatusMessage(analysisChanged ? tr("Parâmetros atualizados. A mudança de 2ª ordem vale após rodar a análise novamente (F5).")
                                       : tr("Parâmetros de dimensionamento atualizados."),
                       5000);

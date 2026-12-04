@@ -118,7 +118,9 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
         // Indexa nos, barras, selos por barra, andares e secoes UMA unica vez por sessao (elimina O(N^2) em 1.000 ligacoes)
         if (!session->indexed) {
             session->indexed = true;
-            session->lengthFactor = SectionPropertiesService::unitFactors(m_materials).second;
+            const auto [forceFactor, lengthFactor] = SectionPropertiesService::unitFactors(m_materials);
+            session->lengthFactor = lengthFactor;
+            const double stressToMPa = SectionPropertiesService::stressToMPaFactor(m_materials);
             const auto nodes = m_sceneController->nodeInfos();
             session->nodePositions.reserve(nodes.size());
             session->nodeByExt.reserve(nodes.size());
@@ -162,7 +164,7 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
                 }
                 if (const auto *mat = matById.value(bar.materialId, nullptr)) {
                     m.material = mat->name;
-                    m.youngMPa = mat->youngModulus;
+                    m.youngMPa = mat->youngModulus * stressToMPa;
                 }
                 const auto info = connectionBeamInfo(section, bar.externalId);
                 m.fy = info.fy;
@@ -302,10 +304,6 @@ StateGuard guard(this, tr("Nova ligação"));
     NodeConnection fresh = createConnectionFlow(type);   // fluxo atual: seleciona no modelo, extremidade e barra de apoio
     if (fresh.memberId <= 0) {
         return 0;
-    }
-    // A3: Nova ligacao de chapa de extremidade (kEndPlate) nasce com 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
-    if (fresh.type == NodeConnection::kEndPlate && fresh.values.value(QStringLiteral("tRows"), 0.0) > 1.0) {
-        fresh.values[QStringLiteral("tRows")] = 1.0;
     }
     // uma ligacao por (no, viga): como no dialogo antigo, pergunta antes de substituir (a nova herda o numero da existente)
     const int existing = ConnectionService::duplicateOf(m_extras.connections, fresh.nodeId, fresh.memberId);
@@ -575,7 +573,7 @@ void MainWindow::onConnectionManager()
             }
             ConnectionService::BeamInfo beam = connectionModelMember(c.memberId).value_or(ConnectionService::BeamInfo {});
             const auto steel = Structura::App::Services::MaterialLibrary::findSteel(m_extras.design.defaultSteel);
-            NodeConnection fresh = ConnectionService::makeDefault(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
+            NodeConnection fresh = ConnectionService::interactiveDefaults(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
             fresh.id = c.id;   // id herdado
             fresh.nodeId = c.nodeId;
             fresh.memberId = c.memberId;
@@ -664,13 +662,23 @@ void MainWindow::onConnectionManager()
             return static_cast<int>(similarUuids.size());
         };
         ncb.declarationsChanged = [&](int sys, int br) {
-            m_extras.design.structuralSystem = sys;
-            m_extras.design.bracingCondition = br;
+            if (m_extras.design.structuralSystem == sys && m_extras.design.bracingCondition == br) {
+                return;
+            }
+            {
+                StateGuard guard(this, tr("Alterar declaração estrutural do projeto"));
+                m_extras.design.structuralSystem = sys;
+                m_extras.design.bracingCondition = br;
+            }
             options.structuralSystem = sys;
             options.bracing = br;
             if (panel) {
                 panel->setNodeData(Structura::App::Services::NodeBehaviorService::assess(build.model, nodeId, forceToKn, options),
                                    sys, br, m_extras.connections, m_connectionStates);
+            }
+            notifyConnectionSheets();
+            if (m_connectionManagerPanel) {
+                m_connectionManagerPanel->reload();
             }
         };
         ncb.createForPairs = [this, &dlg, &createdFirstId](int targetNodeId, const QVector<QPair<int, int>> &pairs) {
@@ -704,23 +712,26 @@ void MainWindow::onConnectionManager()
                 const int beamId = p.first;
                 const int supportId = p.second;
                 const auto beam = connectionModelMember(beamId).value_or(ConnectionService::BeamInfo {});
-                NodeConnection fresh = ConnectionService::makeDefault(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
-                // A3: Nova ligacao de chapa de extremidade nasce com 1 fileira tracionada (metodologia aprovada pela 6.3.5.4)
-                if (fresh.type == NodeConnection::kEndPlate && fresh.values.value(QStringLiteral("tRows"), 0.0) > 1.0) {
-                    fresh.values[QStringLiteral("tRows")] = 1.0;
-                }
+                NodeConnection fresh = ConnectionService::interactiveDefaults(type, beam, steel ? steel->fy : 250.0, steel ? steel->fu : 400.0);
                 fresh.nodeId = targetNodeId;
                 fresh.memberId = beamId;
                 fresh.atEnd = false;
-                for (const auto &bar : m_sceneController->bars()) {
-                    if (bar.externalId == beamId && externalOf.value(bar.endNodeId) == targetNodeId) {
-                        fresh.atEnd = true;
+                const auto allBars = m_sceneController->bars();
+                const SceneController::BarInfo *beamBar = nullptr;
+                for (const auto &bar : allBars) {
+                    if (bar.externalId == beamId) {
+                        beamBar = &bar;
+                        fresh.atEnd = (externalOf.value(bar.endNodeId) == targetNodeId);
                         break;
                     }
                 }
                 if (supportId > 0) {
-                    fresh.values[QStringLiteral("supMember")] = static_cast<double>(supportId);
-                    fresh.values[QStringLiteral("supConfirmed")] = 1.0;
+                    if (beamBar) {
+                        attachConnectionToSupport(fresh, *beamBar, targetNodeId, supportId);
+                    } else {
+                        fresh.values[QStringLiteral("supMember")] = static_cast<double>(supportId);
+                        fresh.values[QStringLiteral("supConfirmed")] = 1.0;
+                    }
                     ConnectionService::applyModelDimensions(fresh, [this](int memberId) { return connectionModelMember(memberId); });
                 }
                 fresh.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
@@ -779,6 +790,12 @@ void MainWindow::onConnectionManager()
     };
     cb.finished = [this]() { syncConnectionVisuals(); };
     cb.statusMessage = [this](const QString &msg) { showStatusMessage(msg, 6000); };
+    cb.returnToDraft = [this]() {
+        if (m_connectionSheet && m_connectionSheet->hasUnsavedDraft()) {
+            m_connectionSheet->modelMayHaveChanged();
+            showWorkPage(1);
+        }
+    };
     m_connectionManagerPanel = new ConnectionManagerPanel(cb);
     m_workStack->insertWidget(0, m_connectionManagerPanel);   // A1: area de trabalho no topo do splitter (o modelo continua embaixo)
     // modelo -> gerenciador: a selecao de uma barra ou de um no no modelo seleciona a linha correspondente
@@ -830,6 +847,10 @@ void MainWindow::showWorkPage(int page)
     }
     m_workSplitter->setSizes({top, total - top});
     m_workPage = page;
+    if (m_connectionManagerPanel) {
+        const int draftId = (page == 0 && m_connectionSheet && m_connectionSheet->hasUnsavedDraft()) ? m_connectionSheet->currentConnectionId() : 0;
+        m_connectionManagerPanel->setActiveDraftConnectionId(draftId);
+    }
     if (!m_workSplitterConnected) {
         m_workSplitterConnected = true;
         connect(m_workSplitter, &QSplitter::splitterMoved, this, [this]() {   // a divisao fica lembrada, por pagina
@@ -1018,6 +1039,11 @@ void MainWindow::openConnectionSheet(int connectionId, bool edit)
     if (!m_connectionSheet) {
         m_connectionSheet = new ConnectionSheet(cb);
         m_workStack->insertWidget(1, m_connectionSheet);
+    } else if (m_connectionSheet->hasUnsavedDraft() && m_connectionSheet->currentConnectionId() == connectionId) {
+        // A1: abrir a ficha da MESMA ligacao que tem rascunho ativo retorna direto ao rascunho sem perguntar nem descartar
+        m_connectionSheet->modelMayHaveChanged();
+        showWorkPage(1);
+        return;
     } else if (!ConnectionSheet::confirmDiscard({m_connectionSheet.data()}, [this](const QString &text) {
                    return QMessageBox::question(this, tr("Ligações"), text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
                })) {
@@ -1074,6 +1100,8 @@ void MainWindow::refreshConnectionManager()
 {
     if (m_connectionManagerPanel) {
         m_connectionManagerPanel->reload();
+        const int draftId = (m_workPage == 0 && m_connectionSheet && m_connectionSheet->hasUnsavedDraft()) ? m_connectionSheet->currentConnectionId() : 0;
+        m_connectionManagerPanel->setActiveDraftConnectionId(draftId);
     }
     if (m_connectionSheet && !m_connectionSheet->hasUnsavedDraft()) {
         const int id = m_connectionSheet->currentConnectionId();

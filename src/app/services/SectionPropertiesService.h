@@ -24,6 +24,12 @@ public:
 
     /// Fatores de unidade deduzidos do modulo de elasticidade do material (Pa -> N e m; kN/m2 -> kN e m).
     static std::pair<double, double> unitFactors(const QVector<MaterialInfo> &materials);
+    /// Fator de conversao de tensao/modulo de elasticidade das unidades do modelo para MPa (N/mm2).
+    static double stressToMPaFactor(const QVector<MaterialInfo> &materials)
+    {
+        const auto [forceFactor, lengthFactor] = unitFactors(materials);
+        return lengthFactor > 0.0 ? (forceFactor / (lengthFactor * lengthFactor)) : 1.0;
+    }
 
     /// Secao de dimensionamento correspondente ao perfil (propriedades brutas nos eixos principais).
     static Structura::Design::DesignSection makeSection(const SectionInfo &section, const QString &rectTubeStandard);

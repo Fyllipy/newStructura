@@ -1601,6 +1601,51 @@ private slots:
         QVERIFY(resTable != nullptr && resTable->rowCount() == 7);
         QCOMPARE(resTable->verticalScrollBarPolicy(), Qt::ScrollBarAlwaysOff);
     }
+
+    // Parte A (decisao tipo 7): chapa de extremidade com 2+ fileiras explica claramente que o limite e escolha do programa
+    // ("alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite")
+    // e oferece o botao "Usar 1 fileira tracionada" com aviso de reducao da capacidade dos parafusos tracionados.
+    void a_endPlateMultiRowShowsClearProgramChoiceCauseAndOneRowAction()
+    {
+        Model m;
+        NodeConnection c = ConnectionService::makeDefault(NodeConnection::kEndPlate, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        c.values[QStringLiteral("tRows")] = 2.0;
+        c.values[QStringLiteral("supConfirmed")] = 1.0;
+        c.values[QStringLiteral("supD")] = 260.0;
+        c.values[QStringLiteral("supBf")] = 146.0;
+        c.values[QStringLiteral("supTf")] = 12.7;
+        c.values[QStringLiteral("supTw")] = 7.6;
+        c.values[QStringLiteral("supR")] = 10.0;
+        c.values[QStringLiteral("supFy")] = 250.0;
+        c.values[QStringLiteral("supFu")] = 400.0;
+        m.stored = c;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(c);
+        sheet.show();
+        QApplication::processEvents();
+
+        QVERIFY2(sheet.state().cause.contains(QStringLiteral("alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite")),
+                 qPrintable(QStringLiteral("Causa nao explica escolha do programa: '%1'").arg(sheet.state().cause)));
+        QVERIFY2(sheet.oneRowNotice().contains(QStringLiteral("alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite")),
+                 qPrintable(QStringLiteral("Aviso da ficha nao explica escolha do programa: '%1'").arg(sheet.oneRowNotice())));
+        QVERIFY2(sheet.oneRowNotice().contains(QStringLiteral("capacidade dos parafusos tracionados")),
+                 qPrintable(QStringLiteral("Aviso nao menciona reducao da capacidade dos parafusos tracionados: '%1'").arg(sheet.oneRowNotice())));
+
+        QPushButton *oneRowBtn = nullptr;
+        for (auto *b : sheet.findChildren<QPushButton *>()) {
+            if (b->text() == QStringLiteral("Usar 1 fileira tracionada")) {
+                oneRowBtn = b;
+                break;
+            }
+        }
+        QVERIFY2(oneRowBtn != nullptr, "Botao 'Usar 1 fileira tracionada' nao encontrado na ficha");
+        QTest::mouseClick(oneRowBtn, Qt::LeftButton);
+        QApplication::processEvents();
+        QCOMPARE(sheet.draft().values.value(QStringLiteral("tRows")), 1.0);
+    }
 };
 
 QTEST_MAIN(TestConnectionSheet)

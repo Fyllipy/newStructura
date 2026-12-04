@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "app/DesignStateBytes.h"
 
 #include "ShellDialog.h"
 #include "app/UndoRedoService.h"
@@ -69,6 +70,7 @@ void MainWindow::applyState(const ModelState &state)
     }
     syncConnectionVisuals();
     refreshConnectionManager();
+    notifyConnectionSheets();
 }
 
 // Impressao digital barata do estado: detecta se uma acao alterou algo (evita entradas vazias na pilha).
@@ -235,6 +237,39 @@ quint64 MainWindow::stateFingerprint(bool includeConnections) const
                     num(it.value());
                 }
             }
+        }
+    }
+    bytes += '|';
+    {
+        // A1: separa o que afeta o solver global (entra sempre, inclusive em quickFingerprint = stateFingerprint(false))
+        // do que afeta apenas dimensionamento / comportamento requerido (entra somente em stateFingerprint(true), para StateGuard/Undo).
+        const auto &ds = m_extras.design;
+        bytes += ds.secondOrder ? '1' : '0';
+        bytes += ds.shearDeformation ? '1' : '0';
+        bytes += ds.warpingTorsion ? '1' : '0';
+        if (ds.shearDeformation || ds.warpingTorsion) {
+            text(ds.rectTubeStandard);
+        }
+        num(ds.rigidZoneFactor);
+        if (!ds.secondOrder) {
+            bytes += ds.autoB2 ? '1' : '0';
+        } else {
+            bytes += ds.stabilityFunctions ? '1' : '0';
+            num(ds.loadSteps);
+            num(ds.stiffnessReduction);
+            bytes += ds.geometricImperfection ? '1' : '0';
+            if (ds.geometricImperfection) {
+                num(ds.imperfectionRatio);
+            }
+        }
+        bytes += ds.notionalActive() ? '1' : '0';
+        if (ds.notionalActive()) {
+            num(ds.notionalFactor);
+        }
+
+        if (includeConnections) {
+            // Desfazer e "projeto modificado" enxergam TODOS os parametros de projeto (inclusive os que nao mudam a analise global)
+            bytes += Structura::App::ProjectData::designStateBytes(ds);
         }
     }
     bytes += '|' + QByteArray::fromStdString(Structura::Shell::fingerprint(m_extras.shell));

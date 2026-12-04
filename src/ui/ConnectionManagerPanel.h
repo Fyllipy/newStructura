@@ -69,6 +69,7 @@ public:
         std::function<QString()> saveCsvPath;                            ///< A1: caminho para "Exportar quadro" (vazio = cancelado); sem isso, nao ha dialogo
         std::function<bool(int nodeId)> openNodeScreen;                  ///< U1 (02_no): abre "No N — analise do requisito" ao criar/editar a partir de um no sem ligacao
         std::function<void(const QString &)> statusMessage;              ///< A2: mensagem explicita na barra de status (nunca silencio)
+        std::function<void()> returnToDraft;                             ///< A1: volta diretamente ao rascunho ativo na ficha
     };
 
     explicit ConnectionManagerPanel(Callbacks callbacks, QWidget *parent = nullptr);
@@ -93,6 +94,9 @@ public:
     // filtros (tambem acionaveis pela interface)
     void setStateFilter(const QString &key);   ///< "all" | "passes" | "fails" | "unverifiable" | "notrun" | "stale" | "requirement"
     void setTypeFilter(int type);              ///< -1 = todas
+    /// A1: exibe ou oculta a faixa "Rascunho não aplicado na L-xxx — Voltar ao rascunho" quando a ficha estiver oculta com rascunho ativo.
+    void setActiveDraftConnectionId(int connectionId);
+    [[nodiscard]] int activeDraftConnectionId() const { return m_activeDraftId; }
     // A1: busca, filtros salvos (com contagens), agrupamento, quadro e painel de resumo
     void setSearch(const QString &text);
     void setGrouping(const QString &key);      ///< "none" | "node" | "type" | "level"
@@ -217,6 +221,10 @@ private:
     QPushButton *m_copy {nullptr};
     QPushButton *m_create {nullptr};
     QPushButton *m_analyzeNode {nullptr};
+    QWidget *m_draftBanner {nullptr};
+    QLabel *m_draftLabel {nullptr};
+    QPushButton *m_returnToDraft {nullptr};
+    int m_activeDraftId {0};
     bool m_syncing {false};
     BatchReport m_lastReport;
     BatchReport runBatch(const QList<int> &ids, bool full);

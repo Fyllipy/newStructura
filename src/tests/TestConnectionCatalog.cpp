@@ -1130,6 +1130,21 @@ private slots:
         }
         QVERIFY2(foundNoCycles, "I-10: fadiga ligada sem fatCycles deve gerar NAO VERIFICAVEL 'número de ciclos não informado'");
     }
+
+    // Parte A (decisao tipo 7): makeDefault(kEndPlate) mantem tRows=2 (golden preservado),
+    // enquanto interactiveDefaults(kEndPlate) nasce com tRows=1 (verificavel imediatamente).
+    void a_interactiveDefaultsUsesOneTensionRowWhileMakeDefaultKeepsTwo()
+    {
+        using Structura::App::ProjectData::NodeConnection;
+        ConnectionService::BeamInfo b;
+        b.name = QStringLiteral("W310x38.7"); b.family = QStringLiteral("W Laminado");
+        b.depth = 310.0; b.bf = 165.0; b.tf = 9.7; b.tw = 5.8; b.fy = 345.0; b.fu = 450.0;
+        b.geometry = {{QStringLiteral("d"), 310.0}, {QStringLiteral("bf"), 165.0}, {QStringLiteral("tf"), 9.7}, {QStringLiteral("tw"), 5.8}};
+        const auto def = ConnectionService::makeDefault(NodeConnection::kEndPlate, b, 250.0, 400.0);
+        const auto inter = ConnectionService::interactiveDefaults(NodeConnection::kEndPlate, b, 250.0, 400.0);
+        QCOMPARE(def.values.value(QStringLiteral("tRows")), 2.0);
+        QCOMPARE(inter.values.value(QStringLiteral("tRows")), 1.0);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestConnectionCatalog)

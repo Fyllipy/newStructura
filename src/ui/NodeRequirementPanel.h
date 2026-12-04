@@ -320,16 +320,13 @@ private:
     {
         namespace JS = Structura::Design::JointClass;
         const int row = m_pairsTable->currentRow();
-        if (row >= 0 && row < static_cast<int>(m_assessment.items.size()) && !m_pairHasConnection.value(row, false)) {
+        if (row >= 0 && row < static_cast<int>(m_assessment.items.size())
+            && m_assessment.items[static_cast<std::size_t>(row)].kind == JS::JointKind::BeamColumn
+            && !m_pairHasConnection.value(row, false)) {
             return row;
         }
         for (int r = 0; r < static_cast<int>(m_assessment.items.size()); ++r) {
             if (m_assessment.items[static_cast<std::size_t>(r)].kind == JS::JointKind::BeamColumn && !m_pairHasConnection.value(r, false)) {
-                return r;
-            }
-        }
-        for (int r = 0; r < static_cast<int>(m_assessment.items.size()); ++r) {
-            if (!m_pairHasConnection.value(r, false)) {
                 return r;
             }
         }
@@ -345,7 +342,7 @@ private:
             m_createSelectedBtn->setText(QObject::tr("Criar ligação para %1 → %2").arg(item.beamId).arg(item.otherId));
             m_createSelectedBtn->setEnabled(true);
         } else {
-            m_createSelectedBtn->setText(QObject::tr("Todos os pares já têm ligação"));
+            m_createSelectedBtn->setText(QObject::tr("Nenhum par viga–pilar sem ligação"));
             m_createSelectedBtn->setEnabled(false);
         }
         int bcCount = 0;

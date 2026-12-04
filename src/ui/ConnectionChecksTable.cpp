@@ -1,4 +1,5 @@
 #include "ConnectionChecksTable.h"
+#include "app/services/ConnectionService.h"
 
 #include <QApplication>
 #include <QHeaderView>
@@ -116,7 +117,12 @@ void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
             item->setText(kResistance, QStringLiteral("—"));
             item->setText(kRatio, check->status == D::CheckStatus::Unverifiable ? QStringLiteral("—") : QString());
         }
-        item->setText(kState, QString::fromStdString(check->statusLabel()));
+        if (check->status == D::CheckStatus::Unverifiable) {
+            const QString cat = Structura::App::Services::ConnectionService::unverifiableCategoryForCheck(*check);
+            item->setText(kState, tr("NÃO VERIFICÁVEL — %1").arg(cat));
+        } else {
+            item->setText(kState, QString::fromStdString(check->statusLabel()));
+        }
         item->setData(kRatio, kRatioRole, check->ratio());
         item->setData(kRatio, kStatusRole, static_cast<int>(check->status));
         if (evaluated && !check->ok()) {
@@ -133,11 +139,17 @@ void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
         }
         // memorial da verificacao: linha filha (expansivel)
         QStringList lines;
+        const QString reason = QString::fromStdString(check->reason);
+        if (check->status == D::CheckStatus::Unverifiable
+            && (reason.contains(QStringLiteral("fileiras tracionadas")) || reason.contains(QStringLiteral("alavanca na mesa do pilar")))
+            && (reason.contains(QStringLiteral("validada")) || reason.contains(QStringLiteral("metodologia aprovada")))) {
+            lines << tr("Causa: alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite.");
+        }
         for (const auto &line : check->lines) {
             lines << QString::fromStdString(line);
         }
         if (check->status != D::CheckStatus::Evaluated && !check->reason.empty() && lines.isEmpty()) {
-            lines << QString::fromStdString(check->reason);
+            lines << reason;
         }
         if (!lines.isEmpty()) {
             auto *child = new QTreeWidgetItem(item);

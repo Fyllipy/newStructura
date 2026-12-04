@@ -31,7 +31,7 @@ inline bool pairCoveredByConnection(const Structura::App::ProjectData::NodeConne
         return false;
     }
     const int supId = static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
-    if (c.memberId == beamId && (supId == otherId || (supId == 0 && kind == Structura::Design::JointClass::JointKind::BeamColumn))) {
+    if (c.memberId == beamId && (supId == otherId || kind == Structura::Design::JointClass::JointKind::BeamColumn)) {
         return true;
     }
     if (c.memberId == otherId && supId == beamId) {

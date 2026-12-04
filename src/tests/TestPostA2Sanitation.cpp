@@ -324,7 +324,7 @@ private slots:
         QVERIFY(sheet->oneRowAvailable());
         QVERIFY(sheet->oneRowNotice().contains(QStringLiteral("6.3.5.4")));
         QVERIFY(sheet->oneRowNotice().contains(QStringLiteral("NÃO VERIFICÁVEL")));
-        auto *button = buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira"));
+        auto *button = buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira tracionada"));
         QVERIFY(button);
         // o padrao de 2 fileiras NAO foi alterado sozinho: nada mudou ate o clique
         QCOMPARE(sheet->draft().values.value(QStringLiteral("tRows")), 2.0);
@@ -360,7 +360,7 @@ private slots:
         sheet->beginEdit();
         QApplication::processEvents();
         QVERIFY(!sheet->oneRowAvailable());
-        QVERIFY(!buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira")));
+        QVERIFY(!buttonNamed(sheet.get(), QStringLiteral("Usar 1 fileira tracionada")));
         std::unique_ptr<Structura::UI::ConnectionSheet> splice([&] {
             NodeConnection s = ConnectionService::makeDefault(135, ipe300(), 250.0, 400.0);
             s.id = 1;
@@ -369,7 +369,7 @@ private slots:
         splice->beginEdit();
         QApplication::processEvents();
         QVERIFY(!splice->oneRowAvailable());
-        QVERIFY(!buttonNamed(splice.get(), QStringLiteral("Usar 1 fileira")));   // a emenda viga-viga nao tem pilar
+        QVERIFY(!buttonNamed(splice.get(), QStringLiteral("Usar 1 fileira tracionada")));   // a emenda viga-viga nao tem pilar
     }
 
     // ---------------------------------------------------------------- I4: relatorio

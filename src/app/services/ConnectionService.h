@@ -136,8 +136,10 @@ public:
     static QVector<FieldDef> fields(int type);
     /// Campos da verificacao de fadiga (NBR 8800:2024, Anexo H, H.5 e H.6) das ligacoes parafusadas e por pino.
     static QVector<FieldDef> fatigueFields();
+    /// Categoria real de UMA verificacao nao verificavel (mesma regra usada no selo e na tabela de verificacoes).
+    static QString unverifiableCategoryForCheck(const Structura::Design::Connections::Check &check);
     /// Categoria real do NAO VERIFICAVEL para o resumo do veredito: a da primeira verificacao nao verificavel (perfil incompativel, divergencia com o modelo, fora do dominio,
-    /// dados ausentes, peca que nao cabe), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
+    /// dados ausentes, peca que nao cabe, limite do metodo), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
     static QString unverifiableCategory(const Evaluation &evaluation);
     /// A ligacao foi bloqueada pelas condicoes de contexto (perfil, dominio, divergencia, dados ausentes, barra ou modelo indisponiveis): nenhuma verificacao foi executada.
     /// NAO inclui o NAO VERIFICAVEL de um calculo comum (ex.: sem pilar padrao), onde ainda ha verificacoes executadas e a proposta faz sentido.
@@ -151,6 +153,8 @@ public:
 
     /// Valores iniciais a partir da barra e do aco padrao das chapas.
     static Structura::App::ProjectData::NodeConnection makeDefault(int type, const BeamInfo &beam, double plateFy, double plateFu);
+    /// Valores iniciais para criacao interativa (Nova ligacao / lote): igual a `makeDefault`, mas com kEndPlate em 1 fileira tracionada (verificavel).
+    static Structura::App::ProjectData::NodeConnection interactiveDefaults(int type, const BeamInfo &beam, double plateFy, double plateFu);
     static Structura::App::ProjectData::NodeConnection makeDefaultRaw(int type, const BeamInfo &beam, double plateFy, double plateFu);
     /// Idem, para a ligacao tubular (banzo + diagonais que chegam ao no).
     static Structura::App::ProjectData::NodeConnection makeTubular(const BeamInfo &chord, const QVector<BraceInfo> &braces);
