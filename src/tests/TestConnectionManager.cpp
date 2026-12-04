@@ -3186,7 +3186,7 @@ private slots:
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(1660, 460);   // largura folgada (sem fontes, cada letra e uma caixa larga; ha barra vertical): o teste e de texto cortado; 1366 e coberto pelo teste das colunas sem rolagem
+        panel.resize(1600, 460);   // 1600 com barra vertical: nenhum cabecalho nem celula cortado; 1366 e coberto pelo teste das colunas sem rolagem
         panel.verifyAll();
         panel.show();
         QTest::qWait(80);

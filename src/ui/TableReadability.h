@@ -34,6 +34,61 @@ inline void fitTableRows(QTableWidget *table)
     }
 }
 
+/// Colunas de texto longo dividem o espaco que sobra, mas nenhuma fica mais estreita que o proprio cabecalho nem que a maior palavra das celulas (o modo Stretch
+/// ignora esse piso quando o minimo global do cabecalho e baixo: com a barra vertical visivel o cabecalho saia cortado). Se nem os pisos juntos cabem, o espaco
+/// e dividido por igual, sem rolagem para o lado (as 9 colunas continuam a vista).
+inline void distributeWrapColumns(QTableWidget *table)
+{
+    auto *header = table->horizontalHeader();
+    const QVariantList wrap = table->property("wrapColumns").toList();
+    const QFontMetrics fm(table->font());
+    int available = table->viewport()->width();
+    QList<int> pending;
+    QList<int> floors;
+    int floorSum = 0;
+    for (int col = 0; col < table->columnCount(); ++col) {
+        if (table->isColumnHidden(col)) {
+            continue;
+        }
+        if (!wrap.contains(col)) {
+            available -= table->columnWidth(col);
+            continue;
+        }
+        int needed = header->sectionSizeHint(col);
+        for (int row = 0; row < table->rowCount(); ++row) {
+            if (const auto *item = table->item(row, col)) {
+                for (const QString &word : item->text().simplified().split(QLatin1Char(' '))) {
+                    needed = std::max(needed, fm.horizontalAdvance(word) + 10);
+                }
+            }
+        }
+        pending << col;
+        floors << needed;
+        floorSum += needed;
+    }
+    if (floorSum <= available) {
+        for (bool again = true; again && !pending.isEmpty();) {
+            again = false;
+            const int share = available / static_cast<int>(pending.size());
+            for (int i = 0; i < pending.size(); ++i) {
+                if (floors.at(i) > share) {
+                    header->resizeSection(pending.at(i), floors.at(i));
+                    available -= floors.at(i);
+                    pending.removeAt(i);
+                    floors.removeAt(i);
+                    again = true;
+                    break;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < pending.size(); ++i) {
+        const int width = std::max(header->minimumSectionSize(), available / static_cast<int>(pending.size() - i));
+        header->resizeSection(pending.at(i), width);
+        available -= width;
+    }
+}
+
 /// Reajusta a altura das linhas quando a tabela e exibida ou redimensionada (a largura final das colunas "Stretch" so existe depois do layout).
 class RowRefitFilter final : public QObject
 {
@@ -45,8 +100,12 @@ protected:
     {
         if (event->type() == QEvent::Resize || event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest) {
             QPointer<QTableWidget> guard(m_table);
+            if (event->type() == QEvent::Resize && watched == m_table->viewport()) {
+                distributeWrapColumns(m_table);
+            }
             QTimer::singleShot(0, m_table, [guard]() {
                 if (guard) {
+                    distributeWrapColumns(guard);
                     fitTableRows(guard);
                 }
             });
@@ -70,8 +129,14 @@ inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns
     header->setMinimumSectionSize(96);
     header->setTextElideMode(Qt::ElideNone);
     for (int col = 0; col < table->columnCount(); ++col) {
-        header->setSectionResizeMode(col, wrapColumns.contains(col) ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
+        header->setSectionResizeMode(col, wrapColumns.contains(col) ? QHeaderView::Fixed : QHeaderView::ResizeToContents);
     }
+    QVariantList wrap;
+    for (const int col : wrapColumns) {
+        wrap << col;
+    }
+    table->setProperty("wrapColumns", wrap);
+    table->setProperty("minimumWrapWidth", minimumWrapWidth);
     // o cabecalho nao quebra linha: a largura minima das colunas de texto longo e a do maior cabecalho entre elas
     int minimum = minimumWrapWidth;
     for (const int col : wrapColumns) {
@@ -97,7 +162,8 @@ inline void makeTableReadable(QTableWidget *table, const QList<int> &wrapColumns
 /// Chamar depois de preencher/reconstruir a tabela.
 inline void refitTableRows(QTableWidget *table)
 {
-    table->resizeColumnsToContents();   // so as colunas ResizeToContents mudam; as Stretch seguem o espaco
+    table->resizeColumnsToContents();
+    distributeWrapColumns(table);   // as de texto longo voltam a dividir o espaco (piso = cabecalho)
     fitTableRows(table);
     QTimer::singleShot(0, table, [table]() { fitTableRows(table); });
 }
