@@ -301,6 +301,45 @@ private slots:
         QVERIFY(std::abs(both.leverArm - 185.0) < 1e-9);
     }
 
+    // Portao das bases (docs/validacao_bases): conta pela EN, com as funcoes do programa, contra os tres modelos MEF (CalculiX) na geometria que o programa monta.
+    // (a) e (c) ficam dentro de 20 %; (b), com alavanca, nao. Por isso as tipologias de base continuam sem rigidez.
+    void baseStiffnessAgainstTheMefCasesKeepsTheGateClosed()
+    {
+        struct Case {
+            double d, bf, tf, tp, ly, concrete, area, lb, m, ex, gauge, zt, axial, moment, mefKnm;
+        };
+        const auto stiffness = [](const Case &c) {
+            const double pi = std::acos(-1.0);
+            const double leff = std::min({2.0 * pi * c.m, pi * c.m + c.gauge, pi * c.m + 2.0 * c.ex, 4.0 * c.m + 1.25 * c.ex, c.ex + 2.0 * c.m + 0.625 * c.ex, 0.5 * c.ly, 0.5 * c.gauge + 2.0 * c.m + 0.625 * c.ex});   // Tabela 6.6, fileira fora da mesa
+            const bool prying = JC::anchorPryingDevelops(c.lb, c.m, c.area, leff, c.tp);
+            const double spread = 1.25 * c.tp;
+            JC::BaseStiffnessInput in;
+            in.kTensionLeft = in.kTensionRight = 1.0 / (1.0 / JC::k16AnchorTension(c.area, c.lb, prying) + 1.0 / JC::k15BasePlateBending(leff, c.tp, c.m, prying));
+            in.kCompressionLeft = in.kCompressionRight = JC::k13ConcreteCompression(c.concrete, c.tf + 2.0 * spread, std::min(c.bf + 2.0 * spread, c.ly), 210000.0);
+            in.zTensionLeft = in.zTensionRight = c.zt;
+            in.zCompressionLeft = in.zCompressionRight = 0.5 * c.d - 0.5 * c.tf;
+            in.axial = c.axial;
+            in.moment = c.moment;
+            const auto r = JC::baseRotationalStiffness(in);
+            return r.ok ? r.stiffness / 1.0e6 : -1.0;
+        };
+        const double as25 = 0.75 * std::acos(-1.0) * 25.0 * 25.0 / 4.0, as32 = 0.75 * std::acos(-1.0) * 32.0 * 32.0 / 4.0;
+        const double lb25 = JC::anchorElongationLength(25.0, 50.0, 25.0, 8.0, 25.0);
+        const double lbB = JC::anchorElongationLength(32.0, 50.0, 12.5, 9.5, 32.0);
+        const double lbC = JC::anchorElongationLength(32.0, 30.0, 37.5, 9.5, 32.0);
+        const Case a {310, 165, 9.7, 25.0, 200, 30000, as25, lb25, 50 - 0.8 * 6, 50, 100, 205, -500e3, 30e6, 153341};
+        const Case b {258, 146, 9.1, 12.5, 260, 30000, as32, lbB, 65 - 0.8 * 6, 65, 130, 194, -50e3, 40e6, 9335};
+        const Case c {200, 200, 15.0, 37.5, 260, 27000, as32, lbC, 65 - 0.8 * 6, 65, 130, 165, -300e3, 80e6, 39910};
+        const auto error = [&](const Case &x) { return (stiffness(x) - x.mefKnm) / x.mefKnm; };
+        qInfo() << "Sj EN (a, b, c):" << stiffness(a) << stiffness(b) << stiffness(c);
+        QVERIFY2(std::abs(error(a)) <= 0.20, qPrintable(QString::number(error(a))));
+        QVERIFY2(std::abs(error(c)) <= 0.20, qPrintable(QString::number(error(c))));
+        QVERIFY2(error(b) > 0.20, "o caso com alavanca passou a fechar: rever o portao das bases");
+        NC base;
+        base.type = NC::kBasePlate;
+        QVERIFY(!Structura::App::Services::JointComponentService::isSupported(base));
+    }
+
     void negativeEqualsAnIndependentRecomputationFromTheComponentMethod()
     {
         for (const NC &c : {endPlate(2, 1), endPlate(1, 3), slenderColumnCase()}) {
