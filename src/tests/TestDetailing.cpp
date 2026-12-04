@@ -402,6 +402,48 @@ private slots:
         QVERIFY(std::abs(largestA - a) < 1e-9);
         QVERIFY(textOf(fabricationSheet(c)).contains(QStringLiteral("apoio")));
     }
+
+    void a1_connectionPartsSheetIsOffered()
+    {
+        SheetBuilder::Input in;
+        in.nodes = {{1, 0, 0, 0}, {2, 0, 0, 4}, {3, 6, 0, 4}};
+        SheetBuilder::Bar bar;
+        bar.id = 1;
+        bar.nodeI = 2;
+        bar.nodeJ = 3;
+        bar.section = QStringLiteral("W 310 x 38.7");
+        in.bars.append(bar);
+        SheetBuilder::ConnectionDetail detail;
+        detail.connection = make(NC::kShearTab);
+        detail.connection.id = 7;
+        detail.connection.nodeId = 2;
+        detail.connection.memberId = 1;
+        in.connections.append(detail);
+        QString id;
+        for (const auto &v : SheetBuilder::availableViews(in)) {
+            if (v.kind == SheetBuilder::ViewKind::Fabrication) {
+                id = v.id;
+                QCOMPARE(v.connectionIndex, 0);
+                QVERIFY(!v.defaultOn);   // escolha do usuario: o conjunto padrao de folhas nao muda
+            }
+        }
+        QCOMPARE(id, QStringLiteral("fab-7"));
+        SheetBuilder::Options options;
+        options.views = {id};
+        const auto sheets = SheetBuilder::build(in, options);
+        QCOMPARE(sheets.size(), size_t(1));
+        QVERIFY(textOf(sheets.front()).contains(QStringLiteral("PEÇAS DA LIGAÇÃO")));
+        // em folha composta tambem
+        SheetBuilder::Options composed;
+        composed.views = {QStringLiteral("nenhuma")};
+        SheetBuilder::SheetLayout layout;
+        layout.name = QStringLiteral("Composta");
+        layout.views.append(SheetBuilder::SheetLayout::Placement {id});
+        composed.customSheets.append(layout);
+        const auto custom = SheetBuilder::build(in, composed);
+        QCOMPARE(custom.size(), size_t(1));
+        QVERIFY(textOf(custom.front()).contains(QStringLiteral("PEÇAS DA LIGAÇÃO")));
+    }
 };
 
 QTEST_MAIN(TestDetailing)

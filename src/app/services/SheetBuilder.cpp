@@ -533,6 +533,12 @@ QVector<SheetBuilder::ViewDef> SheetBuilder::availableViews(const Input &input)
         v.connectionIndex = i;
         v.barCount = 1;
         views.append(v);
+        // chapas cotadas, furos, parafusos e soldas da ligacao: oferecida, fora do conjunto padrao
+        v.id = QStringLiteral("fab-%1").arg(c.id);
+        v.title = QStringLiteral("Peças da ligação — nó %1, viga %2").arg(c.nodeId).arg(c.memberId);
+        v.kind = ViewKind::Fabrication;
+        v.defaultOn = false;
+        views.append(v);
     }
     if (!input.connections.isEmpty()) {
         const auto members = MemberFabrication::build(input);
@@ -1605,6 +1611,8 @@ std::vector<Sheet> SheetBuilder::build(const Input &input, const Options &option
             if (def->kind == ViewKind::ConnectionDetail) {
                 scale = internal::drawConnectionDetail(s, input.connections[def->connectionIndex], cell.x0, cell.y0, cell.x1, cell.y1, options.barLabels, placement.scale,
                                                        options.profiles != ProfileDetail::Axis);
+            } else if (def->kind == ViewKind::Fabrication) {
+                internal::drawFabricationSheet(s, input.connections[def->connectionIndex], cell.x0, cell.y0, cell.x1, cell.y1);
             } else if (def->kind == ViewKind::View3D) {
                 draw3DView(s, l, cell, *def, cellCtx, scale);
             } else {
