@@ -49,11 +49,16 @@ public:
         double fu {0.0};      ///< 0 = aco nao informado no modelo (nunca presumido 400)
         double youngMPa {0.0};   ///< E do material da barra (0 = nao informado)
         QString steelOrigin;  ///< de onde vem o aco: "aço da barra: X" ou "padrão do projeto: X" (so informativo)
+        QString materialName;       ///< material atribuido a barra no modelo (F9: so para avisar quando difere do aco usado)
+        double materialFy {0.0};    ///< MPa; 0 = o material nao informa
+        double materialFu {0.0};
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).
     /// Secao ATUAL de uma barra do modelo (por id externo); vazio se a barra nao existe. Contexto do modelo para os bloqueios da avaliacao.
     using MemberLookup = std::function<std::optional<BeamInfo>(int memberId)>;
+    /// F9: avisos quando o material atribuido a viga ou ao apoio tem fy/fu diferentes do aco que a ligacao usa. Nao altera calculo.
+    [[nodiscard]] static QStringList materialSteelWarnings(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
 
     struct BraceInfo {
         int memberId {0};

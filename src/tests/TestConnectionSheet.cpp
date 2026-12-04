@@ -1219,6 +1219,43 @@ private slots:
         }
     }
 
+    // IM-13 (F9): material da barra com fy/fu diferentes do aco usado pela ligacao gera AVISO (os resultados nao mudam)
+    void im13_warnsWhenTheBarMaterialDiffersFromTheSteelUsed()
+    {
+        Model m;
+        m.stored = endPlate();
+        double materialFy = 250.0;
+        auto callbacks = m.callbacks();
+        callbacks.modelMember = [&materialFy](int) {
+            ConnectionService::BeamInfo info;
+            info.family = QStringLiteral("W Laminado");
+            info.depth = 310.0;
+            info.bf = 165.0;
+            info.tw = 5.8;
+            info.tf = 9.7;
+            info.fy = 345.0;
+            info.fu = 450.0;
+            info.materialName = QStringLiteral("MR250");
+            info.materialFy = materialFy;
+            info.materialFu = materialFy > 0.0 ? (materialFy == 345.0 ? 450.0 : 400.0) : 0.0;
+            return std::optional<ConnectionService::BeamInfo>(info);
+        };
+        const auto warningFor = [&]() {
+            ConnectionSheet sheet(callbacks);
+            sheet.showConnection(m.stored);
+            auto *label = sheet.findChild<QLabel *>(QStringLiteral("presumedWarning"));
+            return std::make_pair(label ? label->text() : QString(), sheet.verificationsText());
+        };
+        const auto differs = warningFor();
+        QVERIFY2(differs.first.contains(QStringLiteral("MR250")) && differs.first.contains(QStringLiteral("345")) && differs.first.contains(QStringLiteral("250")), qPrintable(differs.first));
+        materialFy = 345.0;
+        const auto same = warningFor();
+        QVERIFY2(!same.first.contains(QStringLiteral("MR250")), qPrintable(same.first));
+        QCOMPARE(differs.second, same.second);   // o aviso nao muda nenhum resultado
+        materialFy = 0.0;
+        QVERIFY(!warningFor().first.contains(QStringLiteral("MR250")));
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;

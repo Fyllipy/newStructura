@@ -1482,6 +1482,37 @@ QStringList ConnectionService::presumedWarnings(const NodeConnection &c)
     return out;
 }
 
+QStringList ConnectionService::materialSteelWarnings(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList out;
+    if (!lookup) {
+        return out;
+    }
+    const QVector<QPair<QString, int>> bars {{QObject::tr("Viga"), c.memberId},
+                                            {QObject::tr("Apoio"), static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5)}};
+    for (const auto &[role, id] : bars) {
+        const auto info = id > 0 ? lookup(id) : std::nullopt;
+        if (!info) {
+            continue;
+        }
+        const bool fyDiffers = info->materialFy > 0.0 && std::abs(info->materialFy - info->fy) > 0.5;
+        const bool fuDiffers = info->materialFu > 0.0 && std::abs(info->materialFu - info->fu) > 0.5;
+        if (fyDiffers || fuDiffers) {
+            out << QObject::tr("%1 (barra %2): o material \"%3\" informa fy = %4 / fu = %5 MPa, mas a ligação usa fy = %6 / fu = %7 MPa (%8). "
+                              "Os resultados NÃO usam o material; atribua o aço da barra se o material estiver certo.")
+                       .arg(role)
+                       .arg(id)
+                       .arg(info->materialName)
+                       .arg(info->materialFy)
+                       .arg(info->materialFu)
+                       .arg(info->fy)
+                       .arg(info->fu)
+                       .arg(info->steelOrigin.isEmpty() ? QObject::tr("aço do projeto") : info->steelOrigin);
+        }
+    }
+    return out;
+}
+
 QStringList ConnectionService::warnedPresumedKeys(const NodeConnection &c)
 {
     QStringList keys;

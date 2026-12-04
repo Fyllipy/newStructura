@@ -295,7 +295,16 @@ std::optional<ConnectionService::BeamInfo> MainWindow::connectionModelMember(int
 {
     for (const auto &bar : m_sceneController->bars()) {
         if (bar.externalId == memberId) {
-            return connectionBeamInfo(connectionSectionInfo(bar.sectionId), memberId);
+            auto info = connectionBeamInfo(connectionSectionInfo(bar.sectionId), memberId);
+            for (const auto &material : m_materials) {   // F9: material atribuido a barra, so para avisar divergencia
+                if (material.uuid == bar.materialId) {
+                    info.materialName = material.name;
+                    info.materialFy = material.fy;
+                    info.materialFu = material.fu;
+                    break;
+                }
+            }
+            return info;
         }
     }
     return std::nullopt;

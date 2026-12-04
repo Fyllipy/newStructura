@@ -1401,6 +1401,7 @@ void ConnectionSheet::setEditorGroupCollapsed(const QString &title, bool collaps
 QString ConnectionSheet::presumedWarningText() const
 {
     QStringList lines = ConnectionService::presumedWarnings(current());
+    lines << ConnectionService::materialSteelWarnings(current(), m_cb.modelMember);   // F9: so aviso
     // Fase 5.1 (classe ii): declara explicitamente quando o desenho/3D usa dimensoes presumidas por chaves ausentes (sem efeito no calculo)
     const QStringList missing = missingRequiredKeys();
     if (!missing.isEmpty()) {
