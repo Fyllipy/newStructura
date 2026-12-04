@@ -716,6 +716,60 @@ private slots:
         QVERIFY(proposals > 0);
     }
 
+    // IM-10: "Propor mais leve" para a chapa de extremidade (7), a flangeada fora do no (147) e a emenda por chapa de topo (135)
+    void im10_endPlateProposalIsLighterAndPassesTheFullVerification()
+    {
+        ConnectionService::Forces f;
+        f.shear = 30.0e3;
+        f.moment = 15.0e6;
+        const auto support = [](NodeConnection &c) {
+            for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+                c.values[kv.first] = kv.second;
+            }
+        };
+        int proposed = 0;
+        for (const int type : {static_cast<int>(NodeConnection::kEndPlate), 147, 135}) {
+            NodeConnection heavy = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            heavy.id = 7;
+            heavy.nodeId = 10;
+            heavy.memberId = 14;
+            heavy.values["tRows"] = 1.0;
+            if (type != 135) {
+                support(heavy);
+            }
+            heavy.values["plateT"] = 37.5;
+            heavy.values["db"] = 24.0;
+            heavy.values["weldF"] = 12.0;
+            heavy.values["weldW"] = 10.0;
+            QVERIFY2(ConnectionService::hasProposal(type), qPrintable(QString::number(type)));
+            NodeConnection light = heavy;
+            QVERIFY2(ConnectionService::propose(light, f), qPrintable(QStringLiteral("tipo %1 sem proposta").arg(type)));
+            const auto full = ConnectionService::evaluate(light, f, Model::lookup());
+            QVERIFY2(full.approved(), qPrintable(QStringLiteral("tipo %1: proposta nao passa na verificacao completa (%2: %3)").arg(type).arg(full.governing).arg(full.maxRatio)));
+            const auto weight = [](const NodeConnection &c) { return c.values.value("plateT") * 1000.0 + c.values.value("db") * 10.0 + c.values.value("weldF") + c.values.value("weldW"); };
+            QVERIFY2(weight(light) < weight(heavy), qPrintable(QStringLiteral("tipo %1 nao ficou mais leve").arg(type)));
+            for (const char *kept : {"tRows", "sRows", "pitch", "firstRow", "edgeV", "gauge", "plateW"}) {
+                QVERIFY2(light.values.value(QString::fromLatin1(kept)) == heavy.values.value(QString::fromLatin1(kept)), kept);
+            }
+            ++proposed;
+
+            // com 2 fileiras tracionadas a alavanca e NAO VERIFICAVEL: nenhuma proposta, e nada e alterado para contornar
+            NodeConnection twoRows = heavy;
+            twoRows.values["tRows"] = 2.0;
+            NodeConnection untouched = twoRows;
+            if (type == 147) {   // a 147 continua dimensionando so a solda viga-apoio (comportamento anterior); chapa, parafusos e fileiras ficam
+                ConnectionService::propose(untouched, f);
+                for (const char *kept : {"tRows", "sRows", "db", "plateT", "weldF", "weldW", "pitch", "firstRow"}) {
+                    QVERIFY2(untouched.values.value(QString::fromLatin1(kept)) == twoRows.values.value(QString::fromLatin1(kept)), kept);
+                }
+            } else {
+                QVERIFY2(!ConnectionService::propose(untouched, f), qPrintable(QStringLiteral("tipo %1 propos com 2 fileiras").arg(type)));
+                QCOMPARE(untouched.values, twoRows.values);
+            }
+        }
+        QCOMPARE(proposed, 3);
+    }
+
     // diagnostico: ConnectionService::propose deve ser deterministico (mesma entrada, mesmo resultado, em qualquer ordem)
     void proposeIsDeterministic()
     {

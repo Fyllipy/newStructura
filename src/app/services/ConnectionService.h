@@ -285,6 +285,9 @@ public:
     /// Substitui geometria pela proposta mais leve que atende; false se nenhuma atende (ou a tipologia nao tem proposta automatica).
     static bool propose(Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     static bool hasProposal(int type);
+    /// IM-10: proposta mais leve da chapa de extremidade (7, 147, 135). Varia SO a espessura da chapa, o diametro e os filetes (fileiras, gabarito e demais
+    /// distancias ficam intactos) e so aceita a candidata em que TODAS as verificacoes da avaliacao completa atendem. false = nada muda na ligacao.
+    static bool proposeEndPlate(Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
 
     /// Memorial de calculo em texto (o que "Copiar memorial" copia): ligacao, esforcos, resultado, causas e cada verificacao com formulas. UM texto para o dialogo e a ficha.
     /// Comportamento requerido (NBR 8800:2024, 6.1.2) como entra no memorial: SEPARADO da resistencia. Sem informacao = NotCalculated (nunca presumido atendido).

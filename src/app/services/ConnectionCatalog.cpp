@@ -517,6 +517,21 @@ void ConnectionCatalog::solids(const NodeConnection &connection, bool context, s
 bool ConnectionCatalog::propose(NodeConnection &connection, const Forces &forces)
 {
     const Entry *e = find(connection.type);
+    if (e && e->legacyType < 0 && e->family == Family::EndPlateSplice) {
+        // 147 e 135: a candidata e verificada com o PROPRIO tipo (inclui a solda ao apoio e os gates da familia)
+        NodeConnection welded = connection;
+        const bool weld = cat::proposeSupportWeld(welded, forces);
+        NodeConnection trial = welded;
+        if (ConnectionService::proposeEndPlate(trial, forces)) {
+            connection = trial;
+            return true;
+        }
+        // sem chapa que atenda tudo: na junta fora do no continua valendo o dimensionamento so da solda viga-apoio (a chapa nao muda)
+        if (weld) {
+            connection = welded;
+        }
+        return weld;
+    }
     if (e && e->legacyType >= 0) {
         NodeConnection legacy = asLegacy(connection);
         const bool base = ConnectionService::propose(legacy, forces);
@@ -542,7 +557,7 @@ bool ConnectionCatalog::hasProposal(int type)
     if (e && e->legacyType >= 0) {
         return ConnectionService::hasProposal(e->legacyType) || e->preset.value(QStringLiteral("outside"), 0.0) != 0.0;
     }
-    return e && (static_cast<bool>(ops(e->family).propose) || e->preset.value(QStringLiteral("outside"), 0.0) != 0.0);
+    return e && (e->family == Family::EndPlateSplice || static_cast<bool>(ops(e->family).propose) || e->preset.value(QStringLiteral("outside"), 0.0) != 0.0);
 }
 
 QPair<QString, QString> ConnectionCatalog::steelKeys(int type)

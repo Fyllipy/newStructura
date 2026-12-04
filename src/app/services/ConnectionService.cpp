@@ -621,7 +621,7 @@ bool ConnectionService::hasProposal(int type)
     if (ConnectionCatalog::isCatalog(type)) {
         return ConnectionCatalog::hasProposal(type);
     }
-    return type != NodeConnection::kTubular && type != NodeConnection::kColdFormed && type != NodeConnection::kEndPlate;
+    return type != NodeConnection::kTubular && type != NodeConnection::kColdFormed;
 }
 
 QVector<ConnectionService::FieldDef> ConnectionService::fatigueFields()
@@ -2264,6 +2264,54 @@ ConnectionService::Evaluation ConnectionService::evaluateExactBeamFrame(const No
     return e;
 }
 
+bool ConnectionService::proposeEndPlate(NodeConnection &c, const Forces &f)
+{
+    // Com 2 ou mais fileiras tracionadas o efeito de alavanca e NAO VERIFICAVEL: nenhuma candidata poderia atender, e as fileiras nao sao alteradas para contornar.
+    // O mesmo vale quando a ligacao atual ja tem verificacao nao verificavel (dado ausente ou limite do metodo): trocar espessura ou parafuso nao resolve.
+    if (count(c, "tRows", 2) > 1 || evaluateUngated(c, f).summary().unverifiable > 0) {
+        return false;
+    }
+    static const double diameters[] = {16.0, 20.0, 22.0, 24.0, 27.0};
+    static const double thicknesses[] = {9.5, 12.5, 16.0, 19.0, 22.4, 25.0, 31.5, 37.5};
+    static const double flangeLegs[] = {5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0};
+    static const double webLegs[] = {5.0, 6.0, 8.0, 10.0};
+    // massa relativa (so para ordenar): chapa + parafusos + filetes
+    const double width = std::max(1.0, value(c, "plateW", 160.0));
+    const double depth = std::max(1.0, value(c, "beamD", 300.0));
+    const double bolts = 2.0 * (count(c, "tRows", 2) + count(c, "sRows", 1));
+    const double flange = std::max(1.0, value(c, "bfl", width));
+    struct Candidate {
+        double cost, db, t, wf, ww;
+    };
+    std::vector<Candidate> candidates;
+    for (const double db : diameters) {
+        for (const double t : thicknesses) {
+            for (const double wf : flangeLegs) {
+                for (const double ww : webLegs) {
+                    const double plate = width * (depth + 200.0) * t;
+                    const double fasteners = bolts * 0.7854 * db * db * (2.0 * t + 40.0);
+                    const double welds = 0.5 * (wf * wf * 4.0 * flange + ww * ww * 2.0 * depth);
+                    candidates.push_back({plate + fasteners + welds, db, t, wf, ww});
+                }
+            }
+        }
+    }
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) { return a.cost < b.cost; });
+    for (const Candidate &k : candidates) {
+        NodeConnection trial = c;
+        trial.values[QStringLiteral("db")] = k.db;
+        trial.values[QStringLiteral("plateT")] = k.t;
+        trial.values[QStringLiteral("weldF")] = k.wf;
+        trial.values[QStringLiteral("weldW")] = k.ww;
+        const Evaluation e = evaluateUngated(trial, f);
+        if (e.approved()) {
+            c = trial;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ConnectionService::propose(NodeConnection &c, const Forces &f)
 {
     if (ConnectionCatalog::isCatalog(c.type)) {
@@ -2319,8 +2367,9 @@ bool ConnectionService::propose(NodeConnection &c, const Forces &f)
         }
         return false;
     }
-    case NodeConnection::kTubular:
     case NodeConnection::kEndPlate:
+        return proposeEndPlate(c, f);
+    case NodeConnection::kTubular:
     case NodeConnection::kColdFormed:
         return false;
     default: {
