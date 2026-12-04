@@ -223,6 +223,21 @@ ConnectionState ConnectionStateService::compute(const NodeConnection &connection
     return state;
 }
 
+QString ConnectionStateService::idLabel(int connectionId)
+{
+    return QStringLiteral("L-%1").arg(connectionId, 3, 10, QLatin1Char('0'));
+}
+
+QString ConnectionStateService::resistanceChip(const ConnectionState &state)
+{
+    QString text = resistanceText(state);
+    const bool computed = state.resistance == ResistanceStatus::Passes || state.resistance == ResistanceStatus::Fails;
+    if (computed && std::isfinite(state.eta) && state.eta < Structura::Design::Connections::kFailedRatioCap) {
+        text += QLatin1Char(' ') + QString::number(state.eta, 'f', 2).replace(QLatin1Char('.'), QLatin1Char(','));
+    }
+    return text;
+}
+
 QString ConnectionStateService::resistanceText(const ConnectionState &state)
 {
     switch (state.resistance) {

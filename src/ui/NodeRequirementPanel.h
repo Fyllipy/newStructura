@@ -329,8 +329,8 @@ public:
                 if (Structura::App::Services::pairCoveredByConnection(c, assessment.nodeId, item.beamId, item.otherId, item.kind)) {
                     m_pairHasConnection[r] = true;
                     const auto it = states.constFind(c.id);
-                    situation = it != states.constEnd() ? QStringLiteral("L-%1 · %2").arg(c.id).arg(Structura::App::Services::ConnectionStateService::overallText(it.value()))
-                                                        : QStringLiteral("L-%1 · ○ não calculado").arg(c.id);
+                    situation = it != states.constEnd() ? QStringLiteral("%1 · %2").arg(Structura::App::Services::ConnectionStateService::idLabel(c.id)).arg(Structura::App::Services::ConnectionStateService::overallText(it.value()))
+                                                        : QStringLiteral("%1 · ○ não calculado").arg(Structura::App::Services::ConnectionStateService::idLabel(c.id));
                     break;
                 }
             }

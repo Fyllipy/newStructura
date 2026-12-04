@@ -17,6 +17,7 @@
 #include "app/DesignStateBytes.h"
 #include "ui/MainWindow.h"
 #include "ui/NodeRequirementPanel.h"
+#include <QRegularExpression>
 #include "ui/ConnectionPreview.h"
 #include "ui/TypologySelectionDialog.h"
 
@@ -915,7 +916,7 @@ private slots:
         panel.verifyAll();
         QVERIFY(!panel.summaryCanOpenSheet());
         panel.selectRow(0);
-        QVERIFY2(panel.summaryTitle().contains(QStringLiteral("Ligação %1").arg(h.connections.first().id)), qPrintable(panel.summaryTitle()));
+        QVERIFY2(panel.summaryTitle().startsWith(Structura::App::Services::ConnectionStateService::idLabel(h.connections.first().id)), qPrintable(panel.summaryTitle()));
         QVERIFY(!panel.summaryState().isEmpty());
         // ajuste 3: bloco "Estado" como no mockup 01
         const QString block = panel.summaryStateBlock();
@@ -1391,6 +1392,40 @@ private slots:
         QVERIFY2(std::max(summary->minimumWidth(), summary->minimumSizeHint().width()) <= scroll->width(), "o desenho nao pode impor largura maior que o resumo");
     }
 
+    // DE-1 (mockups 01 e 04): ID "L-001" no gerenciador e nos botoes anterior/proxima; razao no chip de resistencia
+    void de1_paddedIdsAndRatioInTheResistanceChip()
+    {
+        Harness h;
+        h.connections = makeSet(3);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        QCOMPARE(panel.cellText(0, 0), QStringLiteral("L-001"));
+        const QRegularExpression ratio(QStringLiteral("^(✔|✖).*[0-9],[0-9][0-9]$"));
+        bool withRatio = false;
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            const QString cell = panel.cellText(row, 5);
+            if (cell.startsWith(QStringLiteral("✔")) || cell.startsWith(QStringLiteral("✖"))) {
+                QVERIFY2(ratio.match(cell).hasMatch(), qPrintable(cell));
+                withRatio = true;
+            }
+        }
+        QVERIFY(withRatio);
+        panel.selectRow(0);
+        QVERIFY2(panel.summaryTitle().startsWith(QStringLiteral("L-001")), qPrintable(panel.summaryTitle()));
+
+        Structura::UI::ConnectionSheet::Callbacks cb;
+        cb.reload = [&h](int id) { return std::optional<NodeConnection>(h.connections.at(id - 1)); };
+        cb.neighbour = [](int id, int direction) { const int other = id + direction; return other >= 1 && other <= 3 ? other : 0; };
+        cb.openConnection = [](int) {};
+        Structura::UI::ConnectionSheet sheet(cb);
+        sheet.showConnection(h.connections.at(1));
+        QStringList buttons;
+        for (const auto *button : sheet.findChildren<QPushButton *>()) {
+            buttons << button->text();
+        }
+        QVERIFY2(buttons.contains(QStringLiteral("◂ L-001")) && buttons.contains(QStringLiteral("L-003 ▸")), qPrintable(buttons.join(QLatin1Char('|'))));
+    }
+
     // Bloco 1 (defeito 1 da conferencia de 01/12): apos "Verificar todas", abrir a ficha, navegar por todas as abas
     // (Geometria, Resposta mecanica, Classificacao) SEM editar nada e voltar ao gerenciador (reload) NAO pode marcar
     // nenhuma ligacao como "⟳ desatualizada".
@@ -1548,7 +1583,7 @@ private slots:
         Structura::UI::NodeRequirementPanel nodeScreen;
         nodeScreen.setNodeData(assessment, 1, 1, {l1});
 
-        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-1")), "Par 14-18 deve mostrar L-1");
+        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-001")), "Par 14-18 deve mostrar L-001");
         QCOMPARE(nodeScreen.pairCell(1, 5), QStringLiteral("— sem ligação"));
         QCOMPARE(nodeScreen.pairCell(2, 5), QStringLiteral("— sem ligação"));
         QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
@@ -1609,7 +1644,7 @@ private slots:
 
         Structura::UI::NodeRequirementPanel nodeScreen;
         nodeScreen.setNodeData(assessment, 1, 1, {l1Inverse, l2});
-        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-1")), "Par 14-18 deve reconhecer cobertura do inverso L-1 (18->14) via ConnectionPairRules");
+        QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-001")), "Par 14-18 deve reconhecer cobertura do inverso L-1 (18->14) via ConnectionPairRules");
         QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
     }
 
@@ -3151,7 +3186,7 @@ private slots:
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
-        panel.resize(1600, 460);   // largura folgada: o teste e de texto cortado; 1366 e coberto pelo teste das colunas sem rolagem
+        panel.resize(1660, 460);   // largura folgada (sem fontes, cada letra e uma caixa larga; ha barra vertical): o teste e de texto cortado; 1366 e coberto pelo teste das colunas sem rolagem
         panel.verifyAll();
         panel.show();
         QTest::qWait(80);

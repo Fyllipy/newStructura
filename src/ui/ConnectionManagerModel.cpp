@@ -94,12 +94,12 @@ QString ConnectionManagerModel::cell(const Row &row, int column) const
 {
     const auto &s = row.state;
     switch (column) {
-    case 0: return row.proposal ? QString() : QString::number(row.id);
+    case 0: return row.proposal ? QString() : ConnectionStateService::idLabel(row.id);
     case 1: return QString::number(row.nodeId);
     case 2: return row.supportId > 0 ? QStringLiteral("%1 → %2").arg(row.memberId).arg(row.supportId) : QStringLiteral("%1 → —").arg(row.memberId);
     case 3: return row.proposal ? QObject::tr("— proposta (sem ligação)") : ConnectionService::typeName(row.type);
     case 4: return row.proposal || s.requiredKind.isEmpty() ? QStringLiteral("—") : s.requiredKind;
-    case 5: return row.proposal ? QStringLiteral("—") : ConnectionStateService::resistanceText(s);
+    case 5: return row.proposal ? QStringLiteral("—") : ConnectionStateService::resistanceChip(s);
     case 6: return row.proposal ? QStringLiteral("—") : ConnectionStateService::mechanicalText(s);
     case 7: return row.proposal ? QStringLiteral("—") : ConnectionStateService::requirementText(s);
     case 8: {
@@ -261,7 +261,7 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
         s.canOpenSheet = false;
         return s;
     }
-    s.title = QObject::tr("Ligação %1 — %2 (nó %3)").arg(row.id).arg(ConnectionService::typeName(row.type)).arg(row.nodeId);
+    s.title = QObject::tr("%1 — %2 (nó %3)").arg(ConnectionStateService::idLabel(row.id)).arg(ConnectionService::typeName(row.type)).arg(row.nodeId);
     s.state = ConnectionStateService::overallText(row.state);
     // causa principal: TODOS os eixos pendentes, com o texto que o calculo ja produz (nunca \"sem pendencia\" se algo nao atende)
     {

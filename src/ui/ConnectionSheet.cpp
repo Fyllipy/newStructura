@@ -857,6 +857,11 @@ void ConnectionSheet::refresh()
         paint(m_chipRequirement, requirementChipText(), requirement);
         m_prevButton->setEnabled(canNavigate(-1));
         m_nextButton->setEnabled(canNavigate(1));
+        // DE-1 (mockup 04): os botoes dizem para qual ligacao levam
+        const int before = canNavigate(-1) ? m_cb.neighbour(m_base.id, -1) : 0;
+        const int after = canNavigate(1) ? m_cb.neighbour(m_base.id, 1) : 0;
+        m_prevButton->setText(before > 0 ? QStringLiteral("◂ %1").arg(ConnectionStateService::idLabel(before)) : tr("◂ Anterior"));
+        m_nextButton->setText(after > 0 ? QStringLiteral("%1 ▸").arg(ConnectionStateService::idLabel(after)) : tr("Próxima ▸"));
         m_backButton->setEnabled(static_cast<bool>(m_cb.back));
     }
     m_overview->setPlainText(overviewText());
@@ -1113,7 +1118,7 @@ void ConnectionSheet::refresh()
                     const double young = in.youngMPa;
                     bool keptSelection = false;
                     for (const auto &sib : siblings) {
-                        auto *btn = new QPushButton(QStringLiteral("L-%1 · viga %2").arg(sib.id).arg(sib.memberId), m_overlayStrip);
+                        auto *btn = new QPushButton(QStringLiteral("%1 · viga %2").arg(ConnectionStateService::idLabel(sib.id)).arg(sib.memberId), m_overlayStrip);
                         btn->setObjectName(QStringLiteral("overlayConn_%1").arg(sib.id));
                         btn->setCheckable(true);
                         const bool active = (m_overlayConnId == sib.id);
@@ -1135,7 +1140,7 @@ void ConnectionSheet::refresh()
                                     const auto sibBoth = ConnectionMechanicalResponseService::evaluateBoth(sib, young, 40);
                                     m_chart->setOverlaySeries(MechanicalCurveWidget::seriesOf(sibBoth.positive),
                                                               MechanicalCurveWidget::seriesOf(sibBoth.negative),
-                                                              QStringLiteral("L-%1").arg(sib.id));
+                                                              ConnectionStateService::idLabel(sib.id));
                                 }
                             } else if (m_overlayConnId == sib.id) {
                                 m_overlayConnId = 0;
@@ -1518,7 +1523,7 @@ QString ConnectionSheet::titleText() const
     if (m_cb.versions) {
         return tr("L-%1 · v%2 — %3").arg(m_base.id, 3, 10, QLatin1Char('0')).arg(currentVersionNumber()).arg(ConnectionService::typeName(current().type));
     }
-    return tr("Ligação %1 — %2").arg(m_base.id).arg(ConnectionService::typeName(current().type));
+    return tr("%1 — %2").arg(ConnectionStateService::idLabel(m_base.id)).arg(ConnectionService::typeName(current().type));
 }
 
 QString ConnectionSheet::subtitleText() const
@@ -1531,7 +1536,7 @@ QString ConnectionSheet::subtitleText() const
 
 QString ConnectionSheet::resistanceChipText() const
 {
-    return tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
+    return tr("Resistência: %1").arg(ConnectionStateService::resistanceChip(m_state));
 }
 
 QString ConnectionSheet::requirementChipText() const

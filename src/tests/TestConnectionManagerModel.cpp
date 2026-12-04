@@ -154,7 +154,7 @@ private slots:
         const auto rows = m.rows();
         QCOMPARE(rows.size(), 4 + 2);   // 4 ligacoes + 2 propostas
         const auto &first = rows.first();
-        QCOMPARE(m.cell(first, 0), QStringLiteral("1"));
+        QCOMPARE(m.cell(first, 0), QStringLiteral("L-001"));
         QCOMPARE(m.cell(first, 1), QStringLiteral("10"));
         QVERIFY2(m.cell(first, 2).contains(QStringLiteral("14")) && m.cell(first, 2).contains(QStringLiteral("114")), qPrintable(m.cell(first, 2)));
         QCOMPARE(m.cell(first, 4), QStringLiteral("Rígida"));
@@ -279,7 +279,7 @@ private slots:
         const QStringList lines = csv.split(QChar(10), Qt::SkipEmptyParts);
         QCOMPARE(lines.size(), 2);   // cabecalho + 1 linha
         QVERIFY(lines.first().startsWith(QStringLiteral("ID;Nó;Par;Tipologia;Requerido;Resistência;Resposta mecânica;Ao requerido;Alterada")));
-        QVERIFY(lines.at(1).startsWith(QStringLiteral("2;10;")));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("L-002;10;")));
         // campos com ponto e virgula/aspas sao protegidos
         QVERIFY(ConnectionManagerModel::csvField(QStringLiteral("a;b\"c")).startsWith(QChar('"')));
     }

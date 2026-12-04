@@ -798,12 +798,12 @@ private slots:
         m.stored = endPlate();
         ConnectionSheet sheet(m.callbacks());
         sheet.showConnection(m.stored);
-        QVERIFY2(sheet.titleText().contains(QStringLiteral("Ligação %1").arg(m.stored.id)), qPrintable(sheet.titleText()));
+        QVERIFY2(sheet.titleText().startsWith(ConnectionStateService::idLabel(m.stored.id)), qPrintable(sheet.titleText()));
         QVERIFY(sheet.titleText().contains(ConnectionService::typeName(NodeConnection::kEndPlate)));
         const QString sub = sheet.subtitleText();
         QVERIFY2(sub.contains(QStringLiteral("nó %1").arg(m.stored.nodeId)) && sub.contains(QStringLiteral("viga %1").arg(m.stored.memberId)) && sub.contains(QStringLiteral("requerido")), qPrintable(sub));
         // os chips mostram o MESMO texto do estado unico (nao ha segundo calculo)
-        QCOMPARE(sheet.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceText(sheet.state()));
+        QCOMPARE(sheet.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceChip(sheet.state()));
         QCOMPARE(sheet.requirementChipText(), QStringLiteral("Ao requerido: ") + ConnectionStateService::requirementText(sheet.state()));
         auto *res = sheet.findChild<QLabel *>(QStringLiteral("chipResistance"));
         auto *req = sheet.findChild<QLabel *>(QStringLiteral("chipRequirement"));
@@ -818,7 +818,7 @@ private slots:
         ConnectionSheet divergent(other.callbacks());
         divergent.showConnection(other.stored);
         QVERIFY(divergent.state().resistance == ResistanceStatus::Unverifiable);
-        QCOMPARE(divergent.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceText(divergent.state()));
+        QCOMPARE(divergent.resistanceChipText(), QStringLiteral("Resistência: ") + ConnectionStateService::resistanceChip(divergent.state()));
         QVERIFY(divergent.resistanceChipText() != sheet.resistanceChipText());
         QVERIFY(!divergent.resistanceChipText().contains(QStringLiteral("✔")));
     }

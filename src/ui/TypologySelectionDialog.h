@@ -13,6 +13,7 @@
 
 #include "app/ProjectDataTypes.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
 #include "app/services/TypologyCapabilityService.h"
 #include "ui/ConnectionPreview.h"
 #include "ui/ConnectionStyle.h"
@@ -291,7 +292,7 @@ public:
     {
         PairCompatibility out;
         if (pair.connectionId > 0) {
-            out.pairLabel = QStringLiteral("L-%1 (%2→%3)").arg(pair.connectionId).arg(pair.beamMemberId).arg(pair.supportMemberId);
+            out.pairLabel = QStringLiteral("%1 (%2→%3)").arg(Structura::App::Services::ConnectionStateService::idLabel(pair.connectionId)).arg(pair.beamMemberId).arg(pair.supportMemberId);
         } else {
             out.pairLabel = QStringLiteral("%1→%2").arg(pair.beamMemberId).arg(pair.supportMemberId);
         }
@@ -392,7 +393,7 @@ private:
         }
         for (const auto &p : m_pairs) {
             const QString txt = p.connectionId > 0
-                ? QStringLiteral("L-%1 · %2→%3").arg(p.connectionId).arg(p.beamMemberId).arg(p.supportMemberId)
+                ? QStringLiteral("%1 · %2→%3").arg(Structura::App::Services::ConnectionStateService::idLabel(p.connectionId)).arg(p.beamMemberId).arg(p.supportMemberId)
                 : QStringLiteral("%1→%2").arg(p.beamMemberId).arg(p.supportMemberId);
             auto *chip = new QLabel(txt, this);
             chip->setStyleSheet(QStringLiteral("background:#eef2f8; border:1px solid #d5dce6; border-radius:9px; padding:1px 8px; font-weight:600; font-size:8.5pt; color:#1b2430;"));
@@ -401,9 +402,9 @@ private:
         if (!m_pairs.isEmpty()) {
             const int firstId = m_pairs.first().connectionId;
             if (m_pairs.size() > 1 && firstId > 0) {
-                m_applyBtn->setText(QObject::tr("Aplicar aos %1 e abrir L-%2").arg(m_pairs.size()).arg(firstId));
+                m_applyBtn->setText(QObject::tr("Aplicar aos %1 e abrir %2").arg(m_pairs.size()).arg(Structura::App::Services::ConnectionStateService::idLabel(firstId)));
             } else if (m_pairs.size() == 1 && firstId > 0) {
-                m_applyBtn->setText(QObject::tr("Aplicar a L-%1 e abrir").arg(firstId));
+                m_applyBtn->setText(QObject::tr("Aplicar a %1 e abrir").arg(Structura::App::Services::ConnectionStateService::idLabel(firstId)));
             } else if (m_pairs.size() > 1) {
                 m_applyBtn->setText(QObject::tr("Aplicar aos %1 pares").arg(m_pairs.size()));
             } else {

@@ -119,6 +119,8 @@ public:
     [[nodiscard]] static Freshness freshness(const ConnectionState &state, const Structura::App::ProjectData::NodeConnection &connection, const StateContext &context);
 
     // vocabulario (simbolo + palavra)
+    [[nodiscard]] static QString idLabel(int connectionId);                        ///< DE-1: "L-001"
+    [[nodiscard]] static QString resistanceChip(const ConnectionState &state);     ///< DE-1: resistanceText + razao quando houve calculo ("✔ atende 0,89")
     [[nodiscard]] static QString resistanceText(const ConnectionState &state);       ///< "✔ atende" | "✖ reprova (+N não verificáveis)" | "▲ não verificável — CATEGORIA" | "○ não calculada"
     [[nodiscard]] static QString mechanicalText(const ConnectionState &state);       ///< "◐ só resistência (Mj,Rd …)" | "● curva M–θ" | "— indisponível" | "○ não calculada"
     [[nodiscard]] static QString requirementText(const ConnectionState &state);      ///< "✔ atende ao requerido" | "✖ não atende ao requerido" | "▲ indeterminado" | "—"
