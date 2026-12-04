@@ -55,6 +55,30 @@ std::string fmtNum(double v, int decimals = 0)
 }
 
 /// Aproveitamento para a legenda dos desenhos: razao >= 1e8 e a marca de ligacao NAO VERIFICAVEL (dados insuficientes), nunca um numero.
+/// Perna de solda: uma casa so quando ha fracao (5,5 mm nao vira 6 mm).
+std::string fmtLeg(double v)
+{
+    return fmtNum(v, std::abs(v - std::round(v)) < 0.05 ? 0 : 1);
+}
+
+/// Quebra `text` em linhas de no maximo `columns` caracteres, entre palavras.
+QStringList wrapped(const QString &text, int columns)
+{
+    QStringList out;
+    QString line;
+    for (const QString &word : text.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+        if (!line.isEmpty() && line.size() + 1 + word.size() > columns) {
+            out << line;
+            line.clear();
+        }
+        line += line.isEmpty() ? word : QLatin1Char(' ') + word;
+    }
+    if (!line.isEmpty()) {
+        out << line;
+    }
+    return out;
+}
+
 std::string etaLabel(double eta)
 {
     // >= 1e8: nao verificavel; >= 1e6 (teto da reprovacao): resistencia nula com demanda; nunca um numero enorme
@@ -1853,13 +1877,16 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
             lines.push_back("η = " + etaLabel(d.eta));
         }
         if (outside) {
-            lines.push_back("Junta a " + fmtNum(val(c, "outDist", 0.0), 0) + " mm da face do apoio; solda viga-apoio: mesas " + std::string(val(c, "supWeldKind", 0.0) < 0.5 ? "penetração total" : "filete " + fmtNum(val(c, "supWeldLegF", 0.0), 0) + " mm") +
-                            ", alma filete " + fmtNum(val(c, "supWeldLegW", 0.0), 0) + " mm");
+            lines.push_back("Junta a " + fmtNum(val(c, "outDist", 0.0), 0) + " mm da face do apoio; solda viga-apoio: mesas " + std::string(val(c, "supWeldKind", 0.0) < 0.5 ? "penetração total" : "filete " + fmtLeg(val(c, "supWeldLegF", 0.0)) + " mm") +
+                            ", alma filete " + fmtLeg(val(c, "supWeldLegW", 0.0)) + " mm");
         }
         lines.push_back("NBR 8800:2024, 6.2 (soldas), 6.3 (parafusos). Cotas em mm.");
         for (const auto &line : lines) {
-            s.text({cell.x0 + 3.0, y}, line.size() > 78 ? line.substr(0, 77) + "." : line, 1.9, l.text);
-            y -= 3.6;
+            // nota longa continua na linha seguinte (quebra por palavra, contando caracteres e nao bytes): nada e cortado
+            for (const QString &piece : wrapped(QString::fromStdString(line), 78)) {
+                s.text({cell.x0 + 3.0, y}, piece.toStdString(), 1.9, l.text);
+                y -= 3.6;
+            }
         }
         s.endGroup();
         s.beginGroup("tabelas");

@@ -5,6 +5,7 @@
 #include "app/services/ConnectionService.h"
 #include "app/services/DstvExporter.h"
 #include "app/services/FabricationModel.h"
+#include "app/services/SheetBuilderInternal.h"
 
 using namespace Structura::App::Services;
 using NC = Structura::App::ProjectData::NodeConnection;
@@ -92,6 +93,35 @@ int beadsOf(const FabAssembly &f, double leg, double length)
         n += std::abs(w.leg - leg) < 0.06 && std::abs(w.length - length) < 0.11 ? w.quantity : 0;
     }
     return n;
+}
+
+Structura::Drawing::Sheet detailSheet(const NC &c)
+{
+    SheetBuilder::ConnectionDetail detail;
+    detail.connection = c;
+    detail.beamSection = QStringLiteral("W 310");
+    detail.beamDepthMm = 310.0;
+    detail.beamFlangeMm = 9.7;
+    Structura::Drawing::Sheet sheet;
+    internal::drawConnectionDetail(sheet, detail, 25.0, 50.0, 405.0, 281.0, true, 0.0, true);
+    return sheet;
+}
+
+/// Todos os textos da folha, na ordem, separados por espaco.
+QString textOf(const Structura::Drawing::Sheet &sheet)
+{
+    QStringList out;
+    for (const auto &entity : sheet.entities) {
+        if (const auto *t = std::get_if<Structura::Drawing::Text>(&entity)) {
+            out << QString::fromStdString(t->text);
+        }
+    }
+    return out.join(QLatin1Char(' '));
+}
+
+QString detailText(const NC &c)
+{
+    return textOf(detailSheet(c));
 }
 
 } // namespace
@@ -253,6 +283,17 @@ private slots:
         QCOMPARE(beadsOf(fillet, 7.0, 165.0), 2);
         QCOMPARE(beadsOf(fillet, 7.0, (165.0 - 5.8) / 2.0), 4);
         QCOMPARE(beads(fillet), 24);
+    }
+
+    void a2_longNotesAreWrappedNotCut()
+    {
+        NC c = make(147);
+        c.values["supWeldKind"] = 0.0;
+        c.values["supWeldLegW"] = 5.5;
+        const QString text = detailText(c);
+        QVERIFY2(text.contains(QStringLiteral("alma filete 5,5 mm")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("PARAFUSOS (porca e 2 arruelas)")), "a nota mais longa tirou a tabela da folha");
+        QVERIFY2(!text.contains(QStringLiteral(", .")), qPrintable(text));
     }
 };
 
