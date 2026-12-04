@@ -160,6 +160,41 @@ struct StiffnessResult {
 [[nodiscard]] StiffnessResult computeStiffness(const ModelInput &input);
 /// Resistencia (EN 1993-1-8, 6.2): T-stubs, almas, painel, distribuicao por fileira (6.2.7.2) e Mj,Rd. Usa as MESMAS fileiras da rigidez.
 [[nodiscard]] Resistance computeResistance(const ModelInput &input);
+// ---------------------------------------------------------------------------------------------------------------- bases de pilar (so rigidez)
+// Componentes da EN 1993-1-8:2005, Tabela 6.11, e montagem da Tabela 6.12 (6.3.4). Unidades: N, mm; rigidez em N.mm/rad. Metodo complementar: a resistencia
+// das ligacoes segue a NBR 8800:2024. NENHUMA tipologia de base usa estas funcoes para mostrar rigidez ao usuario ate a validacao ser aceita.
+
+/// k13, concreto (e graute) comprimido sob a placa: Ec raiz(beff leff) / (1,275 E).
+[[nodiscard]] double k13ConcreteCompression(double concreteModulus, double beff, double leff, double steelModulus);
+/// k15, placa de base em flexao na tracao (uma fileira): 0,85 leff tp^3/m^3 com alavanca, 0,425 sem.
+[[nodiscard]] double k15BasePlateBending(double leff, double plateThickness, double m, bool prying);
+/// k16, chumbadores tracionados (uma fileira): 1,6 As/Lb com alavanca, 2,0 sem.
+[[nodiscard]] double k16AnchorTension(double stressArea, double elongationLength, bool prying);
+/// Lb do chumbador: 8 d + graute + placa + arruela + metade da altura da porca.
+[[nodiscard]] double anchorElongationLength(double diameter, double grout, double plateThickness, double washer, double nutHeight);
+/// Ha efeito de alavanca se Lb <= 8,8 m^3 As / (leff tp^3).
+[[nodiscard]] bool anchorPryingDevelops(double elongationLength, double m, double stressArea, double leff, double plateThickness);
+
+struct BaseStiffnessInput {
+    double steelModulus {210000.0};
+    double kTensionLeft {0.0}, kTensionRight {0.0};           ///< 1/kT = 1/k15 + 1/k16 (mm)
+    double kCompressionLeft {0.0}, kCompressionRight {0.0};   ///< kC = k13 (mm)
+    double zTensionLeft {0.0}, zTensionRight {0.0};           ///< do eixo do pilar ate a linha de chumbadores (mm)
+    double zCompressionLeft {0.0}, zCompressionRight {0.0};   ///< do eixo do pilar ate o centro da mesa (mm)
+    double axial {0.0};      ///< N (+ TRACAO, como na EN)
+    double moment {0.0};     ///< N.mm (+ horario: traciona o lado esquerdo)
+    double mu {1.0};         ///< razao Sj,ini/Sj (6.3.1(6)); 1 = rigidez inicial
+};
+struct BaseStiffness {
+    bool ok {false};
+    double stiffness {0.0};       ///< Sj (N.mm/rad)
+    double leverArm {0.0};        ///< z (mm)
+    double eccentricity {0.0};    ///< e = M/N com o sinal da EN (mm); 0 quando N = 0
+    double ek {0.0};              ///< excentricidade de rigidez ek (mm)
+    char leftSide {'T'}, rightSide {'C'};   ///< T = tracionado, C = comprimido
+};
+[[nodiscard]] BaseStiffness baseRotationalStiffness(const BaseStiffnessInput &input);
+
 /// Preenche `Component::resistance` com o F,Rd que `computeResistance` calculou para cada componente (nao recalcula nada; infinito fica sem valor).
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance);
 /// Fileiras derivadas da geometria da chapa (todas na extensao tracionada), a partir de `input`.

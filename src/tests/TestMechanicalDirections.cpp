@@ -245,6 +245,62 @@ private slots:
         QVERIFY(rowChecks > 0);
     }
 
+    // Fase 10: coeficientes isolados do exemplo publicado JRC 2.3.7 (base engastada: HE 200 B, placa 30 mm, 4 chumbadores M22, C25/30)
+    void baseComponentCoefficientsMatchTheJrcExample()
+    {
+        const double lb = JC::anchorElongationLength(22.0, 30.0, 30.0, 4.0, 19.0);   // 8 d + graute + placa + arruela + porca/2
+        QVERIFY2(std::abs(lb - (176.0 + 30.0 + 30.0 + 4.0 + 9.5)) < 1e-9, qPrintable(QString::number(lb)));
+        // o exemplo adota Lb = 219,5 mm (soma propria, sem a arruela e com a altura efetiva do chumbador)
+        QVERIFY(std::abs(JC::k16AnchorTension(303.0, 219.5, false) - 2.8) < 0.05);
+        QVERIFY(std::abs(JC::k16AnchorTension(303.0, 219.5, true) - 1.6 * 303.0 / 219.5) < 1e-9);
+        QVERIFY(std::abs(JC::k15BasePlateBending(210.0, 30.0, 53.2, false) - 16.0) < 0.05);
+        QVERIFY(std::abs(JC::k15BasePlateBending(210.0, 30.0, 53.2, true) - 2.0 * JC::k15BasePlateBending(210.0, 30.0, 53.2, false)) < 1e-9);
+        QVERIFY(std::abs(JC::k13ConcreteCompression(31000.0, 90.0, 200.0, 210000.0) - 15.5) < 0.05);
+        QVERIFY(!JC::anchorPryingDevelops(219.5, 53.2, 303.0, 210.0, 30.0));   // limite 70,8 mm: sem alavanca, como no exemplo
+        QVERIFY(JC::anchorPryingDevelops(60.0, 53.2, 303.0, 210.0, 30.0));
+    }
+
+    // Montagem da Tabela 6.12 contra o Sj,ini publicado no mesmo exemplo (37902 kN.m/rad; N = 500 kN de compressao, e = 220,4 mm). Tolerancia analitica: 5%.
+    void baseAssemblyReproducesTheJrcRotationalStiffness()
+    {
+        JC::BaseStiffnessInput in;
+        const double kb = JC::k16AnchorTension(303.0, 219.5, false), kp = JC::k15BasePlateBending(210.0, 30.0, 53.2, false);
+        in.kTensionLeft = in.kTensionRight = 1.0 / (1.0 / kb + 1.0 / kp);
+        in.kCompressionLeft = in.kCompressionRight = JC::k13ConcreteCompression(31000.0, 90.0, 200.0, 210000.0);
+        in.zTensionLeft = in.zTensionRight = 160.0;
+        in.zCompressionLeft = in.zCompressionRight = 92.5;
+        in.axial = -500.0e3;
+        in.moment = 110.2e6;
+        const auto positive = JC::baseRotationalStiffness(in);
+        QVERIFY(positive.ok);
+        QCOMPARE(positive.leftSide, 'T');
+        QCOMPARE(positive.rightSide, 'C');
+        QVERIFY(std::abs(positive.eccentricity + 220.4) < 0.1);   // compressao e negativa na EN
+        QVERIFY(std::abs(positive.leverArm - 252.5) < 1e-9);
+        const double sj = positive.stiffness / 1.0e6;
+        QVERIFY2(std::abs(sj - 37902.0) / 37902.0 < 0.05, qPrintable(QString::number(sj)));
+        // base simetrica: o momento no outro sentido da a mesma rigidez
+        in.moment = -in.moment;
+        const auto negative = JC::baseRotationalStiffness(in);
+        QVERIFY(negative.ok);
+        QCOMPARE(negative.leftSide, 'C');
+        QCOMPARE(negative.rightSide, 'T');
+        QVERIFY(std::abs(negative.stiffness - positive.stiffness) < 1e-6 * positive.stiffness);
+        // sem forca normal: e infinito, o fator e/(e+ek) vale 1
+        in.axial = 0.0;
+        in.moment = 110.2e6;
+        const auto pure = JC::baseRotationalStiffness(in);
+        QVERIFY(pure.ok);
+        const double expected = 210000.0 * 252.5 * 252.5 / (1.0 / in.kTensionLeft + 1.0 / in.kCompressionRight);
+        QVERIFY(std::abs(pure.stiffness - expected) < 1e-6 * expected);
+        // excentricidade pequena: os dois lados comprimidos
+        in.axial = -500.0e3;
+        in.moment = 10.0e6;
+        const auto both = JC::baseRotationalStiffness(in);
+        QVERIFY(both.ok && both.leftSide == 'C' && both.rightSide == 'C');
+        QVERIFY(std::abs(both.leverArm - 185.0) < 1e-9);
+    }
+
     void negativeEqualsAnIndependentRecomputationFromTheComponentMethod()
     {
         for (const NC &c : {endPlate(2, 1), endPlate(1, 3), slenderColumnCase()}) {

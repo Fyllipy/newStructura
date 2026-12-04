@@ -484,6 +484,79 @@ Resistance computeResistance(const ModelInput &in)
     return r;
 }
 
+double k13ConcreteCompression(double concreteModulus, double beff, double leff, double steelModulus)
+{
+    return concreteModulus > 0.0 && beff > 0.0 && leff > 0.0 && steelModulus > 0.0 ? concreteModulus * std::sqrt(beff * leff) / (1.275 * steelModulus) : 0.0;
+}
+
+double k15BasePlateBending(double leff, double plateThickness, double m, bool prying)
+{
+    return leff > 0.0 && plateThickness > 0.0 && m > 0.0 ? (prying ? 0.85 : 0.425) * leff * std::pow(plateThickness / m, 3.0) : 0.0;
+}
+
+double k16AnchorTension(double stressArea, double elongationLength, bool prying)
+{
+    return stressArea > 0.0 && elongationLength > 0.0 ? (prying ? 1.6 : 2.0) * stressArea / elongationLength : 0.0;
+}
+
+double anchorElongationLength(double diameter, double grout, double plateThickness, double washer, double nutHeight)
+{
+    return 8.0 * diameter + grout + plateThickness + washer + 0.5 * nutHeight;
+}
+
+bool anchorPryingDevelops(double elongationLength, double m, double stressArea, double leff, double plateThickness)
+{
+    return leff > 0.0 && plateThickness > 0.0 && elongationLength <= 8.8 * std::pow(m, 3.0) * stressArea / (leff * std::pow(plateThickness, 3.0));
+}
+
+BaseStiffness baseRotationalStiffness(const BaseStiffnessInput &in)
+{
+    BaseStiffness r;
+    const bool hasAxial = std::abs(in.axial) > 1e-9;
+    const double e = hasAxial ? in.moment / in.axial : 0.0;
+    const bool tension = in.axial > 1e-9;
+    // Tabela 6.12: o par de lados (tracionado/comprimido) decorre do sinal de N e da posicao de e = M/N
+    bool tl = false, tr = false, cl = false, cr = false;
+    if (!hasAxial) {
+        if (std::abs(in.moment) <= 0.0) {
+            return r;
+        }
+        (in.moment > 0.0 ? tl : cl) = true;
+        (in.moment > 0.0 ? cr : tr) = true;
+    } else if ((tension && e > in.zTensionLeft) || (!tension && e <= -in.zCompressionRight)) {
+        tl = cr = true;
+    } else if ((tension && e <= -in.zTensionRight) || (!tension && e > in.zCompressionLeft)) {
+        cl = tr = true;
+    } else if (tension) {
+        tl = tr = true;
+    } else {
+        cl = cr = true;
+    }
+    const double k1 = tl ? in.kTensionLeft : in.kCompressionLeft;
+    const double k2 = tr ? in.kTensionRight : in.kCompressionRight;
+    const double z1 = tl ? in.zTensionLeft : in.zCompressionLeft;
+    const double z2 = tr ? in.zTensionRight : in.zCompressionRight;
+    if (k1 <= 0.0 || k2 <= 0.0 || z1 <= 0.0 || z2 <= 0.0 || in.steelModulus <= 0.0 || in.mu < 1.0) {
+        return r;
+    }
+    // ek = (z2 k2 - z1 k1) / (k1 + k2), com o lado direito (indice 2) positivo
+    r.ek = (z2 * k2 - z1 * k1) / (k1 + k2);
+    r.leverArm = z1 + z2;
+    r.eccentricity = e;
+    double factor = 1.0;
+    if (hasAxial) {
+        if (std::abs(e + r.ek) < 1e-9) {
+            return r;
+        }
+        factor = e / (e + r.ek);
+    }
+    r.stiffness = in.steelModulus * r.leverArm * r.leverArm / (in.mu * (1.0 / k1 + 1.0 / k2)) * factor;
+    r.leftSide = tl ? 'T' : 'C';
+    r.rightSide = tr ? 'T' : 'C';
+    r.ok = r.stiffness > 0.0;
+    return r;
+}
+
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance)
 {
     for (Component &c : components) {
