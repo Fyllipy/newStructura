@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
+#include "ui/ConnectionForces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -242,6 +243,99 @@ private slots:
             QVERIFY(bending);
             QVERIFY2(bending->ratio() > 1.0, qPrintable(QStringLiteral("%1 primeiro: demanda %2").arg(QString::fromStdString(cases.first().name.toStdString())).arg(bending->demand)));
             QVERIFY(e.summary().failed > 0);
+        }
+    }
+
+    // I1 — consistencia: no mesmo pilar e com os mesmos esforcos, o pilar do 147 e o do tipo 7 sao verificados do mesmo jeito (combinacao a
+    // combinacao, com o cortante do painel e o N do pilar do equilibrio do no). So o comprimento de atuacao difere: o tipo 7 espalha a forca
+    // pela chapa de extremidade (tf + 2 s + 2 tp); no 147 a mesa e soldada direto na face do pilar.
+    void i1_columnOfTheFlangedBeamMatchesTheEndPlate()
+    {
+        NC seven = flanged(NC::kEndPlate), outside = flanged(147);
+        giveColumn(seven);
+        giveColumn(outside);
+        seven.values["supEnd"] = 0.0;
+        outside.values["supEnd"] = 0.0;
+        // duas combinacoes; a envoltoria (M de B com N de A) nao existe em nenhuma delas
+        ConnectionService::Forces f;
+        f.shear = 80e3;
+        f.axial = 200e3;
+        f.tension = 200e3;
+        f.moment = 120e6;
+        ConnectionService::ForceCase a;
+        a.name = "A";
+        a.shear = 80e3;
+        a.axial = 200e3;
+        a.moment = 40e6;
+        a.panelShear = 60e3;
+        a.columnAxial = 100e3;
+        ConnectionService::ForceCase b;
+        b.name = "B";
+        b.shear = 30e3;
+        b.axial = 0.0;
+        b.moment = 120e6;
+        b.panelShear = 180e3;
+        b.columnAxial = 300e3;
+        f.cases = {a, b};
+        const auto e7 = ConnectionService::evaluate(seven, f, ConnectionService::withoutModel());
+        const auto e147 = ConnectionService::evaluate(outside, f, ConnectionService::withoutModel());
+        const char *column[] = {"Apoio: flexão local da mesa", "Apoio: escoamento local da alma", "Apoio: enrugamento da alma", "Painel de alma do pilar"};
+        for (const char *name : column) {
+            const C::Check *x = find(e7.checks, name);
+            const C::Check *y = find(e147.checks, name);
+            QVERIFY2(x && y, name);
+            QVERIFY2(std::abs(x->demand - y->demand) < 1e-6, qPrintable(QStringLiteral("%1: demanda %2 x %3").arg(QString::fromUtf8(name)).arg(x->demand).arg(y->demand)));
+        }
+        QCOMPARE(find(e147.checks, "Painel de alma do pilar")->demand, 180.0);   // do equilibrio do no, combinacao B
+        for (const char *name : {"Apoio: flexão local da mesa", "Painel de alma do pilar"}) {
+            QVERIFY2(std::abs(find(e7.checks, name)->resistance - find(e147.checks, name)->resistance) < 1e-6, name);
+        }
+        // conta manual (5.7.3, ponto intermediario): F_Rd = 1,10 (5 k + n) fy tw / 1,10
+        const double k = 12.7 + 10.0, tf = 9.7, tw = 7.6, fy = 250.0;
+        const auto yield = [&](double n) { return 1.10 * (5.0 * k + n) * fy * tw / 1.10 / 1000.0; };
+        const double n7 = tf + 2.0 * seven.values.value(QStringLiteral("weldF")) + 2.0 * seven.values.value(QStringLiteral("plateT"));
+        const double n147 = tf + (outside.values.value(QStringLiteral("supWeldKind"), 0.0) < 0.5 ? 0.0 : 2.0 * outside.values.value(QStringLiteral("supWeldLegF"), 8.0));
+        QVERIFY2(std::abs(find(e7.checks, "Apoio: escoamento local da alma")->resistance - yield(n7)) < 1e-6, qPrintable(QString::number(yield(n7))));
+        QVERIFY2(std::abs(find(e147.checks, "Apoio: escoamento local da alma")->resistance - yield(n147)) < 1e-6, qPrintable(QString::number(yield(n147))));
+    }
+
+    // I1 — o equilibrio do no (painel de alma) tambem e calculado para a viga flangeada fora do no
+    void i1_panelShearOfTheNodeIsAttachedToTheFlangedBeam()
+    {
+        using Structura::App::Services::DesignService;
+        DesignRunData run;
+        auto bar = [](int id, std::array<double, 3> x, std::array<double, 3> y, std::array<double, 3> z, double fx, double mz) {
+            DesignService::MemberEffects m;
+            m.memberId = id;
+            DesignService::EndRecord r;
+            r.combo = "A";
+            r.x = x;
+            r.y = y;
+            r.z = z;
+            r.f[0] = fx;
+            r.f[5] = mz;
+            r.f[6] = fx;
+            r.f[11] = mz;
+            m.ends.push_back(r);
+            return m;
+        };
+        run.effects = {bar(1, {1, 0, 0}, {0, 0, 1}, {0, -1, 0}, 10e3, 90e6), bar(2, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, -150e3, 20e6)};
+        for (const int type : {static_cast<int>(NC::kEndPlate), 147}) {
+            NC c = flanged(type);
+            c.memberId = 1;
+            c.atEnd = false;
+            c.values["supMember"] = 2.0;
+            c.values["nmCount"] = 2.0;
+            c.values["nm0"] = 1.0;
+            c.values["ne0"] = 0.0;
+            c.values["nm1"] = 2.0;
+            c.values["ne1"] = 1.0;
+            ConnectionService::Forces forces;
+            ConnectionService::ForceCase a;
+            a.name = "A";
+            forces.cases = {a};
+            Structura::UI::attachPanelData(forces, run, c);
+            QVERIFY2(forces.cases.first().panelShear > 0.0, qPrintable(QStringLiteral("tipo %1").arg(type)));
         }
     }
 };

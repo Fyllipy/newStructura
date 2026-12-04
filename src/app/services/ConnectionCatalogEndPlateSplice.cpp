@@ -133,13 +133,20 @@ Cat::Evaluation endPlateSpliceEvaluate(const NodeConnection &c, const Cat::Force
         }
     }
     if (outside) {
-        for (auto &check : ConnectionService::flangedColumnChecks(c, f)) {
-            e.checks.push_back(std::move(check));
+        QString columnCase;
+        const auto column = ConnectionService::flangedColumnChecks(c, f, &columnCase);
+        for (const auto &check : column) {
+            e.checks.push_back(check);
         }
         e.maxRatio = D::worstRatio(e.checks);
         e.governing.clear();
         if (const auto *g = D::governing(e.checks)) {
             e.governing = QString::fromStdString(g->name);
+            for (const auto &check : column) {
+                if (check.name == g->name) {
+                    e.governingCase = columnCase;   // quem governa e o pilar: a combinacao e a dele
+                }
+            }
         }
     }
     catalog::appendSupportWeld(c, f, e);

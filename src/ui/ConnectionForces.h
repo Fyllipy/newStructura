@@ -81,8 +81,10 @@ inline void attachPanelData(Structura::App::Services::ConnectionService::Forces 
     using Structura::App::ProjectData::NodeConnection;
     namespace Ne = Structura::App::Services::NodeEquilibrium;
     const auto *entry = Structura::App::Services::ConnectionCatalog::find(connection.type);
+    // a viga flangeada fora do no (emenda com chapas de topo que usa apoio) tambem e soldada ao pilar: precisa do painel de alma
+    using Family = Structura::App::Services::ConnectionCatalog::Family;
     const bool rigid = Structura::App::Services::ConnectionCatalog::baseType(connection.type) == NodeConnection::kEndPlate
-        || (entry && entry->family == Structura::App::Services::ConnectionCatalog::Family::Moment);
+        || (entry && (entry->family == Family::Moment || (entry->family == Family::EndPlateSplice && entry->usesSupport)));
     const int count = static_cast<int>(connection.values.value(QStringLiteral("nmCount"), 0.0) + 0.5);
     const int host = static_cast<int>(connection.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
     if (!rigid || count < 2 || host <= 0) {

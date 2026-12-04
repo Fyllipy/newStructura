@@ -2824,7 +2824,7 @@ chk Apoio: seção do pilar utilizada | dados de entrada | 0 0 - 0 000
    Origem: informada manualmente e confirmada pelo projetista
    Pilar: d = 260.0 mm; bf = 146.0 mm; tf = 12.70 mm; tw = 7.60 mm; r = 10.0 mm
    Aço do pilar: fy = 250 MPa; fu = 400 MPa
-   Ligação na extremidade do pilar; momento e normal iguais aos da solda viga-apoio.
+   Ligação na extremidade do pilar; momento e normal na extremidade da viga, na combinação mais desfavorável para o pilar.
 chk Apoio: flexão local da mesa | NBR 8800:2024, 5.7.2 | 429.6003996 114.552556818 kN 3.75024714885 000
    R_d = 6,25 tf² fy/γa1 × 0,5 (extremidade) = 114.6 kN (tf = 12.7 mm, fy = 250 MPa)
    Força de tração normal à mesa = 429.6 kN.
@@ -2832,11 +2832,10 @@ chk Apoio: escoamento local da alma | NBR 8800:2024, 5.7.3 | 429.6003996 126.255
    R_d = 1,10 (2,5 k + n) fy tw/γa1 = 126.3 kN (k = 22.7 mm, n = 10 mm, tw = 7.6 mm)
 chk Apoio: enrugamento da alma | NBR 8800:2024, 5.7.4 | 369.6003996 166.596866531 kN 2.21853152041 000
    R_d = 166.6 kN (n/d = 0.04, tw/tf = 0.60)
-chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 429.6003996 269.454545455 kN 1.5943334668 000
-   F_Sd = F_mesas - V_pilar = 429.6 - 0.0 = 429.6 kN
+chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 150 269.454545455 kN 0.556680161943 000
+   F_Sd = 150.0 kN: equilíbrio do nó com os esforços de extremidade das barras (forças nas mesas das vigas somadas algebricamente ao cortante dos pilares)
    V_Rd (5.4.3, Aw = dc tw = 260 x 7.6 mm): lambda = h/tw = 28.2; kv = 5.34; lambda_p = 71.9; lambda_r = 89.5; Vpl = 296.4 kN -> V_Rd = 269.5 kN
-   N_Sd = 0.0 kN <= 0,4 Np = 557.7 kN (Np = Ag fy, Ag = 5577 mm2): F_Rd = V_Rd
-   Cortante já atuante no pilar não informado (desprezado, a favor da segurança). Se não atender: chapas de reforço (5.7.7.2) ou enrijecedores diagonais (5.7.7.3).
+   N_Sd = 200.0 kN <= 0,4 Np = 557.7 kN (Np = Ag fy, Ag = 5577 mm2): F_Rd = V_Rd
 chk Solda viga-apoio - mesas (penetracao total) | Tabela 9 (penetracao total) | 429.6003996 501.975 kN 0.85582030898 000
    Solda de penetracao total: a resistencia e a do metal-base da mesa da viga (Tabela 9): bf tf fy / ga1 = 165 x 9.7 x 345 / 1.10 = 501.97 kN
    F = M/(d - tf) + N/2 = 120.00 kN.m / 0.300 m + 60.00 kN / 2 = 429.60 kN (a mesa tracionada governa; a comprimida e atendida pela mesma solda)

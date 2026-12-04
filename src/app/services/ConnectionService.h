@@ -181,8 +181,9 @@ public:
     /// `evaluate` sem o bloqueio por dominio. Para uso INTERNO dos catalogos que delegam a outra tipologia (os dominios de cada formulario sao diferentes).
     static Evaluation evaluateUngated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
     /// Verificacoes do pilar (NBR 8800:2024, 5.7) da ligacao em que a viga e soldada direto a ele (flangeada fora do no): geometria da barra de apoio ou
-    /// informada e confirmada; sem ela, NAO VERIFICAVEL.
-    static std::vector<Structura::Design::Connections::Check> flangedColumnChecks(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
+    /// informada e confirmada; sem ela, NAO VERIFICAVEL. Avalia cada combinacao e devolve a mais desfavoravel (nome em `governingCase`).
+    static std::vector<Structura::Design::Connections::Check> flangedColumnChecks(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces,
+                                                                                  QString *governingCase = nullptr);
     /// `evaluateExact` (esforcos como informados, SEM o minimo de 45 kN) com os mesmos bloqueios de `evaluate`: dominio dos campos, resistencia invalida e
     /// precedencia da reprovacao no aproveitamento. Para quem precisa dos esforcos exatos (verificacoes de integridade estrutural).
     static Evaluation evaluateExactGated(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces, const MemberLookup &lookup);

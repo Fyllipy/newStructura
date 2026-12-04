@@ -1190,7 +1190,7 @@ std::pair<double, double> ConnectionService::supportDemand(const NodeConnection 
 }
 
 /// Verificacao local do perfil de apoio (mesa ou alma onde a chapa esta soldada), quando a ligacao informa o perfil.
-std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnection &connection, const Forces &forces)
+std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnection &connection, const Forces &forces, QString *governingCase)
 {
     NodeConnection c = connection;
     c.type = NodeConnection::kEndPlate;
@@ -1198,9 +1198,23 @@ std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnectio
     if (value(c, "supD", 0.0) == 0.0 && value(c, "supBf", 0.0) == 0.0 && value(c, "supTw", 0.0) == 0.0) {
         c.values.remove(QStringLiteral("supTf"));
     }
-    const D::EndPlateInput in = toEndPlate(c, forces.shear, forces.axial, forces.moment);
     const bool fullPenetration = value(c, "supWeldKind", 0.0) < 0.5;
-    return D::checkColumnBehindBeam(in, in.flangeThickness + (fullPenetration ? 0.0 : 2.0 * value(c, "supWeldLegF", 8.0)));
+    // mesma regra da chapa de extremidade (tipo 7): cada combinacao com o seu cortante de painel e N do pilar; fica a mais desfavoravel
+    std::vector<D::Check> out;
+    std::pair<int, double> worst {-1, 0.0};
+    for (const ForceCase &fc : casesOf(forces)) {
+        const D::EndPlateInput in = toEndPlate(c, fc.shear, fc.axial, fc.moment, fc.panelShear, fc.columnAxial);
+        auto checks = D::checkColumnBehindBeam(in, in.flangeThickness + (fullPenetration ? 0.0 : 2.0 * value(c, "supWeldLegF", 8.0)));
+        const auto severity = caseSeverity(checks);
+        if (severity > worst) {
+            worst = severity;
+            out = std::move(checks);
+            if (governingCase) {
+                *governingCase = fc.name;
+            }
+        }
+    }
+    return out;
 }
 
 static void appendSupportChecks(ConnectionService::Evaluation &e, const NodeConnection &c, const ConnectionService::Forces &f)

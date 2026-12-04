@@ -261,7 +261,7 @@ std::vector<Check> checkColumnBehindBeam(const EndPlateInput &in, double bearing
                                   {std::string("Origem: ") + (in.columnSource.empty() ? std::string("informada pelo chamador") : in.columnSource),
                                    fmtn("Pilar: d = %.1f mm; bf = %.1f mm; tf = %.2f mm; tw = %.2f mm; r = %.1f mm", in.colDepth, in.colFlangeWidth, in.colFlangeThickness, in.colWebThickness, in.colRadius),
                                    fmtn("Aço do pilar: fy = %.0f MPa; fu = %.0f MPa", in.column.fy, in.column.fu),
-                                   std::string(in.atMemberEnd ? "Ligação na extremidade do pilar" : "Ligação em ponto intermediário do pilar") + "; momento e normal iguais aos da solda viga-apoio."});
+                                   std::string(in.atMemberEnd ? "Ligação na extremidade do pilar" : "Ligação em ponto intermediário do pilar") + "; momento e normal na extremidade da viga, na combinação mais desfavorável para o pilar."});
     if (!in.memberEndInformed) {
         info.lines.push_back(kEndNotInformed);
     }
