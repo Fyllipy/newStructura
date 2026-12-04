@@ -120,6 +120,29 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         detail::appendChecks(out, bolted, "Espacamento", "");
         detail::appendChecks(out, bolted, "Distancia", "");
     }
+    // a propria chapa ao cortante (6.5.5 e 6.5.6): duas secoes verticais junto as colunas de parafusos (escoamento e ruptura) e, em cada coluna,
+    // o rasgamento entre os parafusos de cortante e a borda da chapa, no sentido desfavoravel do cortante
+    {
+        const double V = std::abs(in.shear);
+        const double H = endPlateHeight(in);
+        const double hole = dh + 2.0;
+        const int rows = std::max(1, in.tensionRows) + std::max(1, in.shearRows);
+        const double ag = 2.0 * H * in.plateThickness;
+        const double an = 2.0 * (H - rows * hole) * in.plateThickness;
+        Check y = ratioN("Chapa de extremidade - escoamento ao cisalhamento", "NBR 8800:2024, 6.5.5-a", V, 0.6 * ag * in.plate.fy / in.gammaA1);
+        y.lines.push_back(fmtn("Ag = 2 H t = 2 x %.0f x %.1f = %.0f mm2; VRd = 0,6 Ag fy / ga1 = %.1f kN", H, in.plateThickness, ag, 0.6 * ag * in.plate.fy / in.gammaA1 / 1e3));
+        out.push_back(std::move(y));
+        Check r = ratioN("Chapa de extremidade - ruptura ao cisalhamento", "NBR 8800:2024, 6.5.5-b", V, detail::netAreaRd(an, 0.6 * an * in.plate.fu / in.gammaA2));
+        r.lines.push_back(fmtn("Anv = 2 (H - n (dh + 2)) t = 2 x (%.0f - %.0f x %.1f) x %.1f = %.0f mm2; VRd = 0,6 Anv fu / ga2 = %.1f kN", H, double(rows), hole, in.plateThickness, an, 0.6 * an * in.plate.fu / in.gammaA2 / 1e3));
+        out.push_back(std::move(r));
+        const int shearRows = std::max(1, in.shearRows);
+        const double lv = in.edgeVertical + (shearRows - 1) * in.pitch;
+        const double lt = (in.plateWidth - in.gauge) / 2.0;
+        const auto block = detail::blockShearRd(in.plateThickness, in.plate.fy, in.plate.fu, lv, shearRows - 0.5, lt, 0.5, hole, in.gammaA2);
+        Check b = ratioN("Chapa de extremidade - rasgamento", "NBR 8800:2024, 6.5.6", V, 2.0 * block.rd);
+        b.lines.push_back(fmtn("Por coluna: lv = %.1f mm, lt = %.1f mm; Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Cts = 1,0; duas colunas: Rr,Rd = %.1f kN", lv, lt, block.agv, block.anv, block.ant, 2.0 * block.rd / 1e3));
+        out.push_back(std::move(b));
+    }
     // soldas da viga a chapa
     {
         WeldInput w;

@@ -420,6 +420,12 @@ chk Distancia minima furo-borda | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
    min(le = 35.0, lt = 43.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
 chk Distancia maxima furo-borda | 6.3.12 | 150 43 mm 0.286666666667 100
    max(le, lt) = 43.0 mm <= min(12 t ; 150) = 150.0 mm
+chk Chapa de extremidade - escoamento ao cisalhamento | NBR 8800:2024, 6.5.5-a | 80 3237.81818182 kN 0.0247079964061 000
+   Ag = 2 H t = 2 x 530 x 22.4 = 23744 mm2; VRd = 0,6 Ag fy / ga1 = 3237.8 kN
+chk Chapa de extremidade - ruptura ao cisalhamento | NBR 8800:2024, 6.5.5-b | 80 3647.71555556 kN 0.0219315346226 000
+   Anv = 2 (H - n (dh + 2)) t = 2 x (530 - 3 x 24.0) x 22.4 = 20518 mm2; VRd = 0,6 Anv fu / ga2 = 3647.7 kN
+chk Chapa de extremidade - rasgamento | NBR 8800:2024, 6.5.6 | 80 585.718518519 kN 0.136584378794 000
+   Por coluna: lv = 35.0 mm, lt = 43.0 mm; Agv = 784; Anv = 515; Ant = 694 mm2; Cts = 1,0; duas colunas: Rr,Rd = 585.7 kN
 chk Metal da solda (filete) - mesa da viga | 6.2.5 | 429.6003996 395.258876444 kN 1.08688362287 000
    Aw = 0,707 a L = 0,707 x 8.0 x 324.2 = 1834 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1834 x 485 x 1.000 / 1,35 = 395.26 kN
@@ -2753,6 +2759,12 @@ chk Distancia minima furo-borda | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
    min(le = 35.0, lt = 43.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
 chk Distancia maxima furo-borda | 6.3.12 | 150 43 mm 0.286666666667 100
    max(le, lt) = 43.0 mm <= min(12 t ; 150) = 150.0 mm
+chk Chapa de extremidade - escoamento ao cisalhamento | NBR 8800:2024, 6.5.5-a | 80 3237.81818182 kN 0.0247079964061 000
+   Ag = 2 H t = 2 x 530 x 22.4 = 23744 mm2; VRd = 0,6 Ag fy / ga1 = 3237.8 kN
+chk Chapa de extremidade - ruptura ao cisalhamento | NBR 8800:2024, 6.5.5-b | 80 3647.71555556 kN 0.0219315346226 000
+   Anv = 2 (H - n (dh + 2)) t = 2 x (530 - 3 x 24.0) x 22.4 = 20518 mm2; VRd = 0,6 Anv fu / ga2 = 3647.7 kN
+chk Chapa de extremidade - rasgamento | NBR 8800:2024, 6.5.6 | 80 585.718518519 kN 0.136584378794 000
+   Por coluna: lv = 35.0 mm, lt = 43.0 mm; Agv = 784; Anv = 515; Ant = 694 mm2; Cts = 1,0; duas colunas: Rr,Rd = 585.7 kN
 chk Metal da solda (filete) - mesa da viga | 6.2.5 | 429.6003996 395.258876444 kN 1.08688362287 000
    Aw = 0,707 a L = 0,707 x 8.0 x 324.2 = 1834 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1834 x 485 x 1.000 / 1,35 = 395.26 kN
@@ -2802,6 +2814,12 @@ chk Distancia minima furo-borda | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
    min(le = 35.0, lt = 43.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
 chk Distancia maxima furo-borda | 6.3.12 | 150 43 mm 0.286666666667 100
    max(le, lt) = 43.0 mm <= min(12 t ; 150) = 150.0 mm
+chk Chapa de extremidade - escoamento ao cisalhamento | NBR 8800:2024, 6.5.5-a | 80 3237.81818182 kN 0.0247079964061 000
+   Ag = 2 H t = 2 x 530 x 22.4 = 23744 mm2; VRd = 0,6 Ag fy / ga1 = 3237.8 kN
+chk Chapa de extremidade - ruptura ao cisalhamento | NBR 8800:2024, 6.5.5-b | 80 3647.71555556 kN 0.0219315346226 000
+   Anv = 2 (H - n (dh + 2)) t = 2 x (530 - 3 x 24.0) x 22.4 = 20518 mm2; VRd = 0,6 Anv fu / ga2 = 3647.7 kN
+chk Chapa de extremidade - rasgamento | NBR 8800:2024, 6.5.6 | 80 585.718518519 kN 0.136584378794 000
+   Por coluna: lv = 35.0 mm, lt = 43.0 mm; Agv = 784; Anv = 515; Ant = 694 mm2; Cts = 1,0; duas colunas: Rr,Rd = 585.7 kN
 chk Metal da solda (filete) - mesa da viga | 6.2.5 | 429.6003996 395.258876444 kN 1.08688362287 000
    Aw = 0,707 a L = 0,707 x 8.0 x 324.2 = 1834 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1834 x 485 x 1.000 / 1,35 = 395.26 kN

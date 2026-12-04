@@ -365,6 +365,39 @@ private slots:
         QVERIFY(find(strong.checks, "Painel de alma do pilar")->ok());
         QVERIFY(!find(strong.checks, title));
     }
+
+    // I6 — a propria chapa de extremidade ao cortante: escoamento e ruptura (6.5.5) nas duas secoes junto as colunas de parafusos e rasgamento
+    // (6.5.6) das duas colunas de parafusos de cortante. Conta manual com a chapa 160 x 530 x 19, d20 (furo + 2 = 24 mm), fy 250, fu 400.
+    void i6_endPlateItselfIsCheckedForShear()
+    {
+        C::EndPlateInput in = endPlate();
+        in.plate = {250.0, 400.0};
+        in.plateWidth = 160.0;
+        in.plateThickness = 19.0;
+        in.tensionRows = 2;
+        in.shearRows = 1;
+        in.pitch = 70.0;
+        in.gauge = 90.0;
+        in.firstRow = 40.0;
+        in.edgeVertical = 35.0;
+        QCOMPARE(C::endPlateHeight(in), 530.0);
+        const auto checks = C::checkEndPlate(in);
+        const C::Check *y = find(checks, "Chapa de extremidade - escoamento ao cisalhamento");
+        const C::Check *r = find(checks, "Chapa de extremidade - ruptura ao cisalhamento");
+        const C::Check *b = find(checks, "Chapa de extremidade - rasgamento");
+        QVERIFY(y && r && b);
+        QVERIFY(std::abs(y->resistance - 0.6 * (2 * 530 * 19) * 250 / 1.10 / 1000.0) < 1e-6);            // 2746,4 kN
+        QVERIFY(std::abs(r->resistance - 0.6 * (2 * (530 - 3 * 24) * 19) * 400 / 1.35 / 1000.0) < 1e-6);  // 3094,0 kN
+        // por coluna: min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant) / 1,35 = min(207,2 ; 203,4); Agv = 665, Anv = 437, Ant = 437 mm2
+        QVERIFY(std::abs(b->resistance - 2.0 * (0.6 * 250 * 665 + 400 * 437) / 1.35 / 1000.0) < 1e-6);    // 406,7 kN
+        for (const C::Check *c : {y, r, b}) {
+            QVERIFY(std::abs(c->demand - 80.0) < 1e-9);
+        }
+        in.plateThickness = 4.0;
+        in.shear = 120e3;
+        const auto thin = C::checkEndPlate(in);
+        QVERIFY(find(thin, "Chapa de extremidade - rasgamento")->ratio() > 1.0);
+    }
 };
 
 QTEST_MAIN(TestNbrConference)
