@@ -78,6 +78,7 @@ struct FabAssembly {
     QVector<FabBolt> bolts;
     QVector<FabWeld> welds;            ///< so filetes
     QVector<FabWeld> grooveWelds;      ///< soldas de penetracao total (marca "P"; `leg` = espessura da peca)
+    QStringList pending;               ///< o que a ligacao pede e nao vira peca por falta de dado; sai nas folhas
     QVector<FabCope> copes;             ///< recortes das mesas do perfil ligado
     double endAngleDeg {0.0};           ///< corte inclinado da extremidade (angulo entre o eixo e a normal da face do apoio)
     double plateMassKg {0.0};

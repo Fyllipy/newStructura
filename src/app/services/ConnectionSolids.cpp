@@ -487,6 +487,17 @@ void supportWeldFabrication(const NodeConnection &c, std::vector<Primitive> &out
     }
 }
 
+/// Chapa de reforco da alma do pilar, com as dimensoes da lista do memorial ((d - 2 tf) x bf), encostada na alma; sem as dimensoes do pilar, nada.
+void doublerFabrication(const NodeConnection &c, std::vector<Primitive> &out)
+{
+    const double t = val(c, "doubler", 0.0), d = val(c, "supD", 0.0), bf = val(c, "supBf", 0.0), tf = val(c, "supTf", 0.0), tw = val(c, "supTw", 0.0);
+    if (t <= 0.0 || d <= 2.0 * tf || bf <= 0.0 || tf <= 0.0 || tw <= 0.0) {
+        return;
+    }
+    const double face = val(c, "outside", 0.0) != 0.0 ? -val(c, "outDist", 260.0) : 0.0;
+    out.push_back(box(Role::Plate, face - d / 2.0, 0.0, tw / 2.0 + t / 2.0, d - 2.0 * tf, bf, t));
+}
+
 } // namespace
 
 std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
@@ -495,6 +506,9 @@ std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
     const auto *entry = ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::find(c.type) : nullptr;
     if (val(c, "outside", 0.0) != 0.0) {
         supportWeldFabrication(c, out);
+    }
+    if (basicType(c) == NodeConnection::kEndPlate || (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice)) {
+        doublerFabrication(c, out);
     }
     if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
         endPlateWeldFabrication(c, out, true);

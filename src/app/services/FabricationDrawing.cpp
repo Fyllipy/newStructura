@@ -197,6 +197,10 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
         }
     }
     s.text({x0, y + 1.0}, "Massa: chapas " + num(fab.plateMassKg, 1) + " kg + parafusos " + num(fab.boltMassKg, 1) + " kg", 2.0, textLayer);
+    for (const QString &pending : fab.pending) {
+        y -= 3.6;
+        s.text({x0, y + 1.0}, pending.toStdString(), 2.0, textLayer);
+    }
     return yTop - y;
 }
 
@@ -230,6 +234,10 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
     s.text({rx0 + 1.0, ry1 - 4.0}, "PEÇAS DA LIGAÇÃO — NÓ " + std::to_string(d.connection.nodeId) + ", VIGA " + std::to_string(d.connection.memberId), 3.4, textLayer, TextAlign::Left, 0.0, true);
     s.text({rx0 + 1.0, ry1 - 9.0},
            "Chapas: " + std::to_string(fab.plateCount()) + " peça(s), " + num(fab.plateMassKg, 1) + " kg — parafusos: " + num(fab.boltMassKg, 1) + " kg — furos padrão (NBR 8800, Tabela 14)", 2.3, textLayer);
+
+    if (!fab.pending.isEmpty()) {
+        s.text({rx0 + 1.0, ry1 - 12.8}, fab.pending.join(QStringLiteral("; ")).toStdString(), 2.0, textLayer);
+    }
 
     // ---- chapas
     const double areaTop = ry1 - 14.0, areaBottom = ry0 + tableH + 6.0;

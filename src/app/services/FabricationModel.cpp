@@ -200,6 +200,11 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
     const auto bolts = collectBolts(prims);
     const QString material = connection.values.contains(QStringLiteral("plateFy")) ? QStringLiteral("fy %1 MPa").arg(fmt(connection.values.value(QStringLiteral("plateFy")))) : QString();
 
+    const auto sup = [&connection](const char *key) { return connection.values.value(QLatin1String(key), 0.0); };
+    if (sup("doubler") > 0.0 && (sup("supD") <= 2.0 * sup("supTf") || sup("supBf") <= 0.0 || sup("supTf") <= 0.0 || sup("supTw") <= 0.0)) {
+        out.pending.push_back(QStringLiteral("Reforço de alma de %1 mm sem peça: faltam as dimensões do pilar").arg(fmt(sup("doubler"))));
+    }
+
     // pecas planas (chapas e mesas/almas dos perfis ligados) com os furos dos parafusos que as atravessam
     std::vector<FabPart> plates, memberParts;
     for (const Primitive &p : prims) {

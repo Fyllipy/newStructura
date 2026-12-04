@@ -314,6 +314,36 @@ private slots:
         QVERIFY2(!other.contains(QStringLiteral("Solda filete 6")), qPrintable(other));
         QVERIFY2(other.contains(QStringLiteral("Solda filete 7")), qPrintable(other));
     }
+
+    void c6_webDoublerIsAFabricationPart()
+    {
+        NC c = make(NC::kEndPlate);
+        c.values["tRows"] = 1.0;
+        c.values["sRows"] = 1.0;
+        c.values["cont"] = 0.0;
+        c.values["supD"] = 260.0;
+        c.values["supBf"] = 150.0;
+        c.values["supTf"] = 12.0;
+        c.values["supTw"] = 8.0;
+        c.values["doubler"] = 0.0;
+        QCOMPARE(FabricationModel::fromConnection(c).plateCount(), 1);
+        c.values["doubler"] = 9.5;
+        const auto fab = FabricationModel::fromConnection(c);
+        QCOMPARE(fab.plateCount(), 2);
+        const auto doubler = platesOnAxis(fab, 2);
+        QCOMPARE(doubler.size(), 1);
+        QVERIFY(std::abs(doubler.first().thickness - 9.5) < 1e-9);
+        QVERIFY(std::abs(doubler.first().width - (260.0 - 24.0)) < 1e-9);   // as dimensoes da lista do memorial
+        QVERIFY(std::abs(doubler.first().height - 150.0) < 1e-9);
+        QCOMPARE(doubler.first().holes.size(), size_t(0));
+        QVERIFY(fab.pending.isEmpty());
+        QCOMPARE(FabricationModel::bom({c}).plates.size(), 2);
+        // sem as dimensoes do pilar nada e presumido: a peca nao sai e a folha avisa
+        c.values["supD"] = 0.0;
+        const auto missing = FabricationModel::fromConnection(c);
+        QCOMPARE(missing.plateCount(), 1);
+        QCOMPARE(missing.pending.size(), 1);
+    }
 };
 
 QTEST_MAIN(TestDetailing)
