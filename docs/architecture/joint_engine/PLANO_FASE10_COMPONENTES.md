@@ -20,7 +20,7 @@ A versão anterior deste plano afirmava que o exemplo 2.3.7 (JRC / F. Wald, base
 
 Os coeficientes publicados (kb = 2,8; kp = 16,0; kt = 2,4; kc = 15,5) e a montagem (z = 252,5 mm; ek = 58,6 mm) também conferem.
 
-O usuário autorizou o exemplo como referência de Sj,ini. O portão exige também três casos MEF dentro de 20 %: o caso com alavanca ficou em +77 % (ver `docs/validacao_bases/LEIAME.md`).
+O usuário autorizou o exemplo como referência de Sj,ini. O portão exige também os casos MEF dentro de 20 %: com a solda incluída no MEF, (a) e (d), sem tração, ficaram em −22 % e −25 %, e (b), com alavanca, em +57 % (ver `docs/validacao_bases/LEIAME.md`).
 
 ## Cláusulas conferidas no texto da EN 1993-1-8:2005
 
@@ -57,19 +57,85 @@ Não há, nessas fontes, exemplo utilizável de Sj,ini para perfis T (143) nem p
 
 | Tipos | Resultado | Motivo |
 |---|---|---|
-| 4, 172, 173 (bases) | **não validou, continua ⁇** | JRC 2.3.7: −1,2 %; MEF: (a) −16,9 %, (b) com alavanca **+77,4 %**, (c) +4,7 %. Ancoragem continua ⊘ |
+| 4, 172, 173 (bases) | **não validou, continua ⁇**, inclusive no domínio sem tração | JRC 2.3.7: −1,2 %; MEF com solda: (a) −22,2 %, (b) com alavanca +57,3 %, (c) −0,9 %, (d) −25,2 %. Ancoragem continua ⊘ |
 | 143 (perfis T) | **não validou, continua ⁇** (só Mj,Rd) | sem exemplo publicado; MEF independente exige parafuso sólido com contato no furo (`docs/validacao_bases/PROTOCOLO_MEF_PARAFUSADAS.md`) |
 | 3, 131, 136, 148 (emendas) | **não validou, continua ⁇** | idem; dependem de k11/k12 |
 | 0, 1, 101–116, 152 (cisalhamento) | **não validou, continua ⁇** | a EN 1993-1-8 6.3 não dá montagem de rigidez rotacional para essas ligações; sem exemplo publicado; mesma dependência de k11/k12 |
 | 161–167 (mistas) | **não validou, continua ⁇** | a NBR 8800:2024 Anexo O (O.2 e O.3.1) dá a rigidez em forma fechada, mas não há exemplo resolvido; a EN 1994-1-1 não está na pasta; um MEF teria de receber a própria lei dos conectores e da armadura |
-| 5, 181–186 (tubulares) | **não validou, continua ⁇** | CIDECT DG1 traz só gráficos de rigidez para nós T circulares e declara não haver fórmulas para os demais; a tese sobre nós retangulares monta matrizes por MEF para treliças específicas, sem expressão geral |
+| 5, 181–186 (tubulares) | **não validou, continua ⁇** | o CIDECT DG9 tem fórmula para T/Y circulares (ver "Fontes de nós tubulares"), sem validação independente na pasta e sem equivalente para RHS ou K; nada implementado |
 | 132–134, 137 (emendas à tração) | **sem requisito** | o requisito do projeto é rotacional; nada usa a rigidez axial |
 
 Contagem do seletor: 6 tipologias com resposta mecânica completa (7, 135, 144–147), 1 só Mj,Rd (143), 51 sem modelo — **inalterada**. Golden de resistência e momento–rotação: inalterados pela Fase 10.
 
+## Proposta para as ligações simples (0, 1, 101–116, 152) — decisão Q2 do usuário
+
+**Nada abaixo foi implementado.**
+
+### Como as normas definem "nominalmente rotulada"
+
+| Norma | Definição |
+|---|---|
+| EN 1993-1-8, 5.2.2.2 | transmite as forças sem desenvolver momentos que afetem de forma adversa as barras ou a estrutura **e** aceita as rotações resultantes das cargas de cálculo |
+| EN 1993-1-8, 5.2.2.1 | a classificação por rigidez compara Sj,ini com os limites de 5.2.2.5 (rotulada: Sj,ini ≤ 0,5 EIb/Lb); também se admite classificar com base em evidência experimental, desempenho anterior satisfatório em casos semelhantes ou cálculos apoiados em ensaios |
+| EN 1993-1-8, 5.2.3.2 (3) | por resistência: Mj,Rd ≤ 0,25 do momento de resistência total, **desde que** haja capacidade de rotação suficiente |
+| EN 1993-1-8, 6.4 | dá capacidade de rotação para juntas **que transmitem momento** em análise plástica (6.4.2(2): t ≤ 0,36 d √(fub/fy) na chapa de extremidade, na cantoneira de mesa ou na mesa do pilar, com a flexão dessa peça governando). Não cobre as ligações de cisalhamento deste grupo. 6.4.2(3): junta governada pelo cisalhamento dos parafusos não deve ser presumida dúctil |
+| NBR 8800:2024, 6.1.2.1 (viga–pilar) | rotulada se Si ≤ 0,5 EIv/Lv; Si pela EN 1993-1-8, por ensaios ou por análise numérica |
+| NBR 8800:2024, 6.1.2.3 | as ligações usuais, tradicionalmente consideradas rotuladas, **podem ser simuladas** assim na análise, a critério do responsável técnico |
+| NBR 8800:2024, 6.1.3 | ligação flexível: considera só as reações compatíveis com a hipótese e deve permitir a rotação da viga simplesmente apoiada sem colapso |
+
+### O que sustentaria "rotulada por detalhamento, declarada pelo projetista"
+
+O fundamento normativo é a NBR 8800:2024, 6.1.2.3: é uma **hipótese de análise assumida pelo responsável técnico**, não uma verificação. Critérios que o programa poderia conferir como condição para aceitar a declaração (cada um precisa ser confirmado numa fonte publicada antes de virar regra; nenhuma das fontes da pasta `normas/` os fixa):
+
+- folga entre a extremidade da viga e o apoio compatível com a rotação de apoio da viga (as mesas não podem tocar o apoio): verificável por geometria, com a rotação calculada do modelo;
+- altura da peça de ligação menor que a altura da viga, sem ligar as mesas;
+- uma única linha vertical de parafusos (ou duas, com limite declarado);
+- peça de ligação fina em relação ao diâmetro do parafuso, para que ela se deforme antes de parafusos e soldas (a EN 6.4.2(2) usa t ≤ 0,36 d √(fub/fy) em outro contexto; guias de ligações simples, como o SCI P358, que **não está na pasta**, dão limites próprios);
+- solda com resistência superior à da peça que deve se deformar.
+
+### O que o programa exibiria
+
+- um estado próprio, distinto de ✔: por exemplo "◇ rotulada por declaração (NBR 8800:2024, 6.1.2.3)", com o nome de quem declarou e a data, gravados no arquivo;
+- a lista dos critérios de detalhamento conferidos, com o valor de cada um; critério não atendido bloqueia a declaração;
+- na ficha e no memorial, a frase: "A rigidez e a capacidade de rotação desta ligação não foram calculadas nem verificadas. A hipótese de rótula é do responsável técnico."
+
+### O que o programa não pode afirmar
+
+- que a ligação "é rotulada" ou "atende à classificação" (não há Sj,ini nem capacidade de rotação calculada);
+- que a rotação necessária é suportada sem colapso (6.1.3);
+- que momentos secundários são desprezíveis nos parafusos, soldas ou no apoio;
+- qualquer coisa quando o requisito do modelo for semirrígido ou rígido: aí a declaração não se aplica.
+
+A declaração não muda o veredito de resistência. Arquivos antigos continuam em ⁇.
+
+## Referências que desbloqueariam a validação
+
+As publicações marcadas com (?) foram citadas de memória ou pela bibliografia de outro texto: **não estão na pasta e o conteúdo não foi conferido**.
+
+Dados mínimos que qualquer ensaio precisa trazer: geometria completa (incluindo soldas e furos), propriedades **medidas** dos aços e dos parafusos, classe e protensão dos parafusos, condições de apoio e de carga, curva M–θ com a definição da rotação e o valor de Sj,ini (ou pontos suficientes para obtê-lo).
+
+| Família | O que buscar | Tipo | Dado específico necessário |
+|---|---|---|---|
+| Bases 4, 172, 173 | Jaspart, J.-P.; Vandegans, D., "Application of the component method to column bases", J. Constr. Steel Res., 1998 (?); Wald, F.; Sokol, Z.; Jaspart, J.-P., "Base plate in bending and anchor bolts in tension", HERON, 2008 (?) | ensaio | base sem tração e base com placa fina: espessura e resistência medidas do graute, Ec medido, curva M–θ sob N constante, aperto dos chumbadores |
+| 143 (perfis T) | Swanson, J. A.; Leon, R. T., "Bolted steel connections: tests on T-stub components", J. Struct. Eng. ASCE, 2000 (?); tese de Swanson, Georgia Tech, 1999 (?) | ensaio | curva força × abertura do T e deslizamento dos parafusos da mesa da viga; protensão |
+| 143 e emendas (k11/k12) | Rex, C. O.; Easterling, W. S., "Behavior and modeling of a bolt bearing on a single plate", J. Struct. Eng. ASCE, 2003 (?) | ensaio + modelo | rigidez por contato em um furo, para conferir k12 |
+| Emendas com talas (3, 131, 136, 148) | ensaio de viga com emenda por talas de mesa e alma sob momento constante | ensaio | rotação relativa na emenda, folga real dos furos, escorregamento; exemplo resolvido com Sj,ini serviria como conferência de implementação |
+| Cisalhamento com chapa (0, 101–116) | Astaneh-Asl, A.; Call, S. M.; McMullin, K. M., "Design of single plate shear connections", AISC Eng. J., 1989 (?) | ensaio | rotação × momento no apoio e rotação máxima sem ruptura |
+| Cantoneiras (1, 152) | Kishi, N.; Chen, W. F., "Moment–rotation relations of semirigid connections with angles", J. Struct. Eng. ASCE, 1990 (?) | modelo analítico + ensaios compilados | Rki com exemplo numérico e a faixa de validade |
+| Ligações simples (rotulada por detalhamento) | SCI P358, "Joints in steel construction: simple joints to Eurocode 3" (?) | guia com exemplos | critérios de detalhamento e capacidade de rotação assumida |
+| Mistas (161–167) | EN 1994-1-1, Anexo A; ECCS TC11, "Design of composite joints for buildings", 1999 (?) | norma + exemplo resolvido | Sj,ini com armadura, conectores e chapa, passo a passo |
+| Tubulares CHS T/Y (186) | Efthymiou, M., "Local rotational stiffness of unstiffened tubular joints", Shell, 1985 (?) — a fórmula está reproduzida no CIDECT DG9 (ver abaixo) | modelo paramétrico (MEF) | ensaio independente para validar a fórmula na faixa de uso |
+| Tubulares K/N (181–185) | Fessler, Mockford e Webster, Proc. ICE, parte 2, 1986 (?), flexibilidade de nós CHS; Czechowski e outros, fórmulas de flexibilidade para treliças de RHS (?) (referências 37, 38 e 84 da tese da pasta) | modelo paramétrico + ensaio | expressões completas, faixa de validade e um exemplo numérico |
+
+## Fontes de nós tubulares lidas nesta rodada
+
+- **CIDECT DG9** (`normas/DG 9 english.pdf`; é o CIDECT, de Kurobane, Packer, Wardenier e Yeomans, não o AISC). **Há fórmula de rigidez com exemplo numérico**, para nós T e Y **circulares** sem reforço (eqs. 6.2 e 6.3, p. 56, de Efthymiou 1985): `Cb,ip = 1,3 E (dc/2)³ β^(2,25+γ/125) γ^−1,44 / sin^(β+0,4)θ` e a análoga fora do plano. Dados: diâmetro e espessura do banzo, diâmetro da diagonal e ângulo; γ = dc/(2 tc), β = db/dc. Validade: 0,3 ≤ β ≤ 0,8; 10 ≤ γ ≤ 30; 0,3 ≤ τ ≤ 0,8; 35° ≤ θ ≤ 90°. Exemplo na seção 6 (p. 85–86): banzo 298,5 × 10, β = 0,8, resultado 10 890 kN·m/rad. O exemplo aplica a própria fórmula: serve para conferir a implementação, **não** é validação independente. Para RHS o guia declara que não há fórmulas (exemplo 2, p. 89, estima por gráficos).
+- **Tese** (`normas/Joint_Flexibility_in_Rectangular_Hollow-1.pdf`, Saidani, Nottingham, 1991): monta matrizes de rigidez de nós de RHS por MEF para duas treliças específicas (T1 e T2). **Não dá fórmula de Sj,ini nem exemplo resolvido generalizável**; cita as fórmulas de Czechowski e outros, que compara com o próprio MEF (diferenças de +14 % a +45 % em deslocamentos locais). Foram lidas as páginas de texto; as páginas de figuras e de tabelas só têm legenda legível na extração.
+- **PDF só de imagem** (`normas/toaz.info-cidect-1-pr_…`): é uma prévia de 22 páginas do CIDECT DG1 (2ª edição): capa, sumário e capítulos 1 a 3.2. Não há `tesseract` na máquina; as páginas foram renderizadas e lidas visualmente. Não contém fórmula de rigidez.
+
 ## Para retomar
 
-1. Bases: referência independente para o caso com alavanca, ou decisão do responsável técnico de liberar só o domínio sem alavanca. Depois: campos de entrada (graute, porca, arruela, Ec), 4 chumbadores apenas (Tabela 6.6), Mj,Rd pela Tabela 6.7 (ainda sem validação própria: no JRC 2.3.7 a conta publicada difere da Tabela 6.7), critério de classificação de base (5.2.2.5(2)) e passagem de N e M à resposta mecânica.
+1. Bases: referência **experimental** para base sem tração e para base com placa fina (o MEF desta pasta não abriu nem o domínio restrito). Depois: campos de entrada (graute, porca, arruela, Ec), guarda de domínio testado, 4 chumbadores apenas (Tabela 6.6), Mj,Rd pela Tabela 6.7 (ainda sem validação própria: no JRC 2.3.7 a conta publicada difere da Tabela 6.7), critério de classificação de base (5.2.2.5(2)) e passagem de N e M à resposta mecânica.
 2. Parafusadas ao cisalhamento: ensaio publicado de ligação por talas e MEF com parafuso sólido.
 3. Mistas: um exemplo resolvido do Anexo O ou a EN 1994-1-1 com exemplo.
 4. Q2 (ligações flexíveis) continua aberta.
