@@ -2207,7 +2207,18 @@ void ConnectionSheet::rebuildEditor()
         targetGrid->addWidget(labelWidget, row, col);
         targetGrid->addWidget(fieldWidget, row, col + 1, Qt::AlignLeft | Qt::AlignVCenter);
     };
-    for (const auto &def : ConnectionService::fields(c.type)) {
+    // IM-4: um so controle por valor (algumas tipologias repetem a chave em mais de um grupo; o arquivo guarda um valor so)
+    QVector<ConnectionService::FieldDef> uniqueFields;
+    {
+        QSet<QString> seen;
+        for (const auto &def : ConnectionService::fields(c.type)) {
+            if (!seen.contains(def.key)) {
+                seen.insert(def.key);
+                uniqueFields.append(def);
+            }
+        }
+    }
+    for (const auto &def : uniqueFields) {
         if (def.group != currentGroup) {
             currentGroup = def.group;
             const QString title = def.group.isEmpty() ? tr("Dados") : def.group;
@@ -2252,6 +2263,7 @@ void ConnectionSheet::rebuildEditor()
             choice->setMaximumWidth(210);
             choice->setEnabled(!readOnlyResult);
             choice->setFocusPolicy(Qt::StrongFocus);
+            choice->setProperty("fieldKey", def.key);
             const QString key = def.key;
             connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { ensureDraft(); setDraftValue(key, index); });
             auto *choiceLabel = new QLabel(def.label);
@@ -2262,6 +2274,7 @@ void ConnectionSheet::rebuildEditor()
             continue;
         }
         auto *box = new WheelSpin;
+        box->setProperty("fieldKey", def.key);
         const double stored = c.values.value(def.key, def.min);
         box->setRange(std::min(def.min, stored), std::max(def.max, stored));   // o valor gravado nunca e recortado (F1)
         box->setDecimals(std::max(def.decimals, std::abs(stored - std::round(stored)) < 1e-9 ? 0 : 2));

@@ -1097,6 +1097,46 @@ private slots:
         QVERIFY(!ConnectionPreview::elevation(poor).faithful);
     }
 
+    // IM-4 (auditoria): um so controle por valor no formulario (fadiga em 135/147/161, aco em 143, fw em 147, db em 125), sem perder nenhuma chave
+    void im4_oneControlPerValueInTheEditorForm()
+    {
+        ConnectionService::BeamInfo beam;
+        beam.family = QStringLiteral("W Laminado");
+        beam.depth = 310.0;
+        beam.bf = 165.0;
+        beam.tw = 5.8;
+        beam.tf = 9.7;
+        beam.area = 4940.0;
+        beam.fy = 345.0;
+        beam.fu = 450.0;
+        QStringList problems;
+        for (const int type : {135, 147, 161, 162, 163, 164, 165, 143, 125}) {
+            Model m;
+            m.stored = ConnectionService::makeDefault(type, beam, 250.0, 400.0);
+            m.stored.id = 7;
+            m.stored.nodeId = 10;
+            m.stored.memberId = 14;
+            ConnectionSheet sheet(m.callbacks());
+            sheet.showConnection(m.stored);
+            sheet.beginEdit();
+            QStringList keys;
+            for (auto *w : sheet.findChildren<QWidget *>()) {
+                const QString key = w->property("fieldKey").toString();
+                if (!key.isEmpty()) {
+                    keys << key;
+                }
+            }
+            QSet<QString> expected;
+            for (const auto &def : ConnectionService::fields(type)) {
+                expected.insert(def.key);
+            }
+            if (keys.size() != expected.size() || QSet<QString>(keys.begin(), keys.end()) != expected) {
+                problems << QStringLiteral("tipo %1: %2 controles para %3 chaves").arg(type).arg(keys.size()).arg(expected.size());
+            }
+        }
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("; "))));
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;
