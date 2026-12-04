@@ -1355,8 +1355,9 @@ struct CutMark {
 };
 
 struct SectionNames {
-    std::string beam, plate, bolt, weld, support;
+    std::string beam, plate, bolt, support;
     std::vector<std::string> plateByPrim;   ///< indice da primitiva -> rotulo da chapa (vazio = nenhum)
+    std::vector<std::string> weldByPrim;    ///< indice da primitiva -> rotulo do cordao (perna ou penetracao total)
 };
 
 /// Desenha um corte na celula. Devolve a escala (denominador).
@@ -1474,7 +1475,7 @@ double drawSectionView(Sheet &s, const L &l, const std::vector<ConnectionSolids:
         switch (role) {
         case ConnectionSolids::Role::Plate: text = cuts[i].prim < names.plateByPrim.size() && !names.plateByPrim[cuts[i].prim].empty() ? names.plateByPrim[cuts[i].prim] : names.plate; break;
         case ConnectionSolids::Role::Bolt: text = names.bolt; break;
-        case ConnectionSolids::Role::Weld: text = names.weld; break;
+        case ConnectionSolids::Role::Weld: text = cuts[i].prim < names.weldByPrim.size() ? names.weldByPrim[cuts[i].prim] : std::string("Solda"); break;
         case ConnectionSolids::Role::Concrete: text = names.support; break;
         case ConnectionSolids::Role::Member: text = names.beam; break;
         default: break;
@@ -1629,7 +1630,14 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
     } else {
         names.bolt = "Parafuso";
     }
-    names.weld = fab.welds.isEmpty() ? "Solda" : "Solda filete " + fmtNum(fab.welds.first().leg, 0);
+    // cada chamada diz a solda cortada: a perna do proprio cordao, ou penetracao total
+    names.weldByPrim.assign(prims.size(), std::string());
+    for (std::size_t i = 0; i < prims.size(); ++i) {
+        const auto &p = prims[i];
+        if (p.role == ConnectionSolids::Role::Weld && p.kind == ConnectionSolids::Kind::Box) {
+            names.weldByPrim[i] = p.penetration ? std::string("Solda de penetração total") : "Solda filete " + fmtLeg(std::min({p.size[0], p.size[1], p.size[2]}));
+        }
+    }
     {
         std::size_t plateCounter = 0;
         names.plateByPrim.assign(prims.size(), std::string());

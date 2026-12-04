@@ -295,6 +295,25 @@ private slots:
         QVERIFY2(text.contains(QStringLiteral("PARAFUSOS (porca e 2 arruelas)")), "a nota mais longa tirou a tabela da folha");
         QVERIFY2(!text.contains(QStringLiteral(", .")), qPrintable(text));
     }
+
+    void a3_weldCalloutsNameEachWeld()
+    {
+        NC c = make(147);
+        c.values["weldF"] = 8.0;
+        c.values["weldW"] = 6.0;
+        c.values["supWeldKind"] = 0.0;
+        c.values["supWeldLegW"] = 5.0;
+        const QString text = detailText(c);
+        QVERIFY2(text.contains(QStringLiteral("Solda filete 8")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("Solda filete 6")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("Solda filete 5")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("Solda de penetração total")), qPrintable(text));
+        // sem solda de 6 mm na ligacao, nenhuma chamada pode dizer 6
+        c.values["weldW"] = 7.0;
+        const QString other = detailText(c);
+        QVERIFY2(!other.contains(QStringLiteral("Solda filete 6")), qPrintable(other));
+        QVERIFY2(other.contains(QStringLiteral("Solda filete 7")), qPrintable(other));
+    }
 };
 
 QTEST_MAIN(TestDetailing)
