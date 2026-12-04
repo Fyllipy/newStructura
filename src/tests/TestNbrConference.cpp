@@ -338,6 +338,33 @@ private slots:
             QVERIFY2(forces.cases.first().panelShear > 0.0, qPrintable(QStringLiteral("tipo %1").arg(type)));
         }
     }
+
+    // I1 — limite declarado: o 147 nao oferece enrijecedor nem reforco de alma; com o pilar reprovado, a lista (ficha e memorial) diz isso
+    void i1_failingColumnSaysThereIsNoStiffeningInThisConnection()
+    {
+        const char *title = "Pilar reprovado: sem reforço nesta ligação";
+        NC c = flanged(147);
+        giveColumn(c);   // W 260 leve: mesa e alma reprovam com M = 120 kN.m
+        const auto weak = evaluate(c);
+        const C::Check *warning = find(weak.checks, title);
+        QVERIFY(warning);
+        QCOMPARE(warning->status, C::CheckStatus::Information);
+        QString text;
+        for (const auto &line : warning->lines) {
+            text += QString::fromStdString(line) + QLatin1Char(' ');
+        }
+        QVERIFY2(text.contains(QStringLiteral("não oferece enrijecedores")) && text.contains(QStringLiteral("reforço de alma")), qPrintable(text));
+        c.values["supTf"] = 31.5;
+        c.values["supTw"] = 19.0;
+        c.values["supBf"] = 300.0;
+        c.values["supD"] = 350.0;
+        c.values["supFy"] = 345.0;
+        c.values["supFu"] = 450.0;
+        const auto strong = evaluate(c);
+        QVERIFY(find(strong.checks, "Apoio: flexão local da mesa")->ok());
+        QVERIFY(find(strong.checks, "Painel de alma do pilar")->ok());
+        QVERIFY(!find(strong.checks, title));
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

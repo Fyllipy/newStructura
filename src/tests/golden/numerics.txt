@@ -2836,6 +2836,9 @@ chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 150 269.45
    F_Sd = 150.0 kN: equilíbrio do nó com os esforços de extremidade das barras (forças nas mesas das vigas somadas algebricamente ao cortante dos pilares)
    V_Rd (5.4.3, Aw = dc tw = 260 x 7.6 mm): lambda = h/tw = 28.2; kv = 5.34; lambda_p = 71.9; lambda_r = 89.5; Vpl = 296.4 kN -> V_Rd = 269.5 kN
    N_Sd = 200.0 kN <= 0,4 Np = 557.7 kN (Np = Ag fy, Ag = 5577 mm2): F_Rd = V_Rd
+chk Pilar reprovado: sem reforço nesta ligação | limite do programa | 0 0 - 0 000
+   A viga flangeada fora do nó não oferece enrijecedores transversais (5.7.9) nem chapas de reforço de alma (5.7.7.2): o pilar reprovado não tem solução dentro desta ligação.
+   Alternativas: outro perfil de pilar, outra posição da ligação ou a chapa de extremidade (tipo 7), que oferece os dois reforços.
 chk Solda viga-apoio - mesas (penetracao total) | Tabela 9 (penetracao total) | 429.6003996 501.975 kN 0.85582030898 000
    Solda de penetracao total: a resistencia e a do metal-base da mesa da viga (Tabela 9): bf tf fy / ga1 = 165 x 9.7 x 345 / 1.10 = 501.97 kN
    F = M/(d - tf) + N/2 = 120.00 kN.m / 0.300 m + 60.00 kN / 2 = 429.60 kN (a mesa tracionada governa; a comprimida e atendida pela mesma solda)

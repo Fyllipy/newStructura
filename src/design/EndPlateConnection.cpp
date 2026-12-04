@@ -302,6 +302,11 @@ std::vector<Check> checkColumnBehindBeam(const EndPlateInput &in, double bearing
     for (Check c : checkColumnPanel(pi)) {
         out.push_back(std::move(c));
     }
+    if (std::any_of(out.begin(), out.end(), [](const Check &c) { return c.status == CheckStatus::Evaluated && !c.ok(); })) {
+        out.push_back(informationCheck("Pilar reprovado: sem reforço nesta ligação", "limite do programa",
+                                       {"A viga flangeada fora do nó não oferece enrijecedores transversais (5.7.9) nem chapas de reforço de alma (5.7.7.2): o pilar reprovado não tem solução dentro desta ligação.",
+                                        "Alternativas: outro perfil de pilar, outra posição da ligação ou a chapa de extremidade (tipo 7), que oferece os dois reforços."}));
+    }
     return out;
 }
 
