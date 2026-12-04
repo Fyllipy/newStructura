@@ -203,6 +203,7 @@ private:
     QLabel *m_chipResistance {nullptr};
     QLabel *m_chipRequirement {nullptr};
     QPushButton *m_backButton {nullptr};
+    QLabel *m_methodNote {nullptr};   ///< metodo usado na rigidez
     QPushButton *m_prevButton {nullptr};
     QPushButton *m_nextButton {nullptr};
     bool askDiscard();

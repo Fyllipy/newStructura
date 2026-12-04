@@ -516,7 +516,9 @@ void MainWindow::onConnectionManager()
         const auto vers = Structura::App::Services::ConnectionHistoryService::versionsOf(m_extras, c);
         const int curVer = vers.isEmpty() ? 1 : vers.last().versionNumber;
         const QString header = QStringLiteral("L-%1 · v%2\n").arg(c.id, 3, 10, QLatin1Char('0')).arg(curVer);
-        return header + ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state));
+        const QString method = Structura::App::Services::ConnectionStateService::stiffnessMethodNote(state);
+        return header + ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state))
+               + (method.isEmpty() ? QString() : QStringLiteral("\n%1\n").arg(method));
     };
     cb.progress = [this](int done, int total) {
         // lote longo: barra de progresso com Cancelar; atualiza a cada ~50 ms (evita 2.000 processEvents em 1.000 ligacoes)

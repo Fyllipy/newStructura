@@ -292,6 +292,13 @@ QString ConnectionStateService::mechanicalText(const ConnectionState &state)
     return QObject::tr("○ não calculada");
 }
 
+QString ConnectionStateService::stiffnessMethodNote(const ConnectionState &state)
+{
+    return state.mechanical == MechanicalStatus::Curve
+               ? QObject::tr("Rigidez e curva M–θ: método dos componentes da EN 1993-1-8:2005, usado como método complementar; a resistência segue a NBR 8800:2024.")
+               : QString();
+}
+
 QString ConnectionStateService::requirementText(const ConnectionState &state)
 {
     if (state.resistance == ResistanceStatus::Unverifiable && state.dataMissing) {

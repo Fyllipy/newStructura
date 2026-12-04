@@ -770,6 +770,37 @@ private slots:
         QCOMPARE(proposed, 3);
     }
 
+    // Fase 10: quando ha rigidez, a ficha declara o metodo (EN 1993-1-8 como complementar; resistencia pela NBR 8800)
+    void f10_sheetDeclaresTheComplementaryStiffnessMethodOnlyWhenThereIsACurve()
+    {
+        const QString expected = QStringLiteral("método complementar");
+        Model m;
+        m.stored = endPlate();
+        auto cb = m.callbacks();
+        cb.stateInputs = [orig = cb.stateInputs](const NodeConnection &c) {
+            StateInputs in = orig(c);
+            in.youngMPa = 200000.0;
+            return in;
+        };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        QVERIFY2(sheet.mechanicalText().contains(expected) && sheet.mechanicalText().contains(QStringLiteral("EN 1993-1-8")) && sheet.mechanicalText().contains(QStringLiteral("NBR 8800")), qPrintable(sheet.mechanicalText()));
+        QVERIFY(sheet.classificationText().contains(expected));
+        auto *note = sheet.findChild<QLabel *>(QStringLiteral("mechanicalMethodNote"));
+        QVERIFY(note && note->text().contains(expected) && !note->isHidden());
+
+        Model other;
+        other.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        other.stored.id = 7;
+        other.stored.nodeId = 10;
+        other.stored.memberId = 14;
+        ConnectionSheet shear(other.callbacks());
+        shear.showConnection(other.stored);
+        QVERIFY(!shear.mechanicalText().contains(expected));
+        auto *none = shear.findChild<QLabel *>(QStringLiteral("mechanicalMethodNote"));
+        QVERIFY(none && none->isHidden());
+    }
+
     // diagnostico: ConnectionService::propose deve ser deterministico (mesma entrada, mesmo resultado, em qualquer ordem)
     void proposeIsDeterministic()
     {

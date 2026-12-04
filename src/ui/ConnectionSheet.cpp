@@ -474,6 +474,12 @@ void ConnectionSheet::buildUi()
         mechSplit->setStretchFactor(1, 5);
         mechanicalLayout->addWidget(mechSplit, 1);
         mechanicalLayout->addWidget(m_overlayStrip);
+        m_methodNote = new QLabel(mechanicalPage);
+        m_methodNote->setObjectName(QStringLiteral("mechanicalMethodNote"));
+        m_methodNote->setWordWrap(true);
+        m_methodNote->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt;"));
+        m_methodNote->hide();
+        mechanicalLayout->addWidget(m_methodNote);
         // IM-6: o grafico (e o desenho ao lado) cabem na area visivel; a tabela e a sobreposicao ficam abaixo, na rolagem
         mechScroll->viewport()->installEventFilter(this);
         m_mechViewport = mechScroll->viewport();
@@ -979,6 +985,10 @@ void ConnectionSheet::refresh()
     m_overview->setPlainText(overviewText());
     m_geometryText->setPlainText(geometryText());
     m_mechanical->setPlainText(mechanicalText());
+    if (m_methodNote) {
+        m_methodNote->setText(ConnectionStateService::stiffnessMethodNote(m_state));
+        m_methodNote->setVisible(!m_methodNote->text().isEmpty());
+    }
     m_verifications->setPlainText(verificationsText());
     m_classification->setPlainText(classificationText());
 
@@ -1373,6 +1383,9 @@ QString ConnectionSheet::mechanicalText() const
     if (!m_state.mechanicalNote.isEmpty()) {
         lines << m_state.mechanicalNote;
     }
+    if (const QString method = ConnectionStateService::stiffnessMethodNote(m_state); !method.isEmpty()) {
+        lines << method;
+    }
     return lines.join(QLatin1Char('\n'));
 }
 
@@ -1396,6 +1409,9 @@ QString ConnectionSheet::classificationText() const
 {
     QStringList lines;
     lines << tr("Comportamento requerido: %1").arg(ConnectionStateService::requirementText(m_state));
+    if (const QString method = ConnectionStateService::stiffnessMethodNote(m_state); !method.isEmpty()) {
+        lines << method;
+    }
     lines << tr("Classe da ligação — sentido positivo: %1; sentido negativo: %2").arg(m_state.positiveClass.isEmpty() ? tr("não classificada") : m_state.positiveClass, m_state.negativeClass.isEmpty() ? tr("não classificada") : m_state.negativeClass);
     if (!m_state.requirementSummary.isEmpty()) {
         lines << m_state.requirementSummary;
