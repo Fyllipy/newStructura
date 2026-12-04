@@ -47,11 +47,19 @@
 
 ### 4. Desempenho em escala e aposentadoria do diálogo legado (Fase 5.2 e 5.3)
 - **Aposentadoria definitiva de `NodeConnectionsDialog` (Fase 5.2):** todas as referências ativas removidas do código, dos testes e do `CMakeLists.txt` (`pickConnectionType` consolidado em `TypologySelectionDialog`; `onCheckConnections()` redirecionado para o Gerenciador).
-- **Desempenho em lote (`Verificar todas` e cálculo em segundo plano):**
-  - em projetos com **mais de 50 ligações**, `Verificar todas` executa em **modo rápido de resistência** (deixando resposta mecânica e requerido sob demanda ao abrir a ligação) e informa explicitamente no resumo: `"requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)"`;
-  - para calcular resposta mecânica e requerido de todas as ligações de uma vez em projetos grandes, o gerenciador oferece o botão **`"Calcular requerido e curva de todas"`**, executado em segundo plano real (`QThread`) com barra de progresso e **`Cancelar`**;
+- **Desempenho em lote (`Verificar todas` e cálculo em segundo plano) — conferido em tela (02/12/2026, `lote_1000_ligacoes.dat`):**
+  - em projetos com **mais de 50 ligações**, `Verificar todas` executa em **modo rápido de resistência** (**705 ms** medidos na tela para 1.000 ligações) e informa explicitamente no resumo: `"requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)"`;
+  - para calcular resposta mecânica e requerido de todas as ligações de uma vez em projetos grandes, o gerenciador oferece o botão **`"Calcular requerido e curva de todas"`**, executado em segundo plano real (`QThread`) com barra de progresso, tabela responsiva e **`Cancelar`** (conferido em tela: cancelado em `699 de 1000 ligações calculadas (7459 ms)`);
   - se todas as ligações já estiverem atualizadas, um novo clique em `Verificar todas` não recalcula nada e exibe `"Nada a reverificar: todas as N ligações já estão atualizadas."` na barra de status e no resumo.
-- **Chapa de extremidade (`kEndPlate`) em `"Nova ligação"`:** criada com `1` fileira tracionada (`tRows = 1`), verificável imediatamente segundo a NBR 8800:2024 `6.3.5.4` (o engenheiro pode aumentar para 2+ fileiras na ficha quando desejar).
+- **Chapa de extremidade (`kEndPlate`, tipo 7) e limite de 1 fileira tracionada:**
+  - o limite de 1 fileira tracionada na alavanca da mesa do pilar é uma **escolha do programa** (a NBR 8800:2024 `6.3.5.4` não impõe esse limite), adotada por falta de validação MEF independente da interação entre fileiras (planejada na Fase 6);
+  - `ConnectionService::makeDefault(kEndPlate)` mantém `tRows = 2` (golden intacto com 20 de 21 verificações), enquanto a criação interativa usa `ConnectionService::interactiveDefaults(...)` com `tRows = 1`, fazendo novas chapas de extremidade nascerem **verificáveis imediatamente**;
+  - na ficha, quando a chapa de extremidade tiver `2+` fileiras, a causa de `"⊘ LIMITE DO MÉTODO"` explica em linguagem clara (*"alavanca na mesa do pilar validada pelo programa só para 1 fileira tracionada; a norma não impõe esse limite"*) e oferece a ação **`"Usar 1 fileira tracionada"`** (avisando que a capacidade dos parafusos tracionados diminui).
+- **Correções de regressão e usabilidade na candidata 0.9.4:**
+  - **Conversão de unidade de `E` (MPa) na sessão pré-indexada (`SectionPropertiesService::stressToMPaFactor`):** corrigida a regressão onde o módulo de elasticidade chegava em `kN/m²` (`2×10⁸`) em vez de `MPa` (`200.000`). *Efeito visível:* a rigidez inicial `Sj,ini`, a classificação (`semirrígida` / `rígida`) e o veredito `Ao requerido` voltam a refletir exatamente o comportamento real da ligação (ex.: `L-1` de `ref_perfis_W.dat` volta a `✖ não atende ao requerido` / `semirrígida`, sem falso `⁇ indeterminado`).
+  - **Leitura automática do perfil do pilar em `"Nova ligação"` (`applyModelDimensions`):** ao criar uma ligação nova (pela tela do nó ou pelo gerenciador), as dimensões e o tipo do perfil do pilar de apoio (`supType`, `supD`, `supBf`, `supTf`, `supTw`, `supFy`, `supFu`) são preenchidos a partir da seção real do modelo (nunca ao abrir ou verificar um `.dat` existente). *Efeito visível:* chapas de extremidade criadas em pilares W/I nascem verificáveis de imediato, sem o erro espúrio *"perfil de apoio não é I/H"*.
+  - **Rascunho sempre alcançável e notificação de mudança de declaração do nó:** ao alternar para o gerenciador ou `"Analisar nó"` com rascunho ativo na ficha, o gerenciador exibe a faixa `"Rascunho não aplicado na L-xxx"` com botão `"Voltar ao rascunho"`, e reabrir a mesma ligação retorna direto ao rascunho sem perguntar; alterar `"Sistema estrutural"` ou `"Contraventamento"` na tela do nó (ou em Propriedades de dimensionamento) passa pelo `StateGuard` (marca o projeto como modificado com `•` no título, entra no `Ctrl+Z`/`Ctrl+Y`, grava `STRUCTURAL_SYSTEM`/`BRACING_CONDITION` em `[DESIGN_SETTINGS]` no `.dat`, pergunta ao fechar sem salvar) e notifica a ficha imediatamente (`o modelo mudou durante a edição` + bloqueio de `Aplicar`).
+  - **Tela do nó sem par descoberto e rótulo unificado de verificações:** quando todos os pares viga–pilar do nó já têm ligação, o botão principal fica desativado como `"Nenhum par viga–pilar sem ligação"` (nunca propõe pares viga–viga `"não aplicável"`); na tabela de verificações, linhas `NÃO VERIFICÁVEL` usam a mesma categoria do selo (`LIMITE DO MÉTODO`, `DADOS AUSENTES`, etc.) e a mesma causa.
 
 ---
 
@@ -65,24 +73,48 @@
 ---
 
 ## Validação e lista de verificação de release (antes de publicar a 0.9.4)
+
+### 1. Concluído e conferido
 - [x] **Fase 4 (C6) conferida em tela (01/12/2026):** `F4-1..F4-6`, `A1`, `A2` e `B1–B5` confirmados.
-- [x] **`ctest` (`build-dev`, Release):** `ctest --test-dir build-dev -C Release --output-on-failure` — **59/59** (100% verde, 0 falhas; `TestConnectionUiDefects` mantido ativo e refatorado sem `NodeConnectionsDialog`).
-- [ ] **`build-demo` (Edição Demonstrativa — pendência do dono do projeto):** compilar e testar a edição Demo fora do sandbox:
+- [x] **Fase 5.3 (escala 1.000 ligações) conferida em tela (02/12/2026):** `705 ms` no 1º clique, 2º clique `"Nada a reverificar"`, aviso `> 50 ligações` e `Cancelar` em segundo plano (`699/1000`, `7.459 ms`).
+- [x] **Fase 5.1/5.2 e decisão do tipo 7 concluídas:** `I-1..I-10`, remoção definitiva de `NodeConnectionsDialog`, mapeamento dos 45 casos de `TestConnectionUiDefects` (B1) com 3 provas de mutação, `interactiveDefaults` + aviso claro na ficha.
+- [x] **Conferência de tela `M0`, `M2`, `M3`, `M4`, `M5` e `A1` (02/12/2026):**
+  - `M0`: `ref_perfis_W.dat` `L-1` = `✔ atende` / `✖ não atende ao requerido` / `semirrígida`;
+  - `M2`: excluir `L-001` e `Desfazer exclusão` (mesmo ID);
+  - `M3`: criar chapa de extremidade com 1 fileira nascendo verificável + aviso de 2 fileiras e botão `"Usar 1 fileira tracionada"`;
+  - `M4`: descartar rascunho na ficha sem criar versão;
+  - `M5` + `A1`: faixa `"Rascunho não aplicado na L-xxx — Voltar ao rascunho"`, aviso `"O modelo mudou durante a edição"`, `Aplicar` bloqueado, `"Recarregar do modelo"` / `"Continuar com o rascunho"`, e `StateGuard` nas declarações do nó (`•` no título, `Ctrl+Z`/`Ctrl+Y`, `[DESIGN_SETTINGS]` no `.dat`).
+- [x] **Provas automatizadas:** `ctest --test-dir build-dev -C Release --output-on-failure` (**59/59** aprovados, 0 falhas), teste diferencial `B2` (`4 arquivos, 16 ligações`, 100% igualdade campo a campo), `B3` (`applyModelDimensions` nunca muta `.dat` ao abrir/verificar), `StructuraDatAudit` nas 3 amostras coerente com `M0`.
+- [x] **Golden intocado (`src/tests/golden/`):** 0 alterações.
+- *(Nada pendente do agente.)*
+
+### 2. Itens restantes — somente do dono do projeto (comandos exatos)
+- [ ] **`M6` — Conferência de tela em DPI `150%` e `200%`** (`build-dev\tmp\lote_10_ligacoes.dat`, sem alterar a escala do Windows):
+  ```powershell
+  $env:QT_SCALE_FACTOR="1.5"; .\build-dev\Release\Structura.exe
+  $env:QT_SCALE_FACTOR="2"; .\build-dev\Release\Structura.exe
+  ```
+- [ ] **`M7` — Conferência de tela em resolução `1366×768`** (`build-dev\tmp\lote_10_ligacoes.dat` — redimensionar a janela para `1366×768` e conferir Gerenciador + Ficha sem corte):
+  ```powershell
+  Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+  .\build-dev\Release\Structura.exe
+  ```
+- [ ] **`build-demo` — Compilar e testar a Edição Demonstrativa:**
   ```powershell
   cmake --build build-demo --config Release
   ctest --test-dir build-demo -C Release --output-on-failure
   ```
-- [ ] **9 testes que exigem chave de produção (`build/` Release — pendência exclusiva do dono do projeto):** após compilar `build/` com a chave de produção, executar:
+- [ ] **9 testes que exigem chave de produção (`build/` Release):**
   ```powershell
+  cmake --build build --config Release
   $env:STRUCTURA_TEST_DLL_KEY = (Get-Content -Raw dll_key.txt).Trim()
   ctest --test-dir build -C Release --output-on-failure
   ```
-- [ ] **Conferências manuais de tela (`M1–M7`):**
-  - `M1`: lote com progresso/cancelamento e desempenho usando `build-dev\tmp\lote_10_ligacoes.dat` e `build-dev\tmp\lote_1000_ligacoes.dat` (confirmar `< 1 s` para resistência em 1.000 ligações e mensagem explícita no 2º clique em `Verificar todas`);
-  - `M2`: excluir ligação e desfazer (`Ctrl+Z`);
-  - `M3`: criar `"Nova ligação"` do zero (inclusive `kEndPlate` nascendo verificável com 1 fileira);
-  - `M4`: descartar rascunho sem criar versão;
-  - `M5`: mudança no modelo durante edição na ficha (bloqueio explícito);
-  - `M6`: escalas de DPI `150%` / `200%`;
-  - `M7`: resolução `1366×768`.
-- [ ] **Manifests e tag (SOMENTE quando o dono do projeto mandar):** gerar instaladores finais, atualizar manifests (**Comercial = versão 10**, **Demo = versão 11**; `server/deploy/manifest_version.txt` permanece em `9` neste rascunho), criar tag `v0.9.4` e publicar.
+- [ ] **Instaladores, manifests (10/11) e tag `v0.9.4` (SOMENTE quando o dono do projeto decidir publicar):**
+  1. Gerar os instaladores finais (Comercial e Demo) a partir de `build/` e `build-demo/`;
+  2. Atualizar `server/deploy/manifest_version.txt` e os manifestos finais (**Comercial = versão 10**, **Demo = versão 11**; neste rascunho permanece em `9`);
+  3. Criar e publicar a tag `v0.9.4`:
+     ```powershell
+     git tag -a v0.9.4 -m "Release 0.9.4 beta"
+     git push origin v0.9.4
+     ```

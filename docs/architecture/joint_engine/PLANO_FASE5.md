@@ -37,16 +37,16 @@ Levantamento completo no repositório (`Select-String NodeConnectionsDialog`):
 - **Critério de aceite (quando autorizado):** 0 ocorrências de `NodeConnectionsDialog` no código, `build-dev` e `build-demo` compilando limpos, `ctest` 100% verde.
 - **Risco:** automação antiga ou teste de regressão que ainda dependa de `pickConnectionType` — mitigado migrando `pickConnectionType` para `TypologySelectionDialog` antes de apagar o arquivo.
 
-### 5.3 — Desempenho na interface real (1.000 ligações + marcas 3D ligadas)
-- **Arquivo de teste gerado pelos serviços do programa (`DatModelIoService` + `ConnectionService::makeDefault`):**
+### 5.3 — Desempenho na interface real (1.000 ligações + marcas 3D ligadas) — **CONFERIDO EM TELA (02/12/2026)**
+- **Arquivo de teste gerado pelos serviços do programa (`DatModelIoService` + `ConnectionService::interactiveDefaults`):**
   - `build-dev\tmp\lote_1000_ligacoes.dat` — pórtico espacial `8×7×6` com **1.000 ligações** (alternando chapa de extremidade `kEndPlate` com `tRows = 1` e chapa de cisalhamento `kShearTab`, todas com barra de apoio `supMember` vinculada e perfis `W310x38.7`).
-- **Tempos reais medidos (antes × depois das correções A1–A3):**
-  - **1º clique em `"Verificar todas"` (1.000 ligações):** `13.351 ms` (com requerido/curva) → `3.757 ms` (modo resistência antes da eliminação dos gargalos `O(N²)`) → **`607 ms`** (modo resistência após pré-indexação de `StateSession`, `storeyFingerprint` por andar, `assess` lazy, `DesignRunData::findEffects` O(1), cache de `m_cachedPairs`, throttle de 50 ms no progresso e `connectionPlacements` O(1); **pendente de confirmação final em tela**).
-  - **2º clique em `"Verificar todas"` sem alterações:** `2.958 ms` (reverificava em silêncio) → **`329 ms`** com `0` chamadas a `forces`/`finished`, mantendo `m_lastMs` e exibindo `"Nada a reverificar: todas as 1000 ligações já estão atualizadas."`.
-  - **Modo rápido (> 50 ligações) e ação explícita (A3):** resumo exibe `"requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)"` e botão **`"Calcular requerido e curva de todas"`** executando em `QThread` real com `QProgressDialog` não-modal e botão **`Cancelar`**.
-- **Divergência registrada (`B2` — `kEndPlate` `tRows`):**
-  - O limite de 1 fileira tracionada na mesa do pilar (`ColumnFlangeLever.cpp:109-113`) é uma **escolha do programa** (a NBR 8800:2024 `6.3.5.4` não restringe a 1 fileira; o programa restringe a Camada A por falta de validação MEF independente da interação entre fileiras).
-  - Atualmente `ConnectionService::makeDefaultRaw(kEndPlate)` mantém `tRows = 2.0` (para não alterar o golden `numerics.txt` sem autorização), enquanto a criação interativa (`"Nova ligação"` / `"Criar para os pares"`) e o gerador de lote definem `tRows = 1.0`. A unificação para `tRows = 1.0` em `makeDefaultRaw` aguarda autorização do dono do projeto para atualizar as linhas do tipo 7 no golden.
+- **Tempos reais confirmados em tela (build de 02/12 00:27):**
+  - **1º clique em `"Verificar todas"` (1.000 ligações):** `13.351 ms` (com requerido/curva) → `3.757 ms` (modo resistência antes da eliminação dos gargalos `O(N²)`) → **`705 ms` na tela** (meta `< 1 s` atingida e confirmada!).
+  - **2º clique em `"Verificar todas"` sem alterações:** `2.958 ms` (reverificava em silêncio) → **`"Nada a reverificar: todas as 1000 ligações já estão atualizadas."`**, sem recalcular (confirmado em tela).
+  - **Modo rápido (> 50 ligações) e ação explícita em segundo plano (A3):** aviso `"requerido e curva calculados ao abrir a ligação (projeto com mais de 50 ligações)"` confirmado no resumo; botão **`"Calcular requerido e curva de todas"`** confirmado com progresso, tabela rolando durante o cálculo e **`Cancelar`** → `"699 de 1000 ligações calculadas (7459 ms)"`.
+- **Decisão fechada do tipo 7 (`kEndPlate`, `tRows`):**
+  - O limite de 1 fileira tracionada na alavanca da mesa do pilar (`ColumnFlangeLever.cpp:109-113`) é uma **escolha do programa** (a NBR 8800:2024 `6.3.5.4` não impõe esse limite), adotada por falta de validação MEF independente da interação entre fileiras.
+  - **Decisão do dono do projeto (02/12/2026):** **NÃO** alterar o golden `numerics.txt`. `ConnectionService::makeDefault(kEndPlate)` mantém `tRows = 2` (o golden continua conferindo 20 de 21 verificações com 2 fileiras); a criação interativa e o gerador de lote usam a função centralizada `ConnectionService::interactiveDefaults(...)` com `tRows = 1` (nasce verificável). Na ficha, com `2+` fileiras, a causa de `"⊘ LIMITE DO MÉTODO"` explica explicitamente que o limite é escolha do programa e oferece `"Usar 1 fileira tracionada"`. A validação MEF para liberar `2+` fileiras está planejada na **Fase 6** ([PLANO_FASE6.md](PLANO_FASE6.md)).
 
 ### 5.4 — Candidata `0.9.4`: o que entra × o que fica para depois
 
@@ -54,7 +54,7 @@ Levantamento completo no repositório (`Select-String NodeConnectionsDialog`):
 |---|---|
 | Proposta C completa (Fase 3A: U0–U7 + fechamento 1A, 1B1–1B3) | Lote de requerido/resposta mecânica em thread separada real (`F2-3`), se necessário em modelos ainda maiores |
 | Pendências 3B aprovadas (`P1/P11`, `P4a`, `P5a`, `P12`, `P8a`, `P7b`, `P9b` como limite adotado, `F9b` já aplicado) | Autor opcional no histórico (se o usuário pedir no futuro) |
-| Fase 4 — C6 **concluída e conferida em tela** (`[CONNECTION_HISTORY]`, aba `Histórico`, `Comparação entre versões`, `Ctrl+Z`/`Ctrl+Y`) | `NEXT_ID` persistido em `[CONNECTIONS]` (item C1) |
+| Fase 4 — C6 **concluída e conferida em tela** (`[CONNECTION_HISTORY]`, aba `Histórico`, `Comparação entre versões`, `Ctrl+Z`/`Ctrl+Y`) | Validação MEF de 2+ fileiras tracionadas na mesa do pilar (Fase 6 — `PLANO_FASE6.md`) |
 | Fase 5.1 completo (`I-1..I-10`: bloqueio sem presumir dimensões/ciclos + aviso de dimensões presumidas no desenho/3D) | — |
 | Fase 5.2 completo (remoção definitiva de `NodeConnectionsDialog`, 0 ocorrências ativas) | — |
 | Fase 5.3 corrigido (`Verificar todas` em modo rápido de resistência `< 1 s` para 1.000 ligações, 2º clique com status explícito, `kEndPlate` novo com `tRows = 1`) | — |
