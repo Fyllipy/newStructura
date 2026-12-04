@@ -226,7 +226,7 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         const double stiffRd = stiffArea * in.column.fy / in.gammaA1;
         Check s = ratioN("Enrijecedores horizontais do pilar", "NBR 8800:2024, 5.7.9", diff, stiffRd);
         s.lines.push_back(fmtn("Diferenca a absorver = max(F_Sd - F_Rd) nos estados-limite locais (5.7.2 a 5.7.5) = %.1f kN", diff / 1e3));
-        s.lines.push_back(fmtn("2 enrijecedores %.0f x %.1f mm: A fy / ga1 = %.1f kN (flambagem do enrijecedor, 5.7.9.4, e solda a conferir no detalhamento)", in.stiffenerWidth, in.stiffenerThickness, stiffRd / 1e3));
+        s.lines.push_back(fmtn("2 enrijecedores %.0f x %.1f mm: A fy / ga1 = %.1f kN (flambagem do enrijecedor, 5.7.9.4, a conferir)", in.stiffenerWidth, in.stiffenerThickness, stiffRd / 1e3));
         out.push_back(std::move(s));
         // 5.7.9.5-a: a largura de CADA enrijecedor somada a metade da espessura da alma
         const double widthSum = in.stiffenerWidth + in.colWebThickness / 2.0;
@@ -237,6 +237,35 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         Check t = detail::minimumRule("Espessura dos enrijecedores", "NBR 8800:2024, 5.7.9.5-b", in.stiffenerThickness, tMin);
         t.lines.push_back(fmtn("ts = %.1f mm >= max(tf_viga/2 ; bs/16) = %.1f mm", in.stiffenerThickness, tMin));
         out.push_back(std::move(t));
+        // 5.7.9.1 a 5.7.9.3: a solda a mesa carregada suporta a diferenca solicitante - resistente e a solda a alma a transfere. Comprimentos:
+        // mesa, as duas faces dos dois enrijecedores em (bs - r), fora a concordancia; alma, idem na extensao minima de meia altura (h/2)
+        {
+            const auto weld = [&](const char *name, const char *suffix, double leg, double length, const WeldPiece &part) {
+                if (leg <= 0.0) {
+                    out.push_back(unverifiableCheck(name, "NBR 8800:2024, 5.7.9.1 a 5.7.9.3", "dados ausentes: perna do filete do enrijecedor não informada",
+                                                    {"Informe a perna da solda no formulário (pilar: enrijecedores); nenhum valor é presumido."}));
+                    return;
+                }
+                WeldInput w;
+                w.leg = leg;
+                w.length = std::max(length, 0.0);
+                w.useAngleFactor = false;
+                w.pieces = {{"enrijecedor", in.stiffenerThickness, in.column.fy, in.column.fu, 2}, part};
+                w.fw = in.weldFw;
+                w.force = diff;
+                w.plateThickness = std::min(in.stiffenerThickness, part.thickness);
+                w.plateFy = in.column.fy;
+                w.plateFu = in.column.fu;
+                w.gammaA1 = in.gammaA1;
+                w.gammaA2 = in.gammaA2;
+                detail::appendChecks(out, checkFilletWeld(w), "", suffix);
+            };
+            const double h = std::max(in.colDepth - 2.0 * (in.colFlangeThickness + in.colRadius), 0.0);
+            weld("Solda dos enrijecedores - mesa do pilar", " - enrijecedor à mesa do pilar", in.stiffenerWeldFlange, 4.0 * (in.stiffenerWidth - in.colRadius),
+                 {"mesa do pilar", in.colFlangeThickness, in.column.fy, in.column.fu, 1});
+            weld("Solda dos enrijecedores - alma do pilar", " - enrijecedor à alma do pilar", in.stiffenerWeldWeb, 4.0 * (h / 2.0),
+                 {"alma do pilar", in.colWebThickness, in.column.fy, in.column.fu, 1});
+        }
         // as demais verificacoes locais sem estado-limite violado continuam informativas
         for (const Check &c : local) {
             if (c.demand <= c.resistance) {

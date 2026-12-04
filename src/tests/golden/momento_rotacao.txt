@@ -2,6 +2,7 @@
 # identica byte a byte a saida com o A2 ligado (docs/RELATORIO_AUDITORIA_POS_A2.md, secao 2). Unica alteracao posterior: a mensagem do caso C14 (pilar nao informado),
 # reescrita no saneamento pos-A2 (item 6). Qualquer outra diferenca e mudanca de calculo e deve ser justificada.
 # NBR 8800 I4/I5 (conferencia IM-19): alavanca com b ate a face e p com os tetos de 1,75 b; mudou so o Mj,Rd de nivel C (NBR) dos casos C08 a C12.
+# NBR 8800 IM-14: soldas dos enrijecedores. C11 tem enrijecedores sem as pernas de solda: o Mj,Rd de nivel C (NBR) fica indisponivel (dados ausentes).
 === C01 IPE300 / col 260x146x12.7 / padrao (2 fileiras)
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=275836b8e85c
@@ -739,7 +740,7 @@ memoria (48 linhas):
 === C11 idem, enrijecedores de continuidade + reforco de alma
 supported=1 message=[Sentido inverso (fileiras de parafusos na outra mesa) não calculado: a chapa de extremidade só tem fileiras tracionadas na extensão considerada.]
 fingerprint=f3561b976f16
-Sj_ini=110800.621413 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=144.131336788 nbrAvail=1 nbrBelowCurve=0
+Sj_ini=110800.621413 MjRd_used=80.4466477273 MjRd_EN=80.4466477273 MjRd_NBR=0 nbrAvail=0 nbrBelowCurve=0
 metrics: onset=53.6310984848 thOnset=0.000484032470222 thRes=0.00216976227904 secRes=37076.2495525 tanRes=10020.6079872 M_half=69.3280976436 th_half=0.00125140268636
 curve(42 pts): (1.728687394e-05,1.915396374) (3.457374787e-05,3.830792749) (5.186062181e-05,5.746189123) (6.914749575e-05,7.661585498) (8.643436968e-05,9.576981872) (0.0001037212436,11.49237825) (0.0001210081176,13.40777462) (0.0001382949915,15.323171) (0.0001555818654,17.23856737) (0.0001728687394,19.15396374) (0.0001901556133,21.06936012) (0.0002074424872,22.98475649) (0.0002247293612,24.90015287) (0.0002420162351,26.81554924) (0.000259303109,28.73094562) (0.000276589983,30.64634199) (0.0002938768569,32.56173837) (0.0003111637309,34.47713474) (0.0003284506048,36.39253111) (0.0003457374787,38.30792749) (0.0003630243527,40.22332386) (0.0003803112266,42.13872024) (0.0003975981005,44.05411661) (0.0004148849745,45.96951299) (0.0004321718484,47.88490936) (0.0004494587223,49.80030574) (0.0004667455963,51.71570211) (0.0004840324702,53.63109848) (0.0005511405592,55.54649486) (0.0006247962623,57.46189123) (0.000705387968,59.37728761) (0.0007933132356,61.29268398) (0.0008889787051,63.20808036) (0.0009928000112,65.12347673) (0.0011052017,67.03887311) (0.001226617152,68.95426948) (0.001357488501,70.86966585) (0.001498266564,72.78506223) (0.001649410771,74.7004586) (0.001811389092,76.61585498) (0.001984677975,78.53125135) (0.002169762279,80.44664773)
 classe: byStiffness=1 final=1 eta=16.620093212
@@ -749,7 +750,7 @@ equivalente bilinear: valid=1 k=110800.621413 My=53.6310984848 h=0.143567630972
   M=53.6311 sec=110800.6214 tan=110800.6214
   M=64.3573 sec=67725.5954 tan=18304.21497
   M=80.4466 sec=37076.24955 tan=10020.60799
-memoria (47 linhas):
+memoria (48 linhas):
 | MÉTODO DOS COMPONENTES — EN 1993-1-8:2005, 6.3 (rigidez inicial Sj,ini)
 | E = 200000 MPa;  altura livre da alma do pilar dc = hc - 2 tfc - 2 rc = 208.0 mm;  Avc = 6839 mm2
 | Fileira 1: h = 433.25 mm;  keff,r = 1 / (1/k3 + 1/k4 + 1/k5 + 1/k10) = 5.8105 mm
@@ -788,7 +789,8 @@ memoria (47 linhas):
 | 
 | MOMENTO RESISTENTE DE CÁLCULO Mj,Rd
 |   NÍVEL A (comportamento mecânico, usado na curva): método dos componentes, EN 1993-1-8, 6.2.7: Mj,Rd = 80.45 kN.m
-|   NÍVEL C (verificação construtiva da ligação cadastrada, NBR 8800:2024, V = N = 0): Mj,Rd = 144.13 kN.m  (governa: Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade)
+|   Aviso: Verificação não atendida independente do momento: Solda dos enrijecedores - mesa do pilar
+|   Aviso: Verificação não atendida independente do momento: Solda dos enrijecedores - alma do pilar
 | 
 | CURVA MOMENTO-ROTAÇÃO — EN 1993-1-8, 6.3.1 (eq. 6.28)
 |   theta = M / Sj,ini                              para M <= 2/3 Mj,Rd

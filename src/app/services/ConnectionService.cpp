@@ -467,6 +467,8 @@ D::EndPlateInput toEndPlate(const NodeConnection &c, double shear, double axial,
     in.beamOnBothSides = value(c, "bothSides", 0.0) != 0.0;
     in.stiffenerThickness = value(c, "contT", 9.5);
     in.stiffenerWidth = value(c, "contW", 60.0);
+    in.stiffenerWeldFlange = value(c, "contWeldF", 0.0);   // sem valor presumido
+    in.stiffenerWeldWeb = value(c, "contWeldW", 0.0);
     in.doublerThickness = value(c, "doubler", 0.0);
     in.shear = shear;
     in.axial = axial;
@@ -835,6 +837,8 @@ QVector<ConnectionService::FieldDef> ConnectionService::fields(int type)
             QObject::tr("Par de forças de compressão opostas nas duas mesas do pilar: verifica a instabilidade da alma por compressão (NBR 8800:2024, 5.7.6)."));
         add("contT", QObject::tr("Espessura do enrijecedor"), 4, 40, 1, mm);
         add("contW", QObject::tr("Largura de cada enrijecedor"), 20, 300, 1, mm);
+        add("contWeldF", QObject::tr("Perna do filete enrijecedor–mesa do pilar (0 = não informada)"), 0, 25, 1, mm);
+        add("contWeldW", QObject::tr("Perna do filete enrijecedor–alma do pilar (0 = não informada)"), 0, 25, 1, mm);
         add("doubler", QObject::tr("Chapa de reforço da alma do pilar (0 = nenhuma)"), 0, 30, 1, mm);
         add("supFy", QObject::tr("fy do pilar"), 150, 800, 0, mpa);
         add("supFu", QObject::tr("fu do pilar"), 250, 1000, 0, mpa);

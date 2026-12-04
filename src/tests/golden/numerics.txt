@@ -355,7 +355,7 @@ chk Pressao de contato (chapa) | NBR 14762:2010, 10.3.5 | 352.2 35.2921935484 kN
 peca Chapa de ligacao t = 4.75 mm, 120 x 50 mm 1 0.223725 0
 peca Parafuso d = 12 mm 2 0.0173123746361 0
 solidos 10 5915.16695297
-### legado tipo 7 campos 45
+### legado tipo 7 campos 47
 descricao Chapa 22.4 × 185 mm, 6 parafusos d20 ASTM A325 / F1852, solda 8/6 mm governa Apoio: flexão local da mesa caso  max 1.87512357442
 chk Seção do pilar utilizada | dados de entrada | 0 0 - 0 000
    Origem: informada manualmente e confirmada pelo projetista

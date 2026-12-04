@@ -433,6 +433,51 @@ private slots:
         }
         QVERIFY2(other.contains(QStringLiteral("delta = 1 - df/p = 0.725")), qPrintable(other));      // p = 35 + 45 = 80
     }
+
+    // IM-14 — soldas dos enrijecedores (5.7.9.1 a 5.7.9.3): as pernas nao tem valor presumido; sem elas, NAO VERIFICAVEL por dados ausentes
+    void im14_stiffenerWeldsNeedTheirLegsAndCarryTheExcessForce()
+    {
+        QStringList fields, flangedFields;
+        for (const auto &f : ConnectionService::fields(NC::kEndPlate)) {
+            fields << f.key;
+        }
+        for (const auto &f : ConnectionService::fields(147)) {
+            flangedFields << f.key;
+        }
+        QVERIFY(fields.contains(QStringLiteral("contWeldF")) && fields.contains(QStringLiteral("contWeldW")));
+        QVERIFY(!flangedFields.contains(QStringLiteral("contWeldF")));
+        NC c = flanged(NC::kEndPlate);
+        QVERIFY(!c.values.contains(QStringLiteral("contWeldF")) && !c.values.contains(QStringLiteral("contWeldW")));
+        giveColumn(c);
+        c.values["supEnd"] = 0.0;
+        c.values["cont"] = 1.0;
+        c.values["contT"] = 9.5;
+        c.values["contW"] = 70.0;
+        const char *flangeWeld = "Solda dos enrijecedores - mesa do pilar";
+        const char *webWeld = "Solda dos enrijecedores - alma do pilar";
+        const auto old = evaluate(c);   // arquivo antigo com enrijecedores
+        for (const char *name : {flangeWeld, webWeld}) {
+            const C::Check *chk = find(old.checks, name);
+            QVERIFY2(chk, name);
+            QCOMPARE(chk->status, C::CheckStatus::Unverifiable);
+            QCOMPARE(ConnectionService::unverifiableCategoryForCheck(*chk), QStringLiteral("DADOS AUSENTES"));
+        }
+        c.values["contWeldF"] = 8.0;
+        c.values["contWeldW"] = 6.0;
+        const auto given = evaluate(c);
+        QVERIFY(!find(given.checks, flangeWeld) && !find(given.checks, webWeld));
+        const C::Check *f = find(given.checks, "Metal da solda (filete) - enrijecedor à mesa do pilar");
+        const C::Check *w = find(given.checks, "Metal da solda (filete) - enrijecedor à alma do pilar");
+        const C::Check *s = find(given.checks, "Enrijecedores horizontais do pilar");
+        QVERIFY(f && w && s);
+        QVERIFY(s->demand > 0.0);
+        QVERIFY(std::abs(f->demand - s->demand) < 1e-6);   // a diferenca solicitante - resistente
+        QVERIFY(std::abs(w->demand - s->demand) < 1e-6);
+        // mesa: 4 filetes de (bs - r) = 60 mm; alma: 4 filetes de h/2, h = d - 2 (tf + r) = 214,6 mm
+        const double perMm = 0.6 * 485.0 * 0.707 / 1.35 / 1000.0;
+        QVERIFY2(std::abs(f->resistance - perMm * 8.0 * 4.0 * 60.0) < 1e-6, qPrintable(QString::number(f->resistance)));
+        QVERIFY2(std::abs(w->resistance - perMm * 6.0 * 4.0 * (214.6 / 2.0)) < 1e-6, qPrintable(QString::number(w->resistance)));
+    }
 };
 
 QTEST_MAIN(TestNbrConference)
