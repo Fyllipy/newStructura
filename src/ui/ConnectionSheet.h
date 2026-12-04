@@ -210,6 +210,7 @@ private:
     void ensureDraft();   ///< abre o rascunho sem reconstruir o formulario (o foco do campo nao se perde)
     QHash<QString, QDoubleSpinBox *> m_fieldBoxes;
     QLabel *m_banner {nullptr};
+    QLabel *m_proposalNotice {nullptr};   ///< resultado de "Propor mais leve" sem proposta
     QTextEdit *m_overview {nullptr};
     QWidget *m_geometryPage {nullptr};
     QTextEdit *m_geometryText {nullptr};

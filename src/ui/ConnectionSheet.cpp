@@ -276,6 +276,12 @@ void ConnectionSheet::buildUi()
     m_banner->setStyleSheet(QStringLiteral("QLabel { background:#fff4e5; border:1px solid #e0a040; border-radius:4px; padding:6px; color:#7a4b00; font-weight:600; }"));
     m_banner->hide();
     root->addWidget(m_banner);
+    m_proposalNotice = new QLabel;
+    m_proposalNotice->setObjectName(QStringLiteral("proposalNotice"));
+    m_proposalNotice->setWordWrap(true);
+    m_proposalNotice->setStyleSheet(m_banner->styleSheet());
+    m_proposalNotice->hide();
+    root->addWidget(m_proposalNotice);
     auto *bannerButtons = new QHBoxLayout;
     m_reload = new QPushButton(tr("Recarregar do modelo (descarta o rascunho)"));
     m_keepOld = new QPushButton(tr("Continuar com o rascunho sobre o modelo atual"));
@@ -928,6 +934,7 @@ StateInputs ConnectionSheet::inputs(const NodeConnection &c) const
 
 void ConnectionSheet::refresh()
 {
+    m_proposalNotice->hide();   // o aviso vale so para o rascunho em que a proposta foi pedida
     const NodeConnection &c = current();
     m_forces = m_cb.forces ? m_cb.forces(c) : std::nullopt;
     StateInputs in = inputs(c);
@@ -2263,6 +2270,10 @@ bool ConnectionSheet::proposeLighter()
     }
     NodeConnection proposed = m_draft;
     if (!ConnectionService::propose(proposed, *m_forces)) {
+        const int base = ConnectionCatalog::baseType(proposed.type);
+        const bool endPlate = base == NodeConnection::kEndPlate || proposed.type == 147 || proposed.type == 135;
+        m_proposalNotice->setText(endPlate ? tr("Nenhuma chapa atende todas as verificações; sem proposta.") : tr("Nenhuma combinação atende todas as verificações; sem proposta."));
+        m_proposalNotice->show();
         return false;
     }
     pushUndo();

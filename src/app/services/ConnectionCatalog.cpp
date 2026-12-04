@@ -519,18 +519,13 @@ bool ConnectionCatalog::propose(NodeConnection &connection, const Forces &forces
     const Entry *e = find(connection.type);
     if (e && e->legacyType < 0 && e->family == Family::EndPlateSplice) {
         // 147 e 135: a candidata e verificada com o PROPRIO tipo (inclui a solda ao apoio e os gates da familia)
-        NodeConnection welded = connection;
-        const bool weld = cat::proposeSupportWeld(welded, forces);
-        NodeConnection trial = welded;
-        if (ConnectionService::proposeEndPlate(trial, forces)) {
-            connection = trial;
-            return true;
+        NodeConnection trial = connection;
+        cat::proposeSupportWeld(trial, forces);
+        if (!ConnectionService::proposeEndPlate(trial, forces)) {
+            return false;   // nenhuma chapa atende tudo: sem proposta parcial (a solda viga-apoio tambem nao muda)
         }
-        // sem chapa que atenda tudo: na junta fora do no continua valendo o dimensionamento so da solda viga-apoio (a chapa nao muda)
-        if (weld) {
-            connection = welded;
-        }
-        return weld;
+        connection = trial;
+        return true;
     }
     if (e && e->legacyType >= 0) {
         NodeConnection legacy = asLegacy(connection);

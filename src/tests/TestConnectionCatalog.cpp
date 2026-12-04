@@ -816,9 +816,17 @@ private slots:
                 return true;
             };
             QVERIFY2(!weldOk(weak), "perna de 3 mm nao pode atender");
-            QVERIFY(ConnectionCatalog::propose(c, f));
-            QVERIFY(c.values.value(QStringLiteral("supWeldLegF")) > 3.0);
-            QVERIFY2(weldOk(ConnectionCatalog::evaluate(c, f)), "solda proposta deve atender");
+            if (id == 147) {
+                // 147 sem os dados do apoio: nenhuma chapa pode atender tudo, logo nao ha proposta parcial (o dimensionamento da solda junto da chapa esta em
+                // TestConnectionSheet::im10_endPlateProposalIsLighterAndPassesTheFullVerification)
+                const auto before = c.values;
+                QVERIFY(!ConnectionCatalog::propose(c, f));
+                QCOMPARE(c.values, before);
+            } else {
+                QVERIFY(ConnectionCatalog::propose(c, f));
+                QVERIFY(c.values.value(QStringLiteral("supWeldLegF")) > 3.0);
+                QVERIFY2(weldOk(ConnectionCatalog::evaluate(c, f)), "solda proposta deve atender");
+            }
             // modelo 3D: solda na face do apoio (s = -outDist), entre a face e a junta
             c.values["outDist"] = 300.0;
             int welds = 0;

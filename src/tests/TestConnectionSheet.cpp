@@ -742,12 +742,20 @@ private slots:
             heavy.values["weldF"] = 12.0;
             heavy.values["weldW"] = 10.0;
             QVERIFY2(ConnectionService::hasProposal(type), qPrintable(QString::number(type)));
+            if (type == 147) {   // junta fora do no: a solda viga-apoio insuficiente tambem sobe na proposta completa
+                heavy.values["supWeldKind"] = 1.0;
+                heavy.values["supWeldLegF"] = 3.0;
+                heavy.values["supWeldLegW"] = 3.0;
+            }
             NodeConnection light = heavy;
             QVERIFY2(ConnectionService::propose(light, f), qPrintable(QStringLiteral("tipo %1 sem proposta").arg(type)));
             const auto full = ConnectionService::evaluate(light, f, Model::lookup());
             QVERIFY2(full.approved(), qPrintable(QStringLiteral("tipo %1: proposta nao passa na verificacao completa (%2: %3)").arg(type).arg(full.governing).arg(full.maxRatio)));
             const auto weight = [](const NodeConnection &c) { return c.values.value("plateT") * 1000.0 + c.values.value("db") * 10.0 + c.values.value("weldF") + c.values.value("weldW"); };
             QVERIFY2(weight(light) < weight(heavy), qPrintable(QStringLiteral("tipo %1 nao ficou mais leve").arg(type)));
+            if (type == 147) {
+                QVERIFY(light.values.value("supWeldLegF") > 3.0);
+            }
             for (const char *kept : {"tRows", "sRows", "pitch", "firstRow", "edgeV", "gauge", "plateW"}) {
                 QVERIFY2(light.values.value(QString::fromLatin1(kept)) == heavy.values.value(QString::fromLatin1(kept)), kept);
             }
@@ -757,17 +765,46 @@ private slots:
             NodeConnection twoRows = heavy;
             twoRows.values["tRows"] = 2.0;
             NodeConnection untouched = twoRows;
-            if (type == 147) {   // a 147 continua dimensionando so a solda viga-apoio (comportamento anterior); chapa, parafusos e fileiras ficam
-                ConnectionService::propose(untouched, f);
-                for (const char *kept : {"tRows", "sRows", "db", "plateT", "weldF", "weldW", "pitch", "firstRow"}) {
-                    QVERIFY2(untouched.values.value(QString::fromLatin1(kept)) == twoRows.values.value(QString::fromLatin1(kept)), kept);
-                }
-            } else {
-                QVERIFY2(!ConnectionService::propose(untouched, f), qPrintable(QStringLiteral("tipo %1 propos com 2 fileiras").arg(type)));
-                QCOMPARE(untouched.values, twoRows.values);
-            }
+            QVERIFY2(!ConnectionService::propose(untouched, f), qPrintable(QStringLiteral("tipo %1 propos com 2 fileiras").arg(type)));
+            QCOMPARE(untouched.values, twoRows.values);
         }
         QCOMPARE(proposed, 3);
+    }
+
+    // 147: quando nenhuma chapa atende tudo nao ha proposta parcial (nem so a solda); a ficha diz por que
+    void endPlateWithoutPassingCandidateProposesNothingAndSaysSo()
+    {
+        Model m;
+        m.stored = ConnectionService::makeDefault(147, ipe300(), 250.0, 400.0);
+        m.stored.id = 7;
+        m.stored.nodeId = 10;
+        m.stored.memberId = 14;
+        for (const auto &kv : std::vector<std::pair<QString, double>> {{"supMember", 9.0}, {"supType", 1.0}, {"supD", 260.0}, {"supBf", 146.0}, {"supTf", 12.7}, {"supTw", 7.6}, {"supR", 10.0}, {"supFy", 250.0}, {"supFu", 400.0}}) {
+            m.stored.values[kv.first] = kv.second;
+        }
+        m.stored.values["tRows"] = 1.0;
+        m.stored.values["supWeldKind"] = 1.0;
+        m.stored.values["supWeldLegF"] = 3.0;
+        m.stored.values["supWeldLegW"] = 3.0;
+        ConnectionService::Forces huge;
+        huge.shear = 30.0e3;
+        huge.moment = 900.0e6;
+        NodeConnection direct = m.stored;
+        QVERIFY(!ConnectionService::propose(direct, huge));
+        QCOMPARE(direct.values, m.stored.values);
+
+        auto cb = m.callbacks();
+        cb.forces = [huge](const NodeConnection &) { return std::optional<ConnectionService::Forces>(huge); };
+        ConnectionSheet sheet(cb);
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        QVERIFY(sheet.proposalAvailable());
+        QVERIFY(!sheet.proposeLighter());
+        auto *notice = sheet.findChild<QLabel *>(QStringLiteral("proposalNotice"));
+        QVERIFY(notice);
+        QVERIFY(!notice->isHidden());
+        QVERIFY2(notice->text().contains(QStringLiteral("nenhuma chapa atende todas as verificações; sem proposta"), Qt::CaseInsensitive), qPrintable(notice->text()));
+        QCOMPARE(sheet.draft().values, m.stored.values);
     }
 
     // Fase 10: quando ha rigidez, a ficha declara o metodo (EN 1993-1-8 como complementar; resistencia pela NBR 8800)
