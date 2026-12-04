@@ -210,8 +210,11 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_sumDrawing->setDimensioned2D(true);
     m_sumDrawing->setMinimumSize(0, 0);
     m_sumDrawing->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);   // cabe na largura do resumo (nao o alarga)
-    m_sumDrawing->setFixedHeight(120);
+    m_sumDrawing->setFixedHeight(184);   // tamanho util: a viga, a chapa e as fileiras ficam legiveis (o resumo rola se o painel for baixo)
     m_sumDrawing->hide();
+    auto *actionsSlot = new QVBoxLayout;   // as acoes ficam acima do desenho: visiveis mesmo com o painel baixo
+    actionsSlot->setContentsMargins(0, 0, 0, 0);
+    sideLayout->addLayout(actionsSlot);
     sideLayout->addWidget(m_sumDrawing);
     m_sumState = new QLabel;
     m_sumState->setWordWrap(true);
@@ -232,7 +235,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     actionsRow->setSpacing(4);
     actionsRow->addWidget(m_sumOpen, 1);   // ajuste 3: as acoes ficam junto do resumo
     actionsRow->addWidget(m_sumShow, 1);
-    sideLayout->addLayout(actionsRow);
+    actionsSlot->addLayout(actionsRow);
     m_sumState->hide();   // o estado geral ja aparece no selo e na linha "Resistência/Ao requerido": nao se repete (texto mantido para leitura)
     auto *stateCaption = new QLabel(tr("Estado"));
     ConnectionStyle::markSectionHeader(stateCaption);

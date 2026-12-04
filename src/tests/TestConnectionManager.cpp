@@ -3181,6 +3181,31 @@ private slots:
     }
 
     // P4: nenhum texto cortado no gerenciador (Tipologia, eta, Causa e cabecalhos): quebra de linha, nunca elisao.
+    // resumo do gerenciador: desenho com tamanho util e legenda inteira, em qualquer altura do painel
+    void summaryDrawingHasUsefulSizeAndItsCaptionIsNeverCut()
+    {
+        Harness h;
+        h.connections = makeSet(3);
+        for (const QSize size : {QSize(1366, 460), QSize(1920, 700)}) {
+            ConnectionManagerPanel panel(h.callbacks());
+            panel.resize(size);
+            panel.show();
+            panel.verifyAll();
+            panel.selectRow(0);
+            QTest::qWait(60);
+            auto *drawing = panel.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("summaryDrawing"));
+            QVERIFY(drawing && drawing->isVisibleTo(&panel));
+            QVERIFY2(drawing->height() >= 180, qPrintable(QStringLiteral("desenho com %1 px de altura").arg(drawing->height())));
+            (void)drawing->grab();
+            const QString caption = drawing->property("captionText").toString();
+            const QRect bounds = drawing->property("captionRect").toRect();
+            QVERIFY2(!caption.isEmpty() && bounds.isValid(), "legenda sem geometria registrada");
+            QVERIFY2(drawing->rect().contains(bounds), qPrintable(QStringLiteral("legenda cortada: %1x%2 em %3x%4").arg(bounds.width()).arg(bounds.height()).arg(drawing->width()).arg(drawing->height())));
+            const QRect needed = drawing->fontMetrics().boundingRect(QRect(0, 0, bounds.width(), 1000), Qt::TextWordWrap, caption);
+            QVERIFY(needed.width() <= bounds.width() && needed.height() <= bounds.height() + 2);
+        }
+    }
+
     void p4_managerTableNeverCutsText()
     {
         Harness h;

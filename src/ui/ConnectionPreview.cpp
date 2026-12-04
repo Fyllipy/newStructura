@@ -279,7 +279,19 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
         // U4 (04_configuracao.html): desenho 2D em elevacao + cotas sobre o desenho com as chaves reais do rascunho
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QRectF r = QRectF(rect()).adjusted(14, 14, -14, -22);
+        // legenda: no painel estreito (resumo do gerenciador) fica curta e sem os valores (as cotas ja estao no desenho); quebra linha e nunca e cortada
+        const bool compact = width() < 360;
+        const Elevation captionModel = elevation(m_connection);
+        const QString caption = !captionModel.faithful ? tr("Esquema sem cotas: ver a prancha")
+                              : compact ? tr("Cotas em mm; vertical em escala")
+                                        : tr("Elevação cotada (vertical em escala) · ") + dimensionCallouts().join(QStringLiteral(" · "));
+        QFont captionFont = painter.font();
+        const QFontMetrics captionMetrics(captionFont);
+        const int captionHeight = captionMetrics.boundingRect(QRect(0, 0, std::max(1, width() - 16), 1000), Qt::TextWordWrap, caption).height();
+        const QRect captionRect(8, height() - 4 - captionHeight, std::max(1, width() - 16), captionHeight);
+        setProperty("captionText", caption);
+        setProperty("captionRect", captionRect);
+        const QRectF r = QRectF(rect()).adjusted(14, 14, -14, -(captionHeight + 8));
         const auto &v = m_connection.values;
         auto fmt = [&](const QString &key, double def) {
             const double val = v.value(key, def);
@@ -352,7 +364,7 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
                     painter.drawLine(QPointF(plateX - 6, py(row)), QPointF(beamX + 6, py(row)));
                 }
                 drawDimH(plateX, beamX, py(bottomMm) + 14.0, model.plates > 1 ? QStringLiteral("2 x tp=%1").arg(fmt(QStringLiteral("plateT"), 16.0)) : QStringLiteral("tp=%1").arg(fmt(QStringLiteral("plateT"), 16.0)));
-                if (m_connection.type == 147) {
+                if (m_connection.type == 147 && !compact) {
                     drawDimH(face, plateX, plateTopY - 8.0, QStringLiteral("L=%1").arg(fmt(QStringLiteral("outDist"), 0.0)));
                 }
                 boltX = plateX;
@@ -399,15 +411,15 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
                 drawDimV(face + plateL + 5.0, plateTopY, plateTopY + plateH, QStringLiteral("hp=%1").arg(model.plateHeightMm, 0, 'f', 0));
                 drawDimV(beamX + beamLen + 5.0, py(d / 2.0), py(-d / 2.0), QStringLiteral("d=%1").arg(fmt(QStringLiteral("beamDepth"), 0.0)));
             }
-            if (model.boltRowsMm.size() > 1 && std::abs(model.boltRowsMm.at(0) - model.boltRowsMm.at(1) - v.value(QStringLiteral("pitch"))) < 1e-6) {
+            if (!compact && model.boltRowsMm.size() > 1 && std::abs(model.boltRowsMm.at(0) - model.boltRowsMm.at(1) - v.value(QStringLiteral("pitch"))) < 1e-6) {
                 drawDimV(boltX - 34.0, py(model.boltRowsMm.at(0)), py(model.boltRowsMm.at(1)), QStringLiteral("p=%1").arg(fmt(QStringLiteral("pitch"), 0.0)));
             }
         }
 
         // Linha inferior com o resumo das cotas (ex. p, ev, Ø, solda)
+        painter.setFont(captionFont);
         painter.setPen(QColor(0x40, 0x4a, 0x58));
-        painter.drawText(rect().adjusted(8, 4, -8, -4), Qt::AlignLeft | Qt::AlignBottom,
-                         model.faithful ? tr("Elevação cotada (vertical em escala) · ") + dimensionCallouts().join(QStringLiteral(" · ")) : tr("Esquema sem cotas: ver a prancha"));
+        painter.drawText(captionRect, Qt::TextWordWrap | Qt::AlignLeft, caption);
         painter.restore();
     } else {
         paintConnection(painter, QRectF(rect()).adjusted(6, 6, -6, -6), m_connection, m_eta, m_yaw, m_pitch, m_zoom);
