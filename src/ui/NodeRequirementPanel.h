@@ -20,16 +20,98 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QPair>
+#include <QPainter>
+#include <QPaintEvent>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QVector>
 #include <QWidget>
 
+#include <array>
+#include <algorithm>
 #include <cmath>
 #include <functional>
 
 namespace Structura::UI {
+
+/// Miniatura em isometrica das barras do modelo, com o no em analise destacado (mockup 02_no). Somente leitura.
+class NodeMiniature final : public QWidget
+{
+public:
+    using Point3 = std::array<double, 3>;
+    explicit NodeMiniature(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("nodeMiniature"));
+        setMinimumSize(260, 200);
+    }
+    void setModel(const QVector<QPair<Point3, Point3>> &bars, const Point3 &node, const QString &caption)
+    {
+        m_bars = bars;
+        m_node = node;
+        setProperty("segmentCount", static_cast<int>(bars.size()));
+        setProperty("caption", caption);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.fillRect(rect(), QColor(Qt::white));
+        p.setPen(QColor(0xd5, 0xdc, 0xe6));
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+        if (m_bars.isEmpty()) {
+            p.setPen(QColor(0x6b, 0x77, 0x88));
+            p.drawText(rect(), Qt::AlignCenter, QObject::tr("sem geometria do modelo"));
+            return;
+        }
+        // isometrica com Z vertical (convencao do modelo): u = (x - y) cos30; para baixo = (x + y) sen30 - z
+        const auto project = [](const Point3 &q) { return QPointF((q[0] - q[1]) * 0.866, (q[0] + q[1]) * 0.5 - q[2]); };
+        QRectF box(project(m_node), QSizeF(0, 0));
+        for (const auto &bar : m_bars) {
+            for (const QPointF &q : {project(bar.first), project(bar.second)}) {
+                box.setLeft(std::min(box.left(), q.x()));
+                box.setRight(std::max(box.right(), q.x()));
+                box.setTop(std::min(box.top(), q.y()));
+                box.setBottom(std::max(box.bottom(), q.y()));
+            }
+        }
+        const double margin = 18.0;
+        const double scale = std::min((width() - 2 * margin) / std::max(box.width(), 1e-9), (height() - 2 * margin) / std::max(box.height(), 1e-9));
+        const QPointF shift(width() / 2.0 - box.center().x() * scale, height() / 2.0 - box.center().y() * scale);
+        const auto map = [&](const Point3 &q) { return project(q) * scale + shift; };
+        p.setPen(QPen(QColor(0x7d, 0x8d, 0xa6), 1.4));
+        for (const auto &bar : m_bars) {
+            p.drawLine(map(bar.first), map(bar.second));
+        }
+        const QPointF mark = map(m_node);
+        p.setPen(QPen(QColor(0xf2, 0x91, 0x00), 3.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(mark, 9.0, 9.0);
+        p.setBrush(QColor(0x5b, 0x67, 0x77));
+        p.setPen(Qt::NoPen);
+        p.drawEllipse(mark, 3.5, 3.5);
+        setProperty("highlightPixel", mark.toPoint());
+        const QString caption = property("caption").toString();
+        const QFontMetrics fm(p.font());
+        QRectF tag(mark.x() + 14.0, mark.y() - fm.height(), fm.horizontalAdvance(caption) + 12.0, fm.height() + 6.0);
+        if (tag.right() > width() - 2) {
+            tag.moveRight(mark.x() - 14.0);
+        }
+        tag.moveTop(std::clamp(tag.top(), 2.0, std::max(2.0, height() - tag.height() - 2.0)));
+        p.setPen(QColor(0xd5, 0xdc, 0xe6));
+        p.setBrush(QColor(Qt::white));
+        p.drawRect(tag);
+        p.setPen(QColor(0x1b, 0x24, 0x30));
+        p.drawText(tag, Qt::AlignCenter, caption);
+    }
+
+private:
+    QVector<QPair<Point3, Point3>> m_bars;
+    Point3 m_node {0.0, 0.0, 0.0};
+};
 
 class NodeRequirementPanel final : public QWidget
 {
@@ -77,9 +159,13 @@ public:
         topRow->addLayout(titleBox, 1);
         root->addLayout(topRow);
 
-        // Linha central: tabela de barras + Declaracoes do projeto
+        // Linha central (mockup 02_no): miniatura do modelo a esquerda; barras do no e declaracoes do projeto a direita
         auto *midRow = new QHBoxLayout;
         midRow->setSpacing(12);
+        m_miniature = new NodeMiniature(this);
+        midRow->addWidget(m_miniature, 3);
+        auto *rightColumn = new QVBoxLayout;
+        rightColumn->setSpacing(6);
 
         m_barsTable = new QTableWidget(0, 5, this);
         m_barsTable->setObjectName(QStringLiteral("nodeBarsTable"));
@@ -90,7 +176,7 @@ public:
         m_barsTable->setSelectionMode(QAbstractItemView::SingleSelection);
         m_barsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
         m_barsTable->horizontalHeader()->setStretchLastSection(true);
-        midRow->addWidget(m_barsTable, 3);
+        rightColumn->addWidget(m_barsTable, 1);
 
         auto *declBox = new QVBoxLayout;
         auto *declHeader = new QLabel(QObject::tr("Declarações do projeto"), this);
@@ -123,8 +209,8 @@ public:
         m_continuityWarning->setStyleSheet(QStringLiteral("QLabel { border-left:4px solid #e0a100; background:#fff6e0; padding:5px 8px; color:#7a4b00; }"));
         m_continuityWarning->hide();
         declBox->addWidget(m_continuityWarning);
-        declBox->addStretch(1);
-        midRow->addLayout(declBox, 2);
+        rightColumn->addLayout(declBox);
+        midRow->addLayout(rightColumn, 4);
         root->addLayout(midRow);
 
         auto notifyDecl = [this]() {
@@ -279,6 +365,13 @@ public:
         updateActionButtons();
     }
 
+    using Point3 = NodeMiniature::Point3;
+    /// IM-15 (mockup 02_no): miniatura do modelo com o no destacado.
+    void setMiniature(const QVector<QPair<Point3, Point3>> &bars, const Point3 &node, int barsAtNode)
+    {
+        m_miniature->setModel(bars, node, QObject::tr("Nó %1 · %2 barras").arg(m_assessment.nodeId > 0 ? QString::number(m_assessment.nodeId) : QStringLiteral("—")).arg(barsAtNode));
+    }
+
     [[nodiscard]] QString titleText() const { return m_title->text(); }
     [[nodiscard]] int barRowCount() const { return m_barsTable->rowCount(); }
     [[nodiscard]] QString barCell(int row, int col) const { return m_barsTable->item(row, col) ? m_barsTable->item(row, col)->text() : QString(); }
@@ -363,6 +456,7 @@ private:
     QPushButton *m_backBtn {nullptr};
     QLabel *m_title {nullptr};
     QLabel *m_subtitle {nullptr};
+    NodeMiniature *m_miniature {nullptr};
     QTableWidget *m_barsTable {nullptr};
     QComboBox *m_systemCombo {nullptr};
     QComboBox *m_bracingCombo {nullptr};

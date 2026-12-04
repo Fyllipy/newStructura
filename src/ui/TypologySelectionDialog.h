@@ -18,14 +18,17 @@
 #include "ui/ConnectionStyle.h"
 #include "ui/TableReadability.h"
 
+#include <QApplication>
 #include <QButtonGroup>
 #include <QDialog>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QVector>
@@ -34,6 +37,46 @@
 #include <vector>
 
 namespace Structura::UI {
+
+/// Pinta o texto da celula como chip arredondado quando ha cor em Qt::UserRole + 1 (mockup 03_tipologia).
+class ChipDelegate final : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        const QVariant color = index.data(Qt::UserRole + 1);
+        if (!color.isValid()) {
+            QStyledItemDelegate::paint(painter, option, index);
+            return;
+        }
+        QStyleOptionViewItem plain = option;
+        initStyleOption(&plain, index);
+        const QString text = plain.text;
+        plain.text.clear();
+        const QWidget *widget = option.widget;
+        (widget ? widget->style() : QApplication::style())->drawControl(QStyle::CE_ItemViewItem, &plain, painter, widget);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        const QFontMetrics fm(plain.font);
+        const QRectF chip(option.rect.left() + 6.0, option.rect.center().y() - fm.height() / 2.0 - 2.0, fm.horizontalAdvance(text) + 16.0, fm.height() + 4.0);
+        const QColor ink = color.value<QColor>();
+        painter->setPen(QPen(ink, 1.0));
+        painter->setBrush(QColor(Qt::white));
+        painter->drawRoundedRect(chip, 4.0, 4.0);
+        painter->setFont(plain.font);
+        painter->drawText(chip, Qt::AlignCenter, text);
+        painter->restore();
+    }
+    [[nodiscard]] QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        if (index.data(Qt::UserRole + 1).isValid()) {
+            size.rwidth() += 28;
+        }
+        return size;
+    }
+};
 
 class TypologySelectionDialog final : public QDialog
 {
@@ -72,7 +115,7 @@ public:
     {
         setObjectName(QStringLiteral("typologySelectionDialog"));
         setWindowTitle(QObject::tr("Escolher tipologia da ligação"));
-        resize(1040, 660);
+        resize(1180, 700);
         setStyleSheet(ConnectionStyle::sharedStyleSheet());
 
         auto *root = new QVBoxLayout(this);
@@ -127,10 +170,11 @@ public:
         auto *bodyLayout = new QHBoxLayout;
         bodyLayout->setSpacing(12);
 
-        m_table = new QTableWidget(0, 5, this);
+        m_table = new QTableWidget(0, 3, this);
         m_table->setObjectName(QStringLiteral("typologyTable"));
-        m_table->setHorizontalHeaderLabels({QObject::tr("Tipologia"), QObject::tr("Norma"), QObject::tr("Resposta mecânica"),
-                                            QObject::tr("Capacidades"), QObject::tr("Compatibilidade")});
+        m_table->setHorizontalHeaderLabels({QObject::tr("Tipologia"), QObject::tr("Resistência"), QObject::tr("Rigidez e curva M–θ")});
+        m_table->setItemDelegate(new ChipDelegate(m_table));
+        m_table->setWordWrap(true);
         m_table->verticalHeader()->hide();
         m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
         m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -138,14 +182,13 @@ public:
         m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
         m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
         m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-        m_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-        m_table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+        m_table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);   // nomes inteiros (quebram a linha se preciso)
         bodyLayout->addWidget(m_table, 3);
 
         auto *detailCard = new QWidget(this);
         detailCard->setObjectName(QStringLiteral("typologyDetailCard"));
-        detailCard->setMinimumWidth(310);
-        detailCard->setMaximumWidth(370);
+        detailCard->setMinimumWidth(360);
+        detailCard->setMaximumWidth(440);
         detailCard->setStyleSheet(QStringLiteral("QWidget#typologyDetailCard { background:#ffffff; border:1px solid #d5dce6; border-radius:4px; }"));
         auto *detailLayout = new QVBoxLayout(detailCard);
         detailLayout->setContentsMargins(10, 10, 10, 10);
@@ -163,12 +206,11 @@ public:
         m_detailSummary->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt;"));
         detailLayout->addWidget(m_detailSummary);
 
-        m_previewLabel = new QLabel(detailCard);
-        m_previewLabel->setObjectName(QStringLiteral("typologyPreviewLabel"));
-        m_previewLabel->setAlignment(Qt::AlignCenter);
-        m_previewLabel->setMinimumHeight(140);
-        m_previewLabel->setStyleSheet(QStringLiteral("background:#fafbfd; border:1px solid #d5dce6; border-radius:3px;"));
-        detailLayout->addWidget(m_previewLabel);
+        m_previewDrawing = new ConnectionPreview(detailCard);
+        m_previewDrawing->setObjectName(QStringLiteral("typologyPreview"));
+        m_previewDrawing->setDimensioned2D(true);   // desenho cotado nas tipologias com cotas; nas demais, o 3D de exemplo
+        m_previewDrawing->setMinimumHeight(230);
+        detailLayout->addWidget(m_previewDrawing, 2);
 
         auto *compatTitle = new QLabel(QObject::tr("Compatibilidade geométrica por par"), detailCard);
         compatTitle->setStyleSheet(QStringLiteral("font-weight:700; color:#5b6777; margin-top:4px;"));
@@ -411,7 +453,7 @@ private:
             // Linha de cabecalho do grupo (nao selecionavel)
             const int headerRow = m_table->rowCount();
             m_table->insertRow(headerRow);
-            m_table->setSpan(headerRow, 0, 1, 5);
+            m_table->setSpan(headerRow, 0, 1, 3);
             auto *hdr = new QTableWidgetItem(groupTitle(group));
             hdr->setFlags(Qt::NoItemFlags);
             QFont f = hdr->font();
@@ -427,45 +469,46 @@ private:
                 if (firstSelectableRow < 0) {
                     firstSelectableRow = r;
                 }
-                auto *nameItem = new QTableWidgetItem(QStringLiteral("%1 · %2").arg(row->name, row->group));
+                auto *nameItem = new QTableWidgetItem(row->name);   // nome inteiro; o grupo e a descricao vao na dica
                 nameItem->setData(Qt::UserRole, row->type);
-                m_table->setItem(r, 0, nameItem);
-
-                m_table->setItem(r, 1, new QTableWidgetItem(row->normativeDesign ? QObject::tr("● NBR") : QStringLiteral("—")));
-
-                QString mechText;
-                QString capText;
-                if (group == GroupKind::FullMechanical) {
-                    mechText = QObject::tr("● completa");
-                    capText = QObject::tr("Resistência · Sj,ini · Mj,Rd · M–θ · classificação");
-                } else if (group == GroupKind::ResistanceOnly) {
-                    mechText = QObject::tr("◐ só Mj,Rd");
-                    capText = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
-                } else {
-                    mechText = QObject::tr("○ sem modelo");
-                    capText = QObject::tr("Resistência NBR");
-                }
-                m_table->setItem(r, 2, new QTableWidgetItem(mechText));
-                m_table->setItem(r, 3, new QTableWidgetItem(capText));
-
-                QString compatSummary = QObject::tr("✔ compatível");
+                nameItem->setToolTip(QStringLiteral("%1 — %2").arg(row->group, ConnectionService::typeSummary(row->type)));
                 if (!m_pairs.isEmpty()) {
                     int compatCount = 0;
-                    for (const auto &p : m_pairs) {
-                        if (checkPairCompatibility(row->type, p).compatible) {
+                    for (const auto &pair : m_pairs) {
+                        if (checkPairCompatibility(row->type, pair).compatible) {
                             ++compatCount;
                         }
                     }
                     const int total = static_cast<int>(m_pairs.size());
-                    if (compatCount == total) {
-                        compatSummary = QObject::tr("✔ %1/%2 pares").arg(compatCount).arg(total);
-                    } else if (compatCount > 0) {
-                        compatSummary = QObject::tr("▲ %1/%2 pares").arg(compatCount).arg(total);
-                    } else {
-                        compatSummary = QObject::tr("⊘ 0/%1 pares").arg(total);
+                    if (compatCount < total) {   // so quando nao serve a todos: o detalhe por par fica ao lado
+                        nameItem->setText(QObject::tr("%1  (⊘ serve a %2 de %3 pares)").arg(row->name).arg(compatCount).arg(total));
                     }
                 }
-                m_table->setItem(r, 4, new QTableWidgetItem(compatSummary));
+                m_table->setItem(r, 0, nameItem);
+
+                auto *resistanceItem = new QTableWidgetItem(row->normativeDesign ? QObject::tr("● NBR") : QStringLiteral("—"));
+                m_table->setItem(r, 1, resistanceItem);
+
+                QString mechText;
+                QString mechTip;
+                QColor chipColor;
+                if (group == GroupKind::FullMechanical) {
+                    mechText = QObject::tr("● completa");
+                    mechTip = QObject::tr("Resistência · Sj,ini · Mj,Rd · curva M–θ · classificação");
+                    chipColor = QColor(0x2e, 0x7d, 0x32);
+                } else if (group == GroupKind::ResistanceOnly) {
+                    mechText = QObject::tr("◐ só Mj,Rd");
+                    mechTip = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
+                    chipColor = QColor(0xb2, 0x6a, 0x00);
+                } else {
+                    mechText = QObject::tr("○ sem modelo");
+                    mechTip = QObject::tr("Resistência NBR; sem modelo mecânico");
+                    chipColor = QColor(0x5f, 0x7d, 0x8c);
+                }
+                auto *mechItem = new QTableWidgetItem(mechText);
+                mechItem->setToolTip(mechTip);
+                mechItem->setData(Qt::UserRole + 1, chipColor);
+                m_table->setItem(r, 2, mechItem);
             }
         }
 
@@ -476,10 +519,41 @@ private:
             m_selectedType = -1;
             m_detailTitle->setText(QObject::tr("Nenhuma tipologia encontrada"));
             m_detailSummary->clear();
-            m_previewLabel->setPixmap(QPixmap());
+            m_previewDrawing->clear();
             m_pairCompatTable->setRowCount(0);
             m_applyBtn->setEnabled(false);
         }
+    }
+
+    /// Desenho da tipologia com os dados do 1o par (ou uma viga de exemplo): mesmas dimensoes padrao da criacao.
+    void showPreview()
+    {
+        BeamInfo beam;
+        beam.family = QStringLiteral("W Laminado");
+        beam.depth = 310.0;
+        beam.bf = 165.0;
+        beam.tf = 9.7;
+        beam.tw = 5.8;
+        beam.geometry = {{QStringLiteral("d"), 310.0}, {QStringLiteral("bf"), 165.0}, {QStringLiteral("tf"), 9.7}, {QStringLiteral("tw"), 5.8}};
+        if (!m_pairs.isEmpty() && m_pairs.first().beam) {
+            beam = *m_pairs.first().beam;
+        }
+        NodeConnection example = ConnectionService::makeDefault(m_selectedType, beam, 250.0, 400.0);
+        if (!m_pairs.isEmpty()) {
+            const TargetPair pair = m_pairs.first();
+            example.nodeId = pair.nodeId;
+            example.memberId = pair.beamMemberId;
+            if (pair.supportMemberId > 0) {
+                example.values[QStringLiteral("supMember")] = static_cast<double>(pair.supportMemberId);
+            }
+            ConnectionService::applyModelDimensions(example, [pair](int memberId) -> std::optional<BeamInfo> {
+                if (memberId == pair.beamMemberId) {
+                    return pair.beam;
+                }
+                return memberId == pair.supportMemberId ? pair.support : std::nullopt;
+            });
+        }
+        m_previewDrawing->setConnection(example);
     }
 
     void onRowSelected(int row)
@@ -494,7 +568,7 @@ private:
         m_selectedType = item->data(Qt::UserRole).toInt();
         m_detailTitle->setText(ConnectionService::typeName(m_selectedType));
         m_detailSummary->setText(ConnectionService::typeSummary(m_selectedType));
-        m_previewLabel->setPixmap(ConnectionPreview::example(m_selectedType, QSize(260, 150)));
+        showPreview();
         m_applyBtn->setEnabled(true);
 
         m_pairCompatTable->setRowCount(static_cast<int>(m_pairs.size()));
@@ -519,7 +593,7 @@ private:
     QTableWidget *m_table {nullptr};
     QLabel *m_detailTitle {nullptr};
     QLabel *m_detailSummary {nullptr};
-    QLabel *m_previewLabel {nullptr};
+    ConnectionPreview *m_previewDrawing {nullptr};
     QTableWidget *m_pairCompatTable {nullptr};
     QPushButton *m_applyBtn {nullptr};
 };

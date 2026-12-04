@@ -17,6 +17,7 @@
 #include "app/DesignStateBytes.h"
 #include "ui/MainWindow.h"
 #include "ui/NodeRequirementPanel.h"
+#include "ui/ConnectionPreview.h"
 #include "ui/TypologySelectionDialog.h"
 
 #include <QApplication>
@@ -35,6 +36,7 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QUndoCommand>
 #include <QUndoStack>
 #include <QTemporaryDir>
@@ -1339,6 +1341,54 @@ private slots:
         dlg.setOnlyApplicableFilter(true);
         QVERIFY2(!dlg.selectTypology(NodeConnection::kEndPlate), "Chapa de extremidade nao se aplica ao par com perfil U e deve ser filtrada");
         QVERIFY2(dlg.selectTypology(NodeConnection::kGusset), "Tipologia compativel com perfil W e U deve permanecer no filtro 'Aplicaveis a todos os pares'");
+    }
+
+    // IM-15: tela do no com miniatura; seletor de tipologia com as 3 colunas do mockup, nomes inteiros e desenho cotado; resumo do gerenciador com desenho
+    void im15_nodeMiniatureTypologyColumnsAndSummaryDrawing()
+    {
+        using Structura::UI::NodeRequirementPanel;
+        using Structura::UI::TypologySelectionDialog;
+        NodeRequirementPanel nodeScreen;
+        nodeScreen.resize(980, 620);
+        const QVector<QPair<NodeRequirementPanel::Point3, NodeRequirementPanel::Point3>> bars {
+            {{0, 0, 0}, {0, 3, 0}}, {{0, 3, 0}, {5, 3, 0}}, {{5, 3, 0}, {5, 0, 0}}, {{0, 3, 0}, {0, 3, 4}}};
+        nodeScreen.setMiniature(bars, {0, 3, 0}, 3);
+        auto *miniature = nodeScreen.findChild<QWidget *>(QStringLiteral("nodeMiniature"));
+        QVERIFY2(miniature, "tela do no sem miniatura do modelo");
+        nodeScreen.show();
+        QTest::qWait(20);
+        QCOMPARE(miniature->property("segmentCount").toInt(), 4);
+        miniature->grab();
+        const QPoint mark = miniature->property("highlightPixel").toPoint();
+        QVERIFY2(miniature->rect().contains(mark) && !mark.isNull(), "no destacado dentro da miniatura");
+        QVERIFY(miniature->property("caption").toString().contains(QStringLiteral("3 barras")));
+
+        TypologySelectionDialog dlg;
+        auto *table = dlg.table();
+        QCOMPARE(table->columnCount(), 3);
+        QCOMPARE(table->horizontalHeaderItem(0)->text(), QStringLiteral("Tipologia"));
+        QCOMPARE(table->horizontalHeaderItem(1)->text(), QStringLiteral("Resistência"));
+        QCOMPARE(table->horizontalHeaderItem(2)->text(), QStringLiteral("Rigidez e curva M–θ"));
+        QVERIFY(dlg.selectTypology(NodeConnection::kEndPlate));
+        const int row = table->currentRow();
+        QCOMPARE(table->item(row, 0)->text(), ConnectionService::typeName(NodeConnection::kEndPlate));   // nome inteiro, sem o grupo colado
+        QCOMPARE(table->item(row, 2)->text(), QStringLiteral("● completa"));
+        QVERIFY2(table->item(row, 2)->data(Qt::UserRole + 1).isValid(), "curva em chip");
+        auto *drawing = dlg.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("typologyPreview"));
+        QVERIFY2(drawing && drawing->isDimensioned2D() && drawing->supportsDimensioned2D(), "desenho cotado da tipologia");
+
+        Harness h;
+        h.connections = makeSet(2);
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.resize(1400, 500);
+        panel.show();
+        panel.selectRow(0);
+        QTest::qWait(20);
+        auto *summary = panel.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("summaryDrawing"));
+        QVERIFY2(summary && summary->isVisibleTo(&panel), "resumo do gerenciador sem desenho");
+        auto *scroll = panel.findChild<QScrollArea *>(QStringLiteral("summaryScroll"));
+        QVERIFY(scroll && scroll->widget());
+        QVERIFY2(std::max(summary->minimumWidth(), summary->minimumSizeHint().width()) <= scroll->width(), "o desenho nao pode impor largura maior que o resumo");
     }
 
     // Bloco 1 (defeito 1 da conferencia de 01/12): apos "Verificar todas", abrir a ficha, navegar por todas as abas

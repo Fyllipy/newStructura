@@ -206,6 +206,7 @@ private:
     QTableWidget *m_table {nullptr};
     QComboBox *m_stateCombo {nullptr};
     QComboBox *m_typeCombo {nullptr};
+    class ConnectionPreview *m_sumDrawing {nullptr};   ///< IM-15: desenho no resumo
     QLabel *m_summary {nullptr};
     QPushButton *m_verifyAll {nullptr};
     QPushButton *m_calcAllReq {nullptr};

@@ -647,7 +647,7 @@ void MainWindow::onConnectionManager()
         }
         QDialog dlg(this);
         dlg.setWindowTitle(tr("Nó %1 — análise do requisito").arg(nodeId));
-        dlg.resize(980, 620);
+        dlg.resize(1180, 700);
         auto *layout = new QVBoxLayout(&dlg);
         layout->setContentsMargins(0, 0, 0, 0);
         int createdFirstId = 0;
@@ -788,6 +788,28 @@ void MainWindow::onConnectionManager()
         panel = new Structura::UI::NodeRequirementPanel(ncb, &dlg);
         panel->setNodeData(Structura::App::Services::NodeBehaviorService::assess(build.model, nodeId, forceToKn, options),
                            options.structuralSystem, options.bracing, m_extras.connections, m_connectionStates);
+        {   // IM-15: miniatura do modelo com o no destacado
+            using Point3 = Structura::UI::NodeRequirementPanel::Point3;
+            QHash<QUuid, Point3> position;
+            QUuid target;
+            for (const auto &node : m_sceneController->nodeInfos()) {
+                position.insert(node.id, Point3 {node.x, node.y, node.z});
+                if (node.externalId == nodeId) {
+                    target = node.id;
+                }
+            }
+            QVector<QPair<Point3, Point3>> segments;
+            int atNode = 0;
+            for (const auto &bar : m_sceneController->bars()) {
+                if (position.contains(bar.startNodeId) && position.contains(bar.endNodeId)) {
+                    segments.append({position.value(bar.startNodeId), position.value(bar.endNodeId)});
+                    atNode += (bar.startNodeId == target || bar.endNodeId == target) ? 1 : 0;
+                }
+            }
+            if (position.contains(target)) {
+                panel->setMiniature(segments, position.value(target), atNode);
+            }
+        }
         layout->addWidget(panel);
         dlg.exec();
         refreshConnectionManager();

@@ -1,4 +1,5 @@
 #include "ConnectionManagerPanel.h"
+#include "ui/ConnectionPreview.h"
 #include "ConnectionStyle.h"
 #include "TableReadability.h"
 
@@ -204,6 +205,14 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     titleRow->addWidget(m_sumImage, 0, Qt::AlignTop);
     titleRow->addWidget(m_sumTitle, 1);
     sideLayout->addLayout(titleRow);
+    m_sumDrawing = new ConnectionPreview;   // IM-15 (mockup 01): desenho da ligacao selecionada no resumo
+    m_sumDrawing->setObjectName(QStringLiteral("summaryDrawing"));
+    m_sumDrawing->setDimensioned2D(true);
+    m_sumDrawing->setMinimumSize(0, 0);
+    m_sumDrawing->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);   // cabe na largura do resumo (nao o alarga)
+    m_sumDrawing->setFixedHeight(120);
+    m_sumDrawing->hide();
+    sideLayout->addWidget(m_sumDrawing);
     m_sumState = new QLabel;
     m_sumState->setWordWrap(true);
     m_sumBlock = new QLabel;
@@ -984,11 +993,18 @@ void ConnectionManagerPanel::updateSummaryPanel()
         m_sumCause->clear();
         m_sumImage->clear();
         m_sumImage->setStyleSheet(QString());
+        m_sumDrawing->hide();
         m_sumOpen->setEnabled(false);
         m_sumShow->setEnabled(false);
         return;
     }
     m_sumTitle->setText(s.title);
+    if (const int idx = connectionIndexAt(rows.first().row()); idx >= 0) {
+        m_sumDrawing->setConnection(m_connections.at(idx), state.eta);
+        m_sumDrawing->show();
+    } else {
+        m_sumDrawing->hide();   // linha "proposta": ainda nao ha ligacao para desenhar
+    }
     m_sumState->setText(s.state);
     QStringList html;
     for (const QString &line : s.stateLines) {
