@@ -346,7 +346,7 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
                     rows.push_back({"...", "", "", ""});
                     break;
                 }
-                const std::string thickness = m->thickness > 0.0 ? numTrim(m->thickness) + "mm" : std::string("?");
+                const std::string thickness = m->thickness > 0.0 ? numTrim(m->thickness) + "mm" : std::string("n.i.");
                 rows.push_back({face ? "apoio " + thickness : thickness, numTrim(h.a), numTrim(h.b), numTrim(h.diameter)});
             }
         }

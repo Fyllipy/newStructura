@@ -1,5 +1,6 @@
 #include "drawing/SheetPainter.h"
 
+#include <QHash>
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
@@ -111,12 +112,28 @@ QString sheetToDxf(const Sheet &sheet)
         return clean.isEmpty() ? QStringLiteral("0") : clean.left(31);
     };
     auto ascii = [](const QString &text) {
+        // simbolos sem equivalente ASCII por decomposicao: codigos de controle do DXF (%%c diametro, %%d grau, %%p mais ou menos) ou nome por extenso
+        static const QHash<char16_t, QString> symbols {
+            {u'Ø', QStringLiteral("%%c")},  {u'ø', QStringLiteral("%%c")}, {u'⌀', QStringLiteral("%%c")}, {u'°', QStringLiteral("%%d")},
+            {u'±', QStringLiteral("%%p")},  {u'–', QStringLiteral("-")},   {u'—', QStringLiteral("-")},   {u'−', QStringLiteral("-")},
+            {u'×', QStringLiteral("x")},    {u'·', QStringLiteral(".")},   {u'²', QStringLiteral("2")},   {u'³', QStringLiteral("3")},
+            {u'≤', QStringLiteral("<=")},   {u'≥', QStringLiteral(">=")},  {u'…', QStringLiteral("...")}, {u'ª', QStringLiteral("a")},
+            {u'º', QStringLiteral("o")},    {u'→', QStringLiteral("->")},  {u'α', QStringLiteral("alfa")}, {u'β', QStringLiteral("beta")},
+            {u'γ', QStringLiteral("gama")}, {u'η', QStringLiteral("eta")}, {u'λ', QStringLiteral("lambda")}, {u'μ', QStringLiteral("mu")},
+            {u'ρ', QStringLiteral("rho")},  {u'σ', QStringLiteral("sigma")}, {u'τ', QStringLiteral("tau")}, {u'χ', QStringLiteral("chi")}};
         QString clean;
-        for (const QChar c : text.normalized(QString::NormalizationForm_D)) {
+        for (const QChar original : text) {
+            const auto symbol = symbols.constFind(original.unicode());
+            if (symbol != symbols.constEnd()) {
+                clean += *symbol;
+                continue;
+            }
+            for (const QChar c : QString(original).normalized(QString::NormalizationForm_D)) {
             if (c.unicode() < 128) {
                 clean += c;
             } else if (c.category() != QChar::Mark_NonSpacing) {
                 clean += QLatin1Char('?');
+            }
             }
         }
         return clean;

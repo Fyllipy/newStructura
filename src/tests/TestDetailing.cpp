@@ -6,6 +6,7 @@
 #include "app/services/DstvExporter.h"
 #include "app/services/FabricationModel.h"
 #include "app/services/SheetBuilderInternal.h"
+#include "drawing/SheetPainter.h"
 
 using namespace Structura::App::Services;
 using NC = Structura::App::ProjectData::NodeConnection;
@@ -443,6 +444,21 @@ private slots:
         const auto custom = SheetBuilder::build(in, composed);
         QCOMPARE(custom.size(), size_t(1));
         QVERIFY(textOf(custom.front()).contains(QStringLiteral("PEÇAS DA LIGAÇÃO")));
+    }
+
+    void m1_dxfKeepsDiameterDashAndEta()
+    {
+        Structura::Drawing::Sheet sheet;
+        const int layer = sheet.addLayer("TEXTO", {0, 0, 0}, 0.18);
+        sheet.text({10.0, 10.0}, "Ø22 — η = 0,85 ± 1° ≤ 5 × 2 m² ≥ α λ χ Ligação", 2.0, layer);
+        const QString dxf = Structura::Drawing::sheetToDxf(sheet);
+        QVERIFY2(dxf.contains(QStringLiteral("%%c22 - eta = 0,85 %%p 1%%d <= 5 x 2 m2 >= alfa lambda chi Ligacao")), qPrintable(dxf.mid(dxf.indexOf(QStringLiteral("TEXT\r\n")))));
+        // nas pranchas reais da ligacao nenhum caractere vira "?"
+        const NC c = make(147);
+        for (const auto &real : {detailSheet(c), fabricationSheet(c), detailSheet(make(NC::kShearTab)), fabricationSheet(make(NC::kShearTab))}) {
+            const QString text = Structura::Drawing::sheetToDxf(real);
+            QVERIFY2(!text.contains(QLatin1Char('?')), qPrintable(text.mid(text.indexOf(QLatin1Char('?')) - 60, 120)));
+        }
     }
 };
 
