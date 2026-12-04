@@ -84,6 +84,8 @@ public:
             ConnectionService::Evaluation evaluation;
             ConnectionService::Forces forces;
             bool hasForces {false};
+            QString requirementText;    ///< comportamento requerido (6.1.2): "✔ atende…" | "✖ não atende…" | "⁇ indeterminado" | vazio = nao avaliado
+            QString requirementCause;   ///< causa do requerido (texto do calculo)
         };
         QVector<ConnectionEntry> connections;
     };

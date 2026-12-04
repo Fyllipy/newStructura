@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "app/services/ConnectionStateService.h"
 
 #include "ConnectionForces.h"
 
@@ -31,6 +32,7 @@ void MainWindow::fillDesignReportInput(ReportService::Input &input)
             input.stories = run.elsStories.stories;
             input.storyResults = run.elsStories.storyResults;
             input.designWarnings = run.warnings;
+            const auto stateInputs = connectionStateInputsFactory();
             for (const auto &connection : m_extras.connections) {
                 ReportService::Input::ConnectionEntry entry;
                 entry.connection = connection;
@@ -38,6 +40,17 @@ void MainWindow::fillDesignReportInput(ReportService::Input &input)
                 entry.hasForces = forces.has_value();
                 entry.forces = forces.value_or(Structura::App::Services::ConnectionService::Forces {});
                 entry.evaluation = Structura::App::Services::ConnectionService::evaluate(connection, entry.forces, [this](int memberId) { return connectionModelMember(memberId); });
+                // comportamento requerido: o MESMO estado unico da interface (resistencia e requerido separados)
+                {
+                    auto inputs = stateInputs(connection, m_extras.connections);
+                    inputs.forces = forces;
+                    inputs.withMechanical = true;
+                    const auto state = Structura::App::Services::ConnectionStateService::compute(connection, inputs);
+                    if (state.requirement != Structura::App::Services::RequirementStatus::NotAssessed) {
+                        entry.requirementText = Structura::App::Services::ConnectionStateService::requirementText(state);
+                    }
+                    entry.requirementCause = state.requirementSummary;
+                }
                 input.connections.append(entry);
             }
         }

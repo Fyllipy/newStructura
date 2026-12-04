@@ -715,17 +715,18 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
         }
         Table summary;
         summary.caption = S(QStringLiteral("Resumo das ligações"));
-        summary.header = {"Nó", "Viga", "Tipo", "Descrição", "V (kN)", "N (kN)", "η"};
-        summary.widths = {1, 1.4, 2.4, 5, 1, 1, 1};
-        summary.align = {'c', 'c', 'l', 'l', 'r', 'r', 'r'};
+        summary.header = {"Nó", "Viga", "Tipo", "Descrição", "V (kN)", "N (kN)", "Resistência (η)", "Requerido"};
+        summary.widths = {1, 1.4, 2.4, 4, 1, 1, 1.6, 2};
+        summary.align = {'c', 'c', 'l', 'l', 'r', 'r', 'r', 'l'};
         for (const auto &entry : input.connections) {
             const auto &c = entry.connection;
             summary.rows.push_back({std::to_string(c.nodeId), S(QStringLiteral("%1 (%2)").arg(c.memberId).arg(c.atEnd ? QStringLiteral("fim") : QStringLiteral("início"))),
                                     S(ConnectionService::typeName(c.type)), S(entry.evaluation.description),
                                     entry.hasForces ? S(num(entry.forces.shear / 1000.0, 1)) : "-", entry.hasForces ? S(num(entry.forces.axial / 1000.0, 1)) : "-",
-                                    entry.evaluation.incomplete() ? std::string("NÃO VERIFICÁVEL") : S(num(entry.evaluation.maxRatio, 2))});
+                                    entry.evaluation.summary().failed > 0 ? std::string("REPROVADA") : (entry.evaluation.incomplete() ? std::string("NÃO VERIFICÁVEL") : S(num(entry.evaluation.maxRatio, 2))),
+                                    entry.requirementText.isEmpty() ? std::string("não avaliado") : S(entry.requirementText)});
             summary.status.push_back({CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None,
-                                      entry.evaluation.incomplete() ? CellStatus::Fail : statusOf(entry.evaluation.maxRatio)});
+                                      entry.evaluation.summary().failed > 0 ? CellStatus::Fail : (entry.evaluation.incomplete() ? CellStatus::NotVerified : statusOf(entry.evaluation.maxRatio)), CellStatus::None});
         }
         doc.table(summary);
         for (const auto &entry : input.connections) {
@@ -736,9 +737,12 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                 // RESULTADO GLOBAL: APROVADA so com todas as verificacoes obrigatorias executadas e atendidas; caso contrario o motivo e listado
                 const auto summaryOfChecks = entry.evaluation.summary();
                 const bool incomplete = entry.evaluation.incomplete();
-                const QString verdictText = QStringLiteral("Resistência da ligação: %1 (%2 verificação(ões) executada(s), %3 reprovada(s), %4 não verificável(is), %5 não aplicável(is)). Comportamento requerido (6.1.2): não avaliado neste relatório; a ligação só é aprovada com resistência e requerido atendidos (veja a ficha da ligação).")
+                const QString verdictText = QStringLiteral("Resistência da ligação: %1 (%2 verificação(ões) executada(s), %3 reprovada(s), %4 não verificável(is), %5 não aplicável(is)). A ligação só é aprovada com resistência e comportamento requerido atendidos.")
                                                 .arg(entry.evaluation.resistanceLabel()).arg(summaryOfChecks.executed).arg(summaryOfChecks.failed).arg(summaryOfChecks.unverifiable).arg(summaryOfChecks.notApplicable);
-                doc.blocks.push_back(paragraphOf(S(verdictText), incomplete || summaryOfChecks.failed > 0 ? ParagraphStyle::Fail : ParagraphStyle::Ok, true));
+                doc.blocks.push_back(paragraphOf(S(verdictText), summaryOfChecks.failed > 0 ? ParagraphStyle::Fail : (incomplete ? ParagraphStyle::Warn : ParagraphStyle::Ok), true));
+                doc.paragraph(S(QStringLiteral("Comportamento requerido do nó (NBR 8800:2024, 6.1.2): %1%2.")
+                                    .arg(entry.requirementText.isEmpty() ? QStringLiteral("não avaliado") : entry.requirementText,
+                                         entry.requirementCause.isEmpty() ? QString() : QStringLiteral(" — ") + entry.requirementCause)));
                 if (incomplete) {
                     doc.paragraph("A ligação NÃO pode ser apresentada como aprovada: há verificação obrigatória que não pôde ser realizada por dados insuficientes ou inválidos. Corrija os dados abaixo e reverifique.");
                     for (const QString &problem : entry.evaluation.problems()) {
@@ -757,7 +761,7 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                 if (check.status != Structura::Design::Connections::CheckStatus::Evaluated) {
                     // nao calculada: mostra o ESTADO no lugar da razao (NAO VERIFICAVEL / NAO APLICAVEL / INFORMACAO)
                     const bool isComplementary = check.status == Structura::Design::Connections::CheckStatus::Complementary;
-                    const auto st = check.status == Structura::Design::Connections::CheckStatus::Unverifiable ? CellStatus::Fail : (isComplementary ? CellStatus::Complementary : CellStatus::None);
+                    const auto st = check.status == Structura::Design::Connections::CheckStatus::Unverifiable ? CellStatus::NotVerified : (isComplementary ? CellStatus::Complementary : CellStatus::None);
                     const bool comp = isComplementary && check.resistance > 0.0;   // a advertencia de divergencia nao tem demanda/resistencia: so a mensagem
                     const bool warning = check.origin == Structura::Design::Connections::CheckOrigin::DivergenceWarning;
                     const std::string label = isComplementary ? std::string("◇ ") + check.statusLabel() : check.statusLabel();
@@ -780,7 +784,7 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                         // estado e linhas de memoria da verificacao nao calculada (inclui a secao do pilar utilizada, a origem e as causas)
                         const bool isComplementary = check.status == Structura::Design::Connections::CheckStatus::Complementary;
                         doc.blocks.push_back(paragraphOf(S(QStringLiteral("%1%2 — %3").arg(isComplementary ? QStringLiteral("◇ ") : QString(), QString::fromStdString(check.name), QString::fromStdString(check.statusLabel()))),
-                                                         check.status == Structura::Design::Connections::CheckStatus::Unverifiable ? ParagraphStyle::Fail : (isComplementary ? ParagraphStyle::Note : ParagraphStyle::Normal), true));
+                                                         check.status == Structura::Design::Connections::CheckStatus::Unverifiable ? ParagraphStyle::Warn : (isComplementary ? ParagraphStyle::Note : ParagraphStyle::Normal), true));
                         for (const auto &line : check.lines) {
                             doc.paragraph(line);
                         }

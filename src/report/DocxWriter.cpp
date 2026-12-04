@@ -606,6 +606,7 @@ private:
                     case CellStatus::Warn: fill = "FFF1D6"; color = "8A5A00"; bold = true; break;
                     case CellStatus::Fail: fill = "FBE1DE"; color = "A32A1E"; bold = true; break;
                     case CellStatus::Complementary: fill = "ECE9FA"; color = "4B3FA0"; bold = true; break;
+                    case CellStatus::NotVerified: fill = "EFE6F6"; color = "5B2F86"; bold = true; break;
                     case CellStatus::None: break;
                     }
                 }

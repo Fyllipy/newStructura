@@ -154,6 +154,7 @@ HtmlResult toHtml(const ReportDocument &doc, double eqPx, bool includeCover)
                         case CellStatus::Warn: bg = QStringLiteral("#fff1d6"); color = QStringLiteral("#8a5a00"); bold = true; break;
                         case CellStatus::Fail: bg = QStringLiteral("#fbe1de"); color = QStringLiteral("#a32a1e"); bold = true; break;
                         case CellStatus::Complementary: bg = QStringLiteral("#ece9fa"); color = QStringLiteral("#4b3fa0"); bold = true; break;
+                        case CellStatus::NotVerified: bg = QStringLiteral("#efe6f6"); color = QStringLiteral("#5b2f86"); bold = true; break;
                         case CellStatus::None: break;
                         }
                     }

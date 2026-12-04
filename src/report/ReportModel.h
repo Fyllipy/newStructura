@@ -33,7 +33,7 @@ struct Equation {
 };
 
 /// Status usado para colorir celulas de tabela.
-enum class CellStatus { None = 0, Ok, Warn, Fail, Complementary };   // Complementary: metodo informativo, identidade propria (indigo)
+enum class CellStatus { None = 0, Ok, Warn, Fail, Complementary, NotVerified };   // Complementary: metodo informativo (indigo); NotVerified: ⊘, nunca a cor de reprovacao (roxo)
 
 struct Table {
     std::string caption;

@@ -418,6 +418,35 @@ private slots:
         QVERIFY2(only.contains(QStringLiteral("capacidade de rotação")), "o que fica fora do escopo e declarado");
     }
 
+    // IM-1/IM-2: "nao verificavel" nunca usa a cor de reprovacao; o requerido aparece separado da resistencia
+    void im12_unverifiableIsNotPaintedAsFailureAndRequirementIsReported()
+    {
+        ReportService::Input in;
+        in.projectName = QStringLiteral("Cores");
+        ReportService::Input::ConnectionEntry entry;
+        entry.connection = connection(2, 700.0);   // 2 fileiras tracionadas: mesa do pilar = limite do metodo (nao verificavel)
+        entry.forces = forces(1.0, 1.0);
+        entry.hasForces = true;
+        entry.evaluation = ConnectionService::evaluate(entry.connection, entry.forces, ConnectionService::withoutModel());
+        entry.requirementText = QStringLiteral("✖ não atende ao requerido");
+        entry.requirementCause = QStringLiteral("Si abaixo do limite de rígida");
+        const auto summary = entry.evaluation.summary();
+        QVERIFY2(summary.unverifiable > 0 && summary.failed == 0, "caso: nao verificavel sem reprovacao");
+        in.connections.push_back(entry);
+        ReportService::Options opt;
+        Structura::Report::ReportDocument doc;
+        ReportService::appendDesignChapters(doc, in, opt, [](const QString &) {});
+        const QString html = Structura::Report::toHtml(doc).html;
+        const int at = html.indexOf(QStringLiteral("Resumo das ligações"));
+        QVERIFY(at >= 0);
+        const QString chapter = html.mid(at);
+        QVERIFY2(!chapter.contains(QStringLiteral("#fbe1de")) && !chapter.contains(QStringLiteral("#f8dad6")), "sem cor de reprovacao quando nada reprova");
+        QVERIFY2(chapter.contains(QStringLiteral("#efe6f6")), "cor propria de nao verificavel (roxo)");
+        QVERIFY(chapter.contains(QStringLiteral("Requerido")));
+        QVERIFY2(chapter.contains(QStringLiteral("não atende ao requerido")) && chapter.contains(QStringLiteral("Si abaixo do limite de rígida")), "requerido e causa por ligacao");
+        QVERIFY2(!chapter.contains(QStringLiteral("não avaliado neste relatório")), "o requerido avaliado nao e declarado como nao avaliado");
+    }
+
     // ---------------------------------------------------------------- I4: relatorio
     void reportCarriesTheComplementaryIdentity()
     {
