@@ -771,6 +771,44 @@ private slots:
         QCOMPARE(proposed, 3);
     }
 
+    // a barra de razao nunca passa por cima do numero (conferido nos pixels da celula)
+    void checksTableRatioNumberAndBarNeverOverlap()
+    {
+        namespace D = Structura::Design::Connections;
+        D::Check check;
+        check.name = "Verificacao de teste";
+        check.clause = "6.3";
+        check.demand = 89.2;
+        check.resistance = 100.0;
+        check.unit = "kN";
+        Structura::UI::ConnectionChecksTable table;
+        table.resize(1200, 160);
+        table.setChecks({check});
+        table.show();
+        QTest::qWait(50);
+        const QRect cell = table.visualRect(table.model()->index(0, Structura::UI::ConnectionChecksTable::kRatio));
+        QVERIFY(!cell.isEmpty());
+        const QImage image = table.viewport()->grab(cell).toImage().convertToFormat(QImage::Format_RGB32);
+        QRect bar, text;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c = image.pixelColor(x, y);
+                const bool green = std::abs(c.red() - 0x3c) < 8 && std::abs(c.green() - 0xaa) < 8 && std::abs(c.blue() - 0x5a) < 8;
+                const bool ink = c.red() < 110 && c.green() < 110 && c.blue() < 130;
+                if (green) {
+                    bar |= QRect(x, y, 1, 1);
+                }
+                if (ink) {
+                    text |= QRect(x, y, 1, 1);
+                }
+            }
+        }
+        QVERIFY2(!bar.isEmpty() && !text.isEmpty(), "barra ou numero nao desenhados");
+        QVERIFY2(!bar.intersects(text), qPrintable(QStringLiteral("barra x=%1..%2 y=%3..%4 sobre o numero x=%5..%6 y=%7..%8").arg(bar.left()).arg(bar.right()).arg(bar.top()).arg(bar.bottom()).arg(text.left()).arg(text.right()).arg(text.top()).arg(text.bottom())));
+        QVERIFY2(bar.left() > text.right(), "o numero fica a esquerda e a barra a direita");
+        QVERIFY(bar.width() >= 30);
+    }
+
     // com uma so versao nao ha v1 x v1: a Visao geral diz que so ha uma versao
     void versionComparisonWithASingleVersionSaysSoInsteadOfComparingItWithItself()
     {

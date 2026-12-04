@@ -25,11 +25,26 @@ public:
     using QStyledItemDelegate::QStyledItemDelegate;
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
-        QStyledItemDelegate::paint(painter, option, index);
+        // numero a esquerda, barra a direita: a barra nunca passa por cima do numero
+        QStyleOptionViewItem background = option;
+        initStyleOption(&background, index);
+        const QString number = background.text;
+        background.text.clear();
+        const QWidget *widget = option.widget;
+        (widget ? widget->style() : QApplication::style())->drawControl(QStyle::CE_ItemViewItem, &background, painter, widget);
+        const int textWidth = numberWidth(background);
+        painter->save();
+        painter->setFont(background.font);
+        painter->setPen(background.palette.color((background.state & QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text));
+        if (background.state & QStyle::State_Selected) {
+            painter->setPen(QColor(0x10, 0x2a, 0x56));   // mesma cor da selecao definida na folha de estilo da tabela
+        }
+        painter->drawText(QRect(option.rect.left() + 4, option.rect.top(), textWidth, option.rect.height()), Qt::AlignVCenter | Qt::AlignLeft, number);
+        painter->restore();
         const double ratio = index.data(kRatioRole).toDouble();
         const int status = index.data(kStatusRole).toInt();
-        const QRect cell = option.rect.adjusted(4, 4, -4, -4);
-        const QRect track(cell.left(), cell.bottom() - 6, cell.width(), 6);
+        const QRect cell = option.rect.adjusted(4 + textWidth + 8, 4, -4, -4);
+        const QRect track(cell.left(), cell.center().y() - 3, std::max(0, cell.width()), 6);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
@@ -55,10 +70,15 @@ public:
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
         QSize s = QStyledItemDelegate::sizeHint(option, index);
-        s.setWidth(std::max(s.width(), 110));
+        QStyleOptionViewItem o = option;
+        initStyleOption(&o, index);
+        s.setWidth(std::max(s.width(), numberWidth(o) + 72));
         s.setHeight(std::max(s.height(), 26));
         return s;
     }
+
+private:
+    static int numberWidth(const QStyleOptionViewItem &option) { return QFontMetrics(option.font).horizontalAdvance(QStringLiteral("00,000")); }
 };
 } // namespace
 
