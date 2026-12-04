@@ -1,3 +1,4 @@
+#include "ui/DecimalDisplay.h"
 #include "ConnectionChecksTable.h"
 #include "app/services/ConnectionService.h"
 
@@ -66,7 +67,7 @@ QString ConnectionChecksTable::formatNumber(double value)
     if (std::abs(value) >= 1.0e8) {
         return QStringLiteral("—");
     }
-    return QString::number(value, 'f', std::abs(value) >= 100.0 ? 1 : 2);
+    return decimalComma(QString::number(value, 'f', std::abs(value) >= 100.0 ? 1 : 2));
 }
 
 ConnectionChecksTable::ConnectionChecksTable(QWidget *parent)
@@ -111,7 +112,7 @@ void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
             const QString unit = QString::fromStdString(check->unit);
             item->setText(kDemand, QStringLiteral("%1 %2").arg(formatNumber(adopted), unit).trimmed());
             item->setText(kResistance, QStringLiteral("%1 %2").arg(formatNumber(limit), unit).trimmed());
-            item->setText(kRatio, QString::number(check->ratio(), 'f', 3));
+            item->setText(kRatio, decimalComma(QString::number(check->ratio(), 'f', 3)));
         } else {
             item->setText(kDemand, QStringLiteral("—"));
             item->setText(kResistance, QStringLiteral("—"));

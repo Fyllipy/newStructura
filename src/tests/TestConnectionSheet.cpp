@@ -9,6 +9,7 @@
 #include "ui/ConnectionChecksTable.h"
 #include "design/EndPlateConnection.h"
 #include "ui/ConnectionPreview.h"
+#include "ui/MechanicalCurveWidget.h"
 #include "ui/ConnectionSheet.h"
 
 #include <QApplication>
@@ -897,7 +898,7 @@ private slots:
             const QString ratio = table->cellText(row, Structura::UI::ConnectionChecksTable::kRatio);
             if (!ratio.isEmpty() && ratio != QStringLiteral("—")) {
                 ++numeric;
-                QVERIFY2(memorial.contains(QStringLiteral("= %1").arg(ratio)), qPrintable(table->nameAt(row) + QStringLiteral(" razao ") + ratio));
+                QVERIFY2(memorial.contains(QStringLiteral("= %1").arg(QString(ratio).replace(QLatin1Char(','), QLatin1Char('.')))), qPrintable(table->nameAt(row) + QStringLiteral(" razao ") + ratio));
             }
         }
         QVERIFY(numeric > 0);
@@ -1162,6 +1163,38 @@ private slots:
                      qPrintable(QStringLiteral("%1x%2: legenda (%3..%4) sobre o desenho (%5..%6)").arg(size.width()).arg(size.height()).arg(legendRect.top()).arg(legendRect.bottom()).arg(drawing.top()).arg(drawing.bottom())));
             QVERIFY2(drawing.height() >= 40, qPrintable(QStringLiteral("%1x%2: desenho com altura %3").arg(size.width()).arg(size.height()).arg(drawing.height())));
         }
+    }
+
+    // IM-8 (auditoria): virgula decimal na tabela de verificacoes, lista de pecas, cotas e resumo do grafico
+    void im8_decimalCommaInTableListAndChart()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.values["plateT"] = 22.4;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        const QRegularExpression point(QStringLiteral("(?<![\\w.])\\d+\\.\\d+(?![\\d]|\\.\\d)"));
+        auto *table = sheet.checksTable();
+        QVERIFY(table && table->checkCount() > 0);
+        using Table = Structura::UI::ConnectionChecksTable;
+        for (int row = 0; row < table->checkCount(); ++row) {
+            for (const int col : {Table::kDemand, Table::kResistance, Table::kRatio}) {
+                const QString cell = table->cellText(row, col);
+                QVERIFY2(!point.match(cell).hasMatch(), qPrintable(QStringLiteral("tabela: ") + cell));
+            }
+        }
+        const QString overview = sheet.overviewText();
+        const int parts = overview.indexOf(QStringLiteral("Chapa de extremidade 22"));
+        QVERIFY2(parts >= 0, qPrintable(overview));
+        QVERIFY2(overview.mid(parts).contains(QStringLiteral("22,4 mm")), qPrintable(overview.mid(parts)));
+        Structura::UI::MechanicalCurveWidget::Series series;
+        series.resistanceOnly = true;
+        series.mjRd = 123.4;
+        QVERIFY2(series.statusLine(true).contains(QStringLiteral("123,4 kN·m")), qPrintable(series.statusLine(true)));
+        auto *preview = sheet.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("geometryPreview"));
+        QVERIFY(preview);
+        const QString callouts = preview->dimensionCallouts().join(QLatin1Char(' '));
+        QVERIFY2(!point.match(callouts).hasMatch(), qPrintable(callouts));
     }
 
     void sheetFitsCommonResolutions()

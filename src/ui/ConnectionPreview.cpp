@@ -1,4 +1,5 @@
 #include "ConnectionPreview.h"
+#include "ui/DecimalDisplay.h"
 
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
@@ -120,7 +121,7 @@ QStringList ConnectionPreview::dimensionCallouts() const
     auto add = [&](const QString &sym, const QString &key, const QString &unit = QStringLiteral("mm")) {
         if (v.contains(key)) {
             const double val = v.value(key);
-            const QString num = std::abs(val - std::round(val)) < 1e-6 ? QString::number(val, 'f', 0) : QString::number(val, 'f', 1);
+            const QString num = decimalComma(std::abs(val - std::round(val)) < 1e-6 ? QString::number(val, 'f', 0) : QString::number(val, 'f', 1));
             out << (unit.isEmpty() ? QStringLiteral("%1 = %2").arg(sym, num) : QStringLiteral("%1 = %2 %3").arg(sym, num, unit));
         }
     };
@@ -282,7 +283,7 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
         const auto &v = m_connection.values;
         auto fmt = [&](const QString &key, double def) {
             const double val = v.value(key, def);
-            return std::abs(val - std::round(val)) < 1e-6 ? QString::number(val, 'f', 0) : QString::number(val, 'f', 1);
+            return decimalComma(std::abs(val - std::round(val)) < 1e-6 ? QString::number(val, 'f', 0) : QString::number(val, 'f', 1));
         };
         auto drawDimH = [&](double x1, double x2, double y, const QString &text) {
             painter.setPen(QPen(QColor(0x0a, 0x6a, 0x9b), 1.0));

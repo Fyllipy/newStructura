@@ -4,6 +4,7 @@
 // Extraido de NodeBehaviorDialog.cpp sem mudar o desenho nem os textos.
 
 #include "app/services/ConnectionMechanicalResponseService.h"
+#include "ui/DecimalDisplay.h"
 
 #include <QPainter>
 #include <QPaintEvent>
@@ -32,7 +33,7 @@ public:
         {
             const QString dir = positive ? QObject::tr("Sentido positivo") : QObject::tr("Sentido negativo");
             if (resistanceOnly) {
-                return dir + QObject::tr(": SÓ RESISTÊNCIA — Mj,Rd = %1 kN·m (NBR 8800:2024, nível C). Sem rigidez e sem curva M–θ.").arg(mjRd, 0, 'g', 4);
+                return dir + decimalComma(QObject::tr(": SÓ RESISTÊNCIA — Mj,Rd = %1 kN·m (NBR 8800:2024, nível C). Sem rigidez e sem curva M–θ.").arg(mjRd, 0, 'g', 4));
             }
             return dir + QObject::tr(" INDISPONÍVEL") + QStringLiteral(": ") + message;
         }
@@ -176,10 +177,10 @@ protected:
         p.drawLine(QPointF(o.x(), plot.top()), QPointF(o.x(), plot.bottom()));
         p.setPen(palette().color(QPalette::Text));
         if (anySeries) {   // sem nenhuma curva calculada nao ha escala a mostrar
-            p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, QStringLiteral("+%1 kN·m").arg(maxM, 0, 'g', 4));
-            p.drawText(QRectF(2, plot.bottom() - 12, 66, 18), Qt::AlignRight, QStringLiteral("−%1").arg(maxM, 0, 'g', 4));
-            p.drawText(QRectF(plot.right() - 130, plot.bottom() + 4, 130, 18), Qt::AlignRight, QStringLiteral("+%1 rad").arg(maxTheta, 0, 'g', 4));
-            p.drawText(QRectF(plot.left(), plot.bottom() + 4, 130, 18), Qt::AlignLeft, QStringLiteral("−%1 rad").arg(maxTheta, 0, 'g', 4));
+            p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("+%1 kN·m").arg(maxM, 0, 'g', 4)));
+            p.drawText(QRectF(2, plot.bottom() - 12, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("−%1").arg(maxM, 0, 'g', 4)));
+            p.drawText(QRectF(plot.right() - 130, plot.bottom() + 4, 130, 18), Qt::AlignRight, decimalComma(QStringLiteral("+%1 rad").arg(maxTheta, 0, 'g', 4)));
+            p.drawText(QRectF(plot.left(), plot.bottom() + 4, 130, 18), Qt::AlignLeft, decimalComma(QStringLiteral("−%1 rad").arg(maxTheta, 0, 'g', 4)));
         }
         for (int k = 0; k < 2; ++k) {
             const Series &s = k == 0 ? m_pos : m_neg;
@@ -217,7 +218,7 @@ protected:
                 p.drawEllipse(map(theta, m), 3.5, 3.5);
             }
             const QPointF end = map(s.points.back().first, s.points.back().second);
-            p.drawText(end + (k == 0 ? QPointF(-96, 16) : QPointF(6, -6)), QStringLiteral("Mj,Rd%1 = %2").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−")).arg(s.mjRd, 0, 'g', 4));
+            p.drawText(end + (k == 0 ? QPointF(-96, 16) : QPointF(6, -6)), decimalComma(QStringLiteral("Mj,Rd%1 = %2").arg(k == 0 ? QStringLiteral("+") : QStringLiteral("−")).arg(s.mjRd, 0, 'g', 4)));
         }
         // Sobreposicao de outra ligacao do mesmo no (U5)
         if (m_hasOverlay) {
@@ -255,9 +256,9 @@ private:
         maxM = std::max(maxM, 1e-12);
         auto map = [&](double theta, double m) { return QPointF(plot.left() + theta / maxTheta * plot.width(), plot.bottom() - m / maxM * plot.height()); };
         p.setPen(QPen(palette().color(QPalette::Text), 1));
-        p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, QStringLiteral("%1 kN·m").arg(maxM, 0, 'g', 4));
+        p.drawText(QRectF(2, plot.top() - 4, 66, 18), Qt::AlignRight, decimalComma(QStringLiteral("%1 kN·m").arg(maxM, 0, 'g', 4)));
         p.drawText(QRectF(2, plot.bottom() - 10, 66, 18), Qt::AlignRight, QStringLiteral("0"));
-        p.drawText(QRectF(plot.right() - 120, plot.bottom() + 4, 120, 18), Qt::AlignRight, QStringLiteral("%1 rad").arg(maxTheta, 0, 'g', 4));
+        p.drawText(QRectF(plot.right() - 120, plot.bottom() + 4, 120, 18), Qt::AlignRight, decimalComma(QStringLiteral("%1 rad").arg(maxTheta, 0, 'g', 4)));
         p.drawText(QRectF(plot.left(), plot.bottom() + 4, 60, 18), Qt::AlignLeft, QStringLiteral("0"));
         p.setPen(QPen(QColor(120, 120, 120), 1, Qt::DashLine));
         const double thetaMax = std::min(maxTheta, maxM / std::max(m_pos.sIni, 1e-12));
