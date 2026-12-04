@@ -1,6 +1,6 @@
 # Fase 10 — método dos componentes: o que foi conferido, feito e o que falta
 
-Data: 04/12/2026. Estado: componentes de rigidez das **bases** implementados e testados; **nenhuma tipologia nova liberada**.
+Data: 04/12/2026 (revisto na rodada das bases). Estado: componentes de rigidez das **bases** implementados e testados; MEF das bases executado; **portão fechado; nenhuma tipologia nova liberada**.
 
 ## Regra de liberação
 
@@ -20,7 +20,7 @@ A versão anterior deste plano afirmava que o exemplo 2.3.7 (JRC / F. Wald, base
 
 Os coeficientes publicados (kb = 2,8; kp = 16,0; kt = 2,4; kc = 15,5) e a montagem (z = 252,5 mm; ek = 58,6 mm) também conferem.
 
-**Decisão pendente do usuário:** a instrução desta rodada mandava usar do exemplo só os coeficientes isolados, apoiada no diagnóstico errado. Por isso o portão das bases **continua fechado**; falta autorizar (ou não) o exemplo como referência de Sj,ini.
+O usuário autorizou o exemplo como referência de Sj,ini. O portão exige também três casos MEF dentro de 20 %: o caso com alavanca ficou em +77 % (ver `docs/validacao_bases/LEIAME.md`).
 
 ## Cláusulas conferidas no texto da EN 1993-1-8:2005
 
@@ -55,31 +55,25 @@ Não há, nessas fontes, exemplo utilizável de Sj,ini para perfis T (143) nem p
 
 ## Resultado por família
 
-| Tipo | Resultado |
-|---|---|
-| 4, 172, 173 | componentes e montagem implementados (`src/design/JointComponents.*`) e testados contra o JRC 2.3.7 (erro 1,2 % sem arredondar). **Portão fechado** até a decisão acima; ancoragem continua ⊘ |
-| 143 | **não validado**: sem exemplo de rigidez; a Tabela 6.11 traz k6 para cantoneira de mesa, não um coeficiente declarado para o T. Continua só Mj,Rd, requerido ⁇ |
-| 3, 131, 136, 148 | **não validado**: sem exemplo de rigidez rotacional para emenda com talas; k11/k12 conferidos no texto, não implementados. Continua ⁇ |
+| Tipos | Resultado | Motivo |
+|---|---|---|
+| 4, 172, 173 (bases) | **não validou, continua ⁇** | JRC 2.3.7: −1,2 %; MEF: (a) −16,9 %, (b) com alavanca **+77,4 %**, (c) +4,7 %. Ancoragem continua ⊘ |
+| 143 (perfis T) | **não validou, continua ⁇** (só Mj,Rd) | sem exemplo publicado; MEF independente exige parafuso sólido com contato no furo (`docs/validacao_bases/PROTOCOLO_MEF_PARAFUSADAS.md`) |
+| 3, 131, 136, 148 (emendas) | **não validou, continua ⁇** | idem; dependem de k11/k12 |
+| 0, 1, 101–116, 152 (cisalhamento) | **não validou, continua ⁇** | a EN 1993-1-8 6.3 não dá montagem de rigidez rotacional para essas ligações; sem exemplo publicado; mesma dependência de k11/k12 |
+| 161–167 (mistas) | **não validou, continua ⁇** | a NBR 8800:2024 Anexo O (O.2 e O.3.1) dá a rigidez em forma fechada, mas não há exemplo resolvido; a EN 1994-1-1 não está na pasta; um MEF teria de receber a própria lei dos conectores e da armadura |
+| 5, 181–186 (tubulares) | **não validou, continua ⁇** | CIDECT DG1 traz só gráficos de rigidez para nós T circulares e declara não haver fórmulas para os demais; a tese sobre nós retangulares monta matrizes por MEF para treliças específicas, sem expressão geral |
+| 132–134, 137 (emendas à tração) | **sem requisito** | o requisito do projeto é rotacional; nada usa a rigidez axial |
 
-Seletor de tipologias: contagem de "resposta mecânica completa" inalterada (6). Golden de resistência: inalterado pela Fase 10.
+Contagem do seletor: 6 tipologias com resposta mecânica completa (7, 135, 144–147), 1 só Mj,Rd (143), 51 sem modelo — **inalterada**. Golden de resistência e momento–rotação: inalterados pela Fase 10.
 
-## Para ligar as bases (depois da autorização)
+## Para retomar
 
-A integração em `JointComponentService` / `JointTopologyAdapter::mechanicalCapability` precisa de dados que a ligação de base **não tem hoje** nos campos, e que não devem ser presumidos:
+1. Bases: referência independente para o caso com alavanca, ou decisão do responsável técnico de liberar só o domínio sem alavanca. Depois: campos de entrada (graute, porca, arruela, Ec), 4 chumbadores apenas (Tabela 6.6), Mj,Rd pela Tabela 6.7 (ainda sem validação própria: no JRC 2.3.7 a conta publicada difere da Tabela 6.7), critério de classificação de base (5.2.2.5(2)) e passagem de N e M à resposta mecânica.
+2. Parafusadas ao cisalhamento: ensaio publicado de ligação por talas e MEF com parafuso sólido.
+3. Mistas: um exemplo resolvido do Anexo O ou a EN 1994-1-1 com exemplo.
+4. Q2 (ligações flexíveis) continua aberta.
 
-1. espessura do graute (entra em Lb);
-2. alturas da porca e da arruela do chumbador (ou regra declarada para estimá-las);
-3. módulo do concreto Ec (a partir de fck pela NBR 6118 ou valor informado);
-4. confirmação do comprimento efetivo leff e do braço m dos chumbadores para os arranjos de 4 e 6 chumbadores e para a base com enrijecedor (172), que a Tabela 6.6 não cobre diretamente.
+## Fora desta rodada (registro)
 
-Um bloco novo de golden para Sj,ini das bases só será gravado com autorização.
-
-## O que falta para as demais famílias
-
-1. Exemplo publicado com Sj,ini para o T (143) e para emenda com talas, **ou** autorização para validar por MEF (Mecway/CalculiX), com o modelo provado antes contra um caso publicado ou ensaio.
-2. k6 (se o T for tratado como cantoneira de mesa — decisão de engenharia), k11 e k12.
-3. Q2 (ligações flexíveis) continua aberta.
-
-## Fora desta onda (só registro)
-
-Mistas (Anexo O da NBR 8800 / EN 1994), tubulares, gusset, treliça, pino, cisalhamento flexível e capacidade de rotação.
+Treliça (121–125), gusset (2), pino (191, 192), formado a frio (6) e capacidade de rotação.
