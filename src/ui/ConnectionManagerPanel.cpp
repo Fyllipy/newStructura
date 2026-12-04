@@ -277,6 +277,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         menu->addAction(tr("Calcular requerido e resposta mecânica das selecionadas"), this, [this, report]() { report(computeFullForSelected()); });
         menu->addSeparator();
         menu->addAction(tr("Usar as dimensões do modelo nas selecionadas"), this, [this]() { useModelDimensionsOnSelected(); });
+        menu->addAction(tr("Preencher com o padrão para revisar…"), this, [this]() { fillDefaultsOnSelected(); });
         menu->addAction(tr("Excluir as selecionadas…"), this, [this]() { removeSelectedMany(); });
         menu->addAction(tr("Copiar memorial das selecionadas"), this, [this]() { copyMemorialOfSelected(); });
         m_batch->setMenu(menu);
@@ -1491,6 +1492,27 @@ int ConnectionManagerPanel::useModelDimensionsOnSelected()
     const QList<int> changed = m_cb.applyModelDimensionsTo(ids);
     for (const int id : changed) {
         m_states.remove(id);   // as ligacoes mudaram: estados antigos descartados ate verificar
+    }
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return changed.size();
+}
+
+int ConnectionManagerPanel::fillDefaultsOnSelected()
+{
+    const QList<int> ids = selectedIds();
+    if (ids.isEmpty() || !m_cb.fillDefaultsTo) {
+        return 0;
+    }
+    if (m_cb.confirm && !m_cb.confirm(tr("Preencher, nas %1 ligação(ões) selecionada(s), só os dados que faltam com o valor padrão da tipologia? "
+                                         "Cada valor fica marcado como \"padrão (revisar)\" e a ligação não conta como verificada até a revisão. Um único Desfazer reverte o lote.").arg(ids.size()))) {
+        return -1;
+    }
+    const QList<int> changed = m_cb.fillDefaultsTo(ids);
+    for (const int id : changed) {
+        m_states.remove(id);
     }
     reload();
     if (m_cb.finished) {

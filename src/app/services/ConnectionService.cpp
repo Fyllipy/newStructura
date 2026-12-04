@@ -1690,7 +1690,13 @@ QString ConnectionService::resistanceStateText(ResistanceState state)
 
 ConnectionService::Evaluation ConnectionService::evaluate(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
 {
-    return applyGates(c, evaluateUngated(withModelFill(c, lookup), forces), lookup);   // P1: chave ausente que o modelo entrega usa o modelo
+    Evaluation e = applyGates(c, evaluateUngated(withModelFill(c, lookup), forces), lookup);   // P1: chave ausente que o modelo entrega usa o modelo
+    // IM-11: valor padrao ainda nao revisado nunca conta como verificado (os numeros calculados continuam visiveis)
+    if (const QStringList pending = pendingDefaultKeys(c); !pending.isEmpty()) {
+        e.checks.push_back(D::unverifiableCheck("Valores padrão aguardando revisão", "preenchimento com o padrão da tipologia (a confirmar pelo projetista)",
+                                                QObject::tr("Revise e confirme: %1.").arg(pending.join(QStringLiteral(", "))).toStdString()));
+    }
+    return e;
 }
 
 ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeConnection &c, const Forces &forces, const MemberLookup &lookup)
@@ -2407,6 +2413,9 @@ QString ConnectionService::Evaluation::resistanceLabel() const
 QString ConnectionService::unverifiableCategoryForCheck(const D::Check &check)
 {
     const QString name = QString::fromStdString(check.name), reason = QString::fromStdString(check.reason);
+    if (name == QStringLiteral("Valores padrão aguardando revisão")) {
+        return QObject::tr("PADRÃO A REVISAR");
+    }
     if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
         return QObject::tr("PERFIL INCOMPATÍVEL");
     }

@@ -2055,6 +2055,41 @@ private slots:
     }
 
     // A4: categoria e causa na tabela de verificacoes devem coincidir com o selo (ex.: LIMITE DO METODO em 2 fileiras, nao DADOS INSUFICIENTES).
+    // IM-11 (auditoria): preencher o padrao em lote pede confirmacao, marca "padrao (revisar)" e nunca conta como verificada ate a revisao
+    void im11_batchFillDefaultsNeedsConfirmationAndNeverCountsAsVerified()
+    {
+        Harness h;
+        h.connections = makeSet(4);
+        h.connections[0].values.remove(QStringLiteral("plateT"));
+        QList<int> filledIds;
+        auto cb = h.callbacks();
+        cb.fillDefaultsTo = [&](const QList<int> &ids) {
+            filledIds = ids;
+            return ids;
+        };
+        ConnectionManagerPanel panel(cb);
+        panel.selectAllVisible();
+        h.confirmAnswer = false;
+        QCOMPARE(panel.fillDefaultsOnSelected(), -1);
+        QVERIFY(filledIds.isEmpty());
+        h.confirmAnswer = true;
+        const int selected = panel.selectedIds().size();
+        const int filledCount = panel.fillDefaultsOnSelected();
+        QCOMPARE(filledCount, selected);
+        QVERIFY(!filledIds.isEmpty());
+        // um valor padrao pendente impede a ligacao de contar como verificada; revisado, deixa de impedir
+        using Structura::App::Services::ConnectionService;
+        auto filled = h.connections.at(1);
+        const auto clean = ConnectionService::evaluate(filled, ConnectionService::Forces {}, ConnectionService::withoutModel());
+        filled.values[QStringLiteral("pad_plateT")] = 1.0;
+        const auto pending = ConnectionService::evaluate(filled, ConnectionService::Forces {}, ConnectionService::withoutModel());
+        QVERIFY(pending.incomplete() || pending.summary().failed > 0);
+        QVERIFY(!pending.approved());
+        QCOMPARE(pending.checks.size(), clean.checks.size() + 1);
+        QCOMPARE(pending.maxRatio >= clean.maxRatio, true);
+        QCOMPARE(ConnectionService::unverifiableCategoryForCheck(pending.checks.back()), QStringLiteral("PADRÃO A REVISAR"));
+    }
+
     void a4_checksTableCategoryMatchesBadgeForMethodLimitAndAllUnverifiableKinds()
     {
         ConnectionService::BeamInfo w310;

@@ -487,6 +487,29 @@ void MainWindow::onConnectionManager()
         }
         return changed;
     };
+    cb.fillDefaultsTo = [this](const QList<int> &ids) {
+        StateGuard guard(this, tr("Preencher com o padrão para revisar"));   // o lote inteiro e UMA entrada no desfazer
+        QList<int> changed;
+        const auto lookup = [this](int memberId) { return connectionModelMember(memberId); };
+        for (auto &c : m_extras.connections) {
+            if (!ids.contains(c.id)) {
+                continue;
+            }
+            const NodeConnection prev = c;
+            if (ConnectionService::fillMissingWithDefaults(c, lookup).isEmpty()) {
+                continue;
+            }
+            changed.append(c.id);
+            c.values[QStringLiteral("modifiedAt")] = static_cast<double>(QDateTime::currentSecsSinceEpoch());
+            Structura::App::Services::ConnectionHistoryService::recordVersion(
+                m_extras, c, Structura::App::Services::ConnectionHistoryService::originDefaultsToReview(), computeConnectionEra(c), {}, 0, prev);
+            m_connectionStates.remove(c.id);
+        }
+        if (!changed.isEmpty()) {
+            syncConnectionVisuals();
+        }
+        return changed;
+    };
     cb.memorial = [this](const NodeConnection &c, const ConnectionState &state) {
         const auto forces = connectionForcesFor(c, m_extras.connections);
         const auto evaluation = ConnectionService::evaluate(c, forces.value_or(ConnectionService::Forces {}), [this](int memberId) { return connectionModelMember(memberId); });

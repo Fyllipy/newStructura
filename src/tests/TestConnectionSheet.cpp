@@ -1256,6 +1256,23 @@ private slots:
         QVERIFY(!warningFor().first.contains(QStringLiteral("MR250")));
     }
 
+    // IM-11: os valores padrao pendentes podem ser confirmados na ficha (rascunho, desfazivel)
+    void im11_pendingDefaultsCanBeMarkedAsReviewed()
+    {
+        Model m;
+        m.stored = endPlate();
+        m.stored.values["pad_plateT"] = 1.0;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        auto *button = sheet.findChild<QPushButton *>(QStringLiteral("markDefaultsReviewed"));
+        QVERIFY(button && !button->isHidden());
+        const double plateT = m.stored.values.value("plateT");
+        button->click();
+        QVERIFY(sheet.pendingDefaultKeys().isEmpty());
+        QVERIFY(sheet.isEditing());
+        QCOMPARE(sheet.draft().values.value("plateT"), plateT);
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;

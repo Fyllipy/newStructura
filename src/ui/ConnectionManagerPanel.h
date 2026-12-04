@@ -60,6 +60,7 @@ public:
         std::function<QList<int>(const QList<int> &ids)> applyModelDimensionsTo;   ///< usar as dimensoes do modelo nas selecionadas (uma entrada no desfazer); devolve as que mudaram
         std::function<int(const QList<int> &ids)> removeConnections;               ///< exclui varias (um grupo para Desfazer exclusao)
         std::function<QString(const NodeConnection &, const Structura::App::Services::ConnectionState &)> memorial;   ///< memorial de uma ligacao
+        std::function<QList<int>(const QList<int> &ids)> fillDefaultsTo;   ///< IM-11: preencher o padrao a revisar nas selecionadas (uma entrada no desfazer); devolve as que mudaram
         std::function<void(const QList<int> &visibleIds, bool filtering)> filterChanged;   ///< o 3D destaca as ligacoes filtradas
         std::function<void(bool visible)> marksVisibleChanged;   ///< mostrar/ocultar as marcas no 3D
         std::function<void()> calculator;   ///< Calculadora avulsa (continua como janela propria)
@@ -146,6 +147,7 @@ public:
     BatchReport reverifyStale();            ///< resistencia das desatualizadas e das nao calculadas
     BatchReport verifySelected();           ///< resistencia das selecionadas
     int useModelDimensionsOnSelected();     ///< -1 = recusado; senao quantas mudaram
+    int fillDefaultsOnSelected();           ///< IM-11: -1 = recusado; senao quantas ligacoes receberam valores padrao a revisar
     int removeSelectedMany();               ///< -1 = recusado; senao quantas excluiu
     QString copyMemorialOfSelected();       ///< junta o memorial das selecionadas e copia
     [[nodiscard]] BatchReport lastBatchReport() const { return m_lastReport; }

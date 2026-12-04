@@ -53,6 +53,7 @@ public:
     static QString originEdit() { return QStringLiteral("Edição"); }
     static QString originReplaceTypology() { return QStringLiteral("Substituir tipologia"); }
     static QString originModelDimensions() { return QStringLiteral("Dimensões do modelo"); }
+    static QString originDefaultsToReview() { return QStringLiteral("Padrão a revisar"); }
     static QString originProposeLighter() { return QStringLiteral("Proposta mais leve"); }
     static QString originRestore(int versionNumber) { return QStringLiteral("Restauração de v%1").arg(versionNumber); }
     static QString originReplica(int sourceConnectionId) { return QStringLiteral("Réplica de L-%1").arg(sourceConnectionId); }

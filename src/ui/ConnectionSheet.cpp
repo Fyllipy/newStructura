@@ -225,6 +225,25 @@ void ConnectionSheet::buildUi()
     m_dimensions->setWordWrap(true);
     m_dimensions->setStyleSheet(QStringLiteral("color:#404a58; font-size:9pt;"));
     rightLayout->addWidget(m_fillDefaults);
+    m_markReviewed = new QPushButton(tr("Marcar valores padrão como revisados"));
+    m_markReviewed->setObjectName(QStringLiteral("markDefaultsReviewed"));
+    m_markReviewed->setToolTip(tr("Confirma os valores marcados como \"padrão (revisar)\" sem mudá-los. Entra no rascunho; use Aplicar para gravar."));
+    m_markReviewed->hide();
+    connect(m_markReviewed, &QPushButton::clicked, this, [this]() {
+        ensureDraft();
+        const QStringList pending = ConnectionService::pendingDefaultKeys(current());
+        if (!m_editing || m_oldVersion || pending.isEmpty()) {
+            return;
+        }
+        pushUndo();
+        for (const QString &key : pending) {
+            m_draft.values.remove(QStringLiteral("pad_") + key);
+        }
+        m_draft.verified = false;
+        refresh();
+        rebuildEditor();
+    });
+    rightLayout->addWidget(m_markReviewed);
     // IM-5: a legenda tem area propria com rolagem e altura limitada; o desenho tem altura minima. Nunca um por cima do outro.
     m_geoPreview->setMinimumHeight(60);
     auto *legendScroll = new QScrollArea;
@@ -1146,6 +1165,7 @@ void ConnectionSheet::refresh()
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_fillDefaults->setVisible(!missingRequiredKeys().isEmpty());
     m_presumed->setText(presumedWarningText());
+    m_markReviewed->setVisible(!m_oldVersion && !ConnectionService::pendingDefaultKeys(current()).isEmpty());
     m_presumed->setVisible(!m_presumed->text().isEmpty());
     m_edit->setEnabled(!m_editing);
     m_apply->setEnabled(applyEnabled());

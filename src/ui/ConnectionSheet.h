@@ -234,6 +234,7 @@ private:
     QLabel *m_dimensions {nullptr};                          ///< A3: dimensoes (mm) do rascunho, ao lado do desenho
     QPushButton *m_memorialToggle {nullptr};
     QPushButton *m_fillDefaults {nullptr};
+    QPushButton *m_markReviewed {nullptr};   ///< IM-11: confirma os valores "padrao (revisar)"
     QLabel *m_presumed {nullptr};   ///< P1: avisos dos valores presumidos / padroes a revisar
     QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)
     int m_editorColumns {0};                                 ///< Bloco 1 item 2: 1 ou 2 colunas na Geometria conforme a largura disponivel
