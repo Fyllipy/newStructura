@@ -372,6 +372,52 @@ private slots:
         QVERIFY(!buttonNamed(splice.get(), QStringLiteral("Usar 1 fileira tracionada")));   // a emenda viga-viga nao tem pilar
     }
 
+    // BL-1 (auditoria): o texto de escopo do capitulo "Ligacoes" sai das verificacoes EXECUTADAS; nunca nega o que foi verificado
+    void bl1_reportScopeTextComesFromTheExecutedChecks()
+    {
+        auto htmlOf = [](const QVector<NodeConnection> &list) {
+            ReportService::Input in;
+            in.projectName = QStringLiteral("Escopo");
+            for (const auto &c : list) {
+                ReportService::Input::ConnectionEntry entry;
+                entry.connection = c;
+                entry.forces = forces(20.0, 20.0);
+                entry.hasForces = true;
+                entry.evaluation = ConnectionService::evaluate(c, entry.forces, ConnectionService::withoutModel());
+                in.connections.push_back(entry);
+            }
+            ReportService::Options opt;
+            Structura::Report::ReportDocument doc;
+            ReportService::appendDesignChapters(doc, in, opt, [](const QString &) {});
+            return Structura::Report::toHtml(doc).html;
+        };
+        const NodeConnection endPlate = connection(1, 700.0);
+        const auto e = ConnectionService::evaluate(endPlate, forces(20.0, 20.0), ConnectionService::withoutModel());
+        bool hasPrying = false, hasSupport = false;
+        for (const auto &check : e.checks) {
+            hasPrying = hasPrying || QString::fromStdString(check.name).contains(QStringLiteral("alavanca"), Qt::CaseInsensitive);
+            hasSupport = hasSupport || QString::fromStdString(check.name).startsWith(QStringLiteral("Apoio:"));
+        }
+        QVERIFY2(hasPrying && hasSupport, "o caso de teste tem alavanca e verificacao do apoio");
+        const QString html = htmlOf({endPlate});
+        QVERIFY2(!html.contains(QStringLiteral("não verificados, exceto")), "a frase falsa saiu");
+        const int at = html.indexOf(QStringLiteral("Verificações executadas"));
+        QVERIFY2(at >= 0, "o capitulo declara o que foi executado");
+        const QString scope = html.mid(at, 900);
+        QVERIFY2(scope.contains(QStringLiteral("efeito de alavanca")), qPrintable(scope));
+        QVERIFY2(scope.contains(QStringLiteral("apoio")), qPrintable(scope));
+        // sem chapa de extremidade nem apoio verificado, o texto nao afirma alavanca
+        NodeConnection tab = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        tab.id = 2;
+        tab.nodeId = 5;
+        tab.memberId = 6;
+        const QString only = htmlOf({tab});
+        const int at2 = only.indexOf(QStringLiteral("Verificações executadas"));
+        QVERIFY(at2 >= 0);
+        QVERIFY2(!only.mid(at2, only.indexOf(QStringLiteral("</p>"), at2) - at2).contains(QStringLiteral("alavanca")), "sem alavanca executada, nao a declara");
+        QVERIFY2(only.contains(QStringLiteral("capacidade de rotação")), "o que fica fora do escopo e declarado");
+    }
+
     // ---------------------------------------------------------------- I4: relatorio
     void reportCarriesTheComplementaryIdentity()
     {

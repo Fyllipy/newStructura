@@ -552,6 +552,66 @@ ReportDocument ReportService::buildBar(const Input &input, int memberId, const Q
     return doc;
 }
 
+/// BL-1: linhas de escopo do capitulo "Ligacoes", derivadas das verificacoes de cada ligacao do relatorio.
+QStringList connectionScopeLines(const ReportService::Input &input)
+{
+    namespace D = Structura::Design::Connections;
+    struct Group {
+        const char *label;
+        std::function<bool(const QString &name, const QString &clause)> match;
+    };
+    const std::vector<Group> groups {
+        {"parafusos e furação (6.3)", [](const QString &, const QString &c) { return c.startsWith(QLatin1String("6.3")) || c.contains(QLatin1String(", 6.3")); }},
+        {"soldas (6.2)", [](const QString &n, const QString &c) { return n.contains(QLatin1String("olda")) || n.contains(QLatin1String("filete")) || c.startsWith(QLatin1String("6.2")); }},
+        {"elementos de ligação (6.5)", [](const QString &, const QString &c) { return c.startsWith(QLatin1String("6.5")) || c.contains(QLatin1String(", 6.5")); }},
+        {"efeito de alavanca (6.3.5)", [](const QString &n, const QString &) { return n.contains(QLatin1String("alavanca"), Qt::CaseInsensitive); }},
+        {"verificações locais do apoio e painel de alma (5.7)", [](const QString &n, const QString &) { return n.startsWith(QLatin1String("Apoio:")) || n.startsWith(QLatin1String("Painel de alma")); }},
+        {"enrijecedores do pilar (5.7.9)", [](const QString &n, const QString &) { return n.contains(QLatin1String("nrijecedor")) && !n.contains(QLatin1String("sem enrijecedor")); }},
+        {"base de pilar (6.7)", [](const QString &, const QString &c) { return c.contains(QLatin1String("6.7")); }},
+        {"pressão de contato no bloco (NBR 6118)", [](const QString &, const QString &c) { return c.contains(QLatin1String("6118")); }},
+        {"ligação por pino (5.2.6)", [](const QString &, const QString &c) { return c.startsWith(QLatin1String("5.2.6")); }},
+        {"ligação mista (Anexo O)", [](const QString &, const QString &c) { return c.contains(QLatin1String("O.2")) || c.contains(QLatin1String("O.3")); }},
+        {"perfis formados a frio (NBR 14762)", [](const QString &, const QString &c) { return c.contains(QLatin1String("14762")); }},
+        {"perfis tubulares (CIDECT Design Guide 1, que não é norma ABNT)", [](const QString &, const QString &c) { return c.startsWith(QLatin1String("CIDECT")); }},
+    };
+    std::vector<bool> used(groups.size(), false);
+    QStringList notVerified;
+    for (const auto &entry : input.connections) {
+        for (const auto &check : entry.evaluation.checks) {
+            const QString name = QString::fromStdString(check.name);
+            const QString clause = QString::fromStdString(check.clause).remove(QStringLiteral("NBR 8800:2024, "));
+            if (check.status == D::CheckStatus::Unverifiable) {
+                if (!notVerified.contains(name)) {
+                    notVerified << name;
+                }
+                continue;
+            }
+            if (check.status != D::CheckStatus::Evaluated) {
+                continue;
+            }
+            for (std::size_t i = 0; i < groups.size(); ++i) {
+                used[i] = used[i] || groups[i].match(name, clause);
+            }
+        }
+    }
+    QStringList executed;
+    for (std::size_t i = 0; i < groups.size(); ++i) {
+        if (used[i]) {
+            executed << QString::fromUtf8(groups[i].label);
+        }
+    }
+    QStringList lines;
+    lines << QStringLiteral("Verificações executadas neste relatório (ABNT NBR 8800:2024, salvo indicação): %1.")
+                 .arg(executed.isEmpty() ? QStringLiteral("nenhuma verificação pôde ser executada") : executed.join(QStringLiteral("; ")));
+    lines << QStringLiteral("Esforços de cálculo: combinações últimas na extremidade da barra; nas emendas, bases e ligações tubulares, combinação a combinação, prevalece a mais desfavorável. "
+                            "Distribuição elástica de parafusos e soldas.");
+    if (!notVerified.isEmpty()) {
+        lines << QStringLiteral("Não puderam ser verificadas (⊘, ver cada ligação): %1.").arg(notVerified.join(QStringLiteral("; ")));
+    }
+    lines << QStringLiteral("Fora do escopo do cálculo: capacidade de rotação da ligação; o comportamento requerido é tratado separadamente da resistência em cada ligação.");
+    return lines;
+}
+
 void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input, const Options &o, const std::function<void(const QString &)> &chapterTitle)
 {
     if (input.hasDesign && (o.designSummary || o.designDetails || o.serviceChecks)) {
@@ -649,10 +709,10 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
     }
     if (o.connections && !input.connections.isEmpty()) {
         chapterTitle(QStringLiteral("Ligações"));
-        doc.paragraph("Ligações verificadas conforme a ABNT NBR 8800:2024 (6.2 solda, 6.3 parafusos, 6.5 elementos de ligação, 6.7 bases de pilares), a ABNT NBR 6118:2023 (pressão de contato no bloco) "
-                      "e o CIDECT Design Guide 1 (ligações soldadas de perfis tubulares circulares). "
-                      "Esforços de cálculo: combinações últimas na extremidade da barra (viga–apoio: cortante resultante e axial tratado como cortante nos parafusos; chapa de nó: tração e compressão máximas da diagonal; "
-                      "emenda, base e ligação tubular: combinação a combinação, prevalece a mais desfavorável). Distribuição elástica de parafusos e soldas; efeito alavanca e o apoio (alma/mesa do pilar ou do banzo) não verificados, exceto na ligação tubular.");
+        // escopo GERADO das verificacoes executadas neste relatorio (nunca frase fixa: o texto nao pode negar nem afirmar o que o calculo nao fez)
+        for (const QString &line : connectionScopeLines(input)) {
+            doc.paragraph(S(line));
+        }
         Table summary;
         summary.caption = S(QStringLiteral("Resumo das ligações"));
         summary.header = {"Nó", "Viga", "Tipo", "Descrição", "V (kN)", "N (kN)", "η"};
