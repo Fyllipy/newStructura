@@ -447,6 +447,44 @@ private slots:
         QVERIFY2(!chapter.contains(QStringLiteral("não avaliado neste relatório")), "o requerido avaliado nao e declarado como nao avaliado");
     }
 
+    // BL-2: base que atende as verificacoes calculadas sai no relatorio como nao verificavel (ancoragem), nunca como "atende"
+    void bl2_reportShowsTheBaseAnchorageAsUnverifiable()
+    {
+        ReportService::Input in;
+        in.projectName = QStringLiteral("Base");
+        ReportService::Input::ConnectionEntry entry;
+        ConnectionService::BeamInfo column = ConnectionService::BeamInfo();
+        column.depth = 300.0;
+        column.bf = 150.0;
+        column.tw = 7.1;
+        column.tf = 10.7;
+        column.fy = 345.0;
+        column.fu = 450.0;
+        entry.connection = ConnectionService::makeDefault(4, column, 250.0, 400.0);
+        entry.connection.id = 1;
+        entry.forces = ConnectionService::Forces();
+        entry.forces.shear = 20.0e3;
+        entry.forces.axial = -200.0e3;
+        entry.forces.compression = 200.0e3;
+        entry.forces.moment = 20.0e6;
+        entry.hasForces = true;
+        QVERIFY(ConnectionService::propose(entry.connection, entry.forces));
+        entry.evaluation = ConnectionService::evaluate(entry.connection, entry.forces, ConnectionService::withoutModel());
+        QCOMPARE(entry.evaluation.summary().failed, 0);
+        in.connections.push_back(entry);
+        ReportService::Options opt;
+        Structura::Report::ReportDocument doc;
+        ReportService::appendDesignChapters(doc, in, opt, [](const QString &) {});
+        const QString html = Structura::Report::toHtml(doc).html;
+        const int at = html.indexOf(QStringLiteral("Resumo das ligações"));
+        QVERIFY(at >= 0);
+        const QString chapter = html.mid(at);
+        QVERIFY(chapter.contains(QStringLiteral("Ancoragem dos chumbadores no concreto")));
+        QVERIFY2(chapter.contains(QStringLiteral("#efe6f6")), "cor propria de nao verificavel");
+        QVERIFY2(chapter.contains(QStringLiteral("NÃO VERIFICÁVEL")), "rotulo de nao verificavel");
+        QVERIFY(!entry.evaluation.approved());
+    }
+
     // ---------------------------------------------------------------- I4: relatorio
     void reportCarriesTheComplementaryIdentity()
     {

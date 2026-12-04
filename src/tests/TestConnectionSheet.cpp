@@ -1273,6 +1273,85 @@ private slots:
         QCOMPARE(sheet.draft().values.value("plateT"), plateT);
     }
 
+    // BL-2: a ancoragem dos chumbadores no concreto aparece como NAO VERIFICAVEL nas bases (4, 172, 173), sem mudar o caso nem a verificacao que governam
+    void bl2_anchorageIsUnverifiableAndNeverChangesTheGoverningCase()
+    {
+        namespace D = Structura::Design::Connections;
+        using Structura::App::Services::ConnectionStateService;
+        const QString anchorage = QStringLiteral("Ancoragem dos chumbadores no concreto");
+        const auto forcesWith = [](double moment) {
+            ConnectionService::Forces f;
+            f.shear = 20.0e3;
+            f.axial = -200.0e3;
+            f.compression = 200.0e3;
+            f.moment = moment;
+            ConnectionService::ForceCase a;
+            a.name = QStringLiteral("ELU1");
+            a.shear = 20.0e3;
+            a.axial = -200.0e3;
+            a.moment = 0.2 * moment;
+            ConnectionService::ForceCase b = a;
+            b.name = QStringLiteral("ELU2");
+            b.moment = moment;
+            f.cases = {a, b};
+            return f;
+        };
+        for (const int type : {4, 172, 173}) {
+            NodeConnection c = ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            c.id = 1;
+            c.nodeId = 10;
+            c.memberId = 14;
+            QVERIFY(ConnectionService::propose(c, forcesWith(20.0e6)));
+            // 1) base que atende todas as verificacoes calculadas: nunca "atende"
+            const auto passing = ConnectionService::evaluate(c, forcesWith(20.0e6), ConnectionService::withoutModel());
+            int found = 0;
+            for (const auto &check : passing.checks) {
+                if (QString::fromStdString(check.name) == anchorage) {
+                    ++found;
+                    QVERIFY(check.status == D::CheckStatus::Unverifiable);
+                }
+            }
+            QCOMPARE(found, 1);
+            QCOMPARE(passing.summary().failed, 0);
+            QVERIFY(!passing.approved());
+            QVERIFY(passing.maxRatio >= D::kUnverifiableEtaFloor);   // eta guardado: nunca um numero que pareca aprovacao
+            QVERIFY2(passing.governing != anchorage && !passing.governing.isEmpty(), qPrintable(passing.governing));
+            const auto passingCalculated = ConnectionService::evaluateUngated(c, forcesWith(20.0e6));
+            QCOMPARE(passing.governing, passingCalculated.governing);
+            QVERIFY(!passing.governingCase.isEmpty());
+            QCOMPARE(passing.governingCase, passingCalculated.governingCase);
+            const auto state = ConnectionStateService::fromEvaluation(c, passing);
+            const QString text = ConnectionStateService::resistanceText(state);
+            QVERIFY2(text.startsWith(QStringLiteral("⊘ não verificável")) && !text.contains(QStringLiteral("✔")), qPrintable(text));
+            QVERIFY2(text.contains(QStringLiteral("LIMITE DO MÉTODO")), qPrintable(text));
+            const auto exact = ConnectionService::evaluateExactGated(c, forcesWith(20.0e6), ConnectionService::withoutModel());
+            QVERIFY(!exact.approved());
+            // 2) base reprovada: razao, verificacao e caso governantes sao os do calculo (a ancoragem nao participa)
+            const auto failing = ConnectionService::evaluate(c, forcesWith(900.0e6), ConnectionService::withoutModel());
+            const auto calculated = ConnectionService::evaluateUngated(c, forcesWith(900.0e6));
+            QVERIFY(failing.summary().failed > 0);
+            QCOMPARE(failing.governing, calculated.governing);
+            QCOMPARE(failing.governingCase, QStringLiteral("ELU2"));
+            QVERIFY(failing.maxRatio < D::kUnverifiableEtaFloor);
+            QCOMPARE(failing.checks.size(), calculated.checks.size() + 1);
+        }
+        // 3) ficha
+        Model m;
+        m.stored = ConnectionService::makeDefault(4, ipe300(), 250.0, 400.0);
+        m.stored.id = 7;
+        m.stored.nodeId = 10;
+        m.stored.memberId = 14;
+        QVERIFY(ConnectionService::propose(m.stored, forcesWith(20.0e6)));
+        auto callbacks = m.callbacks();
+        callbacks.forces = [forcesWith](const NodeConnection &) { return std::optional<ConnectionService::Forces>(forcesWith(20.0e6)); };
+        ConnectionSheet sheet(callbacks);
+        sheet.showConnection(m.stored);
+        const auto *chip = sheet.findChild<QLabel *>(QStringLiteral("chipResistance"));
+        QVERIFY(chip);
+        QVERIFY2(chip->text().contains(QStringLiteral("⊘")) && !chip->text().contains(QStringLiteral("✔")), qPrintable(chip->text()));
+        QVERIFY(sheet.verificationsText().contains(anchorage));
+    }
+
     void sheetFitsCommonResolutions()
     {
         Model m;

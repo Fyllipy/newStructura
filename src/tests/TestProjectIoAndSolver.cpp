@@ -2773,7 +2773,11 @@ private slots:
             combo.shear = 25000.0;
             f.cases = {combo};
             QVERIFY(ConnectionService::propose(c, f));
-            QVERIFY(ConnectionService::evaluate(c, f, ConnectionService::withoutModel()).maxRatio <= 1.0 + 1e-9);
+            // BL-2: nenhuma verificacao calculada reprova, mas a ancoragem (nao calculada) impede a aprovacao
+            const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+            QCOMPARE(e.summary().failed, 0);
+            QCOMPARE(e.summary().unverifiable, 1);
+            QVERIFY(!e.approved());
             c.id = 3;
             list.append(c);
         }

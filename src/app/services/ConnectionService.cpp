@@ -1704,6 +1704,22 @@ ConnectionService::Evaluation ConnectionService::evaluateExactGated(const NodeCo
     return applyGates(c, evaluateExact(withModelFill(c, lookup), forces), lookup);
 }
 
+namespace {
+const char *const kAnchorageCheckName = "Ancoragem dos chumbadores no concreto";
+
+/// BL-2: a ancoragem dos chumbadores no concreto (arrancamento, aderencia e ruptura do concreto) nao e calculada. A base entra como NAO VERIFICAVEL
+/// DEPOIS da escolha do caso e da verificacao governantes, para nao interferir neles nem nas razoes calculadas.
+void appendAnchorageLimit(const Structura::App::ProjectData::NodeConnection &c, ConnectionService::Evaluation &e)
+{
+    if (ConnectionCatalog::baseType(c.type) != Structura::App::ProjectData::NodeConnection::kBasePlate || e.checks.empty()) {
+        return;
+    }
+    e.checks.push_back(D::unverifiableCheck(kAnchorageCheckName, "NBR 6118:2023 (não implementado)",
+                                            "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte"));
+    e.maxRatio = D::reportedRatio(e.checks);   // sem reprovacao: sentinela de nao verificavel; com reprovacao: a maior razao calculada
+}
+}
+
 ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection &c, Evaluation e, const MemberLookup &lookup)
 {
     // resistencia negativa/nao finita = geometria invalida, nunca reprovacao com numero (F3)
@@ -1737,6 +1753,7 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
     const auto violations = domainViolations(c);
     const QStringList context = contextViolations(c, lookup);
     if (violations.isEmpty() && context.isEmpty()) {
+        appendAnchorageLimit(c, e);
         return e;
     }
     // BLOQUEIO: nenhuma razao, resistencia ou aprovacao parcial sai de uma geometria fora do dominio nem de um perfil incompativel com a tipologia (F6).
@@ -2415,6 +2432,9 @@ QString ConnectionService::unverifiableCategoryForCheck(const D::Check &check)
     const QString name = QString::fromStdString(check.name), reason = QString::fromStdString(check.reason);
     if (name == QStringLiteral("Valores padrão aguardando revisão")) {
         return QObject::tr("PADRÃO A REVISAR");
+    }
+    if (name == QString::fromUtf8(kAnchorageCheckName)) {
+        return QObject::tr("LIMITE DO MÉTODO");
     }
     if (name == QStringLiteral("Perfil incompatível com a tipologia")) {
         return QObject::tr("PERFIL INCOMPATÍVEL");
