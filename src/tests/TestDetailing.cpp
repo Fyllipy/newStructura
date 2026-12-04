@@ -124,6 +124,15 @@ QString detailText(const NC &c)
     return textOf(detailSheet(c));
 }
 
+Structura::Drawing::Sheet fabricationSheet(const NC &c)
+{
+    SheetBuilder::ConnectionDetail detail;
+    detail.connection = c;
+    Structura::Drawing::Sheet sheet;
+    internal::drawFabricationSheet(sheet, detail, 25.0, 10.0, 405.0, 281.0);
+    return sheet;
+}
+
 } // namespace
 
 class TestDetailing : public QObject
@@ -343,6 +352,55 @@ private slots:
         const auto missing = FabricationModel::fromConnection(c);
         QCOMPARE(missing.plateCount(), 1);
         QCOMPARE(missing.pending.size(), 1);
+    }
+
+    void a5_supportDrillingIsListedFromTheBeamAxis_data()
+    {
+        QTest::addColumn<int>("type");
+        QTest::addColumn<int>("holes");
+        QTest::newRow("chapa de cisalhamento (0): soldada") << static_cast<int>(NC::kShearTab) << 0;
+        QTest::newRow("cantoneira dupla (1)") << static_cast<int>(NC::kDoubleAngle) << 6;
+        QTest::newRow("apelido 152") << 152 << 6;
+        QTest::newRow("chapa de extremidade (7)") << static_cast<int>(NC::kEndPlate) << 4;
+        QTest::newRow("fora do no (147): soldada ao apoio") << 147 << 0;
+    }
+
+    void a5_supportDrillingIsListedFromTheBeamAxis()
+    {
+        QFETCH(int, type);
+        QFETCH(int, holes);
+        NC c = make(type);
+        if (type == NC::kEndPlate) {
+            c.values["tRows"] = 1.0;
+            c.values["sRows"] = 1.0;
+            c.values["beamD"] = 310.0;
+            c.values["firstRow"] = 40.0;
+            c.values["gauge"] = 99.0;
+            c.values["supTf"] = 12.0;
+            c.values["supBf"] = 150.0;
+        }
+        const auto fab = FabricationModel::fromConnection(c);
+        QVector<FabPart> support;
+        for (const auto &p : fab.parts) {
+            if (p.kind == FabPart::Kind::SupportPlate) {
+                support.append(p);
+            }
+        }
+        QCOMPARE(support.size(), holes > 0 ? 1 : 0);
+        if (holes == 0) {
+            return;
+        }
+        QCOMPARE(support.first().holes.size(), static_cast<size_t>(holes));
+        // a = vertical a partir do eixo da viga; b = horizontal a partir do plano da alma
+        const double a = type == NC::kEndPlate ? 155.0 + 40.0 : 70.0;
+        const double b = type == NC::kEndPlate ? 49.5 : c.values.value("webT") / 2.0 + c.values.value("gaugeSupport");
+        double largestA = 0.0;
+        for (const auto &h : support.first().holes) {
+            largestA = std::max(largestA, std::abs(h.a));
+            QVERIFY2(std::abs(std::abs(h.b) - b) < 1e-9, qPrintable(QString::number(h.b)));
+        }
+        QVERIFY(std::abs(largestA - a) < 1e-9);
+        QVERIFY(textOf(fabricationSheet(c)).contains(QStringLiteral("apoio")));
     }
 };
 

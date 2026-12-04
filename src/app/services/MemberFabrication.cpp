@@ -54,7 +54,7 @@ EndData endOf(const SheetBuilder::ConnectionDetail &detail, char end)
             out.attached.push_back(a);
             continue;
         }
-        if (part.origin[0] < -kTol) {
+        if (part.kind == FabPart::Kind::SupportPlate || part.origin[0] < -kTol) {
             continue;
         }
         // a coordenada s do plano e o primeiro eixo do plano (0) em todas as pecas planas do perfil; a outra e t (alma) ou u (mesa)

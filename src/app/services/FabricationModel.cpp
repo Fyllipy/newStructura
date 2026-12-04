@@ -246,6 +246,34 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
         }
     }
 
+    // face do apoio: furos dos parafusos que a atravessam, com coordenadas a partir do eixo da viga (nao do canto de uma peca de referencia)
+    for (const Primitive &p : prims) {
+        if (p.role != Role::Concrete || p.kind != Kind::Box || !p.drilled) {
+            continue;
+        }
+        FabPart part = makePart(p);
+        part.kind = FabPart::Kind::SupportPlate;
+        const double lo = part.midOffset - part.thickness / 2.0, hi = part.midOffset + part.thickness / 2.0;
+        for (const RawBolt &b : bolts) {
+            const double pa = b.center[static_cast<std::size_t>(part.planeAxes[0])], pb = b.center[static_cast<std::size_t>(part.planeAxes[1])];
+            if (b.axis != part.thicknessAxis || b.hi < lo + 1e-6 || b.lo > hi - 1e-6 || pa < part.origin[0] || pa > part.origin[0] + part.width || pb < part.origin[1]
+                || pb > part.origin[1] + part.height) {
+                continue;
+            }
+            part.holes.push_back({pa, pb, holeDiameter(b.diameter)});
+        }
+        if (part.holes.empty()) {
+            continue;
+        }
+        const bool known = sup("supT") > 0.0 || sup("supTf") > 0.0;
+        if (!known) {
+            part.thickness = 0.0;
+        }
+        part.origin = {0.0, 0.0};
+        part.name = known ? QStringLiteral("Apoio: furação (espessura %1 mm)").arg(fmt(part.thickness)) : QStringLiteral("Apoio: furação (espessura não informada)");
+        memberParts.push_back(std::move(part));
+    }
+
     // chapas soldadas ao perfil: soldas que encostam ao mesmo tempo na chapa e em uma peca do perfil
     {
         struct Box {

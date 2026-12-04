@@ -412,6 +412,14 @@ void doubleAngleFabrication(const NodeConnection &c, std::vector<Primitive> &out
     for (int i = 0; i < rows; ++i) {
         addBolt(out, {val(c, "gaugeWeb", 40.0), (i - (rows - 1) / 2.0) * pitch, 0.0}, 2, -webT / 2.0 - tp - 3.0, webT / 2.0 + tp + 3.0, db);
     }
+    // face do apoio com a espessura informada, cobrindo as abas: recebe a furacao
+    for (Primitive &p : out) {
+        if (p.role == Role::Concrete && p.kind == Kind::Box) {
+            p = box(Role::Concrete, -supT / 2.0, 0.0, 0.0, supT, std::max(p.size[1], height + 40.0), webT + 2.0 * ls + 40.0);
+            p.drilled = true;
+            break;
+        }
+    }
     for (const double side : {-1.0, 1.0}) {
         const double face = side * webT / 2.0;
         out.push_back(box(Role::Plate, tp / 2.0, 0.0, face + side * ls / 2.0, tp, height, ls));
@@ -506,6 +514,15 @@ std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
     const auto *entry = ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::find(c.type) : nullptr;
     if (val(c, "outside", 0.0) != 0.0) {
         supportWeldFabrication(c, out);
+    }
+    if (c.type == NodeConnection::kEndPlate && val(c, "outside", 0.0) == 0.0) {
+        // a chapa de extremidade se parafusa na mesa do pilar (a referencia que `build` desenha atras dela)
+        for (Primitive &p : out) {
+            if (p.role == Role::Concrete && p.kind == Kind::Box) {
+                p.drilled = true;
+                break;
+            }
+        }
     }
     if (basicType(c) == NodeConnection::kEndPlate || (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice)) {
         doublerFabrication(c, out);

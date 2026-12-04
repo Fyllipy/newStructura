@@ -224,7 +224,7 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
     const std::size_t memberRows = [&]() {
         std::size_t n = 0;
         for (const auto *m : members) {
-            n += std::min<std::size_t>(m->holes.size(), 6);
+            n += std::min<std::size_t>(m->holes.size(), 12);
         }
         return n;
     }();
@@ -336,20 +336,27 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
     }
     {
         std::vector<std::vector<std::string>> rows {{"PERFIL", "A", "B", "Ø"}};
+        bool support = false;
         for (const auto *m : members) {
+            const bool face = m->kind == FabPart::Kind::SupportPlate;
+            support = support || face;
             std::size_t shown = 0;
             for (const auto &h : m->holes) {
-                if (++shown > 6) {
+                if (++shown > 12) {
                     rows.push_back({"...", "", "", ""});
                     break;
                 }
-                rows.push_back({numTrim(m->thickness) + "mm", numTrim(h.a), numTrim(h.b), numTrim(h.diameter)});
+                const std::string thickness = m->thickness > 0.0 ? numTrim(m->thickness) + "mm" : std::string("?");
+                rows.push_back({face ? "apoio " + thickness : thickness, numTrim(h.a), numTrim(h.b), numTrim(h.diameter)});
             }
         }
         if (rows.size() == 1) {
             rows.push_back({"—", "", "", ""});
         }
         table(s, lineLayer, textLayer, rx0 + 6.0 + 2.0 * third, ty, {third * 0.34, third * 0.22, third * 0.22, third * 0.22}, rows, "FURAÇÃO NOS PERFIS LIGADOS (a, b = mm da peça)");
+        if (support) {
+            s.text({rx0 + 6.0 + 2.0 * third, ty - 4.6 * static_cast<double>(rows.size() + 1) - 3.0}, "apoio: a = vertical, b = horizontal, do eixo da viga", 1.8, textLayer);
+        }
     }
 
     // simbolo de solda de exemplo: perna e comprimento da primeira solda, junto a legenda

@@ -23,7 +23,8 @@ struct FabHole {
 };
 
 struct FabPart {
-    enum class Kind { Plate, MemberPlate };   ///< MemberPlate: mesa/alma de perfil ligado (so a furacao interessa)
+    enum class Kind { Plate, MemberPlate, SupportPlate };   ///< MemberPlate: mesa/alma de perfil ligado; SupportPlate: face do apoio (so a furacao interessa;
+                                                            ///< nos furos do apoio a = vertical e b = horizontal, a partir do eixo da viga)
 
     QString mark;                       ///< "C1", "C2"... (so chapas); vazio nos perfis
     QString name;                       ///< ex.: "PL 9,5 x 200 x 215"

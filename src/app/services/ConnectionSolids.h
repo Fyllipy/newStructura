@@ -28,6 +28,7 @@ public:
         std::vector<std::array<double, 2>> polygon;   ///< Prism: contorno convexo em (s, t)
         double u0 {0.0}, u1 {0.0};                    ///< Prism: extrusao em u
         bool penetration {false};                     ///< Weld: penetracao total (nao e filete)
+        bool drilled {false};                         ///< Concrete: face do apoio que recebe os furos dos parafusos que a atravessam
     };
 
     struct Frame {
