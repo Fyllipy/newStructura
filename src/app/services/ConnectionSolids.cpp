@@ -429,12 +429,56 @@ void shearTabFabrication(const NodeConnection &c, std::vector<Primitive> &out)
     out.push_back(box(Role::Weld, weld / 2.0, 0.0, webT / 2.0 - weld / 2.0, weld, height, weld));
 }
 
+/// Um cordao de filete: secao perna x perna e comprimento ao longo de t ou de u.
+void addBead(std::vector<Primitive> &out, double s, double t, double u, double leg, double length, bool alongT)
+{
+    if (leg > 0.0 && length > leg) {
+        out.push_back(box(Role::Weld, s, t, u, leg, alongT ? length : leg, alongT ? leg : length));
+    }
+}
+
+/// Filetes da viga I soldada de topo a uma chapa em s = `face`, com a viga do lado `dir`: por mesa, um cordao na face externa (bf) e dois na
+/// interna ((bf - tw)/2); na alma, um de cada lado (d - 2 tf). Sao os comprimentos que o calculo usa. Perna 0 = sem aquele filete.
+void addBeamToPlateWelds(std::vector<Primitive> &out, const NodeConnection &c, double face, double dir, double flangeLeg, double webLeg)
+{
+    const double d = val(c, "beamD", 300.0), bf = val(c, "bfl", 150.0), tf = val(c, "tfl", 10.0), tw = val(c, "tw", 6.0);
+    for (const double side : {-1.0, 1.0}) {
+        const double s = face + dir * flangeLeg / 2.0;
+        addBead(out, s, side * (d / 2.0 + flangeLeg / 2.0), 0.0, flangeLeg, bf, false);
+        for (const double half : {-1.0, 1.0}) {
+            addBead(out, s, side * (d / 2.0 - tf - flangeLeg / 2.0), half * (tw / 2.0 + (bf - tw) / 4.0), flangeLeg, (bf - tw) / 2.0, false);
+        }
+        addBead(out, face + dir * webLeg / 2.0, 0.0, side * (tw / 2.0 + webLeg / 2.0), webLeg, d - 2.0 * tf, true);
+    }
+}
+
+/// Chapa de extremidade (tipo 7) e emenda/ligacao flangeada (135, 147): troca os dois blocos que `build` desenha em cada chapa pelos cordoes da viga.
+void endPlateWeldFabrication(const NodeConnection &c, std::vector<Primitive> &out, bool twoPlates)
+{
+    const double tp = val(c, "plateT", 22.4), wf = val(c, "weldF", 8.0), bf = val(c, "bfl", 150.0), tf = val(c, "tfl", 10.0);
+    out.erase(std::remove_if(out.begin(), out.end(),
+                             [&](const Primitive &p) {
+                                 return p.role == Role::Weld && std::abs(std::abs(p.a[0]) - (tp + wf / 2.0)) < 1e-6 && std::abs(p.size[1] - (tf + 2.0 * wf)) < 1e-6
+                                        && std::abs(p.size[2] - (bf + 2.0 * wf)) < 1e-6;
+                             }),
+              out.end());
+    addBeamToPlateWelds(out, c, tp, 1.0, wf, val(c, "weldW", 6.0));
+    if (twoPlates) {
+        addBeamToPlateWelds(out, c, -tp, -1.0, wf, val(c, "weldW", 6.0));
+    }
+}
+
 } // namespace
 
 std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
 {
     std::vector<Primitive> out = build(c, true);
-    if (basicType(c) == NodeConnection::kDoubleAngle) {
+    const auto *entry = ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::find(c.type) : nullptr;
+    if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
+        endPlateWeldFabrication(c, out, true);
+    } else if (basicType(c) == NodeConnection::kEndPlate) {
+        endPlateWeldFabrication(c, out, false);
+    } else if (basicType(c) == NodeConnection::kDoubleAngle) {
         doubleAngleFabrication(c, out);
     } else if (basicType(c) == NodeConnection::kShearTab) {
         shearTabFabrication(c, out);

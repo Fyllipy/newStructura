@@ -84,6 +84,16 @@ double weldLength(const FabAssembly &f)
     return s;
 }
 
+/// Cordoes de uma perna e um comprimento (mm; a lista arredonda a 0,1 mm).
+int beadsOf(const FabAssembly &f, double leg, double length)
+{
+    int n = 0;
+    for (const auto &w : f.welds) {
+        n += std::abs(w.leg - leg) < 0.06 && std::abs(w.length - length) < 0.11 ? w.quantity : 0;
+    }
+    return n;
+}
+
 } // namespace
 
 class TestDetailing : public QObject
@@ -160,6 +170,52 @@ private slots:
         QCOMPARE(bolts, 3);
         QCOMPARE(fab.plateCount(), 1);
         QCOMPARE(fab.plateInstances.first().holes.size(), size_t(3));
+    }
+
+    void c4_endPlateListsFlangeBeadsOnBothFacesAndTheWebWeld()
+    {
+        NC c = make(NC::kEndPlate);
+        c.values["beamD"] = 310.0;
+        c.values["bfl"] = 165.0;
+        c.values["tfl"] = 9.7;
+        c.values["tw"] = 5.8;
+        c.values["weldF"] = 8.0;
+        c.values["weldW"] = 6.0;
+        c.values["tRows"] = 1.0;
+        c.values["sRows"] = 1.0;
+        c.values["cont"] = 0.0;
+        c.values["doubler"] = 0.0;
+        const auto fab = FabricationModel::fromConnection(c);
+        // por mesa: face externa (bf) e duas faces internas ((bf - tw)/2); alma: dois filetes (d - 2 tf)
+        QCOMPARE(beadsOf(fab, 8.0, 165.0), 2);
+        QCOMPARE(beadsOf(fab, 8.0, (165.0 - 5.8) / 2.0), 4);
+        QCOMPARE(beadsOf(fab, 6.0, 310.0 - 2.0 * 9.7), 2);
+        QCOMPARE(beads(fab), 8);
+        QVERIFY(std::abs(weldLength(fab) - (2.0 * (2.0 * 165.0 - 5.8) + 2.0 * (310.0 - 2.0 * 9.7))) < 0.3);
+        int bolts = 0;
+        for (const auto &b : fab.bolts) {
+            bolts += b.quantity;
+        }
+        QCOMPARE(bolts, 4);
+        QCOMPARE(fab.plateCount(), 1);
+        QCOMPARE(fab.plateInstances.first().holes.size(), size_t(4));
+    }
+
+    void c4_flushedSpliceListsTheSameWeldsOnBothPlates()
+    {
+        NC c = make(147);
+        c.values["beamD"] = 310.0;
+        c.values["bfl"] = 165.0;
+        c.values["tfl"] = 9.7;
+        c.values["tw"] = 5.8;
+        c.values["weldF"] = 8.0;
+        c.values["weldW"] = 6.0;
+        c.values["supWeldLegW"] = 5.0;
+        const auto fab = FabricationModel::fromConnection(c);
+        QCOMPARE(beadsOf(fab, 8.0, 165.0), 4);                    // 2 chapas x 2 mesas
+        QCOMPARE(beadsOf(fab, 8.0, (165.0 - 5.8) / 2.0), 8);
+        QCOMPARE(beadsOf(fab, 6.0, 310.0 - 2.0 * 9.7), 4);        // alma, nas duas chapas
+        QCOMPARE(fab.plateCount(), 2);
     }
 };
 
