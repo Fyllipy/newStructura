@@ -1,6 +1,38 @@
 # Inspeção do detalhamento para fabricação (IM-20)
 
-Data: 04/12/2026. **Só inspeção: nada foi alterado no produto.**
+Data da inspeção: 04/12/2026 (HEAD d15f057). **Correções feitas depois, na mesma data: ver "Estado das correções".** As seções "Críticas", "Altas" e "Menores" descrevem o que foi achado na inspeção.
+
+## Estado das correções
+
+| # | Estado | O que passou a valer | Commit |
+|---|---|---|---|
+| C1 | corrigido (tipos 1 e 152) | aba do apoio com 3 furos e parafusos 2 × linhas | a207952 |
+| C2 | corrigido (tipos 1 e 152) | um parafuso por fileira na alma; sem furo repetido na lista, no PDF e no `.nc1` | b85e21c |
+| C3 | corrigido | 2 cordões de comprimento H | 31e4996 |
+| C4 | corrigido (7, 135, 147) | por mesa: 1 cordão bf e 2 de (bf − tw)/2; alma: 2 de d − 2tf | b9d924f |
+| C5 | corrigido | penetração total em lista própria (marca P), fora dos filetes | 1ae369d |
+| A2 | corrigido | nota quebrada em linhas; perna com uma casa quando fracionária | b22a5fe |
+| A3 | corrigido | cada chamada diz a perna do cordão cortado ou "penetração total" | f393d37 |
+| C6 | corrigido, com ressalva | o reforço de alma é peça; sem as dimensões do pilar, a folha avisa | ee8efb6 |
+| A5 | corrigido (1, 152, 7) | tabela "apoio": a e b a partir do eixo da viga. Tipos 0 e 147 fora do nó são soldados ao apoio | e87b50f |
+| A1 | corrigido | vista "Peças da ligação" oferecida (desmarcada por padrão) | 1c3dcdf |
+| M1 | corrigido | Ø = `%%c`, ° = `%%d`, ± = `%%p`; travessão, η e outros transliterados | 044826d |
+| M4 | corrigido | sem análise: "não calculado" | a165892 |
+| A4, A6, M2, M3, M5, M6, M7 | **não corrigidos** | fora do pedido desta rodada | — |
+
+Contagens fixadas por `src/tests/TestDetailing.cpp` (tipos 0, 1, 152, 7 e 147). O golden `numerics.txt` não mudou.
+
+**Ressalvas das correções:**
+
+- **A vista 3D continua com os defeitos antigos** (parafusos do apoio ausentes, solda de um só lado, sem reforço de alma). As correções estão em `ConnectionSolids::fabrication`, usada pelo modelo de peças, listas, pranchas, DXF, `.nc1` e IFC. Mudar a vista 3D altera a soma de verificação dos sólidos no golden e precisa de autorização.
+- **C6:** o programa não tem campos para as dimensões do reforço. A peça usa as da lista do memorial, (d − 2tf) × bf do pilar. **Conferir antes de fabricar**: a altura igual a bf pode não cobrir o painel. A solda do reforço não é definida pelo programa e não está na lista.
+- **A5:** a espessura do apoio no tipo 7 é a mesa informada do pilar. Sem ela, aparece "n.i.".
+- **C1:** as duas abas do apoio saem com marcas diferentes (C2 e C3), porque a furação é espelhada; uma chapa plana virada serve às duas.
+
+**Visto durante as correções, não corrigido:**
+
+- A prancha de detalhe do tipo 147 **omite a tabela de soldas quando ela não cabe na célula, sem aviso** (já era assim antes). A lista completa está na folha "Peças da ligação" e na "Lista de peças das ligações".
+- A vista frontal desenha um símbolo de solda por grupo (perna e comprimento); no 147 são quatro, sobrepostos, com a perna 8 repetida.
 
 ## Resumo
 
