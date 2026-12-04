@@ -216,6 +216,35 @@ private slots:
         }
     }
 
+    // DE-7: cada componente com resistencia propria no metodo mostra o seu F,Rd (antes a coluna ficava toda em "—")
+    void everyComponentWithItsOwnResistanceReportsIt()
+    {
+        const auto r = AS::ConnectionMechanicalResponseService::evaluate(endPlate(2, 1), kE, 40, Dir::Positive);
+        QVERIFY2(r.available, r.message.c_str());
+        int rowChecks = 0;
+        for (const auto &c : r.components) {
+            const QString symbol = QString::fromStdString(c.symbol);
+            if (symbol == QStringLiteral("k4") || symbol == QStringLiteral("k5") || symbol == QStringLiteral("k10") || (symbol == QStringLiteral("k3") && !c.rigid)) {
+                QVERIFY2(c.resistanceKn > 0.0, qPrintable(symbol + QStringLiteral(" sem F,Rd na fileira %1").arg(c.row)));
+            }
+        }
+        for (const auto &row : r.rows) {
+            double flange = -1.0, plate = -1.0, bolts = -1.0;
+            for (const auto &c : r.components) {
+                if (c.row == row.row) {
+                    if (c.symbol == "k4") flange = c.resistanceKn;
+                    if (c.symbol == "k5") plate = c.resistanceKn;
+                    if (c.symbol == "k10") bolts = c.resistanceKn;
+                }
+            }
+            // a fileira isolada e o menor dos componentes: nenhum F,Rd mostrado pode ficar abaixo dela; os T-stubs nao passam do par de parafusos
+            QVERIFY(flange >= row.individualKn - 1e-6 && plate >= row.individualKn - 1e-6);
+            QVERIFY(flange <= bolts + 1e-6 && plate <= bolts + 1e-6);
+            ++rowChecks;
+        }
+        QVERIFY(rowChecks > 0);
+    }
+
     void negativeEqualsAnIndependentRecomputationFromTheComponentMethod()
     {
         for (const NC &c : {endPlate(2, 1), endPlate(1, 3), slenderColumnCase()}) {

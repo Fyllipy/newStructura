@@ -392,6 +392,7 @@ Resistance computeResistance(const ModelInput &in)
         } else {
             r.lines.push_back("Ft,wc,Rd: alma enrijecida, não limita.");
         }
+        r.columnWebTension = ftwc < kInf ? ftwc : -1.0;
         const double force = std::min(ftwc, r.cap);
         r.momentResistance = force * z;
         r.lines.push_back(f("Mj,Rd = F x z = %.0f N x %.2f mm = %.2f kN.m (limitada por: %s)", force, z, r.momentResistance * 1e-6, force == ftwc ? "alma do pilar tracionada" : r.capComponent.c_str()));
@@ -424,6 +425,11 @@ Resistance computeResistance(const ModelInput &in)
         const double omegaT = in.beamSplice ? 1.0 : omegaOf(beta, row.leffColumn(), in.colTw, g.avc);
         const double ftwc = (in.beamSplice || in.webStiffened) ? kInf : omegaT * row.leffColumn() * in.colTw * in.colFy / gamma;
         const double ftwb = row.leffPlate() * in.beamTw * in.beamFy / gamma;
+        rr.ftColumnFlange = fc.resistance < kInf ? fc.resistance : -1.0;
+        rr.ftPlate = ep.resistance;
+        rr.ftColumnWeb = ftwc < kInf ? ftwc : -1.0;
+        rr.ftBeamWeb = ftwb;
+        rr.boltPair = sumFtRow;
         rr.individual = std::min({fc.resistance, ep.resistance, ftwc, ftwb});
         rr.governingComponent = rr.individual == ep.resistance ? "chapa de extremidade (" + ep.mode + ")"
                               : rr.individual == fc.resistance ? "mesa do pilar (" + fc.mode + ")"
@@ -476,6 +482,35 @@ Resistance computeResistance(const ModelInput &in)
     r.lines.push_back("Não considerado: efeito de grupo de fileiras (6.2.7.2(8)); o resultado pode ser não conservador com fileiras muito próximas.");
     r.ok = mj > 0.0;
     return r;
+}
+
+void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance)
+{
+    for (Component &c : components) {
+        const RowResult *row = nullptr;
+        for (const RowResult &rr : resistance.rows) {
+            if (rr.row == c.row) {
+                row = &rr;
+            }
+        }
+        double value = -1.0;
+        if (c.symbol == "k1") {
+            value = resistance.panelShear;
+        } else if (c.symbol == "k2") {
+            value = resistance.columnWebCompression;
+        } else if (c.symbol == "k3") {
+            value = row ? row->ftColumnWeb : resistance.columnWebTension;
+        } else if (row && c.symbol == "k4") {
+            value = row->ftColumnFlange;
+        } else if (row && c.symbol == "k5") {
+            value = row->ftPlate;
+        } else if (row && c.symbol == "k10") {
+            value = row->boltPair;
+        }
+        if (!c.infinite && value > 0.0 && value < kInf) {
+            c.resistance = value;
+        }
+    }
 }
 
 std::vector<Structura::Design::JointClass::CurvePoint> momentRotationCurve(double sIniKnm, double mjRdKnm, double psi, int points)

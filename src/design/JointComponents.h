@@ -121,6 +121,12 @@ struct RowResult {
     std::string governingComponent;
     double effective {0.0};           ///< Ftr,Rd apos a distribuicao (N)
     std::string limitedBy;            ///< "" | componente que reduziu a fileira
+    // F,Rd de cada componente da fileira isolada (N); < 0 = nao limita ou nao se aplica
+    double ftColumnFlange {-1.0};     ///< Ft,fc,Rd (T-stub da mesa do pilar)
+    double ftPlate {-1.0};            ///< Ft,ep,Rd (T-stub da chapa de extremidade)
+    double ftColumnWeb {-1.0};        ///< Ft,wc,Rd
+    double ftBeamWeb {-1.0};          ///< Ft,wb,Rd (sem coeficiente de rigidez proprio)
+    double boltPair {-1.0};           ///< 2 Ft,Rd dos parafusos da fileira
 };
 
 struct Resistance {
@@ -132,6 +138,7 @@ struct Resistance {
     double cap {0.0};                 ///< menor dos tres, limite do somatorio das forcas de tracao (N)
     std::string capComponent;
     std::vector<RowResult> rows;   ///< resistencia por fileira (chapa de extremidade)
+    double columnWebTension {-1.0};   ///< Ft,wc,Rd da ligacao soldada (N); < 0 = nao limita
     double momentResistance {0.0};    ///< Mj,Rd (N.mm)
     double momentResistanceKnm() const { return momentResistance * 1.0e-6; }
     std::vector<std::string> lines;
@@ -153,6 +160,8 @@ struct StiffnessResult {
 [[nodiscard]] StiffnessResult computeStiffness(const ModelInput &input);
 /// Resistencia (EN 1993-1-8, 6.2): T-stubs, almas, painel, distribuicao por fileira (6.2.7.2) e Mj,Rd. Usa as MESMAS fileiras da rigidez.
 [[nodiscard]] Resistance computeResistance(const ModelInput &input);
+/// Preenche `Component::resistance` com o F,Rd que `computeResistance` calculou para cada componente (nao recalcula nada; infinito fica sem valor).
+void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance);
 /// Fileiras derivadas da geometria da chapa (todas na extensao tracionada), a partir de `input`.
 [[nodiscard]] std::vector<BoltRow> deriveExtensionRows(const ModelInput &input);
 

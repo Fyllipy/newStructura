@@ -374,6 +374,7 @@ JointComponentService::Result JointComponentService::evaluate(const NodeConnecti
         return r;
     }
     r.resistance = JC::computeResistance(mi);
+    JC::assignComponentResistances(r.stiffness.components, r.resistance);
     if (family == Family::EndPlateSpliceOutside) {
         // INCREMENTO 6 — composicao em serie: (A) mesas da viga soldadas ao pilar (EN 6.2.7.1; k1, k2, k3 do pilar) e (B) emenda por chapas de extremidade (acima).
         // Rotacao total = soma das rotacoes (1/S = 1/SA + 1/SB); Mj,Rd = min(MA, MB). O momento na emenda e tomado igual ao da face do pilar (o termo V x distancia nao existe aqui).
@@ -402,8 +403,9 @@ JointComponentService::Result JointComponentService::evaluate(const NodeConnecti
             r.message = "Rigidez não calculável: a parte soldada ao pilar exige a seção do pilar informada ou confirmada.";
             return r;
         }
-        const JC::StiffnessResult wst = JC::computeStiffness(wi);
+        JC::StiffnessResult wst = JC::computeStiffness(wi);
         const JC::Resistance wres = JC::computeResistance(wi);
+        JC::assignComponentResistances(wst.components, wres);
         if (!wst.ok || !wres.ok || !r.stiffness.ok || !r.resistance.ok) {
             r.message = "Ligação fora do nó não calculável: " + (!wst.ok ? "parte soldada ao pilar: " + wst.error : !wres.ok ? "parte soldada ao pilar: " + wres.error : !r.stiffness.ok ? "emenda: " + r.stiffness.error : "emenda: " + r.resistance.error);
             return r;
@@ -593,6 +595,7 @@ JointComponentService::Result JointComponentService::evaluatePreliminary(const P
         return r;
     }
     r.resistance = JC::computeResistance(mi);
+    JC::assignComponentResistances(r.stiffness.components, r.resistance);
     r.momentResistanceEnKnm = r.resistance.ok ? r.resistance.momentResistanceKnm() : 0.0;
     r.memory.push_back("MODELO PRELIMINAR (nível A) — hipóteses e domínio de validade");
     for (const std::string &h : r.hypotheses) {
