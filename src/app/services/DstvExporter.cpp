@@ -84,7 +84,7 @@ QStringList DstvExporter::exportConnections(const QVector<Structura::App::Projec
     for (const auto &connection : connections) {
         const FabAssembly fab = FabricationModel::fromConnection(connection);
         for (const FabPart &part : fab.parts) {
-            if (part.kind != FabPart::Kind::Plate) {
+            if (part.kind != FabPart::Kind::Plate || part.indicative) {   // indicativa: nunca vai para a maquina
                 continue;
             }
             const QString mark = QStringLiteral("L%1-%2").arg(connection.id).arg(part.mark);

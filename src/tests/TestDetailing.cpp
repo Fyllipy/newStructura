@@ -1,9 +1,11 @@
 // Detalhamento para fabricacao (IM-20): contagem de parafusos, furos, cordoes e pecas por tipologia (0, 1, 152, 7, 147).
 #include <QtTest/QtTest>
+#include <QTemporaryDir>
 
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionSolids.h"
+#include "app/services/CutListService.h"
 #include "app/services/DstvExporter.h"
 #include "app/services/FabricationModel.h"
 #include "app/services/SheetBuilderInternal.h"
@@ -347,13 +349,85 @@ private slots:
         QVERIFY(std::abs(doubler.first().width - (260.0 - 24.0)) < 1e-9);   // as dimensoes da lista do memorial
         QVERIFY(std::abs(doubler.first().height - 150.0) < 1e-9);
         QCOMPARE(doubler.first().holes.size(), size_t(0));
-        QVERIFY(fab.pending.isEmpty());
+        QCOMPARE(fab.pending.size(), 1);   // o aviso de dimensoes indicativas (c7)
         QCOMPARE(FabricationModel::bom({c}).plates.size(), 2);
         // sem as dimensoes do pilar nada e presumido: a peca nao sai e a folha avisa
         c.values["supD"] = 0.0;
         const auto missing = FabricationModel::fromConnection(c);
         QCOMPARE(missing.plateCount(), 1);
         QCOMPARE(missing.pending.size(), 1);
+    }
+
+    // C7 — reforco de alma: as dimensoes atuais nao atendem 5.7.7.2; aparece marcado como indicativo e nao sai para o CNC nem para o plano de corte
+    void c7_webDoublerIsIndicativeAndNeverExported()
+    {
+        const QString note = QStringLiteral("DIMENSÕES INDICATIVAS — NÃO FABRICAR; definir pelo projetista (5.7.7.2)");
+        NC c = make(NC::kEndPlate);
+        c.values["tRows"] = 1.0;
+        c.values["sRows"] = 1.0;
+        c.values["cont"] = 0.0;
+        c.values["supD"] = 260.0;
+        c.values["supBf"] = 150.0;
+        c.values["supTf"] = 12.0;
+        c.values["supTw"] = 8.0;
+        c.values["supR"] = 10.0;
+        c.values["supFy"] = 345.0;
+        c.values["supFu"] = 450.0;
+        c.values["supConfirmed"] = 1.0;
+        c.values["doubler"] = 9.5;
+        // lista de pecas da ligacao e do projeto, e aviso da prancha
+        const auto fab = FabricationModel::fromConnection(c);
+        const auto doubler = platesOnAxis(fab, 2);
+        QCOMPARE(doubler.size(), 1);
+        QVERIFY2(doubler.first().name.contains(QStringLiteral("NÃO FABRICAR")), qPrintable(doubler.first().name));
+        QVERIFY2(fab.pending.join('|').contains(note), qPrintable(fab.pending.join('|')));
+        int flagged = 0;
+        for (const auto &row : FabricationModel::bom({c}).plates) {
+            flagged += row.name.contains(QStringLiteral("NÃO FABRICAR")) ? 1 : 0;
+        }
+        QCOMPARE(flagged, 1);
+        // DSTV: so a chapa de extremidade
+        QTemporaryDir directory;
+        QString error;
+        const QStringList files = DstvExporter::exportConnections({c}, directory.path(), {}, &error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(files.size(), 1);
+        QVERIFY(!files.join('|').contains(doubler.first().mark + QStringLiteral(".nc1")));
+        // plano de corte: so a chapa de extremidade e alocada
+        const auto plan = CutListService::compute({}, FabricationModel::bom({c}), {});
+        int pieces = 0;
+        for (const auto &sheet : plan.sheets) {
+            pieces += sheet.pieceCount;
+        }
+        QCOMPARE(pieces, 1);
+        // 3D: cor propria, que nao muda com o estado da ligacao (nunca verde)
+        auto colours = [](const NC &connection, double eta) {
+            ConnectionSolids::Mesh mesh;
+            ConnectionSolids::append(mesh, ConnectionSolids::build(connection), {}, eta);
+            return std::count(mesh.colors.begin(), mesh.colors.end(), std::array<unsigned char, 3> {{220, 0, 220}});
+        };
+        QVERIFY(colours(c, 0.5) > 0);
+        QCOMPARE(colours(c, 0.5), colours(c, -1.0));
+        // memorial e ficha: lista de pecas e observacao nas verificacoes
+        const auto e = ConnectionService::evaluateUngated(c, {});
+        QString parts, checks;
+        for (const auto &part : e.parts) {
+            parts += QString::fromStdString(part.description) + '|';
+        }
+        for (const auto &check : e.checks) {
+            for (const auto &line : check.lines) {
+                checks += QString::fromStdString(line) + '|';
+            }
+        }
+        QVERIFY2(parts.contains(note), qPrintable(parts));
+        QVERIFY(checks.contains(note));
+        // ligacao de momento: o reforco entra no calculo, nao ha peca desenhada, e a folha avisa
+        NC m = make(145);
+        m.values["doubler"] = 9.5;
+        QVERIFY(FabricationModel::fromConnection(m).pending.join('|').contains(note));
+        // sem reforco, nada muda
+        c.values["doubler"] = 0.0;
+        QVERIFY(FabricationModel::fromConnection(c).pending.isEmpty());
     }
 
     void a5_supportDrillingIsListedFromTheBeamAxis_data()

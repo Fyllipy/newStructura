@@ -5,6 +5,9 @@
 
 namespace Structura::Design::Connections {
 
+/// Chapa de reforco da alma: as dimensoes que o programa lista, (d - 2 tf) x bf, nao atendem NBR 8800:2024, 5.7.7.2 — nao podem ir para fabricacao.
+inline constexpr const char *kIndicativeDoublerNote = "DIMENSÕES INDICATIVAS — NÃO FABRICAR; definir pelo projetista (5.7.7.2)";
+
 /// Parafuso (ABNT NBR 8800:2024, Tabela A.3). Unidades: MPa e mm.
 struct BoltGrade {
     std::string name;

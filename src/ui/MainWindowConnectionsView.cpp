@@ -15,6 +15,7 @@
 #include "app/services/CombinationService.h"
 #include "app/services/ConnectionPlacement.h"
 #include "app/services/ConnectionSolids.h"
+#include "design/Connections.h"
 #include "app/services/DesignService.h"
 #include "app/services/SectionPlacementService.h"
 #include "viz/LocalCoordinateSystem.h"
@@ -286,7 +287,14 @@ void MainWindow::syncConnectionVisuals()
         m_connectionLegend->setAttribute(Qt::WA_TransparentForMouseEvents);
         m_connectionLegend->setTextFormat(Qt::RichText);
         m_connectionLegend->setStyleSheet(QStringLiteral("QLabel { background: rgba(255,255,255,235); border: 1px solid #cbd4e2; border-radius: 6px; padding: 6px 8px; color: #1e232b; font-size: 11px; }"));
-        m_connectionLegend->setText(Structura::App::Services::ConnectionStateService::legendHtml());
+    }
+    {
+        QString legend = Structura::App::Services::ConnectionStateService::legendHtml();
+        if (std::any_of(m_extras.connections.cbegin(), m_extras.connections.cend(), [](const auto &c) { return c.values.value(QStringLiteral("doubler"), 0.0) > 0.0; })) {
+            legend += QStringLiteral("<br><span style='color:#dc00dc'>■</span> ") + tr("Reforço de alma: ")
+                      + QString::fromUtf8(Structura::Design::Connections::kIndicativeDoublerNote).toHtmlEscaped();
+        }
+        m_connectionLegend->setText(legend);
     }
     m_connectionLegend->adjustSize();
     m_connectionLegend->move(12, std::max(12, m_vtkWidget->height() - m_connectionLegend->height() - 12));

@@ -4,10 +4,12 @@
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionSolids.h"
+#include "design/Connections.h"
 
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPolygonF>
+#include <QScopeGuard>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -264,6 +266,15 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
     painter.fillRect(rect(), QColor(QStringLiteral("#f4f6f9")));
     painter.setPen(QColor(QStringLiteral("#c9d3de")));
     painter.drawRect(rect().adjusted(0, 0, -1, -1));
+    // reforco de alma: aviso sobre qualquer desenho desta ligacao
+    auto doublerWarning = [this, &painter]() {
+        if (m_has && m_connection.values.value(QStringLiteral("doubler"), 0.0) > 0.0) {
+            painter.setPen(QColor(220, 0, 220));
+            painter.drawText(rect().adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignHCenter | Qt::TextWordWrap,
+                             tr("Reforço de alma: ") + QString::fromUtf8(Structura::Design::Connections::kIndicativeDoublerNote));
+        }
+    };
+    const auto warnOnExit = qScopeGuard(doublerWarning);
     if (!m_has) {
         painter.setPen(QColor(QStringLiteral("#5a6472")));
         painter.drawText(rect(), Qt::AlignCenter, tr("Selecione uma ligação"));

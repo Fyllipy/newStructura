@@ -3,6 +3,8 @@
 #include "app/services/ConnectionSolids.h"
 #include "design/Connections.h"
 
+#include <QRegularExpression>
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -123,6 +125,7 @@ FabPart makePart(const Primitive &p)
         maxA = std::max(maxA, v[0]);
         maxB = std::max(maxB, v[1]);
     }
+    part.indicative = p.indicative;
     part.origin = {minA, minB};
     part.width = maxA - minA;
     part.height = maxB - minB;
@@ -236,6 +239,9 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
         if (part.kind == FabPart::Kind::Plate) {
             const QString dims = QStringLiteral("PL %1 x %2 x %3").arg(fmt(part.thickness), fmt(std::min(part.width, part.height)), fmt(std::max(part.width, part.height)));
             part.name = part.rectangular ? dims : dims + QStringLiteral(" (contorno poligonal)");
+            if (part.indicative) {
+                part.name += QStringLiteral(" (INDICATIVA — NÃO FABRICAR)");
+            }
             plates.push_back(std::move(part));
         } else {
             if (part.holes.empty()) {
@@ -369,7 +375,7 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
     // marcas: chapas identicas (espessura, contorno e furacao) compartilham a marca
     std::map<std::string, int> indexOfKey;
     for (FabPart &p : plates) {
-        const std::string key = holeKey(p) + (p.weldedToMember ? "|m" : "|s");
+        const std::string key = holeKey(p) + (p.weldedToMember ? "|m" : "|s") + (p.indicative ? "|i" : "");
         const auto it = indexOfKey.find(key);
         if (it != indexOfKey.end()) {
             ++out.parts[it->second].quantity;
@@ -385,6 +391,18 @@ FabAssembly FabricationModel::fromConnection(const Structura::App::ProjectData::
     }
     for (const FabPart &p : out.parts) {
         out.plateMassKg += p.massKg * p.quantity;
+    }
+    // reforco de alma: o aviso sai mesmo quando a tipologia so o considera no calculo (sem peca desenhada) ou falta o pilar
+    if (sup("doubler") > 0.0) {
+        const bool drawn = std::any_of(out.parts.cbegin(), out.parts.cend(), [](const FabPart &p) { return p.indicative; });
+        const QString note = QString::fromUtf8(Structura::Design::Connections::kIndicativeDoublerNote);
+        const QString text = QStringLiteral("Reforço de alma de %1 mm%2: %3").arg(fmt(sup("doubler")), drawn ? QString() : QStringLiteral(" (sem peça desenhada)"), note);
+        const int missing = out.pending.indexOf(QRegularExpression(QStringLiteral("^Reforço de alma.*faltam as dimensões.*")));
+        if (missing >= 0) {
+            out.pending[missing] += QStringLiteral(" — ") + note;
+        } else {
+            out.pending.push_back(text);
+        }
     }
     for (FabPart &p : memberParts) {
         out.parts.push_back(std::move(p));
@@ -486,7 +504,7 @@ FabBom FabricationModel::bom(const QVector<Structura::App::ProjectData::NodeConn
             if (p.kind != FabPart::Kind::Plate) {
                 continue;
             }
-            const std::string key = holeKey(p) + p.material.toStdString();
+            const std::string key = holeKey(p) + p.material.toStdString() + (p.indicative ? "|i" : "");
             auto it = plateIndex.find(key);
             if (it == plateIndex.end()) {
                 FabBom::PlateRow row;
@@ -497,6 +515,7 @@ FabBom FabricationModel::bom(const QVector<Structura::App::ProjectData::NodeConn
                 row.height = p.height;
                 row.holes = static_cast<int>(p.holes.size());
                 row.unitMassKg = p.massKg;
+                row.indicative = p.indicative;
                 it = plateIndex.emplace(key, static_cast<int>(out.plates.size())).first;
                 out.plates.push_back(row);
             }

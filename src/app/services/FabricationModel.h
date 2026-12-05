@@ -43,6 +43,7 @@ struct FabPart {
     double massKg {0.0};                ///< massa liquida (descontados os furos)
     int quantity {1};
     bool weldedToMember {false};        ///< chapa soldada ao perfil ligado (nao ao apoio): faz parte do conjunto da peca
+    bool indicative {false};            ///< dimensoes indicativas: nao fabricar (sem .nc1 e fora do plano de corte)
 };
 
 /// Recorte de mesa do perfil ligado na extremidade (cope), em mm.
@@ -99,6 +100,7 @@ struct FabBom {
         double unitMassKg {0.0};
         double totalMassKg {0.0};
         QVector<int> connections;   ///< ids das ligacoes que usam a chapa
+        bool indicative {false};    ///< dimensoes indicativas: nao entra no plano de corte
     };
     struct BoltRow {
         double diameter {0.0};

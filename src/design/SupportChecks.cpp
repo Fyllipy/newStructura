@@ -177,6 +177,11 @@ std::vector<Check> checkColumnPanel(const ColumnPanelInput &in)
         c.lines.push_back("Cortante já atuante no pilar não informado (desprezado, a favor da segurança). Se não atender: chapas de reforço (5.7.7.2) ou enrijecedores diagonais (5.7.7.3).");
     }
     out.push_back(std::move(c));
+    if (in.doubler > 0.0) {
+        out.push_back(informationCheck("Reforço de alma: dimensões e solda a definir", "NBR 8800:2024, 5.7.7.2",
+                                       {std::string(kIndicativeDoublerNote) + ".",
+                                        "A espessura informada entra na resistencia do painel; altura, largura, lado(s) e solda da chapa nao sao dimensionados pelo programa."}));
+    }
     return out;
 }
 

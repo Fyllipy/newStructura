@@ -279,6 +279,10 @@ double drawFabricationSheet(Sheet &s, const SheetBuilder::ConnectionDetail &d, d
             }
             s.text({cx0 + 4.0, cyTop - 11.0}, info, 2.2, textLayer);
             s.text({cx0 + 4.0, cyTop - 15.5}, "ESC. 1:" + num(scale, scale == std::round(scale) ? 0 : 1) + " — " + std::to_string(p.holes.size()) + " furo(s)", 2.0, textLayer);
+            if (p.indicative) {
+                s.text({cx0 + 4.0, cyTop - 19.5}, "DIMENSÕES INDICATIVAS — NÃO FABRICAR", 2.6, textLayer, TextAlign::Left, 0.0, true);
+                s.text({cx0 + 4.0, cyTop - 23.0}, "definir pelo projetista (5.7.7.2)", 2.0, textLayer);
+            }
             // contorno
             std::vector<Point> outline;
             for (const auto &v : p.outline) {

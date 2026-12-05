@@ -1,4 +1,5 @@
 #include "app/services/CutListService.h"
+#include "design/Connections.h"
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +82,10 @@ CutListService::Plan CutListService::compute(const QVector<FabMember> &members, 
     // ---- chapas: prateleiras por espessura
     std::map<long, std::vector<Item>> byThickness;
     for (const auto &row : bom.plates) {
+        if (row.indicative) {
+            plan.warnings.push_back(QStringLiteral("%1: fora do plano de corte — %2").arg(row.name, QString::fromUtf8(Structura::Design::Connections::kIndicativeDoublerNote)));
+            continue;
+        }
         for (int i = 0; i < row.quantity; ++i) {
             const double w = std::max(row.width, row.height), h = std::min(row.width, row.height);
             byThickness[std::lround(row.thickness * 100.0)].push_back({w, h, row.width * row.height});

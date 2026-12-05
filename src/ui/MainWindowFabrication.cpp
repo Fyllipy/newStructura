@@ -38,6 +38,10 @@ void MainWindow::onExportDstv()
         return;
     }
     showStatusMessage(tr("%1 arquivo(s) .nc1 gravado(s) em %2. Valide-os no software da máquina antes de produzir.").arg(files.size()).arg(directory), 9000);
+    if (std::any_of(m_extras.connections.cbegin(), m_extras.connections.cend(), [](const auto &c) { return c.values.value(QStringLiteral("doubler"), 0.0) > 0.0; })) {
+        QMessageBox::warning(this, tr("Exportar NC (DSTV)"),
+                             tr("O reforço de alma não foi exportado: dimensões indicativas, não fabricar; definir pelo projetista (5.7.7.2). Apague arquivos .nc1 dele gravados antes."));
+    }
 }
 
 void MainWindow::onExportIfc()

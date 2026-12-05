@@ -504,6 +504,7 @@ void doublerFabrication(const NodeConnection &c, std::vector<Primitive> &out)
     }
     const double face = val(c, "outside", 0.0) != 0.0 ? -val(c, "outDist", 260.0) : 0.0;
     out.push_back(box(Role::Plate, face - d / 2.0, 0.0, tw / 2.0 + t / 2.0, d - 2.0 * tf, bf, t));
+    out.back().indicative = true;
 }
 
 } // namespace
@@ -734,7 +735,8 @@ void emitPrism(Emitter &e, const std::vector<std::array<double, 2>> &poly, doubl
 void ConnectionSolids::append(Mesh &mesh, const std::vector<Primitive> &primitives, const Frame &frame, double eta)
 {
     for (const auto &p : primitives) {
-        Emitter e {mesh, frame, color(p.role, eta)};
+        // indicativa (nao fabricar): magenta fixo, qualquer que seja o estado da ligacao
+        Emitter e {mesh, frame, p.indicative ? std::array<unsigned char, 3> {{220, 0, 220}} : color(p.role, eta)};
         switch (p.kind) {
         case Kind::Box: emitBox(e, p.a, p.size); break;
         case Kind::Cylinder: emitCylinder(e, p.a, p.b, p.radius); break;

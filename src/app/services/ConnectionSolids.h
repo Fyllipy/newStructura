@@ -29,6 +29,7 @@ public:
         double u0 {0.0}, u1 {0.0};                    ///< Prism: extrusao em u
         bool penetration {false};                     ///< Weld: penetracao total (nao e filete)
         bool drilled {false};                         ///< Concrete: face do apoio que recebe os furos dos parafusos que a atravessam
+        bool indicative {false};                      ///< peca so indicativa (reforco de alma): nao fabricar nem exportar para CNC
     };
 
     struct Frame {

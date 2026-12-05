@@ -392,7 +392,7 @@ std::vector<Part> partsEndPlate(const EndPlateInput &in)
     }
     if (in.doublerThickness > 0.0) {
         Part d;
-        d.description = fmtn("Chapa de reforco da alma %.1f mm", in.doublerThickness);
+        d.description = fmtn("Chapa de reforco da alma %.1f mm — %s", in.doublerThickness, kIndicativeDoublerNote);
         d.quantity = 1;
         d.massEach = detail::plateMass(in.colDepth - 2.0 * in.colFlangeThickness, in.colFlangeWidth, in.doublerThickness);
         parts.push_back(d);
