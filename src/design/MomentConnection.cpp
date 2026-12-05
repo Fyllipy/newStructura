@@ -159,7 +159,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
     s.k = in.colTf + in.colRadius;
     s.fy = in.column.fy;
     s.fu = in.column.fu;
-    s.atMemberEnd = false;
+    s.atMemberEnd = in.atMemberEnd;
     s.tension = ft;
     s.compression = fc;
     s.lengthAlong = std::max(in.beamBf * 0.8, 40.0);
@@ -167,7 +167,12 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
     s.unbracedLength = in.colUnbraced;
     s.gammaA1 = in.gammaA1;
     s.pairForce = in.beamOnBothSides ? fc : 0.0;
+    bool endWarned = in.memberEndInformed;
     for (Check c : checkSupportMember(s)) {
+        if (!endWarned) {
+            c.lines.push_back("AVISO: posição da ligação no pilar não informada: considerada na extremidade (lado conservador, 5.7.2.3, 5.7.3, 5.7.4 e 5.7.6.3). Informe a posição no perfil de apoio.");
+            endWarned = true;
+        }
         checks.push_back(std::move(c));
     }
     ColumnPanelInput pi;

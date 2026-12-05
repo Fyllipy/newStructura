@@ -60,6 +60,8 @@ struct MomentConnectionInput {
     double colRadius {10.0};
     SteelProps column;
     double colUnbraced {0.0};
+    bool atMemberEnd {false};        ///< ligacao na extremidade do pilar (reducoes de 5.7.2.3, 5.7.3, 5.7.4 e 5.7.6.3)
+    bool memberEndInformed {true};   ///< falso: o arquivo nao diz a posicao; o chamador adota a extremidade e a memoria avisa
     double doubler {0.0};            ///< chapa de reforco do painel de alma (mm), soma dos dois lados
     bool beamOnBothSides {false};    ///< viga tambem do outro lado do pilar, com momento de mesmo sentido: par de compressoes opostas (5.7.6)
     bool panelStiffened {false};     ///< enrijecedores transversais do pilar alinhados as mesas da viga (entram no kv do painel)

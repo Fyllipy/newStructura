@@ -500,6 +500,44 @@ private slots:
         }
         QFAIL("sem a verificacao de largura");
     }
+
+    // Extra (b) — mesma regra do I3 nas tipologias de momento: supEnd e lido; ausente vale extremidade, com aviso
+    void extraB_momentConnectionReadsThePositionOnTheColumn()
+    {
+        QStringList fields;
+        for (const auto &f : ConnectionService::fields(145)) {
+            fields << f.key;
+        }
+        QVERIFY2(fields.contains(QStringLiteral("supEnd")), qPrintable(fields.join(QLatin1Char(' '))));   // o usuario tem como informar
+        NC c = flanged(145);
+        giveColumn(c);
+        auto flangeBending = [](const ConnectionService::Evaluation &e) {
+            const C::Check *chk = find(e.checks, "flexão local da mesa");
+            return chk ? chk->resistance : -1.0;
+        };
+        auto warned = [](const ConnectionService::Evaluation &e) {
+            for (const auto &chk : e.checks) {
+                for (const auto &line : chk.lines) {
+                    if (QString::fromStdString(line).contains(QStringLiteral("não informada: considerada na extremidade"))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        c.values["supEnd"] = 0.0;
+        const auto middle = evaluate(c);
+        c.values["supEnd"] = 1.0;
+        const auto end = evaluate(c);
+        c.values.remove(QStringLiteral("supEnd"));
+        const auto absent = evaluate(c);
+        const double full = flangeBending(middle);
+        QVERIFY2(full > 0.0, qPrintable(QString::number(full)));
+        QVERIFY(std::abs(flangeBending(end) - 0.5 * full) < 1e-6);
+        QVERIFY(std::abs(flangeBending(absent) - 0.5 * full) < 1e-6);
+        QVERIFY(warned(absent));
+        QVERIFY(!warned(end) && !warned(middle));
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

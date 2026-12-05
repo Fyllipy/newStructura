@@ -89,6 +89,8 @@ D::MomentConnectionInput toInput(const NodeConnection &c, double shear, double a
     in.colRadius = val(c, "supR", 10.0);
     in.column = {val(c, "supFy", 250.0), val(c, "supFu", 400.0)};
     in.colUnbraced = val(c, "supLb", 0.0);
+    in.atMemberEnd = val(c, "supEnd", 1.0) != 0.0;   // ausente = extremidade (lado conservador, como na chapa de extremidade), com aviso
+    in.memberEndInformed = c.values.contains(QStringLiteral("supEnd"));
     in.doubler = val(c, "doubler", 0.0);
     in.panelStiffened = val(c, "panelStiff", 0.0) != 0.0;
     in.beamOnBothSides = val(c, "bothSides", 0.0) != 0.0;
@@ -168,6 +170,7 @@ QVector<Cat::FieldDef> momentFields(const Cat::Entry &entry)
     add("webFu", QObject::tr("fu da viga"), 250, 1000, 0, mpa);
     add("gap", QObject::tr("Folga viga–pilar"), 0, 60, 0, mm);
     section(QObject::tr("Pilar (reforço do painel)"));
+    add("supEnd", QObject::tr("Posição da ligação no perfil de apoio"), 0, 1, 0, QString(), {QObject::tr("Intermediária (apoio contínuo)"), QObject::tr("Extremidade do perfil")});
     add("doubler", QObject::tr("Chapa de reforço da alma (soma dos dois lados)"), 0, 60, 1, mm);
     add("panelStiff", QObject::tr("Enrijecedores transversais alinhados às mesas da viga"), 0, 1, 0, QString(), {QObject::tr("Não"), QObject::tr("Sim")});
     add("bothSides", QObject::tr("Viga também do outro lado do pilar (momentos de mesmo sentido)"), 0, 1, 0, QString(), {QObject::tr("Não"), QObject::tr("Sim")},

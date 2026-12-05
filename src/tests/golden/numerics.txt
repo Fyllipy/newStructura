@@ -2251,7 +2251,7 @@ peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 8 2.50372049
 peca Arruela especial 8.0 x 75 x 75 mm 8 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 30 35363
-### Viga–pilar rígida com perfis T (e tala de alma) tipo 143 campos 51
+### Viga–pilar rígida com perfis T (e tala de alma) tipo 143 campos 52
 descricao Ligação rígida: perfis T parafusados nas mesas; tala simples de alma t = 9.5 mm governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000
    M = 120.00 kN.m, braco d - tf = 300.3 mm: Ft = 429.60 kN ; Fc = 369.60 kN
@@ -2347,7 +2347,7 @@ peca Tala 9.5 x 95 x 210 mm 1 1.48777125 0
 peca Parafuso d = 20 mm (+ porca e arruelas) 3 0.12423136121 0
 peca Filete 6 mm tala-apoio (2 x 210 mm) por tala 1 0.059346 420
 solidos 67 29996.05
-### Viga–pilar soldada (mesas e alma) tipo 144 campos 18
+### Viga–pilar soldada (mesas e alma) tipo 144 campos 19
 descricao Ligação rígida: mesas soldadas (penetração total); alma soldada ao pilar governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000
    M = 120.00 kN.m, braco d - tf = 300.3 mm: Ft = 429.60 kN ; Fc = 369.60 kN
@@ -2382,7 +2382,7 @@ chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 150 269.45
 peca Solda de penetracao total das mesas (2 x 165 mm) 2 0.06093503625 165
 peca Filete 6 mm da alma (2 x 291 mm) 1 0.08212356 581.2
 solidos 8 15676.15
-### Viga–pilar rígida com simples tala de alma tipo 145 campos 38
+### Viga–pilar rígida com simples tala de alma tipo 145 campos 39
 descricao Ligação rígida: mesas soldadas por filetes; tala simples de alma t = 9.5 mm governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000
    M = 120.00 kN.m, braco d - tf = 300.3 mm: Ft = 429.60 kN ; Fc = 369.60 kN
@@ -2460,7 +2460,7 @@ peca Tala 9.5 x 95 x 210 mm 1 1.48777125 0
 peca Parafuso d = 20 mm (+ porca e arruelas) 3 0.12423136121 0
 peca Filete 6 mm tala-apoio (2 x 210 mm) por tala 1 0.059346 420
 solidos 17 17026.05
-### Viga–pilar rígida com dupla tala de alma tipo 146 campos 38
+### Viga–pilar rígida com dupla tala de alma tipo 146 campos 39
 descricao Ligação rígida: mesas soldadas por filetes; dupla tala de alma t = 8.0 mm governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000
    M = 120.00 kN.m, braco d - tf = 300.3 mm: Ft = 429.60 kN ; Fc = 369.60 kN
