@@ -759,6 +759,22 @@ private slots:
         QVERIFY(std::abs(spacing->demand - 24.0 * 5.8) < 1e-9);   // 139,2
         QVERIFY(std::abs(edge->demand - 12.0 * 9.5) < 1e-9);      // 6.3.12: 12 t da tala considerada (nao da soma das duas, 228)
     }
+
+    // T1 — 6.3.9: 2,7 db e o MINIMO da norma e 3 db o PREFERIVEL (o texto estava invertido); o limite adotado pelo programa nao muda
+    void t1_minimumSpacingTextSaysWhichValueIsTheNormMinimum()
+    {
+        C::BoltedInput b;
+        b.grade = C::boltGrades().at(1);
+        b.ny = 3;
+        const auto checks = C::checkBolted(b);
+        const C::Check *mn = find(checks, "Espacamento minimo entre furos");
+        QVERIFY(mn);
+        const QString line = QString::fromStdString(mn->lines.front());
+        QVERIFY2(!line.contains(QStringLiteral("recomendado 2,7")), qPrintable(line));
+        QVERIFY2(line.contains(QStringLiteral("norma: minimo 2,7 db = 54.0 mm, de preferencia 3 db")), qPrintable(line));
+        QVERIFY(std::abs(std::max(mn->demand, mn->resistance) - 70.0) < 1e-9);   // limite continua 3 db = 60 contra p = 70
+        QVERIFY(std::abs(std::min(mn->demand, mn->resistance) - 60.0) < 1e-9);
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

@@ -369,7 +369,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
     const double thinnest = in.detailThickness > 0.0 ? in.detailThickness : in.plateThickness;
     if (n > 1) {
         Check c = minimumCheck("Espacamento minimo entre furos", "6.3.9", pitch, 3.0 * in.db);
-        c.lines.push_back(fmt("p = %.1f mm >= 3 db = %.1f mm (recomendado 2,7 db)", pitch, 3.0 * in.db));
+        c.lines.push_back(fmt("p = %.1f mm >= 3 db = %.1f mm (norma: minimo 2,7 db = %.1f mm, de preferencia 3 db; o programa adota 3 db)", pitch, 3.0 * in.db, 2.7 * in.db));
         Check clear = minimumCheck("Distancia livre entre bordas dos furos", "6.3.9", pitch - dh, in.db);
         clear.lines.push_back(fmt("p - dh = %.1f - %.1f = %.1f mm >= db = %.1f mm", pitch, dh, pitch - dh, in.db));
         if (pitch - dh <= 0.0) {
