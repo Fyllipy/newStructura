@@ -20,6 +20,7 @@ D::WebShearInput toInput(const NodeConnection &c, const Cat::Forces &f)
     D::WebShearInput in;
     in.plates = static_cast<int>(val(c, "plates", 1.0) + 0.5);
     in.webWelded = val(c, "webWelded", 0.0) != 0.0;
+    in.checkWebAtBoltLine = true;
     in.support = static_cast<int>(val(c, "support", 2.0) + 0.5);
     in.grade = gradeByName(c.grade);
     in.db = val(c, "db", 20.0);

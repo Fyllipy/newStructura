@@ -775,6 +775,38 @@ private slots:
         QVERIFY(std::abs(std::max(mn->demand, mn->resistance) - 70.0) < 1e-9);   // limite continua 3 db = 60 contra p = 70
         QVERIFY(std::abs(std::min(mn->demand, mn->resistance) - 60.0) < 1e-9);
     }
+
+    // I8 — 6.5.1 e 6.5.5: alma da viga na linha de furos, na altura da propria peca de ligacao (premissa conservadora)
+    void i8_beamWebAtTheBoltLineIsCheckedForShear()
+    {
+        const char *yield = "Alma da viga - escoamento ao cisalhamento na linha de furos";
+        const char *rupture = "Alma da viga - ruptura ao cisalhamento na linha de furos";
+        for (const int type : {int(NC::kShearTab), int(NC::kDoubleAngle), 152, 102, 103, 104, 111, 113, 114}) {
+            NC c = flanged(type);
+            const auto e = ConnectionService::evaluateUngated(c, forcesOf({loadCase("A", 1.0)}));
+            const C::Check *y = find(e.checks, yield);
+            const C::Check *r = find(e.checks, rupture);
+            QVERIFY2(y && r, qPrintable(QString::number(type)));
+            const bool talas = type >= 100 && type != 152;
+            const double db = c.values.value("db", 20.0), tw = c.values.value("webT", 5.8);
+            const double rows = c.values.value(talas ? "wRows" : "rows", 3.0), pitch = c.values.value(talas ? "wPitch" : "pitch", 70.0),
+                         edge = c.values.value(talas ? "wEdgeV" : "edgeV", 35.0);
+            const double height = (rows - 1.0) * pitch + 2.0 * edge;
+            const double fy = c.values.value("webFy", c.values.value("beamFy", 345.0)), fu = c.values.value("webFu", c.values.value("beamFu", 450.0));
+            const double net = height - rows * (C::standardHoleDiameter(db) + 2.0);
+            QVERIFY2(std::abs(y->resistance - 0.6 * tw * height * fy / 1.10 / 1000.0) < 1e-6,
+                     qPrintable(QStringLiteral("%1: %2 (h %3, tw %4, fy %5)").arg(type).arg(y->resistance).arg(height).arg(tw).arg(fy)));
+            QVERIFY2(std::abs(r->resistance - 0.6 * tw * net * fu / 1.35 / 1000.0) < 1e-6, qPrintable(QStringLiteral("%1: %2").arg(type).arg(r->resistance)));
+            QVERIFY2(find(e.checks, "Premissa da alma na linha de furos"), qPrintable(QString::number(type)));
+        }
+        // quem reaproveita as mesmas funcoes fica como estava: ligacoes de momento, mistas, emendas e talas soldadas
+        for (const int type : {101, 143, 145, 146, 162, 163, 164, 165, 148, int(NC::kSplice)}) {
+            NC c = flanged(type);
+            giveColumn(c);
+            const auto e = ConnectionService::evaluateUngated(c, forcesOf({loadCase("A", 1.0)}));
+            QVERIFY2(!find(e.checks, "na linha de furos") && !find(e.checks, "Premissa da alma na linha de furos"), qPrintable(QString::number(type)));
+        }
+    }
 };
 
 QTEST_MAIN(TestNbrConference)

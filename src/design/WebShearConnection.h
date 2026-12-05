@@ -16,6 +16,7 @@ struct WebShearInput {
 
     int plates {1};                  ///< 1 = tala simples; 2 = dupla tala (uma de cada lado da alma)
     bool webWelded {false};          ///< tala(s) soldadas a alma da viga em vez de parafusadas
+    bool checkWebAtBoltLine {false}; ///< alma da viga na linha de furos (6.5.5); ligado so pela ligacao de cortante com talas (nao pela de momento)
     int support {ColumnFlange};
 
     // parafusos na alma da viga

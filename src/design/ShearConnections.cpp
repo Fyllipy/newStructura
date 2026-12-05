@@ -144,6 +144,25 @@ const Check *governing(const std::vector<Check> &checks)
 // Chapa de cisalhamento
 // ---------------------------------------------------------------------------------------------------------------------
 
+std::vector<Check> checkWebAtBoltLine(const SteelProps &web, double webThickness, double height, int rows, double db, double shear, double gammaA1, double gammaA2)
+{
+    const double V = std::abs(shear);
+    const double hole = standardHoleDiameter(db) + 2.0;   // 5.2.4.1-a
+    const double ag = webThickness * height;
+    const double an = webThickness * (height - std::max(1, rows) * hole);
+    std::vector<Check> checks;
+    Check y = ratio("Alma da viga - escoamento ao cisalhamento na linha de furos", "6.5.1 / 6.5.5-a", V, 0.6 * ag * web.fy / gammaA1);
+    y.lines.push_back(fmt("Ag = tw h = %.1f x %.0f = %.0f mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1", webThickness, height, ag));
+    checks.push_back(y);
+    Check r = ratio("Alma da viga - ruptura ao cisalhamento na linha de furos", "6.5.1 / 6.5.5-b", V, an <= 0.0 ? kInvalidResistance : 0.6 * an * web.fu / gammaA2);
+    r.lines.push_back(fmt("Anv = tw (h - %d x %.1f) = %.0f mm2; VRd = 0,60 Anv fu / ga2", std::max(1, rows), hole, an));
+    checks.push_back(r);
+    checks.push_back(informationCheck("Premissa da alma na linha de furos", "6.5.1",
+                                      {"A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.",
+                                       "A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra."}));
+    return checks;
+}
+
 std::vector<Check> checkShearTab(const ShearTabInput &in)
 {
     std::vector<Check> checks;
@@ -274,6 +293,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         c.lines.push_back(fmt("H = %.0f mm <= altura da viga = %.0f mm", H, in.beamDepth));
         checks.push_back(physicalFit(c));   // chapa mais alta que a viga: impossibilidade fisica
     }
+    for (Check &c : checkWebAtBoltLine(in.web, in.webThickness, H, n, in.db, V, in.gammaA1, in.gammaA2)) checks.push_back(std::move(c));
     return checks;
 }
 
@@ -426,6 +446,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         c.lines.push_back(fmt("L = %.0f mm <= altura da viga = %.0f mm", L, in.beamDepth));
         checks.push_back(physicalFit(c));   // cantoneira mais longa que a viga: impossibilidade fisica
     }
+    for (Check &c : checkWebAtBoltLine(in.web, in.webThickness, L, n, in.db, V, in.gammaA1, in.gammaA2)) checks.push_back(std::move(c));
     return checks;
 }
 

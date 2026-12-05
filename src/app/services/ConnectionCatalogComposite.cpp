@@ -282,6 +282,9 @@ Cat::Evaluation compositeConnEvaluate(const NodeConnection &c, const Cat::Forces
         NodeConnection s = c;
         s.type = sub;
         e = ConnectionService::evaluateUngated(s, shearOnly);
+        // a alma na linha de furos (I8) fica de fora das mistas: nao conferida para elas
+        e.checks.erase(std::remove_if(e.checks.begin(), e.checks.end(), [](const D::Check &check) { return check.name.find("na linha de furos") != std::string::npos && (check.name.rfind("Alma da viga", 0) == 0 || check.name.rfind("Premissa da alma", 0) == 0); }),
+                       e.checks.end());
         for (auto &check : e.checks) {
             check.name += " [alma, só cortante]";
         }

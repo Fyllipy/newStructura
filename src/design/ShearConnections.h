@@ -50,6 +50,10 @@ struct ShearTabInput {
     double gammaW2 {1.35};
 };
 
+/// Alma da viga junto a linha de furos (parte afetada pela ligacao, NBR 8800:2024, 6.5.1): escoamento e ruptura ao cisalhamento (6.5.5).
+/// `height` = altura da propria peca de ligacao (premissa conservadora: a norma nao fixa a altura efetiva da alma).
+std::vector<Check> checkWebAtBoltLine(const SteelProps &web, double webThickness, double height, int rows, double db, double shear, double gammaA1, double gammaA2);
+
 std::vector<Check> checkShearTab(const ShearTabInput &input);
 std::vector<Part> partsShearTab(const ShearTabInput &input);
 

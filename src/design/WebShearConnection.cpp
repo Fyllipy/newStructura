@@ -1,4 +1,5 @@
 #include "design/WebShearConnection.h"
+#include "design/ShearConnections.h"
 
 #include "design/ConnectionHelpers.h"
 
@@ -251,6 +252,9 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         checks.push_back(physicalFit(h));   // tala maior que a alma reta: impossibilidade fisica
         Check low = detail::rangeMin("Altura minima da tala (>= 0,5 d)", "detalhamento", H, 0.5 * in.beamDepth, "mm");
         checks.push_back(low);
+    }
+    if (in.checkWebAtBoltLine && !in.webWelded) {
+        detail::appendChecks(checks, checkWebAtBoltLine(in.web, in.webThickness, H, n, in.db, V, in.gammaA1, in.gammaA2), "", "");
     }
     const CopeSize cope = webShearCope(in);
     double webHeight = in.beamDepth;

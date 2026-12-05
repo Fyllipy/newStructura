@@ -45,6 +45,13 @@ chk Perna maxima do filete (borda da chapa) | 6.2.6.2.2 | 8 6 mm 0.75 100
    a = 6.0 mm <= 8.0 mm
 chk Altura da chapa x altura da viga | detalhamento | 310 210 mm 0.677419354839 100
    H = 210 mm <= altura da viga = 310 mm
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 000
    NÃO APLICÁVEL — COM JUSTIFICATIVA: nenhum perfil I/H de apoio foi definido para esta ligação (campo "Chapa soldada na" = não verificar, ou o apoio não é um perfil I/H): as forças localizadas em mesa e alma não se aplicam
 peca Chapa 9.5 x 95 x 210 mm 1 1.48777125 0
@@ -113,6 +120,13 @@ chk Alma da viga - rasgamento | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
 chk Comprimento da cantoneira x altura da viga | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 000
    NÃO APLICÁVEL — COM JUSTIFICATIVA: nenhum perfil I/H de apoio foi definido para esta ligação (campo "Chapa soldada na" = não verificar, ou o apoio não é um perfil I/H): as forças localizadas em mesa e alma não se aplicam
 peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
@@ -562,6 +576,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 8 6 mm 0.75 100
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -619,6 +640,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 8 6 mm 0.75 100
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -676,6 +704,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 8 6 mm 0.75 100
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -825,6 +860,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -927,6 +969,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -985,6 +1034,13 @@ chk Perna maxima do filete - tala - apoio | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 
 chk Altura da tala x alma da viga entre mesas | detalhamento | 210 270.6 mm 0 010
    H = 210 mm <= T = d - 2 tf - 2 r = 271 mm
 chk Altura minima da tala (>= 0,5 d) | detalhamento | 210 155 mm 0 011
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -2181,6 +2237,13 @@ chk Alma da viga - rasgamento | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
 chk Comprimento da cantoneira x altura da viga | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
+chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
+   Ag = tw h = 5.8 x 210 = 1218 mm2 (h = altura da peca de ligacao); VRd = 0,60 Ag fy / ga1
+chk Alma da viga - ruptura ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-b | 80 160.08 kN 0.499750124938 000
+   Anv = tw (h - 0 x 24.0) = 800 mm2; VRd = 0,60 Anv fu / ga2
+chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
+   A alma da viga e verificada ao cisalhamento so na altura da peca de ligacao (parte afetada localmente). A norma nao fixa essa altura: adotada a menor, a favor da seguranca.
+   A forca cortante da viga na alma inteira (5.4.3) e do dimensionamento da barra.
 chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 000
    NÃO APLICÁVEL — COM JUSTIFICATIVA: nenhum perfil I/H de apoio foi definido para esta ligação (campo "Chapa soldada na" = não verificar, ou o apoio não é um perfil I/H): as forças localizadas em mesa e alma não se aplicam
 peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
