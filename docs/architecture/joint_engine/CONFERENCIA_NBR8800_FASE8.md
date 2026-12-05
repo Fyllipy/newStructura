@@ -122,25 +122,29 @@ As seções 1 a 7 descrevem o programa **na data da conferência**. O que mudou 
 | IM-14 (soldas, parte do I10) | Dois campos de perna sem valor presumido; sem eles, não verificável. C11 do momento–rotação perde o nível C por isso | 4d31f55 |
 | Fora da lista | Escolha da combinação: uma verificação não verificável já não esconde a reprovação de outra combinação (chapa de extremidade, emenda, base, tubular) | 48a6199 |
 
-### Prontos e parados: aguardam autorização para regravar o golden
+| I7 | Distâncias à borda (6.3.11, 6.3.12) e livre entre furos (6.3.9) nas duas abas das cantoneiras e na alma. Tipos 1, 152, 162, 163 | 061bb47 |
+| I9 | Cobrimento mínimo (6.2.6.2.5) e comprimento mínimo do filete (6.2.6.2.3) na tala soldada. Tipos 101, 105, 106, 112, 115, 116 | 35a5ba3 |
+| I11 | Espaçamento máximo em qualquer direção (maior passo) com a parte ligada menos espessa (6.3.10); borda máxima 12 t da parte considerada (6.3.12: a tala, não a soma das duas). 19 tipos | 359097e |
+| T1 | Texto do espaçamento mínimo (6.3.9). 32 tipos, só texto | 7d02ef8 |
+| I8 | Alma da viga na linha de furos: escoamento e ruptura ao cisalhamento (ver premissa abaixo). Tipos 0, 1, 152, 102–104, 111, 113, 114 | 33dc683 |
+| Fora da lista | Mesma escolha de combinação nas ligações mistas, de momento, de flange tubular, de treliça e no laço de proposta | bdce3c3 |
 
-Cada um está num `git stash` local, com teste.
+### I8: premissa da altura de alma
 
-| Item | Por que parou | Tipos que mudariam |
-|---|---|---|
-| I7 | A seção 6 omitiu os tipos 162 e 163, que reaproveitam a cantoneira dupla | 1, 152, 162, 163 (+14 linhas cada, todas atendidas nos padrões) |
-| I9 | A seção 6 omitiu os tipos 106 e 116 | 101, 105, 106, 112, 115, 116 (+4 linhas cada) |
-| I11 | Muda muito mais que "texto e razão do espaçamento máximo": a distância máxima à borda também muda, e são 19 tipologias | 102–104, 107, 108, 111, 113, 114, 125, 131, 136, 143, 145, 146, 148, 161, 164, 165 e o legado 3 (nenhuma passa a reprovar nos padrões) |
-| T1 | A seção 6 não lista diff para o T1; o texto aparece em 32 tipologias | 32 |
+6.5.1 manda verificar "as partes das peças ligadas, afetadas localmente pela ligação" e 6.5.5 dá escoamento (0,60 Ag fy/γa1) e ruptura (0,60 Anv fu/γa2), mas **o texto não fixa a altura efetiva da alma da viga**. Adotada a menor leitura, do lado seguro: a altura da própria peça de ligação (chapa, cantoneira ou tala), com Anv descontando n furos de (d_furo + 2 mm). A premissa sai na lista de verificações e no memorial. A alma inteira (5.4.3) continua sendo do dimensionamento da barra.
+
+Fora do I8: ligações de momento (143–146), mistas (161–165), talas soldadas e emendas — não receberam a verificação nesta rodada.
 
 ### Não feitos
 
 | Item | Situação |
 |---|---|
-| I8 | Não implementado: a função da cantoneira dupla é compartilhada com 162 e 163 (e a da alma com a ligação de momento), e falta decidir qual altura de alma usar |
+| I8 nas ligações de momento e mistas | Não conferido para elas; fora do que foi autorizado a mudar no golden |
 | I10 | Só as soldas (IM-14). Falta o dimensionamento por 5.2 (área líquida) e a flambagem por 5.7.9.4 na chapa de extremidade |
 | I12, C1–C6, T2–T6 | Fora do pedido |
 
-### Mesmo defeito de escolha de combinação, ainda presente
+### Observações abertas
 
-`ConnectionCatalogComposite.cpp`, `ConnectionCatalogMoment.cpp`, `ConnectionCatalogSplices.cpp` (flange tubular), `ConnectionCatalogTruss.cpp` e o laço de proposta de `ConnectionService.cpp` escolhem a combinação por `worstRatio`, que devolve um valor sentinela quando há verificação não verificável: nesse caso só a primeira combinação é considerada. **Lado inseguro; aguarda decisão** (são outras tipologias).
+- No laço de proposta, o defeito de combinação não foi reproduzido no código antigo: o teste é de regressão, sem fase vermelha.
+- Placa de base tracionada: o atrito com R = 0 tem razão 1e9, e por isso essa combinação é a escolhida mesmo havendo reprovações diferentes em outra. O veredito continua "reprova".
+- `governingCase` pode sair vazio em resultados reprovados (os portões limpam o campo).
