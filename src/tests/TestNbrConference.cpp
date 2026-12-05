@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
+#include "design/Connections.h"
 #include "design/WebShearConnection.h"
 #include "design/ShearConnections.h"
 #include "design/StiffenerDesign.h"
@@ -721,6 +722,42 @@ private slots:
         in.webWelded = false;
         checks = C::checkWebShear(in);
         QVERIFY(!find(checks, lap) && !find(checks, length));
+    }
+
+    // I11 — 6.3.10: o espacamento maximo vale em QUALQUER direcao (o maior passo) com a parte ligada MENOS espessa; 6.3.12: a borda, com a parte considerada
+    void i11_maximumSpacingUsesTheLargestPitchAndTheThinnestPart()
+    {
+        C::BoltedInput b;
+        b.grade = C::boltGrades().at(1);
+        b.nx = 2;
+        b.sx = 200.0;   // gabarito: nao era verificado
+        b.ny = 3;
+        b.sy = 70.0;
+        b.plateThickness = 8.0;   // min(24 x 8 ; 300) = 192
+        const auto checks = C::checkBolted(b);
+        const C::Check *mx = find(checks, "Espacamento maximo entre parafusos");
+        QVERIFY(mx);
+        QCOMPARE(mx->resistance, 200.0);   // na regra de limite superior, resistance e o adotado
+        QCOMPARE(mx->demand, 192.0);
+        QVERIFY(!mx->ok());
+        // tala dupla: a espessura e a da parte menos espessa (tala 9,5 x alma 5,8), nao 2 x t
+        C::WebShearInput w;
+        w.plates = 2;
+        w.grade = C::boltGrades().at(1);
+        w.plate = {250.0, 400.0};
+        w.web = {345.0, 450.0};
+        w.support_ = {345.0, 450.0};
+        w.plateThickness = 9.5;
+        w.webThickness = 5.8;
+        w.rows = 3;
+        w.pitch = 70.0;
+        w.shear = 80e3;
+        const auto web = C::checkWebShear(w);
+        const C::Check *spacing = find(web, "Espacamento maximo entre parafusos");
+        const C::Check *edge = find(web, "Distancia maxima furo-borda");
+        QVERIFY(spacing && edge);
+        QVERIFY(std::abs(spacing->demand - 24.0 * 5.8) < 1e-9);   // 139,2
+        QVERIFY(std::abs(edge->demand - 12.0 * 9.5) < 1e-9);      // 6.3.12: 12 t da tala considerada (nao da soma das duas, 228)
     }
 };
 

@@ -366,6 +366,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         return unverifiableCheck(c.name, c.clause, "Geometria inválida: o furo não cabe na peça: " + cause + ". Corrija o gabarito/espaçamento; isto não é reprovação do mínimo normativo.", c.lines);
     };
     // espacamentos
+    const double thinnest = in.detailThickness > 0.0 ? in.detailThickness : in.plateThickness;
     if (n > 1) {
         Check c = minimumCheck("Espacamento minimo entre furos", "6.3.9", pitch, 3.0 * in.db);
         c.lines.push_back(fmt("p = %.1f mm >= 3 db = %.1f mm (recomendado 2,7 db)", pitch, 3.0 * in.db));
@@ -378,9 +379,11 @@ std::vector<Check> checkBolted(const BoltedInput &in)
         }
         checks.push_back(c);
         checks.push_back(clear);
-        const double maxPitch = std::min(24.0 * in.plateThickness, 300.0);
-        Check mx = minimumCheck("Espacamento maximo entre parafusos", "6.3.10", maxPitch, pitch);
-        mx.lines.push_back(fmt("p = %.1f mm <= min(24 t ; 300) = %.1f mm (elementos pintados ou sem corrosao; 14 t / 180 mm em aco patinavel nao pintado)", pitch, maxPitch));
+        // 6.3.10: em qualquer direcao (o maior passo), com a parte ligada menos espessa; `pitch` (o menor) e o da pressao de contato e do minimo
+        const double largest = std::max(in.nx > 1 ? in.sx : 0.0, in.ny > 1 ? in.sy : 0.0);
+        const double maxPitch = std::min(24.0 * thinnest, 300.0);
+        Check mx = minimumCheck("Espacamento maximo entre parafusos", "6.3.10", maxPitch, largest);
+        mx.lines.push_back(fmt("p = %.1f mm <= min(24 t ; 300) = %.1f mm (elementos pintados ou sem corrosao; 14 t / 180 mm em aco patinavel nao pintado)", largest, maxPitch));
         mx.upperLimit = true;
         checks.push_back(mx);
     }
@@ -392,7 +395,7 @@ std::vector<Check> checkBolted(const BoltedInput &in)
             c = doesNotFit(c, fmt("distância do centro do furo à borda = %.1f mm <= dh/2 = %.1f mm (o furo rompe a borda)", std::min(in.endDistance, in.edgeDistance), dh / 2.0));
         }
         checks.push_back(c);
-        const double maxEdge = std::min(12.0 * in.plateThickness, 150.0);
+        const double maxEdge = std::min(12.0 * (in.edgeThickness > 0.0 ? in.edgeThickness : in.plateThickness), 150.0);   // 6.3.12: a parte considerada
         Check m = minimumCheck("Distancia maxima furo-borda", "6.3.12", maxEdge, std::max(in.endDistance, in.edgeDistance));
         m.lines.push_back(fmt("max(le, lt) = %.1f mm <= min(12 t ; 150) = %.1f mm", std::max(in.endDistance, in.edgeDistance), maxEdge));
         m.upperLimit = true;

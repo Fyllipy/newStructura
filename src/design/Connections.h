@@ -141,6 +141,8 @@ struct BoltedInput {
     double sy {70.0};
     double plateThickness {10.0};   ///< menor espessura da parte ligada que governa a pressao de contato (mm)
     double plateFu {400.0};         ///< MPa
+    double detailThickness {0.0};   ///< 6.3.10: espessura da parte ligada menos espessa, para o espacamento maximo (mm); 0 = plateThickness
+    double edgeThickness {0.0};     ///< 6.3.12: espessura da parte ligada cuja borda se mede (mm); 0 = plateThickness
     double endDistance {35.0};      ///< distancia do centro do furo extremo a borda, na direcao da forca (mm)
     double edgeDistance {35.0};     ///< distancia a borda transversal (mm)
     bool deformationLimit {true};   ///< deformacao no furo em servico e limitacao de projeto (1,2 / 2,4)

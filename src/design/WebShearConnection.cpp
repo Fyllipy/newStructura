@@ -126,6 +126,8 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         b.sy = in.pitch;
         b.plateThickness = plates * tPlate;   // contato nas talas (as duas contribuem)
         b.plateFu = in.plate.fu;
+        b.detailThickness = std::min(tPlate, in.webThickness);   // 6.3.10: a parte menos espessa
+        b.edgeThickness = tPlate;                                 // 6.3.12: as distancias informadas sao as da tala (cada uma, nao a soma)
         b.endDistance = std::min(in.edgeV, in.edgeH);
         b.edgeDistance = in.edgeH;
         b.shearY = V;
