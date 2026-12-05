@@ -103,3 +103,44 @@ Para implementar é preciso:
 3. regravar o golden: `### legado tipo 7 campos 45` passaria a `campos 47` (os tipos 135 e 147 não recebem os campos se as chaves começarem com `cont`).
 
 Como altera o golden, a regra da rodada manda parar: **aguarda autorização**.
+
+## 8. Estado das correções
+
+As seções 1 a 7 descrevem o programa **na data da conferência**. O que mudou depois está abaixo.
+
+### Corrigidos
+
+| Item | O que passou a valer | Commit |
+|---|---|---|
+| I1 | Pilar do 147 verificado por 5.7, por combinação, com painel e normal do equilíbrio do nó. Pilar reprovado: ficha e memorial dizem que o 147 não oferece enrijecedor nem reforço | fe15187, d2beca6, 8189179 |
+| I2 | Largura do enrijecedor: bs + tw/2 ≥ bf/3 (chapa de extremidade) | 85a46aa |
+| I2, mesmo erro nos enrijecedores de vigas | `design/StiffenerDesign.cpp`: b + tw/2 | 312d8c3 |
+| I3 | Tipo 7 lê `supEnd`; sem a chave vale extremidade, com aviso | 420ace6 |
+| I3, mesma regra nas ligações de momento (143–146) | Campo no formulário; sem a chave vale extremidade, com aviso. No golden mudou só a contagem de campos | f6e45ed |
+| I4, I5 | b até a face, sem desconto da solda; p com os tetos de 1,75b. Muda também o Mj,Rd de nível C (NBR) da curva momento–rotação (casos C08–C12) | 00e2c3e |
+| I6 | Cisalhamento (6.5.5) e rasgamento (6.5.6) da chapa de extremidade | d9d1ca3 |
+| IM-14 (soldas, parte do I10) | Dois campos de perna sem valor presumido; sem eles, não verificável. C11 do momento–rotação perde o nível C por isso | 4d31f55 |
+| Fora da lista | Escolha da combinação: uma verificação não verificável já não esconde a reprovação de outra combinação (chapa de extremidade, emenda, base, tubular) | 48a6199 |
+
+### Prontos e parados: aguardam autorização para regravar o golden
+
+Cada um está num `git stash` local, com teste.
+
+| Item | Por que parou | Tipos que mudariam |
+|---|---|---|
+| I7 | A seção 6 omitiu os tipos 162 e 163, que reaproveitam a cantoneira dupla | 1, 152, 162, 163 (+14 linhas cada, todas atendidas nos padrões) |
+| I9 | A seção 6 omitiu os tipos 106 e 116 | 101, 105, 106, 112, 115, 116 (+4 linhas cada) |
+| I11 | Muda muito mais que "texto e razão do espaçamento máximo": a distância máxima à borda também muda, e são 19 tipologias | 102–104, 107, 108, 111, 113, 114, 125, 131, 136, 143, 145, 146, 148, 161, 164, 165 e o legado 3 (nenhuma passa a reprovar nos padrões) |
+| T1 | A seção 6 não lista diff para o T1; o texto aparece em 32 tipologias | 32 |
+
+### Não feitos
+
+| Item | Situação |
+|---|---|
+| I8 | Não implementado: a função da cantoneira dupla é compartilhada com 162 e 163 (e a da alma com a ligação de momento), e falta decidir qual altura de alma usar |
+| I10 | Só as soldas (IM-14). Falta o dimensionamento por 5.2 (área líquida) e a flambagem por 5.7.9.4 na chapa de extremidade |
+| I12, C1–C6, T2–T6 | Fora do pedido |
+
+### Mesmo defeito de escolha de combinação, ainda presente
+
+`ConnectionCatalogComposite.cpp`, `ConnectionCatalogMoment.cpp`, `ConnectionCatalogSplices.cpp` (flange tubular), `ConnectionCatalogTruss.cpp` e o laço de proposta de `ConnectionService.cpp` escolhem a combinação por `worstRatio`, que devolve um valor sentinela quando há verificação não verificável: nesse caso só a primeira combinação é considerada. **Lado inseguro; aguarda decisão** (são outras tipologias).
