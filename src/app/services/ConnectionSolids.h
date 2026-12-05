@@ -55,6 +55,9 @@ public:
     static void append(Mesh &mesh, const std::vector<Primitive> &primitives, const Frame &frame, double eta);
     /// Maior distancia (mm) de um ponto das pecas a origem da ligacao.
     [[nodiscard]] static double extent(const std::vector<Primitive> &primitives);
+    /// `build` sem as correcoes de cantoneira dupla, chapa de cisalhamento e reforco de alma: so para as ligacoes mistas, que reaproveitam
+    /// esses desenhos e ainda aparecem como antes (corrigi-las muda o golden dos tipos delas).
+    [[nodiscard]] static std::vector<Primitive> buildUncorrected(const Structura::App::ProjectData::NodeConnection &connection, bool context);
     [[nodiscard]] static std::array<unsigned char, 3> color(Role role, double eta);
 };
 

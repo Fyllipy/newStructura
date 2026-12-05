@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionSolids.h"
 #include "app/services/DstvExporter.h"
 #include "app/services/FabricationModel.h"
 #include "app/services/SheetBuilderInternal.h"
@@ -477,6 +478,32 @@ private slots:
         internal::drawConnectionDetail(sheet, detail, 25.0, 50.0, 405.0, 281.0, true, 0.0, true);
         QVERIFY(textOf(sheet).contains(QStringLiteral("η = 0,43")));
         QVERIFY(!textOf(sheet).contains(QStringLiteral("não calculado")));
+    }
+
+    // Vista 3D (`build`): os mesmos parafusos e cordoes das pecas de fabricacao nos tipos 0, 1 e 152, e o reforco de alma no tipo 7
+    void view3dShowsTheSameBoltsAndWeldsAsTheFabrication()
+    {
+        auto primitives = [](const NC &c, ConnectionSolids::Role role) {
+            int n = 0;
+            for (const auto &p : ConnectionSolids::build(c, true)) {
+                n += p.role == role ? 1 : 0;
+            }
+            return n;
+        };
+        // cada parafuso sao 3 cilindros (cabeca, haste, porca): 3 na alma e 2 x 3 no apoio
+        QCOMPARE(primitives(make(NC::kDoubleAngle), ConnectionSolids::Role::Bolt), 3 * 9);
+        QCOMPARE(primitives(make(152), ConnectionSolids::Role::Bolt), 3 * 9);
+        QCOMPARE(primitives(make(NC::kShearTab), ConnectionSolids::Role::Weld), 2);   // filete nas duas faces da chapa
+        NC c = make(NC::kEndPlate);
+        c.values["supD"] = 260.0;
+        c.values["supBf"] = 150.0;
+        c.values["supTf"] = 12.0;
+        c.values["supTw"] = 8.0;
+        c.values["cont"] = 0.0;
+        c.values["doubler"] = 0.0;
+        const int plates = primitives(c, ConnectionSolids::Role::Plate);
+        c.values["doubler"] = 9.5;
+        QCOMPARE(primitives(c, ConnectionSolids::Role::Plate), plates + 1);
     }
 };
 

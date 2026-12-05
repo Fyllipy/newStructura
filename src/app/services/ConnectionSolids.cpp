@@ -362,7 +362,7 @@ void addContext(const NodeConnection &c, std::vector<Primitive> &out)
 
 } // namespace
 
-std::vector<Primitive> ConnectionSolids::build(const NodeConnection &c, bool context)
+std::vector<Primitive> ConnectionSolids::buildUncorrected(const NodeConnection &c, bool context)
 {
     std::vector<Primitive> out;
     if (ConnectionCatalog::isCatalog(c.type)) {
@@ -508,6 +508,22 @@ void doublerFabrication(const NodeConnection &c, std::vector<Primitive> &out)
 
 } // namespace
 
+std::vector<Primitive> ConnectionSolids::build(const NodeConnection &c, bool context)
+{
+    std::vector<Primitive> out = buildUncorrected(c, context);
+    if (ConnectionCatalog::isCatalog(c.type)) {
+        return out;   // os apelidos de uma tipologia basica passam por aqui com o tipo basico (ConnectionCatalog::solids)
+    }
+    if (c.type == NodeConnection::kDoubleAngle) {
+        doubleAngleFabrication(c, out);
+    } else if (c.type == NodeConnection::kShearTab) {
+        shearTabFabrication(c, out);
+    } else if (c.type == NodeConnection::kEndPlate) {
+        doublerFabrication(c, out);
+    }
+    return out;
+}
+
 std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
 {
     std::vector<Primitive> out = build(c, true);
@@ -524,17 +540,13 @@ std::vector<Primitive> ConnectionSolids::fabrication(const NodeConnection &c)
             }
         }
     }
-    if (basicType(c) == NodeConnection::kEndPlate || (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice)) {
-        doublerFabrication(c, out);
+    if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
+        doublerFabrication(c, out);   // no tipo 7 e nos apelidos dele, `build` ja desenha o reforco
     }
     if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
         endPlateWeldFabrication(c, out, true);
     } else if (basicType(c) == NodeConnection::kEndPlate) {
         endPlateWeldFabrication(c, out, false);
-    } else if (basicType(c) == NodeConnection::kDoubleAngle) {
-        doubleAngleFabrication(c, out);
-    } else if (basicType(c) == NodeConnection::kShearTab) {
-        shearTabFabrication(c, out);
     }
     return out;
 }

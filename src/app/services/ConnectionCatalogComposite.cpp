@@ -342,7 +342,7 @@ void compositeConnSolids(const NodeConnection &c, bool context, std::vector<Cat:
     if (sub >= 0) {
         NodeConnection s = c;
         s.type = sub;
-        ConnectionSolids::build(s, context).swap(out);
+        ConnectionSolids::buildUncorrected(s, context).swap(out);
         if (in.support == D::CompositeConnectionInput::Beam && sub == NodeConnection::kDoubleAngle) {
             out.erase(std::remove_if(out.begin(), out.end(), [](const Cat::Primitive &p) { return p.role == Role::Concrete; }), out.end());
         }

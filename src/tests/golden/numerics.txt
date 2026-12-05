@@ -50,7 +50,7 @@ chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 00
 peca Chapa 9.5 x 95 x 210 mm 1 1.48777125 0
 peca Parafuso d = 20 mm (+ porca e arruelas) 3 0.12423136121 0
 peca Filete de solda 6 mm (2 x 210 mm) 1 0.059346 420
-solidos 15 14333.7
+solidos 16 15250.4
 ### legado tipo 1 campos 38
 descricao 2 cantoneiras t = 9.5 mm, 3 parafuso(s) d20 ASTM A325 / F1852 governa Pressao de contato / rasgamento - alma da viga caso  max 0.99515518663
 chk Cisalhamento do parafuso - lado da alma (corte duplo) | 6.3.3.2 | 27.7051203958 86.9173967493 kN 0.318752303129 000
@@ -104,7 +104,7 @@ chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 00
 peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
 peca Parafuso d = 20 mm na alma (corte duplo) 3 0.15585973795 0
 peca Parafuso d = 20 mm no apoio 6 0.144873038661 0
-solidos 26 17631.9
+solidos 35 17036.7
 ### legado tipo 2 campos 46
 descricao Chapa de nó t = 9.5 mm, 3 parafusos d20 ASTM A325 / F1852, solda 6 mm governa Distancia minima furo-borda (diagonal) caso  max 0.866666666667
 chk Cisalhamento do parafuso (chapa) | 6.3.3.2 | 20 86.9173967493 kN 0.230103532181 000
@@ -2106,7 +2106,7 @@ chk Apoio: forças localizadas (5.7.2 a 5.7.5) | NBR 8800:2024, 5.7 | 0 0 - 0 00
 peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
 peca Parafuso d = 20 mm na alma (corte duplo) 3 0.15585973795 0
 peca Parafuso d = 20 mm no apoio 6 0.144873038661 0
-solidos 29 26168.9
+solidos 38 25573.7
 ### Base de pilar rígida com chapa de enrijecimento tipo 172 campos 24
 descricao Placa 25.0 mm, 4 chumbadores d25 mm, fck 25 MPa governa Solda nervura - placa de base (dois filetes) caso ELU1 max 1.59777945469
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000

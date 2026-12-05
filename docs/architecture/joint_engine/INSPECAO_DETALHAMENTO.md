@@ -24,8 +24,13 @@ Contagens fixadas por `src/tests/TestDetailing.cpp` (tipos 0, 1, 152, 7 e 147). 
 
 **Ressalvas das correções:**
 
-- **A vista 3D continua com os defeitos antigos** (parafusos do apoio ausentes, solda de um só lado, sem reforço de alma). As correções estão em `ConnectionSolids::fabrication`, usada pelo modelo de peças, listas, pranchas, DXF, `.nc1` e IFC. Mudar a vista 3D altera a soma de verificação dos sólidos no golden e precisa de autorização.
-- **C6:** o programa não tem campos para as dimensões do reforço. A peça usa as da lista do memorial, (d − 2tf) × bf do pilar. **Conferir antes de fabricar**: a altura igual a bf pode não cobrir o painel. A solda do reforço não é definida pelo programa e não está na lista.
+- **Vista 3D (atualizado):** passou a mostrar os parafusos do apoio da cantoneira dupla (1, 152), o filete nas duas faces da chapa de cisalhamento (0) e o reforço de alma do tipo 7. No golden mudaram só as linhas `solidos` dos tipos 0, 1 e 152. **Continuam como antes na vista 3D:** os cordões de solda dos tipos 7, 135 e 147 (corrigi-los muda os sólidos desses tipos) e os desenhos reaproveitados pelas ligações mistas 161–165 (`ConnectionSolids::buildUncorrected`).
+- **C6 — as dimensões do reforço NÃO servem para fabricação.** O programa não tem campos para elas: peça e lista do memorial usam uma chapa de (d − 2tf) × bf do pilar (`EndPlateConnection.cpp`, lista de peças). Conferência contra a NBR 8800:2024, 5.7.7.2:
+  - **altura:** a chapa deve cobrir todo o comprimento do painel de alma **e mais pelo menos 150 mm além de cada seção de aplicação das forças** (as mesas da viga). Para uma viga de 310 mm isso dá da ordem de 600 mm; o programa usa bf do pilar (146 mm no caso padrão);
+  - **lados:** o texto fala em chapas "dos dois lados da alma"; o programa lista e desenha uma só, de um lado;
+  - **largura:** d − 2tf ignora a concordância do perfil laminado (a chapa não assenta encostada na alma sem chanfro ou recorte);
+  - **solda:** deve ser soldada "adequadamente" nas duas mesas; o programa não define nem lista essa solda.
+  Nada disso foi alterado no programa: precisa de decisão e de campos novos.
 - **A5:** a espessura do apoio no tipo 7 é a mesa informada do pilar. Sem ela, aparece "n.i.".
 - **C1:** as duas abas do apoio saem com marcas diferentes (C2 e C3), porque a furação é espelhada; uma chapa plana virada serve às duas.
 
