@@ -67,6 +67,20 @@ chk Espacamento maximo entre parafusos | 6.3.10 | 139.2 70 mm 0.502873563218 100
 chk Pressao de contato / rasgamento - cantoneiras (2 t) | 6.3.3.3 | 55.4102407916 162.133333333 kN 0.341757241724 000
    dh = 22.0 mm; lf = min(24.0, 48.0) mm (conservador: aplicado a todos os parafusos)
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 162.13 kN
+chk Distancia livre entre bordas dos furos | 6.3.9 | 48 20 mm 0.416666666667 100
+   p - dh = 70.0 - 22.0 = 48.0 mm >= db = 20.0 mm
+chk Distancia minima furo-borda - cantoneira, aba da alma | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba da alma | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - cantoneira, aba do apoio | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba do apoio | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - alma da viga | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - alma da viga | 6.3.12 | 69.6 35 mm 0.502873563218 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 69.6 mm
 chk Cisalhamento do parafuso - lado do apoio (por cantoneira) | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -1335,6 +1349,20 @@ chk Espacamento maximo entre parafusos [alma, só cortante] | 6.3.10 | 139.2 70 
 chk Pressao de contato / rasgamento - cantoneiras (2 t) [alma, só cortante] | 6.3.3.3 | 55.4102407916 162.133333333 kN 0.341757241724 000
    dh = 22.0 mm; lf = min(24.0, 48.0) mm (conservador: aplicado a todos os parafusos)
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 162.13 kN
+chk Distancia livre entre bordas dos furos [alma, só cortante] | 6.3.9 | 48 20 mm 0.416666666667 100
+   p - dh = 70.0 - 22.0 = 48.0 mm >= db = 20.0 mm
+chk Distancia minima furo-borda - cantoneira, aba da alma [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba da alma [alma, só cortante] | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - cantoneira, aba do apoio [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba do apoio [alma, só cortante] | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - alma da viga [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - alma da viga [alma, só cortante] | 6.3.12 | 69.6 35 mm 0.502873563218 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 69.6 mm
 chk Cisalhamento do parafuso - lado do apoio (por cantoneira) [alma, só cortante] | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -1453,6 +1481,20 @@ chk Espacamento maximo entre parafusos [alma, só cortante] | 6.3.10 | 139.2 70 
 chk Pressao de contato / rasgamento - cantoneiras (2 t) [alma, só cortante] | 6.3.3.3 | 55.4102407916 162.133333333 kN 0.341757241724 000
    dh = 22.0 mm; lf = min(24.0, 48.0) mm (conservador: aplicado a todos os parafusos)
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 162.13 kN
+chk Distancia livre entre bordas dos furos [alma, só cortante] | 6.3.9 | 48 20 mm 0.416666666667 100
+   p - dh = 70.0 - 22.0 = 48.0 mm >= db = 20.0 mm
+chk Distancia minima furo-borda - cantoneira, aba da alma [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba da alma [alma, só cortante] | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - cantoneira, aba do apoio [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba do apoio [alma, só cortante] | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - alma da viga [alma, só cortante] | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - alma da viga [alma, só cortante] | 6.3.12 | 69.6 35 mm 0.502873563218 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 69.6 mm
 chk Cisalhamento do parafuso - lado do apoio (por cantoneira) [alma, só cortante] | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -2069,6 +2111,20 @@ chk Espacamento maximo entre parafusos | 6.3.10 | 139.2 70 mm 0.502873563218 100
 chk Pressao de contato / rasgamento - cantoneiras (2 t) | 6.3.3.3 | 55.4102407916 162.133333333 kN 0.341757241724 000
    dh = 22.0 mm; lf = min(24.0, 48.0) mm (conservador: aplicado a todos os parafusos)
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 162.13 kN
+chk Distancia livre entre bordas dos furos | 6.3.9 | 48 20 mm 0.416666666667 100
+   p - dh = 70.0 - 22.0 = 48.0 mm >= db = 20.0 mm
+chk Distancia minima furo-borda - cantoneira, aba da alma | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba da alma | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - cantoneira, aba do apoio | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - cantoneira, aba do apoio | 6.3.12 | 114 35 mm 0.30701754386 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 114.0 mm
+chk Distancia minima furo-borda - alma da viga | 6.3.11 / Tab. 16 | 35 26 mm 0.742857142857 100
+   min(le = 35.0, lt = 35.0) mm >= 26.0 mm (valor conservador da tabela; menores distancias se 6.3.3.3 for atendida)
+chk Distancia maxima furo-borda - alma da viga | 6.3.12 | 69.6 35 mm 0.502873563218 100
+   max(le, lt) = 35.0 mm <= min(12 t ; 150) = 69.6 mm
 chk Cisalhamento do parafuso - lado do apoio (por cantoneira) | 6.3.3.2 | 13.3333333333 86.9173967493 kN 0.153402354787 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte

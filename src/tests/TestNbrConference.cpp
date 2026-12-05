@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
+#include "design/ShearConnections.h"
 #include "design/StiffenerDesign.h"
 #include "ui/ConnectionForces.h"
 
@@ -630,6 +631,54 @@ private slots:
         QVERIFY2(solo.failed == 0 && solo.executed > 5, "a proposta so para B precisa atender de fato");
         QCOMPARE(run(both, {b}).failed, 0);
         QCOMPARE(run(both, {a}).failed, 0);
+    }
+
+    // I7 — cantoneira dupla: distancias minima (6.3.11, Tab. 16) e maxima (6.3.12) a borda em cada parte ligada e distancia livre entre furos (6.3.9)
+    void i7_doubleAngleChecksEdgeDistancesOfEveryConnectedPart()
+    {
+        C::DoubleAngleInput in;
+        in.grade = C::boltGrades().at(1);
+        in.db = 20.0;
+        in.rows = 3;
+        in.pitch = 70.0;
+        in.edgeV = 35.0;
+        in.gaugeWeb = 50.0;
+        in.gaugeSupport = 50.0;
+        in.webEndDistance = 35.0;
+        in.supportEdgeDistance = 35.0;
+        in.angle = {250.0, 400.0};
+        in.web = {345.0, 450.0};
+        in.support = {345.0, 450.0};
+        in.angleThickness = 9.5;
+        in.webThickness = 6.0;
+        in.shear = 100e3;
+        const char *parts[] = {" - cantoneira, aba da alma", " - cantoneira, aba do apoio", " - alma da viga"};
+        const auto good = C::checkDoubleAngle(in);
+        for (const char *part : parts) {
+            for (const char *base : {"Distancia minima furo-borda", "Distancia maxima furo-borda"}) {
+                const C::Check *chk = find(good, std::string(base) + part);
+                QVERIFY2(chk, qPrintable(QString::fromLatin1(base) + QString::fromLatin1(part)));
+                QVERIFY(chk->ok());
+            }
+        }
+        const C::Check *clear = find(good, "Distancia livre entre bordas dos furos");
+        QVERIFY(clear);
+        QCOMPARE(clear->resistance, 20.0);   // exigido: db
+        auto ratio = [](const std::vector<C::Check> &checks, const char *name) { return find(checks, name)->ratio(); };
+        in.webEndDistance = 20.0;   // < 26 mm (d20)
+        auto bad = C::checkDoubleAngle(in);
+        QVERIFY(ratio(bad, "Distancia minima furo-borda - cantoneira, aba da alma") > 1.0);
+        QVERIFY(ratio(bad, "Distancia minima furo-borda - alma da viga") > 1.0);
+        QVERIFY(ratio(bad, "Distancia minima furo-borda - cantoneira, aba do apoio") <= 1.0);
+        in.webEndDistance = 80.0;   // > min(12 x 6 ; 150) = 72 na alma; <= min(12 x 9,5 ; 150) = 114 na cantoneira
+        bad = C::checkDoubleAngle(in);
+        QVERIFY(ratio(bad, "Distancia maxima furo-borda - alma da viga") > 1.0);
+        QVERIFY(ratio(bad, "Distancia maxima furo-borda - cantoneira, aba da alma") <= 1.0);
+        in.webEndDistance = 35.0;
+        in.supportEdgeDistance = 22.0;
+        bad = C::checkDoubleAngle(in);
+        QVERIFY(ratio(bad, "Distancia minima furo-borda - cantoneira, aba do apoio") > 1.0);
+        QVERIFY(ratio(bad, "Distancia minima furo-borda - alma da viga") <= 1.0);
     }
 };
 

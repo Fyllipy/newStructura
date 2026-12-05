@@ -337,6 +337,22 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         auto angleChecks = pick(checkBolted(g), "Pressao de contato", " - cantoneiras (2 t)");
         append(checks, angleChecks);
     }
+    // distancias a borda (6.3.11, Tab. 16, e 6.3.12) em cada parte ligada, com a geometria das abas que a lista de pecas usa: aba da alma =
+    // gaugeWeb + webEnd, aba do apoio = gaugeSupport + supEdge; na alma da viga a borda e a ponta da viga. Distancia livre entre furos: 6.3.9.
+    {
+        const auto distances = [&](double thickness, const SteelProps &steel, double edge1, double edge2) {
+            return checkBolted(boltsOf(in.grade, in.db, in.threadInShearPlane, 1, n, in.pitch, thickness, steel, edge1, edge2));
+        };
+        const auto webLeg = distances(in.angleThickness, in.angle, in.edgeV, in.webEndDistance);
+        append(checks, pick(webLeg, "Distancia livre", ""));
+        const auto edges = [&](const std::vector<Check> &all, const char *suffix) {
+            append(checks, pick(all, "Distancia minima furo-borda", suffix));
+            append(checks, pick(all, "Distancia maxima furo-borda", suffix));
+        };
+        edges(webLeg, " - cantoneira, aba da alma");
+        edges(distances(in.angleThickness, in.angle, in.edgeV, in.supportEdgeDistance), " - cantoneira, aba do apoio");
+        edges(distances(in.webThickness, in.web, in.webEndDistance, in.webEndDistance), " - alma da viga");
+    }
     // lado do apoio: cada cantoneira recebe V/2, corte simples; N/2 de tracao por cantoneira
     {
         BoltedInput s = boltsOf(in.grade, in.db, in.threadInShearPlane, 1, n, in.pitch, in.angleThickness, in.angle, in.edgeV, in.supportEdgeDistance);
