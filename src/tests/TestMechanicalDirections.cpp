@@ -341,6 +341,59 @@ private slots:
         QVERIFY(!Structura::App::Services::JointComponentService::isSupported(base));
     }
 
+    // EN 1993-1-8:2005, Tabelas 6.11 e 6.12: cada componente das bases e cada linha da montagem contra a conta manual (N, mm)
+    void baseComponentsMatchTheHandCalculationOfTablesSixElevenAndTwelve()
+    {
+        const auto near = [](double a, double b) { return std::abs(a - b) <= 1e-6 * std::abs(b); };
+        // k13 = Ec raiz(beff leff) / (1,275 E): 30000 x raiz(40 x 250) = 3.000.000; / (1,275 x 210000 = 267750) = 11,2044818
+        QVERIFY(near(JC::k13ConcreteCompression(30000.0, 40.0, 250.0, 210000.0), 3000000.0 / 267750.0));
+        // k15 = 0,85 (com alavanca) ou 0,425 (sem) x leff (tp/m)^3: 200 x (20/40)^3 = 25
+        QVERIFY(near(JC::k15BasePlateBending(200.0, 20.0, 40.0, true), 21.25));
+        QVERIFY(near(JC::k15BasePlateBending(200.0, 20.0, 40.0, false), 10.625));
+        // k16 = 1,6 (com alavanca) ou 2,0 (sem) x As/Lb: 561/330 = 1,7
+        QVERIFY(near(JC::k16AnchorTension(561.0, 330.0, true), 2.72));
+        QVERIFY(near(JC::k16AnchorTension(561.0, 330.0, false), 3.4));
+        // Lb = 8 d + graute + placa + arruela + meia porca: 192 + 30 + 20 + 4 + 9,5
+        QVERIFY(near(JC::anchorElongationLength(24.0, 30.0, 20.0, 4.0, 19.0), 255.5));
+        // alavanca se Lb <= 8,8 m^3 As / (leff tp^3) = 8,8 x 64000 x 561 / (200 x 8000) = 197,472 mm
+        QVERIFY(JC::anchorPryingDevelops(197.4, 40.0, 561.0, 200.0, 20.0));
+        QVERIFY(!JC::anchorPryingDevelops(197.5, 40.0, 561.0, 200.0, 20.0));
+        // montagem: kT = 2, kC = 10, zT = 200, zC = 150, E = 210000
+        JC::BaseStiffnessInput in;
+        in.kTensionLeft = in.kTensionRight = 2.0;
+        in.kCompressionLeft = in.kCompressionRight = 10.0;
+        in.zTensionLeft = in.zTensionRight = 200.0;
+        in.zCompressionLeft = in.zCompressionRight = 150.0;
+        struct Row {
+            double axial, moment;
+            char left, right;
+            double z, flexibility, ek, factor;
+        };
+        const double ek = (150.0 * 10.0 - 200.0 * 2.0) / 12.0;   // (zC kC - zT kT) / (kC + kT) = 91,667
+        const Row rows[] = {
+            {0.0, 40.0e6, 'T', 'C', 350.0, 0.6, ek, 1.0},                          // N = 0
+            {-100.0e3, 40.0e6, 'T', 'C', 350.0, 0.6, ek, -400.0 / (-400.0 + ek)},  // esquerda tracionada, direita comprimida
+            {100.0e3, 40.0e6, 'T', 'C', 350.0, 0.6, ek, 400.0 / (400.0 + ek)},     // tracao com e > zT
+            {-100.0e3, -40.0e6, 'C', 'T', 350.0, 0.6, -ek, 400.0 / (400.0 - ek)},  // momento no sentido oposto
+            {500.0e3, 10.0e6, 'T', 'T', 400.0, 1.0, 0.0, 1.0},                     // os dois lados tracionados
+            {-500.0e3, 10.0e6, 'C', 'C', 300.0, 0.2, 0.0, 1.0},                    // os dois lados comprimidos
+        };
+        for (const Row &row : rows) {
+            in.axial = row.axial;
+            in.moment = row.moment;
+            in.mu = 1.0;
+            const auto r = JC::baseRotationalStiffness(in);
+            const QString id = QStringLiteral("N = %1, M = %2").arg(row.axial).arg(row.moment);
+            QVERIFY2(r.ok && r.leftSide == row.left && r.rightSide == row.right, qPrintable(id));
+            QVERIFY2(near(r.leverArm, row.z), qPrintable(id));
+            QVERIFY2(std::abs(r.ek - row.ek) < 1e-9, qPrintable(id));
+            const double expected = 210000.0 * row.z * row.z / row.flexibility * row.factor;
+            QVERIFY2(near(r.stiffness, expected), qPrintable(id + QStringLiteral(": %1 x %2").arg(r.stiffness).arg(expected)));
+            in.mu = 1.5;
+            QVERIFY2(near(JC::baseRotationalStiffness(in).stiffness, expected / 1.5), qPrintable(id));
+        }
+    }
+
     void negativeEqualsAnIndependentRecomputationFromTheComponentMethod()
     {
         for (const NC &c : {endPlate(2, 1), endPlate(1, 3), slenderColumnCase()}) {

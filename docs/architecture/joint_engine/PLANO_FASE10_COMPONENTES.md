@@ -42,6 +42,43 @@ Fórmulas usadas no código (símbolos próprios; unidades N e mm):
 - chumbadores: k16 = β · As / Lb, β = 1,6 com alavanca e 2,0 sem; Lb = 8 d + graute + placa + arruela + metade da porca;
 - montagem: Sj = E z² / [μ (1/k₁ + 1/k₂)] · e/(e + ek), com ek = (z₂k₂ − z₁k₁)/(k₁ + k₂), e = M/N (N positivo na tração) e os índices 1 e 2 para os lados esquerdo e direito; sem força normal o fator e/(e + ek) vale 1.
 
+### Conferência componente a componente contra o texto (rodada de fidelidade à EN)
+
+Releitura no texto da EN 1993-1-8:2005 de cada fórmula e da montagem contra `design/JointComponents.cpp`:
+
+| Item | Onde na norma | Programa × texto |
+|---|---|---|
+| k13, com o coeficiente 1,275 | Tabela 6.11 | sem divergência |
+| k15 (0,85 com alavanca; 0,425 sem) | Tabela 6.11 | sem divergência |
+| k16 (1,6 com alavanca; 2,0 sem) e Lb | Tabela 6.11 | sem divergência |
+| Condição de alavanca Lb ≤ 8,8 m³ As / (leff tp³) | Tabela 6.11, nota de rodapé | sem divergência |
+| Montagem: quatro casos de N e e = M/N, ek e e/(e + ek) | 6.3.4, Tabela 6.12 | sem divergência |
+| Braço z (zT na linha dos chumbadores, zC no centro da mesa) | 6.2.8.1, Figura 6.18 | sem divergência |
+
+Teste de conta manual: `TestMechanicalDirections::baseComponentsMatchTheHandCalculationOfTablesSixElevenAndTwelve`. Como o programa já conferia, o teste não teve fase vermelha.
+
+**O que o programa não calcula (não é divergência, mas pesa numa liberação):** leff (Tabela 6.6), beff (c = 1,25 tp), m, z e a área do chumbador só existem no teste das bases (`baseStiffnessAgainstTheMefCasesKeepsTheGateClosed`), não no programa. Esse teste usa a distância até a borda no sentido do momento onde a Tabela 6.6 usa a distância lateral e; nos quatro casos os dois valores coincidem. Liberar qualquer dos critérios abaixo exige antes implementar e testar essa montagem geométrica.
+
+## Critério de liberação das bases — decisão do usuário (nada foi liberado)
+
+| | A) Fidelidade à EN | B) Precisão contra MEF |
+|---|---|---|
+| Exigência | exemplo JRC 2.3.7 com diferença ≤ 5 % e componentes conferidos contra o texto | todos os casos MEF com diferença ≤ 20 % |
+| Situação hoje | **atende** (−1,2 %; tabela acima), faltando a montagem geométrica no programa | **não atende**: só o caso (c) |
+| O que a ficha teria de declarar | método da EN, simplificado, complementar à NBR 8800:2024, com os desvios medidos no MEF listados abaixo | validação contra MEF dentro de 20 % |
+| Risco | rigidez até 25 % abaixo ou 57 % acima do MEF; pode mudar a classificação (rígida, semirrígida, rotulada) perto das fronteiras | bases continuam sem rigidez até se achar a causa dos desvios; não se calibra para passar |
+
+Desvios medidos (EN em relação ao MEF com solda, `docs/validacao_bases/LEIAME.md`):
+
+| Caso | Situação | Desvio |
+|---|---|---|
+| (a) | sem tração nos chumbadores | −22 % |
+| (b) | com alavanca | +57 % |
+| (c) | com tração, sem alavanca | −0,9 % |
+| (d) | sem tração, compressão alta | −25 % |
+
+Nos dois critérios a ancoragem no concreto continua não verificável (⊘).
+
 ## Referências independentes disponíveis
 
 | Referência (pasta `normas/`, só leitura) | Cobre | Rigidez? |
