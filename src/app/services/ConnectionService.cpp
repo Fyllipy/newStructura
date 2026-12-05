@@ -3,6 +3,7 @@
 #include "ConnectionRequiredKeys.h"
 #include "design/InputValidation.h"
 #include "ConnectionCatalog.h"
+#include "ConnectionCatalogInternal.h"
 
 #include "design/ConnectionHelpers.h"
 #include "design/PinConnection.h"
@@ -506,20 +507,7 @@ QVector<ConnectionService::ForceCase> casesOf(const ConnectionService::Forces &f
     return {single};
 }
 
-/// Gravidade de uma combinacao para escolher a mais desfavoravel: reprovada pesa mais que nao verificavel, que pesa mais que atendida; dentro de
-/// cada classe vale a maior razao CALCULADA. `D::worstRatio` nao serve aqui: devolve a sentinela de nao verificavel sempre que ha uma verificacao
-/// ⊘, todas as combinacoes empatam e so a primeira era considerada.
-std::pair<int, double> caseSeverity(const std::vector<D::Check> &checks)
-{
-    const auto summary = D::summarize(checks);
-    double worst = 0.0;
-    for (const D::Check &check : checks) {
-        if (check.status == D::CheckStatus::Evaluated) {
-            worst = std::max(worst, check.ratio());
-        }
-    }
-    return {summary.failed > 0 ? 2 : summary.unverifiable > 0 ? 1 : 0, worst};
-}
+using catalog::caseSeverity;
 
 std::vector<D::Check> checksOf(const NodeConnection &c, const ConnectionService::ForceCase &fc)
 {
@@ -1205,7 +1193,7 @@ std::vector<D::Check> ConnectionService::flangedColumnChecks(const NodeConnectio
     const bool fullPenetration = value(c, "supWeldKind", 0.0) < 0.5;
     // mesma regra da chapa de extremidade (tipo 7): cada combinacao com o seu cortante de painel e N do pilar; fica a mais desfavoravel
     std::vector<D::Check> out;
-    std::pair<int, double> worst {-1, 0.0};
+    catalog::CaseSeverity worst {-1, 0.0, 0};
     for (const ForceCase &fc : casesOf(forces)) {
         const D::EndPlateInput in = toEndPlate(c, fc.shear, fc.axial, fc.moment, fc.panelShear, fc.columnAxial);
         auto checks = D::checkColumnBehindBeam(in, in.flangeThickness + (fullPenetration ? 0.0 : 2.0 * value(c, "supWeldLegF", 8.0)));
@@ -2241,7 +2229,7 @@ ConnectionService::Evaluation ConnectionService::evaluateExactBeamFrame(const No
     case NodeConnection::kBasePlate:
     case NodeConnection::kTubular: {
         // avalia cada combinacao e fica com a mais desfavoravel
-        std::pair<int, double> worst {-1, 0.0};
+        catalog::CaseSeverity worst {-1, 0.0, 0};
         for (const ForceCase &fc : casesOf(f)) {
             auto checks = checksOf(c, fc);
             const auto severity = caseSeverity(checks);
@@ -2391,16 +2379,18 @@ bool ConnectionService::propose(NodeConnection &c, const Forces &f)
         for (int iteration = 0; iteration < 6; ++iteration) {
             const QVector<ForceCase> cases = casesOf(f);
             const ForceCase *worstCase = nullptr;
-            double worst = -1.0;
+            catalog::CaseSeverity worst {-1, 0.0, 0};
             for (const ForceCase &fc : cases) {
-                const double ratio = D::worstRatio(checksOf(c, fc));
-                if (ratio > worst) {
-                    worst = ratio;
+                const auto severity = caseSeverity(checksOf(c, fc));
+                if (severity > worst) {
+                    worst = severity;
                     worstCase = &fc;
                 }
             }
-            if (!worstCase || worst <= 1.0 + 1e-9) {
-                return worstCase != nullptr;
+            // para quando nada reprova: de saida, so se tudo atende (uma verificacao nao verificavel pode ser de geometria que a proposta resolve);
+            // depois de propor, a que sobrar nao verificavel nao muda mais e insistir alternaria entre as combinacoes
+            if (!worstCase || std::get<0>(worst) == 0 || (iteration > 0 && std::get<0>(worst) == 1)) {
+                return worstCase != nullptr && std::get<0>(worst) == 0;
             }
             if (c.type == NodeConnection::kSplice) {
                 const auto result = D::proposeSplice(toSplice(c, worstCase->shear, worstCase->axial, worstCase->moment));

@@ -295,14 +295,14 @@ Cat::Evaluation compositeConnEvaluate(const NodeConnection &c, const Cat::Forces
         single.moment = f.moment;
         cases.append(single);
     }
-    double worst = -1.0;
+    catalog::CaseSeverity worst {-1, 0.0, 0};
     D::CompositeConnectionResult best;
     QString governingCase;
     for (const auto &fc : cases) {
         auto result = D::checkCompositeConnection(toInput(c, fc.shear, fc.axial, fc.moment));
-        const double ratio = D::worstRatio(result.checks);
-        if (ratio > worst) {
-            worst = ratio;
+        const auto severity = catalog::caseSeverity(result.checks);
+        if (severity > worst) {
+            worst = severity;
             best = std::move(result);
             governingCase = fc.name;
         }

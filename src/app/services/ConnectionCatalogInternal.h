@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 /// Utilitarios internos das familias do catalogo de ligacoes (valores, construtores de solidos) e declaracoes das familias.
 namespace Structura::App::Services::catalog {
@@ -42,6 +43,25 @@ inline int count(const Structura::App::ProjectData::NodeConnection &c, const cha
 }
 
 /// Construtores de solidos no referencial da ligacao (s ao longo da barra, t na altura, u na normal da alma).
+/// Gravidade de uma combinacao para escolher a mais desfavoravel: reprovada pesa mais que nao verificavel, que pesa mais que atendida; dentro de
+/// cada classe vale a maior razao CALCULADA. `worstRatio` nao serve aqui: devolve a sentinela de nao verificavel sempre que ha uma verificacao
+/// nao verificavel, todas as combinacoes empatam e so a primeira era considerada. A resistencia invalida (que o relatorio converte em nao
+/// verificavel so depois) e convertida aqui na copia, senao conta como reprovacao de razao enorme e empata as combinacoes.
+/// Ordem: classe, maior razao e, no empate exato (a mesma reprovacao de razao enorme nas duas combinacoes), o numero de reprovacoes.
+using CaseSeverity = std::tuple<int, double, int>;
+inline CaseSeverity caseSeverity(std::vector<Structura::Design::Connections::Check> checks)
+{
+    Structura::Design::Connections::normalizeInvalidResistances(checks);
+    const auto summary = Structura::Design::Connections::summarize(checks);
+    double worst = 0.0;
+    for (const auto &check : checks) {
+        if (check.status == Structura::Design::Connections::CheckStatus::Evaluated) {
+            worst = std::max(worst, check.ratio());
+        }
+    }
+    return {summary.failed > 0 ? 2 : summary.unverifiable > 0 ? 1 : 0, worst, summary.failed};
+}
+
 namespace sb {
 
 inline ConnectionSolids::Primitive box(Role role, double s, double t, double u, double ds, double dt, double du)

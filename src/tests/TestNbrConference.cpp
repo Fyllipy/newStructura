@@ -49,6 +49,32 @@ C::EndPlateInput endPlate()
 using Structura::App::Services::ConnectionService;
 using NC = Structura::App::ProjectData::NodeConnection;
 
+/// Combinacao com os esforcos de referencia multiplicados por k (N, N.mm).
+ConnectionService::ForceCase loadCase(const char *name, double k)
+{
+    ConnectionService::ForceCase fc;
+    fc.name = name;
+    fc.shear = 40e3 * k;
+    fc.axial = 40e3 * k;
+    fc.moment = 15e6 * k;
+    fc.braceSigned = {40e3 * k, -40e3 * k, 20e3 * k, -20e3 * k};
+    fc.braceAxial = {40e3 * k, 40e3 * k, 20e3 * k, 20e3 * k};
+    return fc;
+}
+
+ConnectionService::Forces forcesOf(const QVector<ConnectionService::ForceCase> &cases)
+{
+    ConnectionService::Forces f;
+    for (const auto &fc : cases) {
+        f.shear = std::max(f.shear, fc.shear);
+        f.axial = std::max(f.axial, fc.axial);
+        f.tension = std::max(f.tension, fc.axial);
+        f.moment = std::max(f.moment, fc.moment);
+    }
+    f.cases = cases;
+    return f;
+}
+
 NC flanged(int type)
 {
     ConnectionService::BeamInfo b;
@@ -537,6 +563,73 @@ private slots:
         QVERIFY(std::abs(flangeBending(absent) - 0.5 * full) < 1e-6);
         QVERIFY(warned(absent));
         QVERIFY(!warned(end) && !warned(middle));
+    }
+
+    // Escolha da combinacao nos demais servicos: a 1a tem uma verificacao NAO VERIFICAVEL (que nao depende da carga) e a 2a reprova (mais).
+    // O resultado tem de ser o da 2a, em qualquer ordem.
+    void cases_otherFamiliesDoNotHideTheFailingCombination_data()
+    {
+        QTest::addColumn<int>("type");
+        QTest::addColumn<QString>("key");
+        QTest::addColumn<double>("value");
+        QTest::addColumn<double>("secondFactor");
+        QTest::newRow("trelica 121 (padrao: banzo em modo direto)") << 121 << QString() << 0.0 << 40.0;
+        QTest::newRow("momento 145 (tala nao cabe na alma)") << 145 << QStringLiteral("rows") << -3.0 << 40.0;
+        QTest::newRow("mista 161 (pilar de apoio nao informado)") << 161 << QStringLiteral("cmStudD") << -1.0 << 400.0;
+        QTest::newRow("flange tubular 134 (furo nao cabe)") << 134 << QStringLiteral("plateD") << -2.0 << 40.0;
+    }
+
+    void cases_otherFamiliesDoNotHideTheFailingCombination()
+    {
+        QFETCH(int, type);
+        QFETCH(QString, key);
+        QFETCH(double, value);
+        QFETCH(double, secondFactor);
+        NC c = flanged(type);
+        if (value == -1.0) {
+            c.values[key] = c.values.value(key) + 1.0;
+        } else if (value == -3.0) {
+            c.values[key] = c.values.value(key) + 2.0;
+        } else if (value == -2.0) {
+            c.values[key] = c.values.value(QStringLiteral("bc"), 190.0) + 4.0;
+        } else if (!key.isEmpty()) {
+            c.values[key] = value;
+        }
+        auto run = [&c](const QVector<ConnectionService::ForceCase> &cases) {
+            return ConnectionService::evaluate(c, forcesOf(cases), ConnectionService::withoutModel());
+        };
+        const auto a = loadCase("A", 0.05), b = loadCase("B", secondFactor);
+        const auto first = run({a}), second = run({b});
+        QVERIFY2(first.summary().unverifiable > 0, "a 1a combinacao precisa ter uma verificacao nao verificavel");
+        QVERIFY2(second.summary().failed > first.summary().failed, "a 2a combinacao precisa reprovar mais que a 1a");
+        for (const auto &cases : {QVector<ConnectionService::ForceCase> {a, b}, QVector<ConnectionService::ForceCase> {b, a}}) {
+            const auto both = run(cases);
+            QVERIFY2(both.summary().failed == second.summary().failed,
+                     qPrintable(QStringLiteral("reprovadas %1, na combinacao B %2 (1a da lista: %3)").arg(both.summary().failed).arg(second.summary().failed).arg(cases.first().name)));
+            QVERIFY2(both.governingCase != QStringLiteral("A"), "o resultado nao pode ser atribuido a combinacao A");   // pode vir vazio (applyGates)
+        }
+    }
+
+    // Laco de proposta (emenda): com uma verificacao nao verificavel na entrada, a proposta para {A, B} tem de atender B como a proposta so para B.
+    // Regressao SEM fase vermelha: nao foi achado caso em que o laco antigo errasse (a nao verificavel que a proposta resolve some na 1a volta).
+    void cases_proposalStillDesignsForTheFailingCombination()
+    {
+        NC c = flanged(NC::kSplice);
+        c.values["wEdgeV"] = 0.0;   // geometria fora do dominio: nao verificavel em qualquer combinacao ate a proposta corrigir
+        const auto a = loadCase("A", 0.05), b = loadCase("B", 1.0);
+        auto run = [](const NC &n, const QVector<ConnectionService::ForceCase> &cases) {
+            return ConnectionService::evaluate(n, forcesOf(cases), ConnectionService::withoutModel()).summary();
+        };
+        QVERIFY(run(c, {a}).unverifiable > 0);
+        NC light = c, alone = c, both = c;
+        ConnectionService::propose(light, forcesOf({a}));
+        ConnectionService::propose(alone, forcesOf({b}));
+        ConnectionService::propose(both, forcesOf({a, b}));
+        QVERIFY2(run(light, {b}).failed > 0, "a proposta feita so para A precisa reprovar em B");
+        const auto solo = run(alone, {b});
+        QVERIFY2(solo.failed == 0 && solo.executed > 5, "a proposta so para B precisa atender de fato");
+        QCOMPARE(run(both, {b}).failed, 0);
+        QCOMPARE(run(both, {a}).failed, 0);
     }
 };
 

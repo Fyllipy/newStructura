@@ -215,12 +215,12 @@ Cat::Evaluation momentEvaluate(const NodeConnection &c, const Cat::Forces &f)
         single.moment = f.moment;
         cases.append(single);
     }
-    double worst = -1.0;
+    catalog::CaseSeverity worst {-1, 0.0, 0};
     for (const auto &fc : cases) {
         auto checks = D::checkMomentConnection(toInput(c, fc.shear, fc.axial, fc.moment, fc.panelShear, fc.columnAxial));
-        const double ratio = D::worstRatio(checks);
-        if (ratio > worst) {
-            worst = ratio;
+        const auto severity = catalog::caseSeverity(checks);
+        if (severity > worst) {
+            worst = severity;
             e.checks = std::move(checks);
             e.governingCase = fc.name;
         }

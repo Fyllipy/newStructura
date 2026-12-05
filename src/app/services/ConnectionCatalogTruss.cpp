@@ -211,7 +211,7 @@ Cat::Evaluation trussNodeEvaluate(const NodeConnection &c, const Cat::Forces &f)
         single.braceSigned = {f.axial, 0.0, 0.0};
         cases.append(single);
     }
-    double worst = -1.0;
+    catalog::CaseSeverity worst {-1, 0.0, 0};
     D::TrussNodeInput worstInput;
     for (const auto &fc : cases) {
         QVector<double> forces = fc.braceSigned;
@@ -220,9 +220,9 @@ Cat::Evaluation trussNodeEvaluate(const NodeConnection &c, const Cat::Forces &f)
         }
         const D::TrussNodeInput in = toInput(c, forces);
         auto checks = D::checkTrussNode(in);
-        const double ratio = D::worstRatio(checks);
-        if (ratio > worst) {
-            worst = ratio;
+        const auto severity = catalog::caseSeverity(checks);
+        if (severity > worst) {
+            worst = severity;
             e.checks = std::move(checks);
             e.governingCase = fc.name;
             worstInput = in;
