@@ -483,6 +483,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 40 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 8 6 mm 0.75 100
    a = 6.0 mm <= 8.0 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 278.522727273 kN 0.287229702162 000
    Ag = t H = 9.5 x 215.0 = 2042 mm2; VRd = 0,6 Ag fy / ga1 = 278.52 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 363.111111111 kN 0.220318237454 000
@@ -696,6 +700,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 40 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 8 6 mm 0.75 100
    a = 6.0 mm <= 8.0 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 278.522727273 kN 0.287229702162 000
    Ag = t H = 9.5 x 215.0 = 2042 mm2; VRd = 0,6 Ag fy / ga1 = 278.52 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 363.111111111 kN 0.220318237454 000
@@ -737,6 +745,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 40 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 8 6 mm 0.75 100
    a = 6.0 mm <= 8.0 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 278.522727273 kN 0.287229702162 000
    Ag = t H = 9.5 x 215.0 = 2042 mm2; VRd = 0,6 Ag fy / ga1 = 278.52 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 363.111111111 kN 0.220318237454 000
@@ -836,6 +848,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 20 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 100
    a = 6.0 mm <= 6.5 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 234.545454545 kN 0.170542635659 000
    Ag = t H = 8.0 x 215.0 = 1720 mm2; VRd = 0,6 Ag fy / ga1 = 234.55 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 305.777777778 kN 0.130813953488 000
@@ -992,6 +1008,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 20 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 100
    a = 6.0 mm <= 6.5 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 234.545454545 kN 0.170542635659 000
    Ag = t H = 8.0 x 215.0 = 1720 mm2; VRd = 0,6 Ag fy / ga1 = 234.55 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 305.777777778 kN 0.130813953488 000
@@ -1034,6 +1054,10 @@ chk Alma da viga - cisalhamento do metal-base na solda | 6.2.5 / 6.5.5 | 20 130.
 chk Perna minima do filete - tala - alma da viga | 6.2.6.2.1 / Tab. 11 | 6 3 mm 0.5 100
 chk Perna maxima do filete - tala - alma da viga | 6.2.6.2.2 | 6.5 6 mm 0.923076923077 100
    a = 6.0 mm <= 6.5 mm (borda da chapa)
+chk Tala soldada - cobrimento minimo na alma | 6.2.6.2.5 | 120 29 mm 0.241666666667 100
+   superposicao sobre a alma = 120.0 mm >= max(5 x 5.8 ; 25) = 29.0 mm
+chk Comprimento minimo do filete - tala - alma da viga | 6.2.6.2.3 | 120 40 mm 0.333333333333 100
+   comprimento de cada filete longitudinal = 120.0 mm >= max(4 x 6.0 ; 40) = 40.0 mm (a alternativa de reduzir a perna de calculo nao e adotada)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 234.545454545 kN 0.170542635659 000
    Ag = t H = 8.0 x 215.0 = 1720 mm2; VRd = 0,6 Ag fy / ga1 = 234.55 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 305.777777778 kN 0.130813953488 000

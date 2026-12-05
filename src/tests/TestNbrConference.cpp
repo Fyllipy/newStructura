@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
+#include "design/WebShearConnection.h"
 #include "design/ShearConnections.h"
 #include "design/StiffenerDesign.h"
 #include "ui/ConnectionForces.h"
@@ -679,6 +680,47 @@ private slots:
         bad = C::checkDoubleAngle(in);
         QVERIFY(ratio(bad, "Distancia minima furo-borda - cantoneira, aba do apoio") > 1.0);
         QVERIFY(ratio(bad, "Distancia minima furo-borda - alma da viga") <= 1.0);
+    }
+
+    // I9 — tala soldada a alma: cobrimento minimo da superposicao (6.2.6.2.5: >= 5 t da parte menos espessa e >= 25 mm) e comprimento minimo do
+    // filete (6.2.6.2.3: >= 4 pernas e >= 40 mm)
+    void i9_weldedSplicePlateChecksLapAndFilletLength()
+    {
+        C::WebShearInput in;
+        in.webWelded = true;
+        in.grade = C::boltGrades().at(1);
+        in.plate = {250.0, 400.0};
+        in.web = {345.0, 450.0};
+        in.support_ = {345.0, 450.0};
+        in.plateThickness = 9.5;
+        in.webThickness = 6.0;
+        in.weldLegWeb = 6.0;
+        in.beamDepth = 310.0;
+        in.beamTf = 9.7;
+        in.shear = 50e3;
+        const char *lap = "Tala soldada - cobrimento minimo na alma";
+        const char *length = "Comprimento minimo do filete - tala - alma da viga";
+        in.plateLength = 20.0;
+        auto checks = C::checkWebShear(in);
+        QVERIFY(find(checks, lap) && find(checks, length));
+        QCOMPARE(find(checks, lap)->resistance, 30.0);      // max(5 x 6 ; 25)
+        QCOMPARE(find(checks, length)->resistance, 40.0);   // max(4 x 6 ; 40)
+        QVERIFY(find(checks, lap)->ratio() > 1.0);
+        QVERIFY(find(checks, length)->ratio() > 1.0);
+        in.plateLength = 35.0;
+        checks = C::checkWebShear(in);
+        QVERIFY(find(checks, lap)->ok());
+        QVERIFY(!find(checks, length)->ok());
+        in.webThickness = 4.0;
+        in.weldLegWeb = 12.0;
+        in.plateLength = 100.0;
+        checks = C::checkWebShear(in);
+        QCOMPARE(find(checks, lap)->resistance, 25.0);      // 5 x 4 = 20 -> 25
+        QCOMPARE(find(checks, length)->resistance, 48.0);   // 4 x 12
+        QVERIFY(find(checks, lap)->ok() && find(checks, length)->ok());
+        in.webWelded = false;
+        checks = C::checkWebShear(in);
+        QVERIFY(!find(checks, lap) && !find(checks, length));
     }
 };
 

@@ -181,6 +181,16 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         bm.lines.push_back(fmtn("metade do cortante por tala sobre o comprimento soldado: 0,6 tw Lw fy / ga1 = %.2f kN", webShear / 1000.0));
         checks.push_back(bm);
         legChecks(checks, "tala - alma da viga", in.weldLegWeb, std::min(tPlate, in.webThickness), tPlate);
+        // ligacao por superposicao: cobrimento (6.2.6.2.5) e comprimento do filete (6.2.6.2.3)
+        const double thinnest = std::min(tPlate, in.webThickness);
+        const double minLap = std::max(5.0 * thinnest, 25.0);
+        Check overlap = detail::minimumRule("Tala soldada - cobrimento minimo na alma", "6.2.6.2.5", lw, minLap);
+        overlap.lines.push_back(fmtn("superposicao sobre a alma = %.1f mm >= max(5 x %.1f ; 25) = %.1f mm", lw, thinnest, minLap));
+        checks.push_back(std::move(overlap));
+        const double minLength = std::max(4.0 * in.weldLegWeb, 40.0);
+        Check fillet = detail::minimumRule("Comprimento minimo do filete - tala - alma da viga", "6.2.6.2.3", lw, minLength);
+        fillet.lines.push_back(fmtn("comprimento de cada filete longitudinal = %.1f mm >= max(4 x %.1f ; 40) = %.1f mm (a alternativa de reduzir a perna de calculo nao e adotada)", lw, in.weldLegWeb, minLength));
+        checks.push_back(std::move(fillet));
     }
 
     // ---- tala(s): escoamento, ruptura, flexao e axial -------------------------------------------------------------------------
