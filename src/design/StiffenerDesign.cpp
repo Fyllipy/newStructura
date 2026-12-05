@@ -119,8 +119,8 @@ StiffenerResult checkStiffener(const StiffenerInput &in)
     }
     {
         const double need = in.bf / 3.0;
-        StiffenerCheck c = make("stiffener_width", "Enrijecedor: largura minima", "NBR 8800:2024, 5.7.9.5-a", in.b + in.tw, need, "mm", true);
-        c.lines.push_back(fmt("b + tw = %.1f + %.1f = %.1f mm >= bf/3 = %.1f mm", in.b, in.tw, in.b + in.tw, need));
+        StiffenerCheck c = make("stiffener_width", "Enrijecedor: largura minima", "NBR 8800:2024, 5.7.9.5-a", in.b + in.tw / 2.0, need, "mm", true);
+        c.lines.push_back(fmt("b + tw/2 = %.1f + %.1f = %.1f mm >= bf/3 = %.1f mm", in.b, in.tw / 2.0, in.b + in.tw / 2.0, need));
         out.checks.push_back(std::move(c));
     }
     {

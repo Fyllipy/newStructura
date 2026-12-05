@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionService.h"
 #include "design/EndPlateConnection.h"
+#include "design/StiffenerDesign.h"
 #include "ui/ConnectionForces.h"
 
 #include <algorithm>
@@ -477,6 +478,27 @@ private slots:
         const double perMm = 0.6 * 485.0 * 0.707 / 1.35 / 1000.0;
         QVERIFY2(std::abs(f->resistance - perMm * 8.0 * 4.0 * 60.0) < 1e-6, qPrintable(QString::number(f->resistance)));
         QVERIFY2(std::abs(w->resistance - perMm * 6.0 * 4.0 * (214.6 / 2.0)) < 1e-6, qPrintable(QString::number(w->resistance)));
+    }
+
+    // Extra (a) — 5.7.9.5-a: largura do enrijecedor mais METADE da alma >= um terco da mesa carregada
+    void extraA_stiffenerWidthAddsHalfOfTheWeb()
+    {
+        Structura::Design::Stiffeners::StiffenerInput in;
+        in.b = 60.0;
+        in.t = 12.5;
+        in.tw = 12.0;
+        in.bf = 204.0;   // bf/3 = 68: b + tw = 72 passava; b + tw/2 = 66 nao atende
+        in.tf = 12.0;
+        in.force = 100e3;
+        const auto r = Structura::Design::Stiffeners::checkStiffener(in);
+        for (const auto &c : r.checks) {
+            if (c.id == "stiffener_width") {
+                QVERIFY2(std::abs(c.demand - 66.0) < 1e-9, qPrintable(QString::number(c.demand)));
+                QVERIFY(c.ratio > 1.0);
+                return;
+            }
+        }
+        QFAIL("sem a verificacao de largura");
     }
 };
 
