@@ -36,7 +36,7 @@ Contagens fixadas por `src/tests/TestDetailing.cpp` (tipos 0, 1, 152, 7 e 147). 
 
 **Visto durante as correções, não corrigido:**
 
-- A prancha de detalhe do tipo 147 **omite a tabela de soldas quando ela não cabe na célula, sem aviso** (já era assim antes). A lista completa está na folha "Peças da ligação" e na "Lista de peças das ligações".
+- A prancha de detalhe do tipo 147 omitia a tabela de soldas quando ela não cabia na célula, sem aviso. **Atualizado:** a prancha escreve "ATENÇÃO, não coube: …" com as tabelas que ficaram de fora (chapas, parafusos ou soldas) e remete à folha "Peças da ligação". A tabela continua fora desta prancha.
 - A vista frontal desenha um símbolo de solda por grupo (perna e comprimento); no 147 são quatro, sobrepostos, com a perna 8 repetida.
 
 ## Resumo

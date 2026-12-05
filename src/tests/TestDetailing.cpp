@@ -505,6 +505,20 @@ private slots:
         c.values["doubler"] = 9.5;
         QCOMPARE(primitives(c, ConnectionSolids::Role::Plate), plates + 1);
     }
+
+    // Prancha de detalhe: tabela que nao cabe na celula e avisada, nao omitida em silencio
+    void detailSheetSaysWhichTableDidNotFit()
+    {
+        const auto fab = FabricationModel::fromConnection(make(147));
+        Structura::Drawing::Sheet roomy;
+        internal::drawFabricationTables(roomy, fab, 0.0, 280.0, 130.0, 270.0);
+        QVERIFY(textOf(roomy).contains(QStringLiteral("SOLDAS")));
+        QVERIFY(!textOf(roomy).contains(QStringLiteral("não coube")));
+        Structura::Drawing::Sheet tight;
+        internal::drawFabricationTables(tight, fab, 0.0, 280.0, 130.0, 55.0);   // so cabem as primeiras
+        const QString text = textOf(tight);
+        QVERIFY2(text.contains(QStringLiteral("ATENÇÃO, não coube: ")) && text.contains(QStringLiteral("SOLDAS — ver a folha Peças da ligação")), qPrintable(text));
+    }
 };
 
 QTEST_MAIN(TestDetailing)

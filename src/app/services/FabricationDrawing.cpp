@@ -152,6 +152,8 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
     double y = yTop;
     const double rowH = 4.6;
     auto fits = [&](std::size_t rows) { return (yTop - y) + rowH * static_cast<double>(rows) + 8.0 <= maxHeight; };
+    std::string omitted;   // tabelas que nao couberam: a prancha avisa quais
+    auto omit = [&omitted](const char *name) { omitted += (omitted.empty() ? "" : ", ") + std::string(name); };
     {
         std::vector<std::vector<std::string>> rows {{"MARCA", "CHAPA", "QTD", "kg/pç", "kg"}};
         for (const auto &p : fab.parts) {
@@ -165,6 +167,8 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
         if (fits(rows.size())) {
             table(s, lineLayer, textLayer, x0, y, {width * 0.13, width * 0.45, width * 0.1, width * 0.16, width * 0.16}, rows, "CHAPAS");
             y -= rowH * static_cast<double>(rows.size()) + 8.0;
+        } else {
+            omit("CHAPAS");
         }
     }
     {
@@ -178,6 +182,8 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
         if (fits(rows.size())) {
             table(s, lineLayer, textLayer, x0, y, {width * 0.15, width * 0.45, width * 0.2, width * 0.2}, rows, "PARAFUSOS (porca e 2 arruelas)");
             y -= rowH * static_cast<double>(rows.size()) + 8.0;
+        } else {
+            omit("PARAFUSOS");
         }
     }
     {
@@ -194,7 +200,13 @@ double drawFabricationTables(Sheet &s, const FabAssembly &fab, double x0, double
         if (fits(rows.size())) {
             table(s, lineLayer, textLayer, x0, y, {width * 0.15, width * 0.2, width * 0.22, width * 0.18, width * 0.25}, rows, fab.grooveWelds.isEmpty() ? "SOLDAS DE FILETE (mm)" : "SOLDAS (mm; P = penetração total)");
             y -= rowH * static_cast<double>(rows.size()) + 8.0;
+        } else {
+            omit("SOLDAS");
         }
+    }
+    if (!omitted.empty()) {
+        s.text({x0, y + 1.0}, "ATENÇÃO, não coube: " + omitted + " — ver a folha Peças da ligação", 2.0, textLayer, TextAlign::Left, 0.0, true);
+        y -= 3.6;
     }
     s.text({x0, y + 1.0}, "Massa: chapas " + num(fab.plateMassKg, 1) + " kg + parafusos " + num(fab.boltMassKg, 1) + " kg", 2.0, textLayer);
     for (const QString &pending : fab.pending) {
