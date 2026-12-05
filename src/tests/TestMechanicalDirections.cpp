@@ -309,8 +309,7 @@ private slots:
             double d, bf, tf, tp, ly, concrete, area, lb, m, ex, gauge, zt, axial, moment, mefKnm;
         };
         const auto stiffness = [](const Case &c) {
-            const double pi = std::acos(-1.0);
-            const double leff = std::min({2.0 * pi * c.m, pi * c.m + c.gauge, pi * c.m + 2.0 * c.ex, 4.0 * c.m + 1.25 * c.ex, c.ex + 2.0 * c.m + 0.625 * c.ex, 0.5 * c.ly, 0.5 * c.gauge + 2.0 * c.m + 0.625 * c.ex});   // Tabela 6.6, fileira fora da mesa
+            const double leff = JC::baseAnchorRowEffectiveLength(c.m, c.ex, c.ex, c.gauge, c.ly);   // Tabela 6.6 (nos quatro casos a borda lateral e = ex)
             const bool prying = JC::anchorPryingDevelops(c.lb, c.m, c.area, leff, c.tp);
             const double spread = 1.25 * c.tp;
             JC::BaseStiffnessInput in;
@@ -336,9 +335,63 @@ private slots:
         QVERIFY2(std::abs(error(c)) <= 0.20, qPrintable(QString::number(error(c))));
         QVERIFY2(error(a) < -0.20 && error(d) < -0.20, "o dominio sem tracao passou a fechar: rever o portao das bases");
         QVERIFY2(error(b) > 0.20, "o caso com alavanca passou a fechar: rever o portao das bases");
+        // (a) e (d), sem tracao: a funcao do programa devolve o mesmo valor que a montagem completa
+        const auto own = [](double depth, double bf, double tf, double tp, double length, double width, double ec, double n, double m) {
+            JC::BaseCompressionInput in {depth, bf, tf, tp, length, width, ec, 210000.0, n, m};
+            return JC::baseStiffnessWithoutAnchorTension(in).stiffness / 1.0e6;
+        };
+        QVERIFY(std::abs(own(310, 165, 9.7, 25.0, 600, 200, 30000, -500e3, 30e6) - stiffness(a)) < 1e-6);
+        QVERIFY(std::abs(own(250, 170, 12.0, 31.5, 600, 200, 26000, -900e3, 60e6) - stiffness(d)) < 1e-6);
         NC base;
         base.type = NC::kBasePlate;
         QVERIFY(!Structura::App::Services::JointComponentService::isSupported(base));
+    }
+
+    // Geometria das bases no programa (nao so no teste) e dominio "sem tracao nos chumbadores" (Tabela 6.12, linha compressao/compressao)
+    void baseGeometryAndNoTensionDomainAreComputedByTheProgram()
+    {
+        const auto near = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::abs(b); };
+        // Tabela 6.6, fileira fora da mesa: menor entre 2 pi mx, pi mx + w, pi mx + 2 e, 4 mx + 1,25 ex, e + 2 mx + 0,625 ex, 0,5 bp, 0,5 w + 2 mx + 0,625 ex
+        QVERIFY(near(JC::baseAnchorRowEffectiveLength(45.2, 50.0, 50.0, 100.0, 200.0), 100.0));          // 0,5 bp
+        QVERIFY(near(JC::baseAnchorRowEffectiveLength(45.2, 50.0, 200.0, 300.0, 700.0), 4.0 * 45.2 + 1.25 * 50.0));
+        QVERIFY(near(JC::baseAnchorRowEffectiveLength(45.2, 80.0, 30.0, 300.0, 700.0), 30.0 + 2.0 * 45.2 + 0.625 * 80.0));   // usa e lateral, nao ex
+        // caso (a) do MEF: d 310, bf 165, tf 9,7, tp 25, placa 520 x 200, Ec 30000, N -500 kN, M 30 kN.m (e = 60 mm <= zC)
+        JC::BaseCompressionInput in;
+        in.columnDepth = 310.0;
+        in.flangeWidth = 165.0;
+        in.flangeThickness = 9.7;
+        in.plateThickness = 25.0;
+        in.plateLength = 520.0;
+        in.plateWidth = 200.0;
+        in.concreteModulus = 30000.0;
+        in.steelModulus = 210000.0;
+        in.axial = -500e3;
+        in.moment = 30e6;
+        const auto a = JC::baseStiffnessWithoutAnchorTension(in);
+        QCOMPARE(a.status, JC::BaseStatus::Ok);
+        const double c = 1.25 * 25.0, beff = 9.7 + 2.0 * c, leff = 200.0, k13 = 30000.0 * std::sqrt(beff * leff) / (1.275 * 210000.0), z = 310.0 - 9.7;
+        QVERIFY(near(a.beff, beff) && near(a.leff, leff) && near(a.k13, k13) && near(a.leverArm, z));
+        QVERIFY(near(a.stiffness, 210000.0 * z * z / (2.0 / k13)));
+        // balanco da placa alem da mesa menor que c: beff fica limitado pela borda (6.2.5(6))
+        auto shortPlate = in;
+        shortPlate.plateLength = 330.0;   // 10 mm alem de cada mesa
+        QVERIFY(near(JC::baseStiffnessWithoutAnchorTension(shortPlate).beff, 9.7 + c + 10.0));
+        // guarda: qualquer lado tracionado fica fora do dominio e nao devolve rigidez
+        for (const auto &load : {std::pair<double, double> {-50e3, 40e6}, {0.0, 30e6}, {20e3, 1e6}, {-500e3, 80e6}, {-500e3, -80e6}}) {
+            auto t = in;
+            t.axial = load.first;
+            t.moment = load.second;
+            const auto r = JC::baseStiffnessWithoutAnchorTension(t);
+            QCOMPARE(r.status, JC::BaseStatus::AnchorTension);
+            QCOMPARE(r.stiffness, 0.0);
+        }
+        // dado ausente: sem valor presumido
+        auto noEc = in;
+        noEc.concreteModulus = 0.0;
+        const auto missing = JC::baseStiffnessWithoutAnchorTension(noEc);
+        QCOMPARE(missing.status, JC::BaseStatus::MissingData);
+        QCOMPARE(missing.stiffness, 0.0);
+        QVERIFY(!missing.missing.empty());
     }
 
     // EN 1993-1-8:2005, Tabelas 6.11 e 6.12: cada componente das bases e cada linha da montagem contra a conta manual (N, mm)

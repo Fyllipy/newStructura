@@ -59,6 +59,23 @@ Teste de conta manual: `TestMechanicalDirections::baseComponentsMatchTheHandCalc
 
 **O que o programa não calcula (não é divergência, mas pesa numa liberação):** leff (Tabela 6.6), beff (c = 1,25 tp), m, z e a área do chumbador só existem no teste das bases (`baseStiffnessAgainstTheMefCasesKeepsTheGateClosed`), não no programa. Esse teste usa a distância até a borda no sentido do momento onde a Tabela 6.6 usa a distância lateral e; nos quatro casos os dois valores coincidem. Liberar qualquer dos critérios abaixo exige antes implementar e testar essa montagem geométrica.
 
+## Frente D (05/12/2026): critério A escolhido, restrito a sem tração — preparado, ainda não liberado
+
+Decisão do usuário: critério A (fidelidade à EN), liberando 4, 172 e 173 só sem tração nos chumbadores.
+
+**No programa:** `baseAnchorRowM`, `baseAnchorRowEffectiveLength` (Tabela 6.6) e `baseStiffnessWithoutAnchorTension` (`design/JointComponents`), com guarda de domínio (N de compressão e |M/N| < zC) e sem valor presumido. Nada aparece ainda para o usuário.
+
+**Dois achados que mudam o plano:**
+- sem tração, a Tabela 6.12 usa só k13 e z = d − tf. Graute, porca, arruela, m e leff pertencem ao lado tracionado, fora do domínio: o único campo novo necessário é Ec (as dimensões da placa e do pilar já existem ou são verificadas);
+- o JRC 2.3.7 (referência do critério A) **tem** tração nos chumbadores: ele confere a montagem completa, não o caso liberado. No domínio liberado a evidência é o MEF (a) −22 % e (d) −25 %.
+
+**Falta, e depende de decisão:**
+1. campo Ec nos formulários 4, 172 e 173 (muda a contagem de campos no golden: precisa de autorização);
+2. de onde vêm N e M (por combinação) para a guarda;
+3. classificação de base (5.2.2.5(2)): exige comprimento e inércia do pilar e saber se a estrutura é contraventada;
+4. curva momento–rotação: depende de Mj,Rd de base (Tabela 6.7), ainda sem validação — proposta: mostrar só Sj,ini;
+5. declaração na ficha e no memorial e comparação com o requerido.
+
 ## Critério de liberação das bases — decisão do usuário (nada foi liberado)
 
 | | A) Fidelidade à EN | B) Precisão contra MEF |

@@ -557,6 +557,51 @@ BaseStiffness baseRotationalStiffness(const BaseStiffnessInput &in)
     return r;
 }
 
+double baseAnchorRowM(double distanceToFlangeFace, double weldLeg)
+{
+    return distanceToFlangeFace - 0.8 * weldLeg;
+}
+
+double baseAnchorRowEffectiveLength(double mx, double ex, double e, double w, double bp)
+{
+    const double pi = 3.14159265358979323846;
+    return std::min({2.0 * pi * mx, pi * mx + w, pi * mx + 2.0 * e,                                       // padroes circulares
+                     4.0 * mx + 1.25 * ex, e + 2.0 * mx + 0.625 * ex, 0.5 * bp, 0.5 * w + 2.0 * mx + 0.625 * ex});   // nao circulares
+}
+
+BaseCompressionResult baseStiffnessWithoutAnchorTension(const BaseCompressionInput &in)
+{
+    BaseCompressionResult r;
+    const std::pair<const char *, double> required[] = {{"altura do pilar", in.columnDepth}, {"largura da mesa do pilar", in.flangeWidth},
+                                                        {"espessura da mesa do pilar", in.flangeThickness}, {"espessura da placa de base", in.plateThickness},
+                                                        {"comprimento da placa de base", in.plateLength}, {"largura da placa de base", in.plateWidth},
+                                                        {"modulo de elasticidade do concreto Ec", in.concreteModulus}, {"modulo de elasticidade do aco E", in.steelModulus}};
+    for (const auto &[name, value] : required) {
+        if (!(value > 0.0)) {
+            r.missing.emplace_back(name);
+        }
+    }
+    if (!r.missing.empty()) {
+        return r;
+    }
+    r.leverArm = in.columnDepth - in.flangeThickness;   // zC + zC (6.2.8.1)
+    // guarda do dominio: sem tracao nos chumbadores so com N de compressao e |e| = |M/N| menor que zC
+    if (!(in.axial < -1e-9) || std::abs(in.moment / in.axial) >= 0.5 * r.leverArm) {
+        r.status = BaseStatus::AnchorTension;
+        return r;
+    }
+    r.eccentricity = in.moment / in.axial;
+    const double c = 1.25 * in.plateThickness;
+    const double projection = std::max(0.5 * (in.plateLength - in.columnDepth), 0.0);   // placa alem da mesa (6.2.5(6))
+    r.beff = in.flangeThickness + c + std::min(c, projection);
+    r.leff = std::min(in.flangeWidth + 2.0 * c, in.plateWidth);
+    r.k13 = k13ConcreteCompression(in.concreteModulus, r.beff, r.leff, in.steelModulus);
+    // os dois lados iguais: ek = 0 e e/(e + ek) = 1 (o limite vale tambem para M = 0)
+    r.stiffness = in.steelModulus * r.leverArm * r.leverArm / (2.0 / r.k13);
+    r.status = BaseStatus::Ok;
+    return r;
+}
+
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance)
 {
     for (Component &c : components) {

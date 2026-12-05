@@ -195,6 +195,32 @@ struct BaseStiffness {
 };
 [[nodiscard]] BaseStiffness baseRotationalStiffness(const BaseStiffnessInput &input);
 
+/// m da fileira de chumbadores fora da mesa (Figura 6.10): distancia a face da mesa menos 0,8 vez a perna do filete.
+[[nodiscard]] double baseAnchorRowM(double distanceToFlangeFace, double weldLeg);
+/// leff da fileira fora da mesa (Tabela 6.6), dois chumbadores: `mx` acima, `ex` borda alem da fileira, `e` borda lateral, `w` entre chumbadores, `bp` largura da placa.
+[[nodiscard]] double baseAnchorRowEffectiveLength(double mx, double ex, double e, double w, double bp);
+
+/// Base sem tracao nos chumbadores (Tabela 6.12, os dois lados comprimidos): so o concreto comprimido (k13, Tabela 6.11) e o braco entre as mesas.
+/// c = 1,25 tp (Tabela 6.11, nota 1); sem valor presumido: dado ausente devolve MissingData.
+struct BaseCompressionInput {
+    double columnDepth {0.0}, flangeWidth {0.0}, flangeThickness {0.0};   ///< pilar (mm)
+    double plateThickness {0.0};
+    double plateLength {0.0};        ///< dimensao da placa no plano do momento (mm)
+    double plateWidth {0.0};         ///< dimensao da placa paralela as mesas (mm)
+    double concreteModulus {0.0};    ///< Ec (MPa)
+    double steelModulus {0.0};       ///< E (MPa)
+    double axial {0.0};              ///< N (N), + TRACAO como na EN
+    double moment {0.0};             ///< M (N.mm)
+};
+enum class BaseStatus { Ok, MissingData, AnchorTension };
+struct BaseCompressionResult {
+    BaseStatus status {BaseStatus::MissingData};
+    double stiffness {0.0};          ///< Sj,ini (N.mm/rad); 0 fora do dominio ou sem dados
+    double beff {0.0}, leff {0.0}, k13 {0.0}, leverArm {0.0}, eccentricity {0.0};
+    std::vector<std::string> missing;
+};
+[[nodiscard]] BaseCompressionResult baseStiffnessWithoutAnchorTension(const BaseCompressionInput &input);
+
 /// Preenche `Component::resistance` com o F,Rd que `computeResistance` calculou para cada componente (nao recalcula nada; infinito fica sem valor).
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance);
 /// Fileiras derivadas da geometria da chapa (todas na extensao tracionada), a partir de `input`.
