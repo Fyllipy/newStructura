@@ -69,6 +69,64 @@ private slots:
         QVERIFY(QFileInfo(path).size() > 1500);
         QFile::remove(path);
     }
+    // Reforco de alma (5.7.7.2): as dimensoes sao so indicativas, entao o IFC nao pode levar a chapa como peca fisica (mesmo criterio do .nc1 e do plano de corte).
+    // Com e sem reforco o IFC tem as MESMAS chapas; a chapa de extremidade continua la.
+    void ifcNeverCarriesTheIndicativeWebDoubler()
+    {
+        using Structura::App::Services::SheetBuilder;
+        using NC = Structura::App::ProjectData::NodeConnection;
+        auto ifcWith = [](double doubler) {
+            SheetBuilder::Input in;
+            in.nodes = {{1, 0, 0, 0}, {2, 0, 0, 4}, {3, 8, 0, 4}, {4, 8, 0, 0}};
+            auto bar = [](int id, int a, int b, const char *section) {
+                SheetBuilder::Bar x;
+                x.id = id;
+                x.nodeI = a;
+                x.nodeJ = b;
+                x.section = QString::fromLatin1(section);
+                x.massPerMeter = 38.7;
+                return x;
+            };
+            in.bars = {bar(1, 1, 2, "W 310 x 38.7"), bar(2, 2, 3, "W 360 x 44.6"), bar(3, 3, 4, "W 310 x 38.7")};
+            Structura::App::Services::ConnectionService::BeamInfo beam;
+            beam.fy = 250.0;
+            beam.fu = 400.0;
+            beam.depth = 352;
+            beam.bf = 171;
+            beam.tf = 9.8;
+            beam.tw = 7.8;
+            beam.area = 5700;
+            beam.family = QStringLiteral("W Laminado");
+            beam.geometry = {{"d", 352.0}, {"bf", 171.0}, {"tw", 7.8}, {"tf", 9.8}};
+            SheetBuilder::ConnectionDetail d;
+            d.connection = Structura::App::Services::ConnectionService::makeDefault(NC::kEndPlate, beam, 250.0, 400.0);
+            d.connection.id = 1;
+            d.connection.nodeId = 2;
+            d.connection.memberId = 2;
+            d.connection.values["tRows"] = 1.0;
+            d.connection.values["sRows"] = 1.0;
+            d.connection.values["cont"] = 0.0;
+            d.connection.values["supD"] = 260.0;
+            d.connection.values["supBf"] = 150.0;
+            d.connection.values["supTf"] = 12.0;
+            d.connection.values["supTw"] = 8.0;
+            d.connection.values["supR"] = 10.0;
+            d.connection.values["supFy"] = 345.0;
+            d.connection.values["supFu"] = 450.0;
+            d.connection.values["supConfirmed"] = 1.0;
+            d.connection.values["doubler"] = doubler;
+            d.beamSection = QStringLiteral("W 360 x 44.6");
+            d.beamDepthMm = 352;
+            d.beamFlangeMm = 9.8;
+            in.connections.append(d);
+            return Structura::App::Services::IfcExporter::build(in, {});
+        };
+        const QString without = ifcWith(0.0), with = ifcWith(9.5);
+        const int plates = without.count(QStringLiteral("=IFCPLATE("));
+        QVERIFY2(plates >= 1, "a chapa de extremidade precisa continuar no IFC");
+        QVERIFY2(with.count(QStringLiteral("=IFCPLATE(")) == plates, qPrintable(QStringLiteral("IFCPLATE com reforco: %1, sem reforco: %2").arg(with.count(QStringLiteral("=IFCPLATE("))).arg(plates)));
+        QVERIFY(!with.contains(QStringLiteral("INDICATIVA")));
+    }
     void sheetsRenderToPdfAndDetails()
     {
         using Structura::App::Services::SheetBuilder;

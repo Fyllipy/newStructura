@@ -245,6 +245,9 @@ QString IfcExporter::build(const SheetBuilder::Input &input, const Options &opti
                 };
                 const FabAssembly fab = FabricationModel::fromConnection(detail.connection);
                 for (const FabPart &plate : fab.plateInstances) {
+                    if (plate.indicative) {
+                        continue;   // dimensoes so indicativas (reforco de alma, 5.7.7.2): nao e peca fisica da estrutura, como no .nc1 e no plano de corte
+                    }
                     const std::size_t ta = static_cast<std::size_t>(plate.thicknessAxis);
                     const std::size_t pa = static_cast<std::size_t>(plate.planeAxes[0]), pb = static_cast<std::size_t>(plate.planeAxes[1]);
                     V3 zAxis = dirs[ta], xAxis = dirs[pa];

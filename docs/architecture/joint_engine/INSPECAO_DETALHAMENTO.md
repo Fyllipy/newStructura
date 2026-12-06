@@ -31,7 +31,7 @@ Contagens fixadas por `src/tests/TestDetailing.cpp` (tipos 0, 1, 152, 7 e 147). 
   - **largura:** d − 2tf ignora a concordância do perfil laminado (a chapa não assenta encostada na alma sem chanfro ou recorte);
   - **solda:** deve ser soldada "adequadamente" nas duas mesas; o programa não define nem lista essa solda.
   Nada disso foi alterado no programa: precisa de decisão e de campos novos.
-- **Atualizado (trava de fabricação):** a peça sai marcada "DIMENSÕES INDICATIVAS — NÃO FABRICAR; definir pelo projetista (5.7.7.2)" na lista de peças, na prancha, no memorial, na ficha e no 3D (magenta e legenda). Não gera `.nc1` e fica fora do plano de corte. Nos tipos 143–146 não há peça desenhada: sai só o aviso. Arquivos `.nc1` do reforço exportados antes continuam em disco e devem ser apagados.
+- **Atualizado (trava de fabricação):** a peça sai marcada "DIMENSÕES INDICATIVAS — NÃO FABRICAR; definir pelo projetista (5.7.7.2)" na lista de peças, na prancha, no memorial, na ficha e no 3D (magenta e legenda). Não gera `.nc1`, não entra no IFC como peça física (teste `ifcNeverCarriesTheIndicativeWebDoubler`) e fica fora do plano de corte. Nos tipos 143–146 não há peça desenhada: sai só o aviso. Arquivos `.nc1` do reforço exportados antes continuam em disco e devem ser apagados.
 
 ### Backlog: dimensionar o reforço de alma (5.7.7.2)
 
@@ -39,7 +39,7 @@ Contagens fixadas por `src/tests/TestDetailing.cpp` (tipos 0, 1, 152, 7 e 147). 
 - número de lados (uma chapa ou duas) e espessura por chapa;
 - largura com folga ou chanfro para a concordância do perfil laminado;
 - solda nas duas mesas, dimensionada e listada;
-- só então retirar a marca "não fabricar", o bloqueio do `.nc1` e do plano de corte.
+- só então retirar a marca "não fabricar", o bloqueio do `.nc1`, do IFC e do plano de corte.
 - **A5:** a espessura do apoio no tipo 7 é a mesa informada do pilar. Sem ela, aparece "n.i.".
 - **C1:** as duas abas do apoio saem com marcas diferentes (C2 e C3), porque a furação é espelhada; uma chapa plana virada serve às duas.
 

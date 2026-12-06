@@ -13,7 +13,7 @@ namespace Structura::App::Services {
  * com o comprimento de corte real, extrudado de um perfil I (IfcIShapeProfileDef) ou retangular (largura x altura da secao) e com o giro da secao.
  * Unidade: milimetro. Estrutura espacial: IfcProject > IfcSite > IfcBuilding > IfcBuildingStorey, e as pecas contidas no pavimento.
  *
- * As chapas das ligacoes (IfcPlate) saem com contorno e furos (IfcArbitraryProfileDefWithVoids) posicionadas pelo referencial da ligacao; cada elemento leva material
+ * As chapas das ligacoes (IfcPlate) saem com contorno e furos (IfcArbitraryProfileDefWithVoids) posicionadas pelo referencial da ligacao (o reforco de alma, de dimensoes so indicativas, NAO sai: nao e peca fisica); cada elemento leva material
  * (aco) e um conjunto de propriedades (marca, perfil, comprimento de corte, massa).
  *
  * Limites: perfis que nao sao I/H saem como retangulos de largura x altura; parafusos e soldas nao sao exportados; recortes e furos dos perfis nao entram na
