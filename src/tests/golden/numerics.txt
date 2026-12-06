@@ -328,6 +328,10 @@ peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049
 peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 16 24566
+rigidez a compressao agregado granito contraventada Sj,ini 102629.2643 kN.m/rad Ec 24150 MPa classe rigida requerido 0 kN.m/rad
+rigidez b sem agregado nem Ec indeterminado ⁇ indeterminado: dados ausentes para a rigidez: informe o agregado do concreto (αE da NBR 6118, 8.2.8) ou o módulo Ec
+rigidez c contraventamento nao declarado Sj,ini 102629.2643 kN.m/rad Ec 24150 MPa classe indeterminada requerido 0 kN.m/rad razao classificação ⁇ (não concluída): falta contraventamento do nó (declaração do projeto: não declarado). Mostrado só o Sj,ini; o requerido fica ⁇.
+rigidez d combinacao com tracao indeterminado ⁇ indeterminado: a combinação "T" pode tracionar os chumbadores (N = 200.0 kN, M = 0.0 kN·m): com tração e alavanca o método simplificado desvia +57 % do MEF e a rigidez não é dada
 ### legado tipo 5 campos 18
 descricao tipo não informado: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
@@ -2322,6 +2326,10 @@ peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049
 peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 20 29604
+rigidez a compressao agregado granito contraventada Sj,ini 102629.2643 kN.m/rad Ec 24150 MPa classe rigida requerido 0 kN.m/rad
+rigidez b sem agregado nem Ec indeterminado ⁇ indeterminado: dados ausentes para a rigidez: informe o agregado do concreto (αE da NBR 6118, 8.2.8) ou o módulo Ec
+rigidez c contraventamento nao declarado Sj,ini 102629.2643 kN.m/rad Ec 24150 MPa classe indeterminada requerido 0 kN.m/rad razao classificação ⁇ (não concluída): falta contraventamento do nó (declaração do projeto: não declarado). Mostrado só o Sj,ini; o requerido fica ⁇.
+rigidez d combinacao com tracao indeterminado ⁇ indeterminado: a combinação "T" pode tracionar os chumbadores (N = 200.0 kN, M = 0.0 kN·m): com tração e alavanca o método simplificado desvia +57 % do MEF e a rigidez não é dada
 ### Base de pilar engastada tipo 173 campos 26
 descricao Placa 25.0 mm, 8 chumbadores d25 mm, fck 25 MPa governa Placa de base: espessura minima (tp,min) caso ELU1 max 2.51925763249
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
@@ -2394,6 +2402,10 @@ peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 8 2.50372049
 peca Arruela especial 8.0 x 75 x 75 mm 8 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 30 35363
+rigidez a compressao agregado granito contraventada Sj,ini 109457.851253 kN.m/rad Ec 24150 MPa classe rigida requerido 0 kN.m/rad
+rigidez b sem agregado nem Ec indeterminado ⁇ indeterminado: dados ausentes para a rigidez: informe o agregado do concreto (αE da NBR 6118, 8.2.8) ou o módulo Ec
+rigidez c contraventamento nao declarado Sj,ini 109457.851253 kN.m/rad Ec 24150 MPa classe indeterminada requerido 0 kN.m/rad razao classificação ⁇ (não concluída): falta contraventamento do nó (declaração do projeto: não declarado). Mostrado só o Sj,ini; o requerido fica ⁇.
+rigidez d combinacao com tracao indeterminado ⁇ indeterminado: a combinação "T" pode tracionar os chumbadores (N = 200.0 kN, M = 0.0 kN·m): com tração e alavanca o método simplificado desvia +57 % do MEF e a rigidez não é dada
 ### Viga–pilar rígida com perfis T (e tala de alma) tipo 143 campos 52
 descricao Ligação rígida: perfis T parafusados nas mesas; tala simples de alma t = 9.5 mm governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000

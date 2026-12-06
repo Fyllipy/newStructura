@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/BaseStiffnessService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionSolids.h"
 #include "design/BarDesign.h"
@@ -161,6 +162,59 @@ private:
             }
         }
         out << "solidos " << solids.size() << " " << num(sum) << "\n";
+        dumpBaseStiffness(out, c);
+    }
+
+    /// Bases 4, 172 e 173: rigidez inicial (so sem tracao nos chumbadores) e classificacao, com o agregado e o pilar do modelo explicitos neste despejo. Quatro situacoes:
+    /// (a) compressao, agregado informado, contraventamento declarado; (b) sem agregado nem Ec; (c) contraventamento nao declarado; (d) combinacao com tracao.
+    static void dumpBaseStiffness(QTextStream &out, const Structura::App::ProjectData::NodeConnection &c)
+    {
+        if (!Structura::App::Services::BaseStiffnessService::isBase(c)) {
+            return;
+        }
+        namespace AS = Structura::App::Services;
+        auto compression = [](double nKn, double mKnm) {
+            ConnectionService::Forces f;
+            ConnectionService::ForceCase fc;
+            fc.name = "C1";
+            fc.axial = -nKn * 1000.0;
+            fc.moment = mKnm * 1e6;
+            fc.momentMajor = fc.moment;
+            fc.momentMinor = 0.0;
+            f.cases = {fc};
+            f.axial = fc.axial;
+            f.moment = fc.moment;
+            return f;
+        };
+        const AS::BaseColumnData column = AS::BaseStiffnessService::columnFromModel(4000.0, 4.94e-3, 8.581e-5, 1.0e-6, 345.0);
+        auto line = [&](const char *tag, const Structura::App::ProjectData::NodeConnection &conn, const ConnectionService::Forces &f, int bracing) {
+            const auto r = AS::BaseStiffnessService::evaluate(conn, f, column, bracing, 200000.0);
+            out << "rigidez " << tag << " ";
+            if (!r.available) {
+                out << "indeterminado " << QString::fromStdString(r.reason) << "\n";
+                return;
+            }
+            out << "Sj,ini " << num(r.sjIniKnm) << " kN.m/rad Ec " << num(r.concreteModulusMPa) << " MPa classe "
+                << (r.classKind == Structura::Design::JointComponents::ColumnBaseClass::Rigid ? "rigida" : (r.classKind == Structura::Design::JointComponents::ColumnBaseClass::NotRigid ? "nao-rigida" : "indeterminada"))
+                << " requerido " << num(r.requiredKnm) << " kN.m/rad";
+            if (r.classKind == Structura::Design::JointComponents::ColumnBaseClass::Undetermined) {
+                out << " razao " << QString::fromStdString(r.classification);
+            }
+            out << "\n";
+        };
+        auto withAggregate = c;
+        withAggregate.values[QStringLiteral("concAgg")] = 1.0;
+        line("a compressao agregado granito contraventada", withAggregate, compression(500.0, 20.0), 1);
+        line("b sem agregado nem Ec", c, compression(500.0, 20.0), 1);
+        line("c contraventamento nao declarado", withAggregate, compression(500.0, 20.0), 0);
+        ConnectionService::Forces tension = compression(500.0, 20.0);
+        ConnectionService::ForceCase t2;
+        t2.name = "T";
+        t2.axial = 200.0e3;
+        t2.momentMajor = 0.0;
+        t2.momentMinor = 0.0;
+        tension.cases.append(t2);
+        line("d combinacao com tracao", withAggregate, tension, 1);
     }
 
     static Design::DesignSection makeSection(const QString &family, const QMap<QString, double> &params)
