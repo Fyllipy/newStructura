@@ -392,6 +392,11 @@ private slots:
 
     void dumpAll()
     {
+        // Sem a chave de teste o programa reduz a resistencia das barras (computeKeystonePoison): o golden das barras nao e comparavel.
+        // O ctest injeta a variavel (src/tests/CMakeLists.txt); rodar o executavel direto sem ela produz dezenas de diferencas de barras.
+        if (qEnvironmentVariableIsEmpty("STRUCTURA_TEST_DLL_KEY")) {
+            QFAIL("ambiente sem STRUCTURA_TEST_DLL_KEY: o golden das barras nao e comparavel (rode pelo ctest, que injeta a chave de teste)");
+        }
         QString text;
         QTextStream out(&text);
 
