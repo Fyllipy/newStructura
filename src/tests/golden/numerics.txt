@@ -324,7 +324,7 @@ chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
@@ -338,31 +338,31 @@ rigidez d combinacao com tracao indeterminado ⁇ indeterminado: a combinação 
 ### legado tipo 5 campos 18
 descricao tipo não informado: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Tipo de ligação (aba Geometria, grupo Tipologia). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Tipo de ligação (aba Geometria, grupo Tipologia). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Ângulo θ1 com o banzo (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Ângulo θ1 com o banzo (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
@@ -405,7 +405,7 @@ chk Efeito de alavanca - espessura da placa (flexivel) - chapa de extremidade | 
    t >= sqrt[4 (b - 0,5 db) Ft,0,Sd ga1 / (p fu (1 + delta alfa))] = 32.81 mm (adotada 22.40 mm)
    Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 35.74 mm
 chk Efeito de alavanca - mesa do pilar (NBR 8800:2024, 6.3.5.4) | NBR 8800:2024, 6.3.5.4 | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: ligacao com 2 fileiras tracionadas: a interacao entre fileiras ainda nao foi validada por MEF independente; a soma de larguras tributarias nao e usada para aprovar (metodologia aprovada: apenas 1 fileira)
+   NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ligacao com 2 fileiras tracionadas: a interacao entre fileiras ainda nao foi validada por MEF independente; a soma de larguras tributarias nao e usada para aprovar (metodologia aprovada: apenas 1 fileira)
      - 6.3.5.4 aplicado a mesa do pilar esta liberado somente para 1 fileira tracionada
      - Use a Camada B (T-stub EN, complementar e informativa) apenas como indicacao; ela nao substitui esta verificacao
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
@@ -529,7 +529,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -593,7 +593,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -657,7 +657,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -721,7 +721,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -767,7 +767,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -812,7 +812,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -877,7 +877,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -922,7 +922,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -986,7 +986,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1051,7 +1051,7 @@ chk Premissa da alma na linha de furos | 6.5.1 | 0 0 - 0 000
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1096,7 +1096,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1142,7 +1142,7 @@ chk Altura minima da tala (>= 0,5 d) | detalhamento | 215 155 mm 0 011
 chk Alma da viga - cisalhamento na secao da ligacao | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1214,7 +1214,7 @@ chk Alma da viga: escoamento por cisalhamento no comprimento soldado | NBR 8800:
    Rd = 0,6 fy hp tw/ga1 = 229.2 kN
 chk Alma da viga: tracao axial nos filetes (escoamento da alma, 2 filetes de comprimento hp) | NBR 8800:2024, 5.2.2 | 60 764.018181818 kN 0.0785321624902 000
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1287,7 +1287,7 @@ chk Alma da viga: escoamento por cisalhamento no comprimento soldado | NBR 8800:
    Rd = 0,6 fy hp tw/ga1 = 229.2 kN
 chk Alma da viga: tracao axial nos filetes (escoamento da alma, 2 filetes de comprimento hp) | NBR 8800:2024, 5.2.2 | 60 764.018181818 kN 0.0785321624902 000
 chk Dados de entrada: perfil de apoio (pilar) | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1359,7 +1359,7 @@ chk Alma da viga: escoamento por cisalhamento no comprimento soldado [alma, só 
    Rd = 0,6 fy hp tw/ga1 = 229.2 kN
 chk Alma da viga: tracao axial nos filetes (escoamento da alma, 2 filetes de comprimento hp) [alma, só cortante] | NBR 8800:2024, 5.2.2 | 60 764.018181818 kN 0.0785321624902 000
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1483,7 +1483,7 @@ chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 177.866666667 kN
 chk Comprimento da cantoneira x altura da viga [alma, só cortante] | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1615,7 +1615,7 @@ chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 177.866666667 kN
 chk Comprimento da cantoneira x altura da viga [alma, só cortante] | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1724,7 +1724,7 @@ chk Altura minima da tala (>= 0,5 d) [alma, só cortante] | detalhamento | 210 1
 chk Alma da viga - cisalhamento na secao da ligacao [alma, só cortante] | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); bf deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -1845,7 +1845,7 @@ chk Altura minima da tala (>= 0,5 d) [alma, só cortante] | detalhamento | 210 1
 chk Alma da viga - cisalhamento na secao da ligacao [alma, só cortante] | 5.4.3 | 80 338.350909091 kN 0.236440919325 000
    altura da alma na ligacao = 310 mm; VRd = 0,6 tw h fy / ga1 = 338.35 kN
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
+   NÃO VERIFICÁVEL — DADO INVÁLIDO: d deve ser maior que zero (valor 0 mm); tf deve ser maior que zero (valor 0 mm); tw deve ser maior que zero (valor 0 mm); 2 tf geometria impossível: 2 tf = 0 deve ser menor que d = 0 (as duas mesas não cabem na altura do perfil)
      - d: deve ser maior que zero (valor 0 mm)
      - tf: deve ser maior que zero (valor 0 mm)
      - tw: deve ser maior que zero (valor 0 mm)
@@ -2325,7 +2325,7 @@ chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
@@ -2404,7 +2404,7 @@ chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 400 x 510 mm 1 40.035 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 8 2.50372049052 0
@@ -3378,34 +3378,34 @@ solidos 38 82169.6410913
 ### Reticulado tubular: diagonal–diagonal tipo 181 campos 18
 descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
@@ -3413,34 +3413,34 @@ solidos 3 3924.07621135
 ### Reticulado tubular: diagonal–diagonal com afastamento (gap) tipo 182 campos 18
 descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0137133795061 218.365915702
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0137133795061 218.365915702
@@ -3448,34 +3448,34 @@ solidos 3 3624.13332936
 ### Reticulado tubular: diagonal–diagonal com sobreposição (overlap) tipo 183 campos 18
 descricao K com sobreposição: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.015202350974 242.075652452
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.015202350974 242.075652452
@@ -3483,34 +3483,34 @@ solidos 3 3254.36282906
 ### Reticulado tubular: diagonal–montante–diagonal tipo 184 campos 18
 descricao K com afastamento: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 2 (aba Geometria, grupo Diagonal 2 (K / N)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0143605977749 228.671939091
 peca Solda de composicao ao redor da diagonal 2: garganta >= t = 4.0 mm 1 0.0118967087243 189.438037011
@@ -3518,50 +3518,50 @@ solidos 3 3179.55339059
 ### Reticulado tubular: diagonal–diagonal (tipo knee) tipo 185 campos 18
 descricao X: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0128169223466 204.091120169
 solidos 5 1030
 ### Reticulado tubular: diagonal–banzo tipo 186 campos 18
 descricao T/Y: banzo Ø(d0 não informado)×(t0 não informado), diagonal Ø(d1 não informado)×(t1 não informado) governa Dados da ligação tubular incompletos caso  max 1000000000
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro externo d0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t0 (aba Geometria, grupo Banzo (CHS)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fu do banzo (aba Geometria, grupo Banzo (CHS)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Diâmetro d1 (ou largura da chapa) (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: Espessura t1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a verificação que depende desse dado não pode ser feita. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 chk Dados da ligação tubular incompletos | grandezas geometricas da ligacao tubular (nenhum valor presumido) | 0 0 - 1000000000 000
-   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: Falta informar: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
+   NÃO VERIFICÁVEL — FALTA INFORMAR: fy da diagonal 1 (aba Geometria, grupo Diagonal 1 (a que se sobrepõe, em K com sobreposição)). Sem ele a resistência do aço do componente não pode ser calculada. Nenhum valor é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Solda de composicao ao redor da diagonal 1: garganta >= t = 4.0 mm 1 0.0118967087243 189.438037011
 solidos 2 2474

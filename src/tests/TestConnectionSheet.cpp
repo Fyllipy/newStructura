@@ -934,7 +934,7 @@ private slots:
             // a ancoragem por arrancamento/ruptura NAO e dado ausente (limite do metodo); a linha de aderencia, sem os dados do usuario, e a unica "dados insuficientes"
             QVERIFY2(!memorial.contains(QStringLiteral("DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto")), qPrintable(memorial));
             QVERIFY(memorial.contains(QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem")));
-            QVERIFY(memorial.contains(QStringLiteral("DADOS INSUFICIENTES: Falta informar: comprimento embutido disponível")));
+            QVERIFY(memorial.contains(QStringLiteral("FALTA INFORMAR: comprimento embutido disponível")));
             for (const auto &check : evaluation.checks) {
                 if (check.name == "Ancoragem dos chumbadores no concreto") {
                     QCOMPARE(QString::fromStdString(check.statusLabel()), QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO"));

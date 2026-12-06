@@ -57,6 +57,21 @@ std::string Check::statusLabel() const
     return ratio() <= 1.0 + 1e-9 ? "APROVADO" : "REPROVADO";
 }
 
+std::string unverifiableKindForReason(const std::string &reason)
+{
+    const auto has = [&](const char *text) { return reason.find(text) != std::string::npos; };
+    if (reason.rfind("Falta informar", 0) == 0) {
+        return "FALTA INFORMAR";   // dado ausente
+    }
+    if (has("deve ser maior que zero") || has("geometria impossível") || has("geometria impossivel")) {
+        return "DADO INVÁLIDO";    // valor impossivel
+    }
+    if (has("ainda nao foi validada") || has("ainda não foi validada") || has("metodologia aprovada")) {
+        return "LIMITE DO MÉTODO";
+    }
+    return {};   // causa nao classificada: continua "DADOS INSUFICIENTES"
+}
+
 Check unverifiableCheck(const std::string &name, const std::string &clause, const std::string &reason, const std::vector<std::string> &details)
 {
     Check c;
@@ -65,7 +80,10 @@ Check unverifiableCheck(const std::string &name, const std::string &clause, cons
     c.status = CheckStatus::Unverifiable;
     c.reason = reason;
     c.unit = "-";
-    c.lines.push_back("NÃO VERIFICÁVEL — DADOS INSUFICIENTES: " + reason);
+    c.unverifiableKind = unverifiableKindForReason(reason);
+    // "Falta informar:" ja diz a causa: o rotulo FALTA INFORMAR nao repete o prefixo
+    const std::string shown = c.unverifiableKind == "FALTA INFORMAR" ? reason.substr(std::string("Falta informar").size() + (reason.compare(14, 2, ": ") == 0 ? 2 : 0)) : reason;
+    c.lines.push_back("NÃO VERIFICÁVEL — " + (c.unverifiableKind.empty() ? std::string("DADOS INSUFICIENTES") : c.unverifiableKind) + ": " + shown);
     for (const std::string &d : details) {
         c.lines.push_back("  - " + d);
     }
