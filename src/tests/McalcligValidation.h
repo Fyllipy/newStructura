@@ -7,6 +7,7 @@
 #include "app/ProjectDataTypes.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
+#include "design/BasePlate.h"
 
 #include <QDir>
 #include <QFile>
@@ -292,7 +293,7 @@ inline QList<Case> generate(QStringList *skipped = nullptr)
         if (plan.type == 4 || plan.type == 172 || plan.type == 173) {   // ancoragem por aderencia completamente especificada (NBR 6118:2023, 9.4.2)
             base.values["anchorFy"] = 250.0;
             base.values["anchorSurface"] = 1.0;   // CA-25 / barra lisa: eta1 = 1,00
-            base.values["anchorEmbed"] = 600.0;
+            base.values["anchorEmbed"] = 1000.0;   // folga suficiente para o minimo 0,3 lb nao impedir o caso folgado
             base.values["anchorHook"] = 2.0;
             base.values["anchorBond"] = 1.0;
         }
@@ -331,12 +332,28 @@ inline QList<Case> generate(QStringList *skipped = nullptr)
     return out;
 }
 
+/// Geometria da placa de base que o Structura deriva do diametro do chumbador (NBR 8800:2024, Tabela 18); sem ela o caso nao estaria completo para quem digita no mCalcLIG.
+inline QString derivedGeometryNote(const Case &c)
+{
+    if (c.type != 4 && c.type != 172 && c.type != 173) {
+        return {};
+    }
+    const auto &t = D::anchorFor(c.values.value(QStringLiteral("anchorD"), 25.0));
+    const int nb = std::max(4, std::min(8, static_cast<int>(c.values.value(QStringLiteral("anchors"), 4.0) + 0.5)));
+    const double lx = c.values.value(QStringLiteral("colD"), 300.0) + 4.0 * t.a1;
+    const double ly = (0.5 * nb - 1.0) * t.a2 + 2.0 * t.a1;
+    const double bn = c.values.value(QStringLiteral("blockN"), 0.0) > 0.0 ? c.values.value(QStringLiteral("blockN")) : std::max({t.blockMin, lx + 2.0 * t.en, lx + 2.0 * (t.a3 - t.a1)});
+    const double bb = c.values.value(QStringLiteral("blockB"), 0.0) > 0.0 ? c.values.value(QStringLiteral("blockB")) : std::max(ly + 2.0 * t.en, ly + 2.0 * (t.a3 - t.a1));
+    return QStringLiteral("geometria derivada (mm): placa H=%1 x B=%2; chumbador a borda a=%3 (nos dois sentidos), a face externa da mesa b=%4, espacamento entre chumbadores s=%5; bloco de concreto Hc=%6 x Bc=%7")
+        .arg(num(lx), num(ly), num(t.a1), num((lx - c.values.value(QStringLiteral("colD"), 300.0)) / 2.0 - t.a1), num(t.a2), num(bn), num(bb));
+}
+
 inline void writeCases(const QString &dir, const QList<Case> &cases)
 {
     QList<QStringList> caseRows, checkRows;
     for (const Case &c : cases) {
         caseRows << QStringList {c.id, QString::number(c.type), csvSafe(c.description), c.kind, num(c.targetEta), num(c.eta), csvSafe(c.governing), csvSafe(c.grade), num(c.d), num(c.bf), num(c.tw),
-                                 num(c.tf), num(c.fy), num(c.fu), num(c.shearKn), num(c.axialKn), num(c.momentKnm), csvSafe(encodeValues(c.values)), QString(), QString()};
+                                 num(c.tf), num(c.fy), num(c.fu), num(c.shearKn), num(c.axialKn), num(c.momentKnm), csvSafe(encodeValues(c.values)), QString(), csvSafe(derivedGeometryNote(c))};
         const auto e = ConnectionService::evaluateUngated(connectionOf(c), forcesOf(c));
         for (const auto &k : e.checks) {
             if (k.status != D::CheckStatus::Evaluated) {
@@ -379,8 +396,9 @@ inline Case caseFromRow(const QStringList &r)
 
 struct Comparison {
     QString caseId, check, unit;
-    double structuraResistance {0}, structuraRatio {0}, mcalcligResistance {0}, mcalcligRatio {0};
-    bool hasResistance {false}, hasRatio {false};
+    double structuraResistance {0}, structuraRatio {0}, mcalcligResistance {0}, mcalcligRatio {0}, structuraDemand {0}, mcalcligDemand {0};
+    bool hasResistance {false}, hasRatio {false}, hasDemand {false};
+    QString note;             // coluna mcalclig_modulo_e_observacao (modulo, equivalencia DIRETA/APROXIMADA e hipoteses)
     double diffResistancePct {0}, diffRatioPct {0};
     QString direction;        // "inseguro" (Structura mais favoravel que o mCalcLIG) | "conservador" | "igual"
     QString classification;   // confere | investigar | nao validado
@@ -429,10 +447,13 @@ inline QList<Comparison> compare(const QString &dir)
         for (const auto &k : cache.value(cmp.caseId).checks) {
             if (QString::fromStdString(k.name) == QString(cmp.check).replace(QLatin1Char(','), QLatin1Char(';')) || csvSafe(QString::fromStdString(k.name)) == cmp.check) {
                 cmp.structuraResistance = k.resistance;
+                cmp.structuraDemand = k.demand;
                 cmp.structuraRatio = k.ratio();
                 break;
             }
         }
+        cmp.hasDemand = parseNumber(r[7], cmp.mcalcligDemand);
+        cmp.note = r.size() > 10 ? r[10] : QString();
         cmp.hasResistance = parseNumber(r[8], cmp.mcalcligResistance);
         cmp.hasRatio = parseNumber(r[9], cmp.mcalcligRatio);
         if (cmp.hasResistance && std::abs(cmp.mcalcligResistance) > 1e-12) {
@@ -444,9 +465,11 @@ inline QList<Comparison> compare(const QString &dir)
         if (cmp.hasResistance || cmp.hasRatio) {
             const double worst = std::max(cmp.hasResistance ? std::abs(cmp.diffResistancePct) : 0.0, cmp.hasRatio ? std::abs(cmp.diffRatioPct) : 0.0);
             cmp.classification = worst <= 100.0 * kToleranceRatio ? QStringLiteral("confere") : QStringLiteral("investigar");
-            // direcao pela resistencia quando ha; senao pela razao (razao menor no Structura = mais favoravel = inseguro)
-            const double signedDiff = cmp.hasResistance ? cmp.diffResistancePct : -cmp.diffRatioPct;
-            cmp.direction = std::abs(signedDiff) < 1e-9 ? QStringLiteral("igual") : (signedDiff > 0.0 ? QStringLiteral("inseguro") : QStringLiteral("conservador"));
+            // direcao pelo canal de maior diferenca: resistencia maior no Structura = inseguro; razao menor no Structura = mais favoravel = inseguro
+            const double byResistance = cmp.hasResistance ? cmp.diffResistancePct : 0.0;
+            const double byRatio = cmp.hasRatio ? -cmp.diffRatioPct : 0.0;
+            const double signedDiff = std::abs(byResistance) >= std::abs(byRatio) ? byResistance : byRatio;
+            cmp.direction = std::abs(signedDiff) <= 100.0 * kToleranceRatio ? QStringLiteral("igual") : (signedDiff > 0.0 ? QStringLiteral("inseguro") : QStringLiteral("conservador"));
         }
         out << cmp;
     }
@@ -476,15 +499,28 @@ inline QString report(const QList<Comparison> &rows)
     }
     s << "- Verificações comparadas: " << validated << " em " << casesValidated.size() << " caso(s); confere: " << agree << "; investigar: " << investigate << "; não validadas: "
       << rows.size() - validated << ".\n\n";
-    s << "| Caso | Verificação | Structura (resist.) | mCalcLIG (resist.) | Dif. % | Structura (razão) | mCalcLIG (razão) | Dif. % | Direção | Classificação |\n|---|---|---|---|---|---|---|---|---|---|\n";
+    struct Agg { int n {0}, ok {0}, unsafe {0}, conservative {0}; double worst {0}; QString equivalence; };
+    QMap<QString, Agg> byCheck;
     for (const Comparison &c : rows) {
         if (c.classification == QStringLiteral("não validado")) {
             continue;
         }
-        s << "| " << c.caseId << " | " << c.check << " | " << num(c.structuraResistance) << " | " << (c.hasResistance ? num(c.mcalcligResistance) : QStringLiteral("—")) << " | "
-          << (c.hasResistance ? QString::number(c.diffResistancePct, 'f', 1) : QStringLiteral("—")) << " | " << num(c.structuraRatio) << " | " << (c.hasRatio ? num(c.mcalcligRatio) : QStringLiteral("—"))
-          << " | " << (c.hasRatio ? QString::number(c.diffRatioPct, 'f', 1) : QStringLiteral("—")) << " | " << c.direction << " | " << c.classification << " |\n";
+        Agg &a = byCheck[c.check];
+        ++a.n;
+        a.ok += c.classification == QStringLiteral("confere");
+        a.unsafe += c.classification != QStringLiteral("confere") && c.direction == QStringLiteral("inseguro");
+        a.conservative += c.classification != QStringLiteral("confere") && c.direction == QStringLiteral("conservador");
+        a.worst = std::max({a.worst, c.hasResistance ? std::abs(c.diffResistancePct) : 0.0, c.hasRatio ? std::abs(c.diffRatioPct) : 0.0});
+        if (a.equivalence.isEmpty()) {
+            a.equivalence = c.note.left(c.note.indexOf(QLatin1Char(' '))).remove(QLatin1Char(','));
+        }
     }
+    s << "## Resumo por verificação\n\n| Verificação | Equivalência | Casos | Confere | Investigar: inseguro | Investigar: conservador | Maior dif. % |\n|---|---|---|---|---|---|---|\n";
+    for (auto it = byCheck.begin(); it != byCheck.end(); ++it) {
+        s << "| " << it.key() << " | " << it.value().equivalence << " | " << it.value().n << " | " << it.value().ok << " | " << it.value().unsafe << " | " << it.value().conservative << " | "
+          << QString::number(it.value().worst, 'f', 1) << " |\n";
+    }
+    s << "\nO detalhe de cada caso e verificação (solicitante, resistência e razão dos dois lados, diferença, direção e hipóteses) está em RESULTADOS.csv.\n";
     if (investigate > 0) {
         s << "\n## Divergências a investigar\n\nPara cada linha \"investigar\": ler a cláusula da norma (NBR 8800:2024 e demais, em `normas/`), decidir qual lado está certo e registrar aqui a cláusula e a "
              "decisão proposta. Nenhum cálculo do produto é alterado sem apresentar esta análise ao responsável.\n";
@@ -496,11 +532,12 @@ inline void writeResults(const QString &dir, const QList<Comparison> &rows)
 {
     QList<QStringList> out;
     for (const Comparison &c : rows) {
-        out << QStringList {c.caseId, csvSafe(c.check), c.unit, num(c.structuraResistance), c.hasResistance ? num(c.mcalcligResistance) : QString(), c.hasResistance ? num(c.diffResistancePct) : QString(),
-                            num(c.structuraRatio), c.hasRatio ? num(c.mcalcligRatio) : QString(), c.hasRatio ? num(c.diffRatioPct) : QString(), c.direction, c.classification};
+        out << QStringList {c.caseId, csvSafe(c.check), c.unit, num(c.structuraDemand), c.hasDemand ? num(c.mcalcligDemand) : QString(), num(c.structuraResistance),
+                            c.hasResistance ? num(c.mcalcligResistance) : QString(), c.hasResistance ? num(c.diffResistancePct) : QString(), num(c.structuraRatio), c.hasRatio ? num(c.mcalcligRatio) : QString(),
+                            c.hasRatio ? num(c.diffRatioPct) : QString(), c.direction, c.classification, csvSafe(c.note)};
     }
-    writeCsv(QDir(dir).filePath(QStringLiteral("RESULTADOS.csv")), QStringList {"caso", "verificacao", "unidade", "resistencia_structura", "resistencia_mcalclig", "dif_resistencia_pct", "razao_structura",
-                                                                                 "razao_mcalclig", "dif_razao_pct", "direcao", "classificacao"}, out);
+    writeCsv(QDir(dir).filePath(QStringLiteral("RESULTADOS.csv")), QStringList {"caso", "verificacao", "unidade", "solicitante_structura", "solicitante_mcalclig", "resistencia_structura", "resistencia_mcalclig",
+                                                                                 "dif_resistencia_pct", "razao_structura", "razao_mcalclig", "dif_razao_pct", "direcao", "classificacao", "equivalencia_e_hipoteses"}, out);
     QFile f(QDir(dir).filePath(QStringLiteral("RELATORIO.md")));
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         f.write(report(rows).toUtf8());

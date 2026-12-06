@@ -12,6 +12,18 @@ Cada linha: tópico | tipologia | o que foi usado | cláusula que confirmou | ve
 | lb | 4, 172, 173 | lb = φ fyd / (4 fbd) | 9.4.2.4 | 2023 (confirma) | src/design/BasePlate.cpp:192-199 | ver log |
 | lb mínimo e gancho | 4, 172, 173 | lb ≥ 25 φ e lb,nec = α lb ≥ lb,min = max(0,3 lb; 10 φ; 100 mm); α = 0,7 com gancho | 9.4.2.4 / 9.4.2.5 | 2023 | src/design/BasePlate.cpp:192-199 | ver log |
 
+## Itens comparados com o material do mCalcLIG sem adoção (rodada de validação por formulações)
+
+| Tópico | Tipologia | Material | Cláusula que confirmou | Versão | Resultado |
+|---|---|---|---|---|---|
+| Cisalhamento do parafuso 0,40/0,50 | todas com parafuso | mCalcLIG | NBR 8800:2024, 6.3.3.2 (0,45 / 0,56) | 2024 | diverge; vale 2024; Structura já usa 0,45/0,56 |
+| σc,Rd = 0,70 fck/1,96 √(A2/A1) | 4, 172 | mCalcLIG | NBR 8800:2024, 6.6.5 a) (0,85 fck/γc, teto 1,7 fck/γc) | 2024 | diverge; vale 2024; Structura já usa |
+| tp,min elástico (16/3, setores) | 4, 172, 173 | mCalcLIG | NBR 8800:2024, 6.7.2.2 (casos C1 a T3) | 2024 | método diferente; vale 2024; sem alteração |
+| Cisalhamento da nervura com 1,5 | 172 | mCalcLIG | NBR 8800:2024, 5.4.3 | 2024 | diverge; vale 2024; sem alteração |
+| db,min e Ft,Rd = 0,75 Ab fub/1,35 | 4, 172, 173, 7, 147, 135 | mCalcLIG | NBR 8800:2024, 6.7.2.2 e 6.3.3.1 | 2024 | confere |
+
+Resumo geral: 12 itens do material (7 da ancoragem + 5 desta rodada); 8 confirmados no texto sem diferença (os 7 da ancoragem, com 2 divergências de material já decididas, e db,min/Ft,Rd); 4 divergentes desta rodada, todos decididos pelo texto de 2024, sem alteração do produto.
+
 Divergências com o material do mCalcLIG (decisão: vale NBR 6118:2023):
 - o mCalcLIG não traz o limite de 25 φ nem 9.4.2.5; foram adotados do texto da norma;
 - a nota de gancho (2 φ / 100 mm) do mCalcLIG não foi usada.

@@ -56,3 +56,7 @@ Os comandos abaixo usam o executável de teste (fora do produto), que reutiliza 
 O comparador relê os dois CSV, recalcula o Structura e escreve `RELATORIO.md` e `RESULTADOS.csv`. Sem resultados do mCalcLIG o relatório diz: "Nenhum caso validado contra o mCalcLIG".
 
 Os arquivos contêm só números e a identificação do caso; não há capturas de tela.
+
+## 7. Pré-validação pelas formulações transcritas
+
+`calc_mcalclig.py` aplica as fórmulas dos dois documentos em `docs/MCALCLIG_*.md` (não executa o programa) e grava o resultado em `formulas/`. É uma conferência das **formulações**, não do mCalcLIG real, e cobre só as verificações cujo documento define todas as variáveis. Análise em `ANALISE_DIVERGENCIAS.md`. Para rodar: `python -I calc_mcalclig.py <pasta_dos_csv> <pasta_de_saida>` e depois `STRUCTURA_MCALCLIG_COMPARE=<pasta_de_saida> TestMcalcligValidation.exe compareFilesWhenAsked`.
