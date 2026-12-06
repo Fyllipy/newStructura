@@ -515,6 +515,8 @@ private:
     Structura::App::ProjectData::SectionInfo connectionSectionInfo(const QUuid &sectionId) const;
     /// Secao atual da barra no modelo (para comparar com as dimensoes gravadas nas ligacoes); vazio se a barra nao existe.
     std::optional<Structura::App::Services::ConnectionService::BeamInfo> connectionModelMember(int memberId) const;
+    /// Inclinacao (graus) da barra `beamId` em relacao a normal da face do apoio no no `nodeId`, pela geometria do modelo; vazio se o no ou as barras nao existem.
+    std::optional<double> connectionModelSkew(int nodeId, int beamId, int supportId) const;
     /// Ao abrir um projeto: avisa (sem corrigir) as ligacoes cujas dimensoes gravadas divergem da secao do modelo.
     void warnConnectionModelDivergences();
     /// Esforcos de calculo da ligacao (analise reaproveitada enquanto o modelo analisado nao muda).

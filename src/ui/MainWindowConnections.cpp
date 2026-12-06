@@ -304,10 +304,49 @@ std::optional<ConnectionService::BeamInfo> MainWindow::connectionModelMember(int
                     break;
                 }
             }
+            info.skewToSupport = [this, memberId](int nodeId, int supportId) { return connectionModelSkew(nodeId, memberId, supportId); };
             return info;
         }
     }
     return std::nullopt;
+}
+
+std::optional<double> MainWindow::connectionModelSkew(int nodeId, int beamId, int supportId) const
+{
+    if (supportId <= 0 || supportId == beamId) {
+        return std::nullopt;
+    }
+    const auto refs = connectionBarsAtNode(nodeId);
+    const ConnectionEndRef *beamRef = nullptr;
+    for (const auto &r : refs) {
+        if (r.memberId == beamId) {
+            beamRef = &r;
+        }
+    }
+    if (!beamRef) {
+        return std::nullopt;
+    }
+    SceneController::BarInfo supBar;
+    bool found = false;
+    for (const auto &bar : m_sceneController->bars()) {
+        if (bar.externalId == supportId) {
+            supBar = bar;
+            found = true;
+        }
+    }
+    if (!found) {
+        return std::nullopt;
+    }
+    const auto axes = connectionBarAxes(supBar);
+    if (!axes) {
+        return std::nullopt;
+    }
+    const double l = std::max(std::sqrt(beamRef->dx * beamRef->dx + beamRef->dy * beamRef->dy + beamRef->dz * beamRef->dz), 1e-12);
+    const std::array<double, 3> s {beamRef->dx / l, beamRef->dy / l, beamRef->dz / l};
+    const auto &y = (*axes)[1], &z = (*axes)[2];
+    const double ay = std::abs(s[0] * y[0] + s[1] * y[1] + s[2] * y[2]);
+    const double az = std::abs(s[0] * z[0] + s[1] * z[1] + s[2] * z[2]);
+    return ConnectionService::skewDegrees(s, ay >= az ? y : z);   // mesma regra de attachConnectionToSupport
 }
 
 void MainWindow::warnConnectionModelDivergences()

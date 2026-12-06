@@ -137,6 +137,7 @@ struct Harness {
     int copyCount {0};
     int createCount {0};
     QVector<NodeConnection> deleted;
+    QVector<int> deletedGroups;   // tamanho de cada exclusao em lote (como m_removedGroups do MainWindow)
     int replacedWithType {0};
     bool confirmAnswer {true};
     QString lastConfirmText;
@@ -199,7 +200,10 @@ struct Harness {
             if (deleted.isEmpty()) {
                 return false;
             }
-            connections.append(deleted.takeLast());   // mesmo id
+            const int groupSize = deletedGroups.isEmpty() ? 1 : deletedGroups.takeLast();
+            for (int n = 0; n < groupSize && !deleted.isEmpty(); ++n) {
+                connections.append(deleted.takeLast());   // mesmo id
+            }
             return true;
         };
         cb.replaceConnection = [this](int id, int type) {
@@ -238,6 +242,12 @@ struct Harness {
             QVector<QPair<int, NodeConnection>> removed;
             const QList<int> ids = Structura::App::Services::ConnectionDuplicateService::apply(e, audit, &removed);
             connections = e.connections;
+            for (const auto &r : removed) {
+                deleted.append(r.second);   // o MainWindow guarda em m_removedConnections e o tamanho do grupo em m_removedGroups
+            }
+            if (!removed.isEmpty()) {
+                deletedGroups.append(static_cast<int>(removed.size()));
+            }
             return ids;
         };
         cb.removeConnections = [this](const QList<int> &ids) {
@@ -360,6 +370,29 @@ private slots:
         QCOMPARE(h.cleanCalls, 1);
         QCOMPARE(h.connections.size(), 2);
         QVERIFY(h.connections[0].id == 1 && h.connections[1].id == 3);
+    }
+
+    // H4: pelo gerenciador, "Desfazer exclusao" devolve o grupo inteiro da limpeza, com os mesmos numeros, em um unico passo
+    void undoRemovalAfterCleaningDuplicatesBringsTheWholeGroupBackWithTheSameNumbers()
+    {
+        Harness h;
+        h.connections = {shearTab(1, 10), shearTab(2, 10), shearTab(3, 10), shearTab(4, 11)};
+        h.connections[1].memberId = h.connections[0].memberId;
+        h.connections[2].memberId = h.connections[0].memberId;   // 1, 2 e 3: o mesmo par
+        ConnectionManagerPanel panel(h.callbacks());
+        QVERIFY(!panel.undoRemoveEnabled());
+        h.confirmAnswer = true;
+        QCOMPARE(panel.cleanDuplicates(), 2);
+        QCOMPARE(h.connections.size(), 2);
+        QVERIFY2(panel.undoRemoveEnabled(), "depois da limpeza ha o que desfazer");
+        QVERIFY(panel.restoreRemoved());   // UM passo
+        QCOMPARE(h.connections.size(), 4);
+        QSet<int> ids;
+        for (const auto &c : h.connections) {
+            ids.insert(c.id);
+        }
+        QCOMPARE(ids, (QSet<int> {1, 2, 3, 4}));
+        QVERIFY2(!panel.undoRemoveEnabled(), "um passo devolveu tudo: nao sobra exclusao a desfazer");
     }
 
     void filtersByStateAndByTypologyMatchTheData()
@@ -1495,6 +1528,19 @@ private slots:
         // ids de cena: so as barras do par
         struct FakeBar { QUuid id; int externalId; };
         const QVector<FakeBar> scene {{QUuid::createUuid(), 14}, {QUuid::createUuid(), 18}, {QUuid::createUuid(), 48}};
+        // H3: o que o MainWindow entrega a SceneController::setSelectedBars (duplo de teste do controlador no callback do dialogo)
+        {
+            const QSet<QUuid> previous {QUuid::createUuid()};
+            QVector<QSet<QUuid>> applied;
+            TypologySelectionDialog dlg({a, b});
+            dlg.setHighlightCallback([&](const QVector<int> &memberIds) { applied.append(TypologySelectionDialog::highlightSelection(scene, memberIds, previous)); });
+            dlg.setMiniature(bars, {0, 0, 3}, QStringLiteral("Nó 10"));
+            QCOMPARE(applied.last(), (QSet<QUuid> {scene[0].id, scene[1].id}));   // par 14-18 em destaque
+            dlg.selectPair(1);
+            QCOMPARE(applied.last(), (QSet<QUuid> {scene[2].id, scene[1].id}));   // par 48-18
+            dlg.reject();
+            QCOMPARE(applied.last(), previous);   // ao fechar volta a selecao anterior
+        }
         const auto ids = TypologySelectionDialog::barIdsForMembers(scene, {14, 18});
         QCOMPARE(ids.size(), 2);
         QVERIFY(ids.contains(scene[0].id) && ids.contains(scene[1].id) && !ids.contains(scene[2].id));

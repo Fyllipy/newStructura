@@ -1381,11 +1381,34 @@ std::optional<double> sectionValue(const ConnectionService::BeamInfo &info, cons
     return std::nullopt;
 }
 
+/// Inclinacao do banzo pelo modelo (geometria do no), para a ligacao com apoio vinculado; vazio se o modelo nao a entrega (no inexistente, sem apoio).
+std::optional<double> modelSkew(const NodeConnection &c, const ConnectionService::MemberLookup &lookup)
+{
+    if (!lookup || c.memberId <= 0) {
+        return std::nullopt;
+    }
+    const int supportId = static_cast<int>(c.values.value(QStringLiteral("supMember"), 0.0) + 0.5);
+    if (supportId <= 0) {
+        return std::nullopt;
+    }
+    const auto info = lookup(c.memberId);
+    if (!info || !info->skewToSupport) {
+        return std::nullopt;
+    }
+    return info->skewToSupport(c.nodeId, supportId);
+}
+
 } // namespace
 
 std::optional<ConnectionService::ModelDimension> ConnectionService::modelDimension(const NodeConnection &c, const QString &key, const MemberLookup &lookup)
 {
     if (!lookup) {
+        return std::nullopt;
+    }
+    if (key == QLatin1String("skew") && !c.values.contains(key)) {
+        if (const auto v = modelSkew(c, lookup)) {
+            return ModelDimension {c.memberId, false, QObject::tr("Inclinação da barra em relação à normal da face do apoio"), *v, QStringLiteral("°"), QString()};
+        }
         return std::nullopt;
     }
     for (const ModelDim &dim : modelDims(c)) {
@@ -1463,6 +1486,9 @@ QStringList ConnectionService::requiredMissingKeys(const NodeConnection &c, cons
             if (supportOff && supportDims.contains(key)) {
                 continue;
             }
+            if (key == QLatin1String("skew") && !c.values.contains(key) && modelSkew(c, lookup)) {
+                continue;   // a inclinacao vem da geometria do no (nao gravada)
+            }
             if (!c.values.contains(key) && !supplied.contains(key) && !missing.contains(key)) {
                 missing << key;
             }
@@ -1493,6 +1519,14 @@ NodeConnection ConnectionService::withModelFill(const NodeConnection &c, const M
                 if (filled) {
                     *filled << key;
                 }
+            }
+        }
+    }
+    if ((it->file.contains(QStringLiteral("skew")) || it->model.contains(QStringLiteral("skew"))) && !copy.values.contains(QStringLiteral("skew"))) {
+        if (const auto v = modelSkew(c, lookup)) {
+            copy.values[QStringLiteral("skew")] = std::round(*v * 10.0) / 10.0;
+            if (filled) {
+                *filled << QStringLiteral("skew");
             }
         }
     }

@@ -213,9 +213,22 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
             }
         }
         // Lookup em cache da sessao (thread-safe para calculo em segundo plano)
-        ctx.lookup = [session](int memberId) -> std::optional<ConnectionService::BeamInfo> {
+        // inclinacao do banzo pela geometria do no: so quando o arquivo nao a grava (arquivo antigo); calculada aqui, na thread da interface, e entregue ao calculo
+        std::optional<double> modelSkew;
+        if (!c.values.contains(QStringLiteral("skew")) && c.values.value(QStringLiteral("supMember"), 0.0) > 0.5) {
+            modelSkew = connectionModelSkew(c.nodeId, c.memberId, static_cast<int>(c.values.value(QStringLiteral("supMember")) + 0.5));
+        }
+        const int skewMemberId = c.memberId;
+        ctx.lookup = [session, modelSkew, skewMemberId](int memberId) -> std::optional<ConnectionService::BeamInfo> {
             const auto it = session->memberLookupCache.constFind(memberId);
-            return it == session->memberLookupCache.constEnd() ? std::nullopt : *it;
+            if (it == session->memberLookupCache.constEnd()) {
+                return std::nullopt;
+            }
+            auto info = *it;
+            if (modelSkew && info && memberId == skewMemberId) {
+                info->skewToSupport = [modelSkew](int, int) { return modelSkew; };
+            }
+            return info;
         };
         const auto sameNodeList = session->connectionsByNode.value(c.nodeId);
         for (const auto &other : sameNodeList) {
@@ -830,11 +843,7 @@ void MainWindow::onConnectionManager()
             // enquanto o dialogo esta aberto, as barras do par selecionado ficam destacadas no modelo 3D; ao fechar volta a selecao anterior
             const QSet<QUuid> previousSelection = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid> {};
             picker.setHighlightCallback([this, previousSelection](const QVector<int> &memberIds) {
-                if (memberIds.isEmpty()) {
-                    m_sceneController->setSelectedBars(previousSelection);
-                    return;
-                }
-                m_sceneController->setSelectedBars(Structura::UI::TypologySelectionDialog::barIdsForMembers(m_sceneController->bars(), memberIds));
+                m_sceneController->setSelectedBars(Structura::UI::TypologySelectionDialog::highlightSelection(m_sceneController->bars(), memberIds, previousSelection));
             });
             if (picker.exec() != QDialog::Accepted || picker.selectedType() < 0) {
                 return;

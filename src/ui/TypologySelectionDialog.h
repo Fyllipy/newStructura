@@ -315,6 +315,14 @@ public:
         return ids;
     }
 
+    /// Selecao a aplicar no modelo 3D para o destaque do dialogo: as barras de `memberIds`, ou a selecao anterior quando a lista vem vazia (dialogo fechado).
+    /// E exatamente o que MainWindow passa a SceneController::setSelectedBars (a funcao e testada sem a janela principal).
+    template <class Bars>
+    [[nodiscard]] static QSet<QUuid> highlightSelection(const Bars &bars, const QVector<int> &memberIds, const QSet<QUuid> &previous)
+    {
+        return memberIds.isEmpty() ? previous : barIdsForMembers(bars, memberIds);
+    }
+
     /// Miniatura do no (barras com numero) mostrada no painel lateral.
     void setMiniature(const QVector<NodeMiniature::Bar> &bars, const NodeMiniature::Point3 &node, const QString &caption)
     {

@@ -52,6 +52,8 @@ public:
         QString materialName;       ///< material atribuido a barra no modelo (F9: so para avisar quando difere do aco usado)
         double materialFy {0.0};    ///< MPa; 0 = o material nao informa
         double materialFu {0.0};
+        /// Inclinacao (graus) da barra em relacao a normal da face do apoio `supportId` no no `nodeId`, DERIVADA da geometria do no pelo modelo (nao grava nada). Vazio = nao informada.
+        std::function<std::optional<double>(int nodeId, int supportId)> skewToSupport;
     };
 
     /// Diagonal ou montante que chega ao no do banzo (ligacao tubular).

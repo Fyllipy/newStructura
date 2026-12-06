@@ -257,6 +257,50 @@ private slots:
         QVERIFY(!violations.first().contains(QStringLiteral("chave"), Qt::CaseInsensitive));
     }
 
+    /// H1: a inclinacao do banzo (skew) vem da geometria do no na verificacao, sem gravar; valor gravado vence; no inexistente continua pedindo o dado.
+    void skewComesFromTheNodeGeometryForOldFilesWithoutWritingIt()
+    {
+        int type = -1;
+        for (auto it = requiredKeySets().constBegin(); it != requiredKeySets().constEnd(); ++it) {
+            if (requiredKeysEnforced(it.key()) && (it->file.contains(QStringLiteral("skew")) || it->model.contains(QStringLiteral("skew")))) {
+                type = it.key();
+                break;
+            }
+        }
+        QVERIFY2(type >= 0, "nenhuma tipologia exige skew");
+        NodeConnection old = complete(type);   // arquivo antigo: sem skew, com apoio vinculado
+        old.values.remove(QStringLiteral("skew"));
+        old.values[QStringLiteral("supMember")] = 30.0;
+        const auto withSkew = [](std::optional<double> modelValue) {
+            return [modelValue](int) {
+                auto b = wBeam();
+                b.skewToSupport = [modelValue](int, int) { return modelValue; };
+                return std::optional<ConnectionService::BeamInfo>(b);
+            };
+        };
+        // sem a geometria do no: continua faltando, com o campo nomeado na mensagem
+        QVERIFY(ConnectionService::requiredMissingKeys(old, withSkew(std::nullopt)).contains(QStringLiteral("skew")));
+        const QString message = ConnectionService::missingDataMessage(type, QStringList {QStringLiteral("skew")});
+        QVERIFY2(message.contains(QStringLiteral("Inclinação")), qPrintable(message));
+        // com a geometria: nao falta, o valor do modelo chega a verificacao e o arquivo nao e tocado
+        const auto lookup = withSkew(23.5);
+        QVERIFY(!ConnectionService::requiredMissingKeys(old, lookup).contains(QStringLiteral("skew")));
+        QStringList filled;
+        const NodeConnection used = ConnectionService::withModelFill(old, lookup, &filled);
+        QVERIFY(filled.contains(QStringLiteral("skew")));
+        QCOMPARE(used.values.value(QStringLiteral("skew")), 23.5);
+        QVERIFY(!old.values.contains(QStringLiteral("skew")));
+        const auto dim = ConnectionService::modelDimension(old, QStringLiteral("skew"), lookup);
+        QVERIFY(dim && std::abs(dim->model - 23.5) < 1e-9);
+        // barra perpendicular: o modelo entrega 0 e isso tambem conta como informado
+        QVERIFY(!ConnectionService::requiredMissingKeys(old, withSkew(0.0)).contains(QStringLiteral("skew")));
+        // valor gravado vence o do modelo
+        NodeConnection stored = old;
+        stored.values[QStringLiteral("skew")] = 10.0;
+        QCOMPARE(ConnectionService::withModelFill(stored, lookup).values.value(QStringLiteral("skew")), 10.0);
+        QVERIFY(!ConnectionService::modelDimension(stored, QStringLiteral("skew"), lookup).has_value());
+    }
+
     /// Auditoria das chaves (Fase 9, frente 2.1): so escreve o CSV quando STRUCTURA_KEYS_AUDIT aponta uma pasta; nao afirma nada alem de existir.
     void writeKeyAuditWhenAsked()
     {
