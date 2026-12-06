@@ -218,6 +218,31 @@ ConnectionState ConnectionStateService::compute(const NodeConnection &connection
             state.mechanicalNote = QObject::tr("módulo de elasticidade do aço da viga não informado: sem resposta mecânica (nada é presumido)");
         }
     }
+    if (inputs.withMechanical && BaseStiffnessService::isBase(connection)) {
+        // BASES: so a rigidez inicial, so sem tracao nos chumbadores; nenhuma curva, nenhum Mj,Rd (a Tabela 6.7 nao esta validada). O requerido segue o fluxo
+        // acima e fica indeterminado (⁇) sempre que a classificacao 5.2.2.5(2) nao for conclusiva.
+        const BaseStiffnessResult base = BaseStiffnessService::evaluate(connection, inputs.forces, inputs.baseColumn, inputs.context.bracingCondition, inputs.youngMPa);
+        if (base.available) {
+            state.mechanical = MechanicalStatus::StiffnessOnly;
+            state.sjIniKnm = base.sjIniKnm;
+            state.mjRdKnm = 0.0;
+            state.baseStiffnessDeclaration = true;
+            QStringList note;
+            for (const std::string &line : base.lines) {
+                note << QString::fromStdString(line);
+            }
+            note << QString::fromStdString(base.classification);
+            state.mechanicalNote = note.join(QLatin1Char('\n'));
+            if (base.classKind == Structura::Design::JointComponents::ColumnBaseClass::Undetermined) {
+                state.requirement = RequirementStatus::Indeterminate;
+                state.requirementSummary = QObject::tr("⁇ indeterminado: base sem classificação conclusiva (só Sj,ini)");
+            }
+        } else {
+            state.mechanical = MechanicalStatus::Unavailable;
+            state.sjIniKnm = 0.0;
+            state.mechanicalNote = QString::fromStdString(base.reason);
+        }
+    }
     state.fingerprint = fingerprint(connection, inputs.context);
     state.freshness = Freshness::Current;
     return state;
@@ -284,8 +309,10 @@ QString ConnectionStateService::mechanicalText(const ConnectionState &state)
         return QObject::tr("● curva M–θ");
     case MechanicalStatus::ResistanceOnly:
         return state.mjRdKnm > 0.0 ? QObject::tr("◐ só resistência (Mj,Rd = %1 kN·m)").arg(QString::number(state.mjRdKnm, 'f', 1)) : QObject::tr("◐ só resistência");
+    case MechanicalStatus::StiffnessOnly:
+        return QObject::tr("◐ só rigidez (Sj,ini = %1 kN·m/rad)").arg(QString::number(state.sjIniKnm, 'f', 0));
     case MechanicalStatus::Unavailable:
-        return QObject::tr("— indisponível");
+        return state.mechanicalNote.startsWith(QStringLiteral("⁇")) ? QObject::tr("⁇ indeterminado") : QObject::tr("— indisponível");
     case MechanicalStatus::NotComputed:
         break;
     }
@@ -294,6 +321,9 @@ QString ConnectionStateService::mechanicalText(const ConnectionState &state)
 
 QString ConnectionStateService::stiffnessMethodNote(const ConnectionState &state)
 {
+    if (state.baseStiffnessDeclaration) {
+        return QString::fromStdString(BaseStiffnessResult::declaration());
+    }
     return state.mechanical == MechanicalStatus::Curve
                ? QObject::tr("Rigidez e curva M–θ: método dos componentes da EN 1993-1-8:2005, usado como método complementar; a resistência segue a NBR 8800:2024.")
                : QString();

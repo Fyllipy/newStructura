@@ -267,7 +267,7 @@ peca Tala de alma 6.3 x 90 x 210 mm 2 0.9346995 0
 peca Parafuso d = 20 mm das mesas (+ porca e arruelas) 24 0.147203550631 0
 peca Parafuso d = 20 mm da alma (+ porca e arruelas) 6 0.134552199936 0
 solidos 100 25660.6
-### legado tipo 4 campos 19
+### legado tipo 4 campos 21
 descricao Placa 25.0 mm, 4 chumbadores d25 mm, fck 25 MPa governa Placa de base: espessura minima (tp,min) caso ELU1 max 1.73114140823
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 200 mm; a = 205 mm
@@ -2250,7 +2250,7 @@ peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
 peca Parafuso d = 20 mm na alma (corte duplo) 3 0.15585973795 0
 peca Parafuso d = 20 mm no apoio 6 0.144873038661 0
 solidos 38 25573.7
-### Base de pilar rígida com chapa de enrijecimento tipo 172 campos 24
+### Base de pilar rígida com chapa de enrijecimento tipo 172 campos 26
 descricao Placa 25.0 mm, 4 chumbadores d25 mm, fck 25 MPa governa Solda nervura - placa de base (dois filetes) caso ELU1 max 1.59777945469
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 200 mm; a = 205 mm
@@ -2322,7 +2322,7 @@ peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049
 peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
 peca Filete de solda 6 mm pilar-placa 1 0.25586604 1810.8
 solidos 20 29604
-### Base de pilar engastada tipo 173 campos 24
+### Base de pilar engastada tipo 173 campos 26
 descricao Placa 25.0 mm, 8 chumbadores d25 mm, fck 25 MPa governa Placa de base: espessura minima (tp,min) caso ELU1 max 2.51925763249
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 400 mm; a = 205 mm

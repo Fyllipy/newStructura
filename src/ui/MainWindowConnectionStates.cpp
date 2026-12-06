@@ -60,6 +60,7 @@ struct StateSession {
     QHash<QUuid, std::array<double, 3>> nodePositions;
     QHash<int, std::pair<QUuid, double>> nodeByExt;
     QHash<int, Structura::App::Services::MemberStamp> baseStampByBarExt;
+    QHash<int, Structura::App::Services::BaseColumnData> baseColumnByBarExt;   ///< pilar do modelo para a classificacao de base (5.2.2.5(2))
     QHash<int, std::pair<QUuid, QUuid>> barNodesByExt;
     QHash<qint64, QVector<int>> barsByLevelKey;
     QHash<qint64, QString> storeyFpByLevel;
@@ -183,6 +184,7 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
                     }
                 }
                 session->baseStampByBarExt.insert(bar.externalId, m);
+                session->baseColumnByBarExt.insert(bar.externalId, BaseStiffnessService::columnFromModel(m.lengthMm, section.area, section.iz, section.iy, info.fy));
                 session->barNodesByExt.insert(bar.externalId, {bar.startNodeId, bar.endNodeId});
                 session->memberLookupCache.insert(bar.externalId, info);
                 if (bar.externalId > 0) {
@@ -240,6 +242,7 @@ std::function<StateInputs(const NodeConnection &, const QVector<NodeConnection> 
             }
         };
         appendMemberStamp(c.memberId);
+        in.baseColumn = session->baseColumnByBarExt.value(c.memberId);   // so a classificacao de base 5.2.2.5(2) usa; vazio = nao informado
         if (supportId > 0 && supportId != c.memberId) {
             appendMemberStamp(supportId);
         }

@@ -602,6 +602,82 @@ BaseCompressionResult baseStiffnessWithoutAnchorTension(const BaseCompressionInp
     return r;
 }
 
+ConcreteModulus concreteModulusNbr6118(double fckMPa, double alphaE)
+{
+    ConcreteModulus r;
+    if (!(fckMPa > 0.0) || !(alphaE > 0.0)) {
+        return r;
+    }
+    r.fck = fckMPa;
+    r.alphaE = alphaE;
+    r.eci = fckMPa <= 50.0 ? alphaE * 5600.0 * std::sqrt(fckMPa) : 21.5e3 * alphaE * std::cbrt(fckMPa / 10.0 + 1.25);
+    r.alphaI = std::min(0.8 + 0.2 * fckMPa / 80.0, 1.0);
+    r.ecs = r.alphaI * r.eci;
+    r.ok = true;
+    return r;
+}
+
+double aggregateAlphaE(int aggregate)
+{
+    switch (aggregate) {
+    case 1: return 1.0;   // granito e gnaisse
+    case 2: return 1.2;   // basalto e diabasio
+    case 3: return 0.9;   // calcario
+    case 4: return 0.7;   // arenito
+    default: return 0.0;
+    }
+}
+
+const char *aggregateName(int aggregate)
+{
+    switch (aggregate) {
+    case 1: return "granito e gnaisse";
+    case 2: return "basalto e diabásio";
+    case 3: return "calcário";
+    case 4: return "arenito";
+    default: return "não informado";
+    }
+}
+
+ColumnBaseClassResult classifyColumnBase(const ColumnBaseClassInput &in)
+{
+    ColumnBaseClassResult r;
+    const std::pair<const char *, double> required[] = {{"rigidez inicial Sj,ini da base", in.sjIni}, {"comprimento do pilar (do modelo)", in.columnLength},
+                                                        {"momento de inércia do pilar (do modelo)", in.inertia}, {"área do pilar (do modelo)", in.area},
+                                                        {"fy do aço do pilar", in.fy}, {"módulo de elasticidade do aço E", in.steelModulus}};
+    for (const auto &[name, value] : required) {
+        if (!(value > 0.0)) {
+            r.missing.emplace_back(name);
+        }
+    }
+    if (in.bracing != 1 && in.bracing != 2) {
+        r.missing.emplace_back("contraventamento do nó (declaração do projeto: não declarado)");
+    }
+    if (!r.missing.empty()) {
+        return r;
+    }
+    const double eiOverL = in.steelModulus * in.inertia / in.columnLength;
+    if (in.bracing == 2) {
+        r.clause = "5.2d";
+        r.required = 30.0 * eiOverL;
+    } else {
+        const double radius = std::sqrt(in.inertia / in.area);
+        r.lambda0 = (in.columnLength / radius) / (kPi * std::sqrt(in.steelModulus / in.fy));
+        if (r.lambda0 <= 0.5) {
+            r.clause = "5.2a";
+            r.required = 0.0;
+        } else if (r.lambda0 < 3.93) {
+            r.clause = "5.2b";
+            r.required = 7.0 * (2.0 * r.lambda0 - 1.0) * eiOverL;
+        } else {
+            r.clause = "5.2c";
+            r.required = 48.0 * eiOverL;
+        }
+    }
+    r.kind = in.sjIni >= r.required ? ColumnBaseClass::Rigid : ColumnBaseClass::NotRigid;
+    return r;
+}
+
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance)
 {
     for (Component &c : components) {

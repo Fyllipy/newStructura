@@ -784,6 +784,11 @@ QVector<ConnectionService::FieldDef> ConnectionService::fields(int type)
         add("plateFu", QObject::tr("fu da placa"), 250, 1000, 0, mpa);
         section(QObject::tr("Concreto e argamassa (NBR 6118)"));
         add("fck", QObject::tr("fck do concreto"), 15, 90, 0, mpa);
+        add("concAgg", QObject::tr("Agregado do concreto (só para a rigidez)"), 0, 4, 0, QString(),
+            {QObject::tr("(não informado)"), QObject::tr("Granito e gnaisse (αE = 1,0)"), QObject::tr("Basalto e diabásio (αE = 1,2)"), QObject::tr("Calcário (αE = 0,9)"), QObject::tr("Arenito (αE = 0,7)")},
+            QObject::tr("NBR 6118:2023, 8.2.8: Eci = αE · 5600 √fck (fck ≤ 50 MPa) e Ecs = αi · Eci, αi = 0,8 + 0,2 fck/80 ≤ 1,0. O agregado não é presumido: sem ele (e sem Ec informado) a rigidez inicial da base fica indeterminada. Não afeta nenhuma verificação de resistência."));
+        add("concEc", QObject::tr("Ec do concreto (0 = derivar do fck e do agregado)"), 0, 100000, 0, mpa,
+            {}, QObject::tr("Opcional: informe o módulo medido ou de projeto. Com 0, o programa usa o Ecs da NBR 6118:2023, 8.2.8, a partir do fck e do agregado. Só entra na rigidez inicial da base."));
         add("gammaC", QObject::tr("γc"), 1.0, 2.0, 2, QString());
         add("blockN", QObject::tr("Comprimento do bloco Nb (0 = mínimo da Tabela 18)"), 0, 5000, 0, mm);
         add("blockB", QObject::tr("Largura do bloco Bb (0 = mínimo)"), 0, 5000, 0, mm);
@@ -1076,7 +1081,7 @@ NodeConnection ConnectionService::makeDefaultRaw(int type, const BeamInfo &beam,
         // B1 (I-9): sem bf na secao, colBf fica ausente (nunca presumir 150 mm)
         c.values = {{"colD", beam.depth}, {"colTw", beam.tw}, {"colTf", beam.tf}, {"colFy", beam.fy}, {"colFu", beam.fu},
                     {"anchorD", 25.0}, {"anchors", 4.0}, {"anchorFub", 400.0}, {"plateT", 25.0}, {"plateFy", plateFy}, {"plateFu", plateFu}, {"fck", 25.0},
-                    {"gammaC", 1.4}, {"blockN", 0.0}, {"blockB", 0.0}, {"mu", 0.45}, {"weldLeg", 6.0}, {"weldFw", 485.0}};
+                    {"concAgg", 0.0}, {"concEc", 0.0}, {"gammaC", 1.4}, {"blockN", 0.0}, {"blockB", 0.0}, {"mu", 0.45}, {"weldLeg", 6.0}, {"weldFw", 485.0}};
         if (beam.bf > 0.0) {
             c.values[QStringLiteral("colBf")] = beam.bf;
         }

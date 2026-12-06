@@ -8,6 +8,7 @@
 // Lista, veredito, copia, integridade e glifo 3D leem daqui: nao ha dois calculos de estado. Resistencia e requisito NUNCA viram um unico "OK".
 
 #include "app/ProjectDataTypes.h"
+#include "app/services/BaseStiffnessService.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionService.h"
 #include "design/jointengine/RealVsRequired.h"
@@ -22,7 +23,7 @@
 namespace Structura::App::Services {
 
 enum class ResistanceStatus { NotRun, Passes, Fails, Unverifiable };
-enum class MechanicalStatus { NotComputed, Unavailable, ResistanceOnly, Curve };
+enum class MechanicalStatus { NotComputed, Unavailable, ResistanceOnly, Curve, StiffnessOnly };   // StiffnessOnly: base de pilar, so Sj,ini sem tracao nos chumbadores
 enum class RequirementStatus { NotAssessed, Meets, DoesNotMeet, Indeterminate, NotApplicable };
 enum class Freshness { Current, Stale };
 
@@ -73,6 +74,8 @@ struct ConnectionState {
     MechanicalStatus mechanical {MechanicalStatus::NotComputed};
     QString mechanicalNote;
     double mjRdKnm {0.0};
+    double sjIniKnm {0.0};                 ///< base de pilar (StiffnessOnly): rigidez inicial Sj,ini (kN.m/rad)
+    bool baseStiffnessDeclaration {false}; ///< a resposta e a rigidez simplificada de base: a ficha traz a declaracao do metodo e dos desvios
 
     // requerido
     RequirementStatus requirement {RequirementStatus::NotAssessed};
@@ -100,6 +103,8 @@ struct StateInputs {
     /// Comparacao com o requerido, a partir das duas respostas mecanicas; vazio = requerido nao avaliado.
     std::function<std::optional<Structura::Design::JointEngine::DirectionalComparison>(const ConnectionMechanicalBoth &)> requirement;
     bool withMechanical {true};
+    /// Pilar do modelo (comprimento, inercia, area, fy) para a classificacao de base 5.2.2.5(2); vazio = nao informado pelo modelo.
+    BaseColumnData baseColumn;
 };
 
 class ConnectionStateService

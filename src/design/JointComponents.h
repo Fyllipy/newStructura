@@ -221,6 +221,43 @@ struct BaseCompressionResult {
 };
 [[nodiscard]] BaseCompressionResult baseStiffnessWithoutAnchorTension(const BaseCompressionInput &input);
 
+/// Modulo de elasticidade do concreto pela NBR 6118:2023, 8.2.8 (sem ensaio): Eci = alphaE 5600 raiz(fck) para fck <= 50 MPa e
+/// Eci = 21,5e3 alphaE (fck/10 + 1,25)^(1/3) acima; Ecs = alphaI Eci, alphaI = 0,8 + 0,2 fck/80 <= 1,0. O Ecs (secante) e o que a norma manda usar na avaliacao do
+/// comportamento de um elemento ou secao. alphaE nao e presumido: 1,2 basalto e diabasio; 1,0 granito e gnaisse; 0,9 calcario; 0,7 arenito.
+struct ConcreteModulus {
+    bool ok {false};
+    double fck {0.0}, alphaE {0.0}, alphaI {0.0};
+    double eci {0.0}, ecs {0.0};   ///< MPa
+};
+[[nodiscard]] ConcreteModulus concreteModulusNbr6118(double fckMPa, double alphaE);
+/// alphaE do agregado: 1 = granito/gnaisse, 2 = basalto/diabasio, 3 = calcario, 4 = arenito; 0 (nao informado) ou fora da lista devolve 0 (nunca presumido).
+[[nodiscard]] double aggregateAlphaE(int aggregate);
+[[nodiscard]] const char *aggregateName(int aggregate);
+
+/// Classificacao de base de pilar pela rigidez, EN 1993-1-8:2005, 5.2.2.5(2): "pode ser classificada como rigida" se (5.2a) lambda0 <= 0,5; (5.2b)
+/// Sj,ini >= 7 (2 lambda0 - 1) E Ic/Lc para 0,5 < lambda0 < 3,93; (5.2c) Sj,ini >= 48 E Ic/Lc para lambda0 >= 3,93 - todas "em porticos em que o sistema de
+/// contraventamento reduz o deslocamento horizontal em pelo menos 80 % e onde os efeitos da deformacao podem ser desprezados"; "caso contrario" (5.2d)
+/// Sj,ini >= 30 E Ic/Lc. lambda0 e a esbeltez relativa do pilar com as duas extremidades articuladas (L/i dividido por pi raiz(E/fy)). A EN nao da limite de
+/// rigidez para base "rotulada". bracing: 1 = contraventada (declaracao do no), 2 = nao contraventada, 0 = nao declarada.
+struct ColumnBaseClassInput {
+    double sjIni {0.0};            ///< N.mm/rad
+    double columnLength {0.0};     ///< Lc (mm), do modelo
+    double inertia {0.0};          ///< Ic (mm4), do modelo
+    double area {0.0};             ///< Ac (mm2), do modelo (raio de giracao)
+    double fy {0.0};               ///< MPa, do aco do pilar
+    double steelModulus {0.0};     ///< MPa
+    int bracing {0};
+};
+enum class ColumnBaseClass { Rigid, NotRigid, Undetermined };
+struct ColumnBaseClassResult {
+    ColumnBaseClass kind {ColumnBaseClass::Undetermined};
+    double lambda0 {0.0};          ///< esbeltez relativa (so com contraventamento declarado)
+    double required {0.0};         ///< limite de Sj,ini (N.mm/rad); 0 em (5.2a), onde nao ha exigencia de rigidez
+    std::string clause;            ///< "5.2a", "5.2b", "5.2c" ou "5.2d"
+    std::vector<std::string> missing;   ///< o que falta para concluir
+};
+[[nodiscard]] ColumnBaseClassResult classifyColumnBase(const ColumnBaseClassInput &input);
+
 /// Preenche `Component::resistance` com o F,Rd que `computeResistance` calculou para cada componente (nao recalcula nada; infinito fica sem valor).
 void assignComponentResistances(std::vector<Component> &components, const Resistance &resistance);
 /// Fileiras derivadas da geometria da chapa (todas na extensao tracionada), a partir de `input`.

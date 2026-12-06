@@ -1,9 +1,11 @@
 // Incremento 5, Frente A: resposta mecânica nos DOIS sentidos do momento. Comparação independente: o sentido negativo é recomputado aqui montando JointComponents::ModelInput
 // à mão (fileiras de parafusos abaixo da mesa inferior atuando como tracionadas) e chamando computeStiffness/computeResistance diretamente; a identidade de espelho
 // (positivo de A = negativo do espelho de A) prova que o negativo não é o sinal trocado da curva positiva. Não é validação experimental.
+#include "app/services/BaseStiffnessService.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionRequirementService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/ConnectionStateService.h"
 #include "app/services/JointComponentService.h"
 #include "design/EndPlateConnection.h"
 #include "design/JointComponents.h"
@@ -688,6 +690,213 @@ private slots:
         QCOMPARE(d.negative.outcome, ComparisonOutcome::Meets);
         QCOMPARE(d.overall, ComparisonOutcome::Meets);
         QVERIFY(d.summary.find("dois sentidos") != std::string::npos);
+    }
+
+    // ---- Frente D: rigidez inicial das bases, so sem tracao nos chumbadores ----------------------------------------------------------------------------------
+    // Ec pela NBR 6118:2023, 8.2.8 (valores conferidos a mao na pagina da norma): fck 25 granito: Eci = 1,0 x 5600 x raiz(25) = 28000; alphaI = 0,8 + 0,2 x 25/80 = 0,8625;
+    // Ecs = 24150 MPa. Basalto (1,2): Eci = 33600, Ecs = 28980. fck 60 (> 50): Eci = 21,5e3 x 1,0 x (6 + 1,25)^(1/3) = 41612; alphaI = 0,95; Ecs = 39531.
+    void d1_concreteModulusFollowsNbr6118WithTheDeclaredAggregate()
+    {
+        const auto granite = JC::concreteModulusNbr6118(25.0, JC::aggregateAlphaE(1));
+        QVERIFY(granite.ok);
+        QVERIFY(std::abs(granite.eci - 28000.0) < 1e-6);
+        QVERIFY(std::abs(granite.alphaI - 0.8625) < 1e-12);
+        QVERIFY(std::abs(granite.ecs - 24150.0) < 1e-6);
+        QVERIFY(std::abs(JC::concreteModulusNbr6118(25.0, JC::aggregateAlphaE(2)).ecs - 28980.0) < 1e-6);   // basalto/diabasio
+        QCOMPARE(JC::aggregateAlphaE(3), 0.9);   // calcario
+        QCOMPARE(JC::aggregateAlphaE(4), 0.7);   // arenito
+        const auto high = JC::concreteModulusNbr6118(60.0, 1.0);
+        QVERIFY(std::abs(high.eci - 41611.92388674882) < 1e-6);
+        QVERIFY(std::abs(high.ecs - 39531.32769241138) < 1e-6);
+        // nada presumido: agregado nao informado (0) ou fora da lista nao da alphaE nem Ec
+        QCOMPARE(JC::aggregateAlphaE(0), 0.0);
+        QCOMPARE(JC::aggregateAlphaE(9), 0.0);
+        QVERIFY(!JC::concreteModulusNbr6118(25.0, JC::aggregateAlphaE(0)).ok);
+        QVERIFY(!JC::concreteModulusNbr6118(0.0, 1.0).ok);
+    }
+
+    // Classificacao de base, EN 1993-1-8, 5.2.2.5(2). E = 210000, Ic = 1e8 mm4, Ac = 5000 mm2, fy = 345: i = 141,42 mm; lambda1 = pi raiz(E/fy) = 77,52.
+    // Lc 4000: lambda0 = 0,365 <= 0,5 (5.2a: sem exigencia). Lc 8000: lambda0 = 0,730 -> 5.2b: 7 (2 x 0,730 - 1) E I/L = 8446 kN.m/rad. Lc 60000: lambda0 = 5,47 >= 3,93 -> 5.2c:
+    // 48 E I/L = 16800. Nao contraventada (5.2d): 30 E I/L (4000: 157500; 8000: 78750).
+    void d3_columnBaseClassificationFollowsEn5225()
+    {
+        JC::ColumnBaseClassInput in;
+        in.sjIni = 1.0e9;
+        in.columnLength = 4000.0;
+        in.inertia = 1.0e8;
+        in.area = 5000.0;
+        in.fy = 345.0;
+        in.steelModulus = 210000.0;
+        in.bracing = 1;
+        auto r = JC::classifyColumnBase(in);
+        QVERIFY(r.clause == "5.2a" && r.kind == JC::ColumnBaseClass::Rigid && r.required == 0.0);
+        QVERIFY(std::abs(r.lambda0 - 0.3649) < 1e-3);
+        in.columnLength = 8000.0;
+        in.sjIni = 8.5e9;   // > 8446 kN.m/rad
+        r = JC::classifyColumnBase(in);
+        QVERIFY(r.clause == "5.2b" && std::abs(r.required / 1e6 - 8446.4566) < 1e-3);
+        QVERIFY(r.kind == JC::ColumnBaseClass::Rigid);
+        in.sjIni = 8.4e9;   // < 8446
+        QVERIFY(JC::classifyColumnBase(in).kind == JC::ColumnBaseClass::NotRigid);
+        in.columnLength = 60000.0;
+        r = JC::classifyColumnBase(in);
+        QVERIFY(r.clause == "5.2c" && std::abs(r.required / 1e6 - 16800.0) < 1e-6);
+        in.bracing = 2;   // nao contraventada: "caso contrario" 30 E I/L, sem lambda0
+        in.columnLength = 4000.0;
+        r = JC::classifyColumnBase(in);
+        QVERIFY(r.clause == "5.2d" && std::abs(r.required / 1e6 - 157500.0) < 1e-6);
+        QVERIFY(r.kind == JC::ColumnBaseClass::NotRigid);   // Sj,ini = 1e9 N.mm/rad = 1000 kN.m/rad < 157500
+        // contraventamento nao declarado (ou dado do pilar ausente): nada de classificacao conclusiva
+        in.bracing = 0;
+        r = JC::classifyColumnBase(in);
+        QVERIFY(r.kind == JC::ColumnBaseClass::Undetermined && !r.missing.empty());
+        in.bracing = 1;
+        in.inertia = 0.0;
+        QVERIFY(JC::classifyColumnBase(in).kind == JC::ColumnBaseClass::Undetermined);
+    }
+
+    NC baseWith(int agg, double ecUser)
+    {
+        AS::ConnectionService::BeamInfo col;
+        col.fy = 345.0;
+        col.fu = 450.0;
+        col.name = "W 310 x 38.7";
+        col.family = "W Laminado";
+        col.depth = 310.0;
+        col.bf = 165.0;
+        col.tw = 5.8;
+        col.tf = 9.7;
+        NC c = AS::ConnectionService::makeDefault(NC::kBasePlate, col, 250.0, 400.0);
+        c.values["concAgg"] = agg;
+        c.values["concEc"] = ecUser;
+        return c;
+    }
+    static AS::ConnectionService::Forces compressionOnly(double nKn, double mKnm)
+    {
+        AS::ConnectionService::Forces f;
+        AS::ConnectionService::ForceCase fc;
+        fc.name = "C1";
+        fc.axial = -nKn * 1000.0;   // + tracao
+        fc.moment = mKnm * 1e6;
+        f.cases = {fc};
+        f.axial = fc.axial;
+        f.moment = fc.moment;
+        return f;
+    }
+    static AS::BaseColumnData columnOf(double lengthMm)
+    {
+        return AS::BaseStiffnessService::columnFromModel(lengthMm, 4.94e-3, 8.581e-5, 1.0e-6, 345.0);   // W 310 x 38.7: modelo em SI (m2, m4)
+    }
+
+    // O servico: Sj,ini so com Ec derivado do agregado declarado, E sem tracao em NENHUMA combinacao; o que falta ou tem tracao e indeterminado (⁇), nunca um numero.
+    void d1_baseStiffnessServiceGivesSjIniOnlyWithoutAnchorTension()
+    {
+        const auto compression = compressionOnly(500.0, 20.0);   // e = 40 mm << (d - tf)/2: sem tracao
+        // sem agregado e sem Ec: dados ausentes (nada presumido)
+        auto none = AS::BaseStiffnessService::evaluate(baseWith(0, 0.0), compression, columnOf(4000.0), 1, kE);
+        QVERIFY(none.applicable && !none.available);
+        QVERIFY2(none.reason.find("agregado") != std::string::npos && none.reason.find("⁇") != std::string::npos, none.reason.c_str());
+        // agregado declarado: Sj,ini calculada, igual a funcao de projeto com o Ecs da NBR 6118
+        auto granite = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), compression, columnOf(4000.0), 1, kE);
+        QVERIFY2(granite.available, granite.reason.c_str());
+        QVERIFY(std::abs(granite.concreteModulusMPa - 24150.0) < 1e-6);
+        QVERIFY(granite.sjIniKnm > 0.0);
+        // Ec informado pelo usuario substitui o derivado; a rigidez (k13) e proporcional a Ec
+        const auto edited = AS::BaseStiffnessService::evaluate(baseWith(0, 48300.0), compression, columnOf(4000.0), 1, kE);
+        QVERIFY2(edited.available, edited.reason.c_str());
+        QVERIFY(std::abs(edited.sjIniKnm / granite.sjIniKnm - 2.0) < 1e-9);
+        // GUARDA: qualquer combinacao que possa tracionar os chumbadores -> indeterminado, mesmo que as outras estejam sem tracao
+        AS::ConnectionService::Forces mixed = compression;
+        AS::ConnectionService::ForceCase tension;
+        tension.name = "C2";
+        tension.axial = 100.0e3;   // tracao
+        tension.moment = 5.0e6;
+        mixed.cases.append(tension);
+        auto guarded = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), mixed, columnOf(4000.0), 1, kE);
+        QVERIFY(!guarded.available && guarded.sjIniKnm == 0.0);
+        QVERIFY2(guarded.reason.find("⁇") != std::string::npos && guarded.reason.find("C2") != std::string::npos, guarded.reason.c_str());
+        // compressao com excentricidade grande (e = M/N >= (d - tf)/2 = 150 mm) tambem traciona um lado
+        auto eccentric = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), compressionOnly(100.0, 30.0), columnOf(4000.0), 1, kE);   // e = 300 mm
+        QVERIFY(!eccentric.available);
+        // sem esforcos: nao ha como confirmar o dominio
+        auto noForces = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), std::nullopt, columnOf(4000.0), 1, kE);
+        QVERIFY(!noForces.available && noForces.reason.find("⁇") != std::string::npos);
+        // a declaracao do metodo e dos desvios fica na memoria do calculo, com o texto exato pedido
+        const std::string text = "método simplificado da EN 1993-1-8; rigidez calculada menor que a do MEF em cerca de 22 % a 25 % neste domínio; o requerido pode ser comparado de forma conservadora ou não conservadora dentro dessa faixa";
+        QCOMPARE(AS::BaseStiffnessResult::declaration(), text);
+        bool inLines = false;
+        for (const std::string &line : granite.lines) {
+            inLines = inLines || line.find(text) != std::string::npos;
+        }
+        QVERIFY(inLines);
+        // outras tipologias nao sao base
+        QVERIFY(!AS::BaseStiffnessService::evaluate(endPlate(2, 2), compression, columnOf(4000.0), 1, kE).applicable);
+    }
+
+    // Classificacao dentro do servico: so com pilar do modelo e contraventamento declarado; "nao declarado" mostra so o Sj,ini e o requerido fica ⁇
+    void d3_baseClassificationNeedsModelColumnAndDeclaredBracing()
+    {
+        const auto forces = compressionOnly(500.0, 20.0);
+        const auto undeclared = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), forces, columnOf(4000.0), 0, kE);
+        QVERIFY(undeclared.available);   // o Sj,ini aparece mesmo sem contraventamento
+        QVERIFY(undeclared.classKind == JC::ColumnBaseClass::Undetermined);
+        QVERIFY2(undeclared.classification.find("⁇") != std::string::npos && undeclared.classification.find("contraventamento") != std::string::npos, undeclared.classification.c_str());
+        const auto noColumn = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), forces, AS::BaseColumnData {}, 1, kE);
+        QVERIFY(noColumn.available && noColumn.classKind == JC::ColumnBaseClass::Undetermined);
+        const auto braced = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), forces, columnOf(4000.0), 1, kE);
+        QVERIFY2(braced.classKind == JC::ColumnBaseClass::Rigid, braced.classification.c_str());   // lambda0 = 0,40 <= 0,5: 5.2a
+        QVERIFY(braced.classification.find("5.2a") != std::string::npos);
+        const auto unbraced = AS::BaseStiffnessService::evaluate(baseWith(1, 0.0), forces, columnOf(4000.0), 2, kE);
+        QVERIFY(unbraced.classification.find("5.2d") != std::string::npos);
+        QVERIFY(std::abs(unbraced.requiredKnm - 30.0 * kE * 8.581e7 / 4000.0 / 1e6) < 1e-6);   // 30 E I / L = 128715 kN.m/rad
+        // conversao do modelo (SI) para mm: A = 4,94e-3 m2 = 4940 mm2; I = 8,581e-5 m4 = 8,581e7 mm4 (a maior das duas inercias)
+        const auto col = columnOf(4000.0);
+        QVERIFY(std::abs(col.areaMm2 - 4940.0) < 1e-6 && std::abs(col.inertiaMm4 - 8.581e7) < 1e-3);
+        QVERIFY(AS::BaseStiffnessService::columnFromModel(4000.0, 0.0, 0.0, 0.0, 345.0).inertiaMm4 == 0.0);   // ausente = 0 (nunca presumido)
+    }
+
+    // No estado da ligacao: base so rigidez (nenhuma curva), com a declaracao; com tracao, ⁇; as demais tipologias nao mudam
+    void d1_connectionStateOfABaseIsStiffnessOnlyOrIndeterminate()
+    {
+        AS::StateInputs in;
+        in.youngMPa = kE;
+        in.withMechanical = true;
+        in.forces = compressionOnly(500.0, 20.0);
+        in.baseColumn = columnOf(4000.0);
+        in.context.bracingCondition = 1;
+        const NC base = baseWith(1, 0.0);
+        const auto st = AS::ConnectionStateService::compute(base, in);
+        QCOMPARE(st.mechanical, AS::MechanicalStatus::StiffnessOnly);
+        QVERIFY(st.sjIniKnm > 0.0 && st.mjRdKnm == 0.0);   // sem Mj,Rd e sem curva
+        QVERIFY(AS::ConnectionStateService::mechanicalText(st).contains(QStringLiteral("só rigidez")));
+        QCOMPARE(AS::ConnectionStateService::stiffnessMethodNote(st).toStdString(), AS::BaseStiffnessResult::declaration());
+        QVERIFY(st.mechanicalNote.contains(QStringLiteral("5.2.2.5(2)")));
+        // tracao: indeterminado, sem numero
+        AS::ConnectionService::ForceCase tension;
+        tension.name = "T";
+        tension.axial = 200.0e3;
+        in.forces->cases.append(tension);
+        const auto tens = AS::ConnectionStateService::compute(base, in);
+        QCOMPARE(tens.mechanical, AS::MechanicalStatus::Unavailable);
+        QVERIFY(tens.sjIniKnm == 0.0 && !tens.baseStiffnessDeclaration);
+        QCOMPARE(AS::ConnectionStateService::mechanicalText(tens), QStringLiteral("⁇ indeterminado"));
+        // sem contraventamento declarado: Sj,ini aparece e o requerido fica ⁇
+        in.forces = compressionOnly(500.0, 20.0);
+        in.context.bracingCondition = 0;
+        const auto undeclared = AS::ConnectionStateService::compute(base, in);
+        QCOMPARE(undeclared.mechanical, AS::MechanicalStatus::StiffnessOnly);
+        QCOMPARE(undeclared.requirement, AS::RequirementStatus::Indeterminate);
+        // arquivo antigo (sem os campos novos): a resistencia nao muda; so o Sj,ini fica ⁇ por dados ausentes
+        NC old = baseWith(1, 0.0);
+        old.values.remove(QStringLiteral("concAgg"));
+        old.values.remove(QStringLiteral("concEc"));
+        const auto withKeys = AS::ConnectionService::evaluate(baseWith(0, 0.0), *in.forces, AS::ConnectionService::withoutModel());
+        const auto withoutKeys = AS::ConnectionService::evaluate(old, *in.forces, AS::ConnectionService::withoutModel());
+        QCOMPARE(withoutKeys.checks.size(), withKeys.checks.size());
+        QCOMPARE(withoutKeys.maxRatio, withKeys.maxRatio);
+        const auto oldState = AS::ConnectionStateService::compute(old, in);
+        QCOMPARE(oldState.mechanical, AS::MechanicalStatus::Unavailable);
+        QVERIFY(oldState.mechanicalNote.contains(QStringLiteral("agregado")));
     }
 };
 
