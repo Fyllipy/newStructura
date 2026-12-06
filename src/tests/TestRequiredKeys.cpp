@@ -3,6 +3,10 @@
 #include "app/services/ConnectionRequiredKeys.h"
 #include "app/services/ConnectionService.h"
 
+#include <QDir>
+#include <QFile>
+#include <QTextStream>
+#include <QRegularExpression>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -87,7 +91,7 @@ private slots:
             }
         }
         for (const QString &key : removed) {
-            QVERIFY2(reason.contains(key), qPrintable(reason));
+            QVERIFY2(reason.contains(ConnectionService::fieldPlace(c.type, key)), qPrintable(reason));   // diz o campo pelo nome (aba e grupo), nao pelo codigo
         }
         QStringList got = ConnectionService::requiredMissingKeys(c, ConnectionService::withoutModel());
         got.sort();
@@ -145,6 +149,161 @@ private slots:
         QCOMPARE(c.values.value(QStringLiteral("zzz_unknown_key")), 42.0);
         QVERIFY(!hasMissingCheck(ConnectionService::evaluate(c, ConnectionService::Forces {}, ConnectionService::withoutModel())));
         QVERIFY(ConnectionService::requiredMissingKeys(c, ConnectionService::withoutModel()).isEmpty());
+    }
+
+    // Fase 9, frente 2.2: o que o modelo sabe entra sozinho (arquivo novo ou antigo sem os dados), sem sobrescrever o que o usuario gravou e sem criar divergencia nova
+    void modelFillsEveryDerivableDataForEachShippedTypologyAndNeverOverwrites()
+    {
+        auto modelBeam = wBeam();
+        modelBeam.geometry = {{QStringLiteral("d"), 313.0}, {QStringLiteral("bf"), 102.0}, {QStringLiteral("tf"), 10.8}, {QStringLiteral("tw"), 6.6}, {QStringLiteral("r"), 8.0}};
+        const auto lookup = lookupOf(modelBeam);
+        const QStringList derivable {QStringLiteral("beamD"), QStringLiteral("beamDepth"), QStringLiteral("bfl"), QStringLiteral("beamBf"), QStringLiteral("tfl"), QStringLiteral("beamTf"), QStringLiteral("tw"),
+                                     QStringLiteral("webT"), QStringLiteral("beamFy"), QStringLiteral("webFy"), QStringLiteral("beamFu"), QStringLiteral("webFu"), QStringLiteral("beamR"),
+                                     QStringLiteral("colD"), QStringLiteral("colBf"), QStringLiteral("colTf"), QStringLiteral("colTw"), QStringLiteral("colFy"), QStringLiteral("colFu")};
+        int typologiesWithDerivable = 0;
+        for (auto it = requiredKeySets().constBegin(); it != requiredKeySets().constEnd(); ++it) {
+            const int type = it.key();
+            if (!requiredKeysEnforced(type)) {
+                continue;
+            }
+            NodeConnection full = ConnectionService::makeDefault(type, modelBeam, 250.0, 400.0);
+            full.id = 1;
+            full.nodeId = 10;
+            full.memberId = 20;
+            NodeConnection old = full;   // "arquivo antigo": sem nenhum dado que o modelo entrega
+            QStringList removed;
+            for (const QString &key : derivable) {
+                if ((it->file.contains(key) || it->model.contains(key)) && old.values.contains(key)) {
+                    old.values.remove(key);
+                    removed << key;
+                }
+            }
+            if (removed.isEmpty()) {
+                continue;
+            }
+            ++typologiesWithDerivable;
+            const QStringList missing = ConnectionService::requiredMissingKeys(old, lookup);
+            for (const QString &key : removed) {
+                QVERIFY2(!missing.contains(key), qPrintable(QStringLiteral("tipo %1: o modelo entrega o dado e ele ainda e dado como ausente").arg(type)));
+            }
+            QStringList filled;
+            const NodeConnection copy = ConnectionService::withModelFill(old, lookup, &filled);
+            for (const QString &key : removed) {
+                QVERIFY2(filled.contains(key) && copy.values.contains(key), qPrintable(QStringLiteral("tipo %1: o dado nao foi preenchido pelo modelo").arg(type)));
+            }
+            // "Usar as dimensoes do modelo" grava o que falta e deixa a ligacao completa
+            NodeConnection synced = old;
+            QVERIFY(ConnectionService::applyModelDimensions(synced, lookup) > 0);
+            for (const QString &key : removed) {
+                QVERIFY2(synced.values.contains(key), qPrintable(QStringLiteral("tipo %1: o dado nao foi gravado pela sincronizacao").arg(type)));
+            }
+            // nunca sobrescreve o que o usuario gravou, nem sinaliza divergencia nova nos dados que so ENTRAM quando faltam
+            NodeConnection own = full;
+            for (const QString &key : {QStringLiteral("beamR"), QStringLiteral("colD"), QStringLiteral("colFy")}) {
+                if (own.values.contains(key)) {
+                    own.values[key] = own.values.value(key) + 7.0;
+                }
+            }
+            const NodeConnection kept = ConnectionService::withModelFill(own, lookup);
+            for (auto v = own.values.constBegin(); v != own.values.constEnd(); ++v) {
+                QCOMPARE(kept.values.value(v.key()), v.value());
+            }
+            for (const auto &div : ConnectionService::modelDivergences(own, lookup)) {
+                QVERIFY2(div.key != QLatin1String("beamR") && div.key != QLatin1String("colD") && div.key != QLatin1String("colFy"), "dado so de preenchimento nao gera divergencia");
+            }
+        }
+        QVERIFY2(typologiesWithDerivable >= 35, qPrintable(QString::number(typologiesWithDerivable)));
+    }
+
+    // Fase 9, frente 2.3: dado que falta = mensagem com O QUE, ONDE e POR QUE, nunca o codigo interno
+    void missingDataMessageNamesWhatWhereAndWhyWithoutInternalCodes()
+    {
+        const QString one = ConnectionService::missingDataMessage(4, {QStringLiteral("anchorEmbed")});
+        QVERIFY2(one.startsWith(QStringLiteral("Falta informar: Comprimento embutido disponível do chumbador")), qPrintable(one));
+        QVERIFY2(one.contains(QStringLiteral("aba Geometria, grupo Chumbadores")), qPrintable(one));
+        QVERIFY2(one.contains(QStringLiteral("aderência")), qPrintable(one));
+        int checked = 0;
+        for (auto it = requiredKeySets().constBegin(); it != requiredKeySets().constEnd(); ++it) {
+            const int type = it.key();
+            if (!requiredKeysEnforced(type)) {
+                continue;
+            }
+            const NodeConnection full = ConnectionService::makeDefault(type, wBeam(), 250.0, 400.0);
+            for (const QString &key : it->file) {
+                if (!full.values.contains(key) || key.size() < 3) {
+                    continue;
+                }
+                const QString message = ConnectionService::missingDataMessage(type, {key});
+                QVERIFY2(message.startsWith(QStringLiteral("Falta informar:")) && message.contains(QStringLiteral("aba Geometria")), qPrintable(message));
+                QVERIFY2(!message.contains(QStringLiteral("chave"), Qt::CaseInsensitive) && !message.contains(QStringLiteral("P1")), qPrintable(message));
+                bool labelHasKey = false;   // simbolos de engenharia (fck, fy) fazem parte do rotulo; codigo interno nunca
+                for (const auto &def : ConnectionService::fields(type)) {
+                    labelHasKey = labelHasKey || (def.key == key && def.label.contains(key));
+                }
+                QVERIFY2(labelHasKey || !message.contains(QRegularExpression(QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(key)))), qPrintable(QString::number(type) + QStringLiteral(" ") + key + QStringLiteral(": ") + message));
+                ++checked;
+            }
+        }
+        QVERIFY2(checked > 500, qPrintable(QString::number(checked)));
+        // a avaliacao devolve a mesma mensagem (e nunca "chave(s)")
+        NodeConnection c = ConnectionService::makeDefault(0, wBeam(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 20;
+        c.values.remove(QStringLiteral("plateT"));
+        const auto violations = ConnectionService::contextViolations(c, ConnectionService::withoutModel());
+        QVERIFY(!violations.isEmpty());
+        QVERIFY2(violations.first().startsWith(QStringLiteral("Falta informar:")) && violations.first().contains(QStringLiteral("Espessura da chapa")), qPrintable(violations.first()));
+        QVERIFY(!violations.first().contains(QStringLiteral("chave"), Qt::CaseInsensitive));
+    }
+
+    /// Auditoria das chaves (Fase 9, frente 2.1): so escreve o CSV quando STRUCTURA_KEYS_AUDIT aponta uma pasta; nao afirma nada alem de existir.
+    void writeKeyAuditWhenAsked()
+    {
+        const QString dir = qEnvironmentVariable("STRUCTURA_KEYS_AUDIT");
+        if (dir.isEmpty()) {
+            QSKIP("defina STRUCTURA_KEYS_AUDIT=<pasta> para gerar a auditoria");
+        }
+        QDir().mkpath(dir);
+        QFile out(dir + QStringLiteral("/chaves.csv"));
+        QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Text));
+        QTextStream ts(&out);
+        ts.setEncoding(QStringConverter::Utf8);
+        ts << "tipo;chave;lista;classe;vem_no_padrao_da_criacao;rotulo;grupo\n";
+        auto modelBeam = wBeam();   // secao como o modelo a entrega: geometria da secao e aco da barra
+        modelBeam.geometry = {{QStringLiteral("d"), 313.0}, {QStringLiteral("bf"), 102.0}, {QStringLiteral("tf"), 10.8}, {QStringLiteral("tw"), 6.6}};
+        const auto lookup = lookupOf(modelBeam);
+        for (auto it = requiredKeySets().constBegin(); it != requiredKeySets().constEnd(); ++it) {
+            const int type = it.key();
+            if (!requiredKeysEnforced(type)) {
+                continue;
+            }
+            NodeConnection base = ConnectionService::makeDefault(type, wBeam(), 250.0, 400.0);
+            base.id = 1;
+            base.nodeId = 10;
+            base.memberId = 20;
+            if (!base.values.contains(QStringLiteral("supMember"))) {
+                base.values[QStringLiteral("supMember")] = 30.0;   // apoio escolhido no modelo
+            }
+            QHash<QString, ConnectionService::FieldDef> defs;
+            for (const auto &f : ConnectionService::fields(type)) {
+                defs.insert(f.key, f);
+            }
+            for (const auto &entry : {std::make_pair(QStringLiteral("file"), it->file), std::make_pair(QStringLiteral("model"), it->model), std::make_pair(QStringLiteral("warn"), it->warn)}) {
+                for (const QString &key : entry.second) {
+                    QString cls;
+                    if (entry.first == QLatin1String("warn")) {
+                        cls = QStringLiteral("ii");   // padrao presumido com aviso
+                    } else {
+                        NodeConnection c = base;
+                        c.values.remove(key);
+                        cls = ConnectionService::requiredMissingKeys(c, lookup).contains(key) ? QStringLiteral("iii") : QStringLiteral("i");
+                    }
+                    const auto def = defs.value(key);
+                    ts << type << ';' << key << ';' << entry.first << ';' << cls << ';' << (base.values.contains(key) ? 1 : 0) << ';' << QString(def.label).replace(';', ',') << ';' << QString(def.group).replace(';', ',') << '\n';
+                }
+            }
+        }
     }
 
     void everyShippedTypologyCreatedByTheProgramIsCompleteAndAMissingKeyIsDadosAusentes()

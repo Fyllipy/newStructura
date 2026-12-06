@@ -213,7 +213,7 @@ Check anchorageBondCheck(const BasePlateInput &in, double ftSd)
         for (const std::string &m : r.missing) {
             what += (what.empty() ? "" : "; ") + m;
         }
-        return unverifiableCheck(kAnchorageBondCheckName, clause, "dados ausentes para a ancoragem por aderência: " + what + ". Nada é presumido.");
+        return unverifiableCheck(kAnchorageBondCheckName, clause, "Falta informar: " + what + " (aba Geometria, grupo Chumbadores; fck e γc no grupo Concreto e argamassa). Sem esses dados a aderência do chumbador não pode ser verificada. Nenhum valor é presumido.");
     }
     Check c = lengthRatio(kAnchorageBondCheckName, clause, r.lbNec, in.anchorEmbed);
     c.lines.push_back(fmtn("fctd = 0,7 fct,m/gc = 0,7 x %.3f / %.2f = %.3f MPa (8.2.5: fct,m = 0,3 fck^(2/3) se fck <= 50 MPa, senão 2,12 ln[1 + 0,1 (fck + 8)])", r.fctd * in.gammaC / 0.7, in.gammaC, r.fctd));

@@ -5,6 +5,7 @@
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionPairRules.h"
 #include "app/services/ConnectionRequirementService.h"
+#include "app/services/ConnectionRequiredKeys.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 #include "app/services/DatModelIoService.h"
@@ -124,6 +125,7 @@ struct Harness {
     int selectedInModelCount {0};
     int lastSelectedInModel {0};
     int sheetOpened {0};
+    int goToFieldFor {0};
     int lastSheetId {0};
     bool lastSheetEdit {false};
     int selectedNode {0};
@@ -173,6 +175,7 @@ struct Harness {
             ++selectedInModelCount;
             lastSelectedInModel = c.memberId;
         };
+        cb.goToMissingField = [this](const NodeConnection &c) { goToFieldFor = c.id; };
         cb.openSheet = [this](const NodeConnection &c, bool edit) {
             ++sheetOpened;
             lastSheetId = c.id;
@@ -289,6 +292,38 @@ private slots:
                 QVERIFY2(panel.summaryCause().length() > 10, qPrintable(panel.summaryCause()));
             }
         }
+    }
+
+    // Fase 9, frente 2.3: a linha NAO VERIFICAVEL por dado que falta diz o que falta e leva ao campo
+    void unverifiableByMissingDataOffersGoToFieldAndSaysWhatIsMissing()
+    {
+        Structura::App::Services::setRequiredKeysEnforcedTypes({NodeConnection::kEndPlate});
+        Harness h;
+        NodeConnection c = endPlate(1, 10);
+        c.values.remove(QStringLiteral("plateT"));
+        h.connections = {c, endPlate(2, 11)};
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.show();
+        panel.verifyAll();
+        int missingRow = -1, okRow = -1;
+        for (int row = 0; row < panel.visibleRowCount(); ++row) {
+            panel.selectRow(row);
+            if (panel.summaryCause().contains(QStringLiteral("Falta informar"))) {
+                missingRow = row;
+            } else {
+                okRow = row;
+            }
+        }
+        QVERIFY(missingRow >= 0 && okRow >= 0);
+        panel.selectRow(missingRow);
+        QVERIFY2(panel.summaryCause().contains(QStringLiteral("Espessura da chapa")) && panel.summaryCause().contains(QStringLiteral("aba Geometria")), qPrintable(panel.summaryCause()));
+        QVERIFY(!panel.summaryCause().contains(QStringLiteral("chave"), Qt::CaseInsensitive));
+        QVERIFY(panel.goToFieldButton()->isVisibleTo(&panel));
+        panel.goToFieldButton()->click();
+        QCOMPARE(h.goToFieldFor, 1);
+        panel.selectRow(okRow);
+        QVERIFY2(!panel.goToFieldButton()->isVisibleTo(&panel), "so a linha que falta dado oferece \"Ir para o campo\"");
+        Structura::App::Services::setRequiredKeysEnforcedTypes({});
     }
 
     void filtersByStateAndByTypologyMatchTheData()

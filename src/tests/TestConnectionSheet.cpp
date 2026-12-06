@@ -934,7 +934,7 @@ private slots:
             // a ancoragem por arrancamento/ruptura NAO e dado ausente (limite do metodo); a linha de aderencia, sem os dados do usuario, e a unica "dados insuficientes"
             QVERIFY2(!memorial.contains(QStringLiteral("DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto")), qPrintable(memorial));
             QVERIFY(memorial.contains(QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem")));
-            QVERIFY(memorial.contains(QStringLiteral("DADOS INSUFICIENTES: dados ausentes para a ancoragem por aderência")));
+            QVERIFY(memorial.contains(QStringLiteral("DADOS INSUFICIENTES: Falta informar: comprimento embutido disponível")));
             for (const auto &check : evaluation.checks) {
                 if (check.name == "Ancoragem dos chumbadores no concreto") {
                     QCOMPARE(QString::fromStdString(check.statusLabel()), QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO"));
@@ -1238,6 +1238,31 @@ private slots:
         QVERIFY(sheet.undo());
         QVERIFY(sheet.undo());
         QVERIFY(sheet.missingRequiredKeys().contains(QStringLiteral("plateT")));
+        setRequiredKeysEnforcedTypes({});
+    }
+
+    // Fase 9, frente 2.3: a ficha diz o que falta, onde e por que, e "Ir para o campo" abre a edicao com o foco no campo
+    void f9_missingDataMessageAndGoToField()
+    {
+        setRequiredKeysEnforcedTypes({NodeConnection::kEndPlate});
+        Model m;
+        m.stored = endPlate();
+        m.stored.values.remove(QStringLiteral("plateT"));
+        ConnectionSheet sheet(m.callbacks());
+        sheet.resize(1200, 800);
+        sheet.show();
+        sheet.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&sheet));
+        sheet.showConnection(m.stored);
+        QVERIFY(sheet.missingDataText().startsWith(QStringLiteral("Falta informar: Espessura da chapa")));
+        QVERIFY2(sheet.missingDataText().contains(QStringLiteral("aba Geometria")) && sheet.missingDataText().contains(QStringLiteral("Sem ele")), qPrintable(sheet.missingDataText()));
+        QVERIFY(!sheet.missingDataText().contains(QStringLiteral("chave"), Qt::CaseInsensitive));
+        QVERIFY(!sheet.goToFieldButton()->isHidden());   // a aba Geometria pode nao ser a atual
+        QVERIFY(sheet.goToField());
+        QTest::qWait(30);
+        QCOMPARE(sheet.lastGoToFieldKey(), QStringLiteral("plateT"));   // o foco real depende da janela estar ativa (offscreen nao ativa); o alvo e a aba sao verificaveis
+        QVERIFY(sheet.fieldVisible(QStringLiteral("plateT")));
+        QVERIFY(sheet.isEditing());
         setRequiredKeysEnforcedTypes({});
     }
 

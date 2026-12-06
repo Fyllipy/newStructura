@@ -332,13 +332,25 @@ void ConnectionSheet::buildUi()
     m_geoPreview->setObjectName(QStringLiteral("geometryPreview"));
     m_geoPreview->setDimensioned2D(true);
     m_fillDefaults = new QPushButton(tr("Preencher com o valor padrão para eu revisar"));
-    m_fillDefaults->setToolTip(tr("Dados ausentes: preenche SÓ as chaves que faltam com o valor padrão da tipologia e marca cada uma como \"padrão (revisar)\". Nada é preenchido sozinho."));
+    m_fillDefaults->setToolTip(tr("Dados ausentes: preenche SÓ os dados que faltam com o valor padrão da tipologia e marca cada uma como \"padrão (revisar)\". Nada é preenchido sozinho."));
     m_fillDefaults->hide();
     connect(m_fillDefaults, &QPushButton::clicked, this, [this]() { ensureDraft(); fillMissingWithDefaults(); });
     m_dimensions = new QLabel;
     m_dimensions->setObjectName(QStringLiteral("dimensionsLegend"));
     m_dimensions->setWordWrap(true);
     m_dimensions->setStyleSheet(QStringLiteral("color:#404a58; font-size:9pt;"));
+    m_missingText = new QLabel;
+    m_missingText->setObjectName(QStringLiteral("missingDataText"));
+    m_missingText->setWordWrap(true);
+    m_missingText->setStyleSheet(QStringLiteral("color:#8a5a00; font-size:9pt;"));
+    m_missingText->hide();
+    rightLayout->addWidget(m_missingText);
+    m_goToField = new QPushButton(tr("Ir para o campo"));
+    m_goToField->setObjectName(QStringLiteral("goToFieldBtn"));
+    m_goToField->setToolTip(tr("Abre a ligação para edição e leva o foco ao primeiro dado que falta."));
+    m_goToField->hide();
+    connect(m_goToField, &QPushButton::clicked, this, [this]() { goToField(); });
+    rightLayout->addWidget(m_goToField);
     rightLayout->addWidget(m_fillDefaults);
     m_markReviewed = new QPushButton(tr("Marcar valores padrão como revisados"));
     m_markReviewed->setObjectName(QStringLiteral("markDefaultsReviewed"));
@@ -1324,6 +1336,12 @@ void ConnectionSheet::refresh()
     }
     m_useModel->setEnabled(m_editing && !m_oldVersion && hasModelDivergence());
     m_fillDefaults->setVisible(!missingRequiredKeys().isEmpty());
+    {
+        const QString missingText = missingDataText();
+        m_missingText->setText(missingText);
+        m_missingText->setVisible(!missingText.isEmpty());
+        m_goToField->setVisible(!missingText.isEmpty() && !m_oldVersion);
+    }
     m_presumed->setText(presumedWarningText());
     m_markReviewed->setVisible(!m_oldVersion && !ConnectionService::pendingDefaultKeys(current()).isEmpty());
     m_presumed->setVisible(!m_presumed->text().isEmpty());
@@ -1591,7 +1609,11 @@ QString ConnectionSheet::presumedWarningText() const
     // Fase 5.1 (classe ii): declara explicitamente quando o desenho/3D usa dimensoes presumidas por chaves ausentes (sem efeito no calculo)
     const QStringList missing = missingRequiredKeys();
     if (!missing.isEmpty()) {
-        lines << tr("Desenho/3D exibido com dimensões presumidas para as chaves ausentes (%1) — não afeta o cálculo.").arg(missing.join(QStringLiteral(", ")));
+        QStringList labels;
+        for (const QString &key : missing) {
+            labels << ConnectionService::fieldPlace(current().type, key);
+        }
+        lines << tr("Desenho/3D exibido com dimensões presumidas para os dados ausentes (%1) — não afeta o cálculo.").arg(labels.join(QStringLiteral("; ")));
     }
     return lines.join(QLatin1Char(10));
 }
@@ -1604,6 +1626,81 @@ QStringList ConnectionSheet::missingRequiredKeys() const
 QStringList ConnectionSheet::pendingDefaultKeys() const
 {
     return ConnectionService::pendingDefaultKeys(current());
+}
+
+QString ConnectionSheet::missingDataText() const
+{
+    const NodeConnection &c = current();
+    return ConnectionService::missingDataMessage(c.type, ConnectionService::missingKeysOf(c, m_cb.modelMember ? m_cb.modelMember : ConnectionService::withoutModel()));
+}
+
+bool ConnectionSheet::fieldVisible(const QString &key) const
+{
+    for (QWidget *w : findChildren<QWidget *>()) {
+        if (w->property("fieldKey").toString() == key) {
+            return w->isVisibleTo(m_tabs->currentWidget());
+        }
+    }
+    return false;
+}
+
+QString ConnectionSheet::focusedFieldKey() const
+{
+    for (QWidget *w = QApplication::focusWidget(); w; w = w->parentWidget()) {
+        if (const QString key = w->property("fieldKey").toString(); !key.isEmpty()) {
+            return key;
+        }
+    }
+    return {};
+}
+
+bool ConnectionSheet::goToField(const QString &requestedKey)
+{
+    if (m_oldVersion) {
+        return false;
+    }
+    const NodeConnection &base = current();
+    QString key = requestedKey;
+    if (key.isEmpty()) {
+        const QStringList missing = ConnectionService::missingKeysOf(base, m_cb.modelMember ? m_cb.modelMember : ConnectionService::withoutModel());
+        if (missing.isEmpty()) {
+            return false;
+        }
+        key = missing.first();
+    }
+    ensureDraft();
+    if (m_tabs && m_geometryPage) {
+        m_tabs->setCurrentWidget(m_geometryPage);
+    }
+    for (const ConnectionService::FieldDef &def : ConnectionService::fields(current().type)) {   // grupo recolhido: abre antes de procurar o campo
+        if (def.key == key && m_collapsedGroups.contains(def.group)) {
+            m_collapsedGroups.remove(def.group);
+            rebuildEditor();
+            break;
+        }
+    }
+    const auto focusField = [this, key]() -> bool {
+        for (QWidget *w : findChildren<QWidget *>()) {
+            if (w->property("fieldKey").toString() != key) {
+                continue;
+            }
+            for (QWidget *p = w->parentWidget(); p; p = p->parentWidget()) {
+                if (auto *scroll = qobject_cast<QScrollArea *>(p)) {
+                    scroll->ensureWidgetVisible(w);
+                    break;
+                }
+            }
+            w->setFocus(Qt::OtherFocusReason);
+            return true;
+        }
+        return false;
+    };
+    const bool found = focusField();
+    if (found) {
+        m_lastGoToKey = key;
+        QTimer::singleShot(0, this, [focusField]() { focusField(); });   // o formulario pode ser refeito logo apos o rascunho abrir: o foco volta ao campo
+    }
+    return found;
 }
 
 bool ConnectionSheet::fillMissingWithDefaults()
@@ -2448,6 +2545,12 @@ void ConnectionSheet::rebuildEditor()
         m_editorForm->addRow(tr("Parafuso"), grade);
     }
     const QStringList divergent = divergentFieldKeys();
+    // Fase 9: o que o arquivo nao traz e o modelo entrega entra na verificacao com o valor do modelo; o formulario mostra esse mesmo valor, com a origem
+    QStringList modelFilled;
+    NodeConnection withModel = c;
+    if (m_cb.modelMember) {
+        withModel = ConnectionService::withModelFill(c, m_cb.modelMember, &modelFilled);
+    }
     QString currentGroup = QStringLiteral("\x01");
     QGridLayout *targetGrid = nullptr;
     int groupItemIndex = 0;
@@ -2530,7 +2633,8 @@ void ConnectionSheet::rebuildEditor()
         }
         auto *box = new WheelSpin;
         box->setProperty("fieldKey", def.key);
-        const double stored = c.values.value(def.key, def.min);
+        const bool fromModelOnly = modelFilled.contains(def.key);
+        const double stored = fromModelOnly ? withModel.values.value(def.key, def.min) : c.values.value(def.key, def.min);
         box->setRange(std::min(def.min, stored), std::max(def.max, stored));   // o valor gravado nunca e recortado (F1)
         box->setDecimals(std::max(def.decimals, std::abs(stored - std::round(stored)) < 1e-9 ? 0 : 2));
         box->setSuffix(def.suffix);
@@ -2544,6 +2648,8 @@ void ConnectionSheet::rebuildEditor()
         const bool outOfDomain = stored < def.min - 1e-9 || stored > def.max + 1e-9;
         if (locked) {
             label += tr(" — do modelo");
+        } else if (fromModelOnly) {
+            label += tr(" — do modelo (ainda não gravado na ligação)");
         }
         if (divergent.contains(def.key)) {
             if (const auto fromModel = ConnectionService::modelDimension(c, def.key, m_cb.modelMember)) {

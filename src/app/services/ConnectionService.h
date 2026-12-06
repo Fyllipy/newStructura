@@ -237,6 +237,12 @@ public:
     // ---- P1/P11: chaves obrigatorias (lista aprovada) ----
     /// Chaves obrigatorias ausentes no arquivo e que o modelo tambem nao entrega; nao vazia = NAO VERIFICAVEL "Dados ausentes" (nenhum valor presumido).
     static QStringList requiredMissingKeys(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
+    /// Local no formulario de um dado: "rotulo (aba Geometria, grupo G)". Nunca devolve o codigo interno: sem definicao de campo, devolve "dado da ligacao".
+    static QString fieldPlace(int type, const QString &key);
+    /// Mensagem para o usuario quando faltam dados: O QUE falta, ONDE preencher (aba e campo) e POR QUE. Nao usa codigos internos.
+    static QString missingDataMessage(int type, const QStringList &keys);
+    /// Quais campos (codigos, para a acao "Ir para o campo") a mensagem cita; `Falta informar` na ficha/gerenciador leva ao primeiro.
+    static QStringList missingKeysOf(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup);
     /// Copia com as chaves obrigatorias ausentes que o MemberLookup entrega preenchidas com o valor do modelo (`filled` = quais; origem "modelo").
     static Structura::App::ProjectData::NodeConnection withModelFill(const Structura::App::ProjectData::NodeConnection &connection, const MemberLookup &lookup, QStringList *filled = nullptr);
     /// "Preencher com o valor padrao para eu revisar": grava as ausentes com o valor padrao da tipologia e marca cada uma (`pad_<chave>`); devolve as preenchidas.

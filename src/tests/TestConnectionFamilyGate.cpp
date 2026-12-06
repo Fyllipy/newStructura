@@ -449,8 +449,8 @@ private slots:
             NodeConnection c = base;
             c.values.remove(QString::fromLatin1(key));
             const QStringList causes = ConnectionService::contextViolations(c, ConnectionService::withoutModel());   // vale mesmo sem modelo: e dado da ligacao
-            QVERIFY2(causes.join(QLatin1Char(' ')).contains(QString::fromLatin1(key)), key);
-            QVERIFY2(blockedBy(ConnectionService::evaluate(c, {}, ConnectionService::withoutModel()), QString::fromLatin1(key)), key);
+            QVERIFY2(causes.join(QLatin1Char(' ')).contains(ConnectionService::fieldPlace(c.type, QString::fromLatin1(key))), key);   // a mensagem diz o campo pelo nome, nunca pelo codigo
+            QVERIFY2(blockedBy(ConnectionService::evaluate(c, {}, ConnectionService::withoutModel()), ConnectionService::fieldPlace(c.type, QString::fromLatin1(key))), key);
         }
         // diagonal 2, afastamento e sobreposicao so sao exigidos pelos tipos que os usam
         NodeConnection ty = base;
@@ -460,13 +460,13 @@ private slots:
         NodeConnection kgap = base;
         kgap.values[QStringLiteral("kindT")] = 2.0;
         kgap.values.remove(QStringLiteral("gap"));
-        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("gap")));
+        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(ConnectionService::fieldPlace(kgap.type, QStringLiteral("gap"))));
         kgap.values.remove(QStringLiteral("d2"));
-        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("d2")));
+        QVERIFY(ConnectionService::contextViolations(kgap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(ConnectionService::fieldPlace(kgap.type, QStringLiteral("d2"))));
         NodeConnection koverlap = base;
         koverlap.values[QStringLiteral("kindT")] = 3.0;
         koverlap.values.remove(QStringLiteral("overlap"));
-        QVERIFY(ConnectionService::contextViolations(koverlap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(QStringLiteral("overlap")));
+        QVERIFY(ConnectionService::contextViolations(koverlap, ConnectionService::withoutModel()).join(QLatin1Char(' ')).contains(ConnectionService::fieldPlace(koverlap.type, QStringLiteral("overlap"))));
     }
 
     // makeTubular so grava o que o modelo informa; nada e inventado nem copiado da 1a diagonal na 2a
@@ -511,7 +511,7 @@ private slots:
         noSteel.fy = 0.0;
         noSteel.fu = 0.0;
         const NodeConnection steel = ConnectionService::makeTubular(noSteel, {tubeBrace()});
-        QVERIFY(!steel.values.contains(QStringLiteral("fy0")) && causes(steel).contains(QStringLiteral("fy0")));
+        QVERIFY(!steel.values.contains(QStringLiteral("fy0")) && causes(steel).contains(ConnectionService::fieldPlace(steel.type, QStringLiteral("fy0"))));
     }
 
     void tubularDescriptionShowsTheValuesTheCalculationUses()

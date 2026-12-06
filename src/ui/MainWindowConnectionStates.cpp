@@ -406,6 +406,12 @@ void MainWindow::onConnectionManager()
         }
     };
     cb.openSheet = [this](const NodeConnection &c, bool edit) { openConnectionSheet(c.id, edit); };
+    cb.goToMissingField = [this](const NodeConnection &c) {
+        openConnectionSheet(c.id, true);
+        if (m_connectionSheet) {
+            m_connectionSheet->goToField();
+        }
+    };
     // Parte 1A: pares viga -> pilar aplicaveis e sem ligacao (linhas "proposta") nos nos que ja tem ligacao,
     // usando a mesma fonte unica de verdade da tela do no (NodeBehaviorService::assess + ConnectionPairRules::uncoveredApplicablePairs).
     cb.pairs = [this]() {

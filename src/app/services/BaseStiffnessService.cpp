@@ -77,9 +77,9 @@ BaseStiffnessResult BaseStiffnessService::evaluate(const NodeConnection &c, cons
             out.lines.push_back(fmt("  (referência da NBR 6118, 8.2.8: Ecs = %.0f MPa)", ref.ecs));
         }
     } else if (JC::aggregateAlphaE(aggregate) <= 0.0) {
-        return indeterminate("dados ausentes para a rigidez: informe o agregado do concreto (αE da NBR 6118, 8.2.8) ou o módulo Ec");
+        return indeterminate("Falta informar: o agregado do concreto ou o módulo Ec (aba Geometria, grupo Concreto e argamassa). Sem eles o módulo de elasticidade do concreto não pode ser obtido (NBR 6118, 8.2.8) e a rigidez da base fica indeterminada.");
     } else if (!(fck > 0.0)) {
-        return indeterminate("dados ausentes para a rigidez: fck do concreto");
+        return indeterminate("Falta informar: fck do concreto (aba Geometria, grupo Concreto e argamassa). Sem ele o módulo de elasticidade do concreto não pode ser obtido e a rigidez da base fica indeterminada.");
     } else {
         const JC::ConcreteModulus cm = JC::concreteModulusNbr6118(fck, JC::aggregateAlphaE(aggregate));
         ec = cm.ecs;
@@ -137,7 +137,7 @@ BaseStiffnessResult BaseStiffnessService::evaluate(const NodeConnection &c, cons
             for (const std::string &m : r.missing) {
                 what += (what.empty() ? "" : ", ") + m;
             }
-            return indeterminate("dados ausentes para a rigidez: " + what);
+            return indeterminate("Falta informar, para a rigidez da base: " + what + " (aba Geometria). Sem esses dados a rigidez da base fica indeterminada. Nenhum valor é presumido.");
         }
         if (r.status == JC::BaseStatus::AnchorTension) {
             return indeterminate("a combinação \"" + name + "\" pode tracionar os chumbadores (N = " + fmt("%.1f", nm.first / 1000.0) + " kN, M = " + fmt("%.1f", nm.second / 1e6)

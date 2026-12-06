@@ -46,6 +46,7 @@ public:
         std::function<int()> applyModelDimensions;              ///< lote: usa as dimensoes e o aco do modelo; devolve quantas ligacoes mudou
         std::function<void(const Structura::App::Services::ConnectionState &)> stateChanged;
         std::function<void(const NodeConnection &)> selectInModel;   ///< seleciona a viga no modelo SEM enquadrar (selecao sincronizada)
+        std::function<void(const NodeConnection &)> goToMissingField;   ///< abre a ficha em edicao e leva o foco ao primeiro dado que falta
         std::function<void(const NodeConnection &, bool edit)> openSheet;   ///< abre a ficha (leitura ou edicao)
         std::function<int()> selectedNodeId;                         ///< id externo do no selecionado no modelo (0 = nenhum)
         std::function<bool(int connectionId)> removeConnection;   ///< exclui (o MainWindow guarda a ligacao para desfazer com o MESMO id)
@@ -110,6 +111,8 @@ public:
     [[nodiscard]] QString summaryTitle() const;   ///< painel de resumo: titulo da linha selecionada
     [[nodiscard]] QString summaryState() const;
     [[nodiscard]] QString summaryCause() const;
+    [[nodiscard]] QPushButton *goToFieldButton() const { return m_sumGoToField; }
+    void goToMissingFieldOfSelected();   ///< acao "Ir para o campo" da linha selecionada (so quando falta um dado)
     [[nodiscard]] QString summaryStateBlock() const;   ///< Resistencia / Resposta mecanica / Classificacao / Ao requerido
     [[nodiscard]] bool summaryCanOpenSheet() const;
     [[nodiscard]] int neighbourOf(int connectionId, int direction) const { return m_model.neighbourOf(connectionId, direction); }   ///< ordem da tabela (propostas fora)
@@ -191,6 +194,7 @@ private:
     QLabel *m_sumBlock {nullptr};
     QPushButton *m_sumOpen {nullptr};
     QPushButton *m_sumShow {nullptr};
+    QPushButton *m_sumGoToField {nullptr};   ///< "Ir para o campo": so quando a verificacao esta NAO VERIFICAVEL por dado que falta
     QPushButton *m_exportTable {nullptr};
     QPushButton *m_more {nullptr};
     bool m_openAvailable {false};

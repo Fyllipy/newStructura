@@ -153,6 +153,13 @@ public:
     [[nodiscard]] int editableFieldCount() const;                        ///< campos numericos habilitados no formulario (sempre visivel)
     bool editField(const QString &key, double value);                    ///< digita o valor no campo da tela (abre o rascunho se preciso)
     [[nodiscard]] QStringList missingRequiredKeys() const;               ///< P1: chaves obrigatorias ausentes (sem origem no modelo)
+    /// "Ir para o campo": abre o rascunho, mostra a aba Geometria, expande o grupo e leva o foco ao campo `key` (o primeiro dado que falta, se vazio). false = campo nao encontrado.
+    bool goToField(const QString &key = QString());
+    [[nodiscard]] QPushButton *goToFieldButton() const { return m_goToField; }
+    [[nodiscard]] QString lastGoToFieldKey() const { return m_lastGoToKey; }   ///< campo para onde "Ir para o campo" levou o foco por ultimo
+    [[nodiscard]] bool fieldVisible(const QString &key) const;               ///< o campo existe e esta visivel na aba atual
+    [[nodiscard]] QString focusedFieldKey() const;                       ///< codigo do campo que tem o foco (testes)
+    [[nodiscard]] QString missingDataText() const;                       ///< mensagem "Falta informar: ..." do que falta (vazia se nada falta)
     bool fillMissingWithDefaults();                                      ///< P1: "Preencher com o valor padrao para eu revisar" (so na edicao; desfazivel)
     [[nodiscard]] QString presumedWarningText() const;
     [[nodiscard]] QStringList pendingDefaultKeys() const;                ///< P1: chaves com origem "padrao (revisar)"
@@ -239,6 +246,9 @@ private:
     QLabel *m_dimensions {nullptr};                          ///< A3: dimensoes (mm) do rascunho, ao lado do desenho
     QPushButton *m_memorialToggle {nullptr};
     QPushButton *m_fillDefaults {nullptr};
+    QPushButton *m_goToField {nullptr};
+    QLabel *m_missingText {nullptr};
+    QString m_lastGoToKey;
     QPushButton *m_markReviewed {nullptr};   ///< IM-11: confirma os valores "padrao (revisar)"
     QLabel *m_presumed {nullptr};   ///< P1: avisos dos valores presumidos / padroes a revisar
     QSet<QString> m_collapsedGroups;                         ///< A3: grupos recolhidos (sobrevivem a reconstrucao do formulario)

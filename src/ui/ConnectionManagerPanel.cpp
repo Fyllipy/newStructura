@@ -230,11 +230,16 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_sumOpen = new QPushButton(tr("Abrir ficha"));
     ConnectionStyle::markPrimaryButton(m_sumOpen);
     m_sumShow = new QPushButton(tr("Mostrar no modelo"));
+    m_sumGoToField = new QPushButton(tr("Ir para o campo"));
+    m_sumGoToField->setObjectName(QStringLiteral("goToFieldButton"));
+    m_sumGoToField->setToolTip(tr("Abre a ficha em edição no primeiro dado que falta para verificar esta ligação."));
+    m_sumGoToField->hide();
     auto *actionsRow = new QHBoxLayout;
     actionsRow->setContentsMargins(0, 0, 0, 0);
     actionsRow->setSpacing(4);
     actionsRow->addWidget(m_sumOpen, 1);   // ajuste 3: as acoes ficam junto do resumo
     actionsRow->addWidget(m_sumShow, 1);
+    actionsRow->addWidget(m_sumGoToField, 1);
     actionsSlot->addLayout(actionsRow);
     m_sumState->hide();   // o estado geral ja aparece no selo e na linha "Resistência/Ao requerido": nao se repete (texto mantido para leitura)
     auto *stateCaption = new QLabel(tr("Estado"));
@@ -345,6 +350,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     });
     connect(m_sumOpen, &QPushButton::clicked, this, [this]() { openSheetForSelected(false); });
     connect(m_sumShow, &QPushButton::clicked, this, [this]() { goToSelected(); });
+    connect(m_sumGoToField, &QPushButton::clicked, this, [this]() { goToMissingFieldOfSelected(); });
     connect(m_typeCombo, &QComboBox::currentIndexChanged, this, [this]() { setTypeFilter(m_typeCombo->currentData().toInt()); });
     connect(m_verifyAll, &QPushButton::clicked, this, [this]() {
         // A1: acima de 50 ligacoes roda resistencia rapida (< 1 s); requerido e resposta mecanica ficam sob demanda (ficha ou lote com progresso/Cancelar).
@@ -999,6 +1005,7 @@ void ConnectionManagerPanel::updateSummaryPanel()
         m_sumDrawing->hide();
         m_sumOpen->setEnabled(false);
         m_sumShow->setEnabled(false);
+        m_sumGoToField->hide();
         return;
     }
     m_sumTitle->setText(s.title);
@@ -1022,6 +1029,15 @@ void ConnectionManagerPanel::updateSummaryPanel()
     m_sumImage->setToolTip(ConnectionStateService::visualWord(visual));
     m_sumOpen->setEnabled(s.canOpenSheet);
     m_sumShow->setEnabled(s.canShowInModel);
+    // a linha NAO VERIFICAVEL por dado que falta leva direto ao campo (a mensagem diz qual)
+    m_sumGoToField->setVisible(have && connectionIndexAt(rows.first().row()) >= 0 && state.resistance == ResistanceStatus::Unverifiable && state.dataMissing);
+}
+
+void ConnectionManagerPanel::goToMissingFieldOfSelected()
+{
+    if (const auto *c = selectedConnection(); c && m_cb.goToMissingField) {
+        m_cb.goToMissingField(*c);
+    }
 }
 
 QString ConnectionManagerPanel::summaryTitle() const { return m_sumTitle->text(); }

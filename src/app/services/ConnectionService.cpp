@@ -1328,6 +1328,7 @@ struct ModelDim {
     QStringList sectionKeys;
     QString label;
     int steel {0};   // 0 = dimensao da secao; 1 = fy e 2 = fu da barra (aco do modelo, MPa)
+    bool fillOnly {false};   // so ENTREGA o valor quando a chave falta (nunca compara nem sinaliza divergencia): grandezas que nao eram do modelo antes da Fase 9
 };
 
 QList<ModelDim> modelDims(const NodeConnection &c)
@@ -1342,6 +1343,15 @@ QList<ModelDim> modelDims(const NodeConnection &c)
         // aco da viga: o fy/fu gravado vem do aco da barra no modelo (mesma regra das dimensoes: igual = travado e "do modelo"; diferente = sinalizado e NAO VERIFICAVEL)
         out.append({c.memberId, false, {QStringLiteral("beamFy"), QStringLiteral("webFy")}, {}, QObject::tr("fy da viga"), 1});
         out.append({c.memberId, false, {QStringLiteral("beamFu"), QStringLiteral("webFu")}, {}, QObject::tr("fu da viga"), 2});
+        out.append({c.memberId, false, {QStringLiteral("beamR")}, {QStringLiteral("r")}, QObject::tr("Raio de concordância mesa–alma"), 0, true});
+        if (c.type == NodeConnection::kBasePlate || c.type == 172 || c.type == 173) {   // base de pilar: a barra da ligacao e o pilar
+            out.append({c.memberId, false, {QStringLiteral("colD")}, {d, D}, QObject::tr("Altura do pilar"), 0, true});
+            out.append({c.memberId, false, {QStringLiteral("colBf")}, {bf, b}, QObject::tr("Largura da mesa do pilar"), 0, true});
+            out.append({c.memberId, false, {QStringLiteral("colTf")}, {tf}, QObject::tr("Espessura da mesa do pilar"), 0, true});
+            out.append({c.memberId, false, {QStringLiteral("colTw")}, {tw}, QObject::tr("Espessura da alma do pilar"), 0, true});
+            out.append({c.memberId, false, {QStringLiteral("colFy")}, {}, QObject::tr("fy do pilar"), 1, true});
+            out.append({c.memberId, false, {QStringLiteral("colFu")}, {}, QObject::tr("fu do pilar"), 2, true});
+        }
     }
     const int supportMember = static_cast<int>(value(c, "supMember", 0.0) + 0.5);
     if (supportMember > 0) {
@@ -1351,6 +1361,7 @@ QList<ModelDim> modelDims(const NodeConnection &c)
         out.append({supportMember, true, {QStringLiteral("supTw")}, {tw}, QObject::tr("Espessura da alma")});
         out.append({supportMember, true, {QStringLiteral("supFy")}, {}, QObject::tr("fy do apoio"), 1});
         out.append({supportMember, true, {QStringLiteral("supFu")}, {}, QObject::tr("fu do apoio"), 2});
+        out.append({supportMember, true, {QStringLiteral("supR")}, {QStringLiteral("r")}, QObject::tr("Raio de concordância mesa–alma"), 0, true});
     }
     return out;
 }
@@ -1400,6 +1411,9 @@ QVector<ConnectionService::ModelDivergence> ConnectionService::modelDivergences(
         return out;
     }
     for (const ModelDim &dim : modelDims(c)) {
+        if (dim.fillOnly) {
+            continue;   // so preenche o que falta; o que esta gravado nao e comparado
+        }
         const auto info = lookup(dim.memberId);
         const auto modelValue = info ? sectionValue(*info, dim) : std::nullopt;
         if (!modelValue) {
@@ -1596,16 +1610,69 @@ QStringList ConnectionService::warnedPresumedKeys(const NodeConnection &c)
     return keys;
 }
 
+QString ConnectionService::fieldPlace(int type, const QString &key)
+{
+    for (const FieldDef &def : fields(type)) {
+        if (def.key == key) {
+            return def.group.isEmpty() ? QObject::tr("%1 (aba Geometria)").arg(def.label) : QObject::tr("%1 (aba Geometria, grupo %2)").arg(def.label, def.group);
+        }
+    }
+    for (const FieldDef &def : fatigueFields()) {
+        if (def.key == key) {
+            return QObject::tr("%1 (aba Geometria, grupo %2)").arg(def.label, def.group);
+        }
+    }
+    return QObject::tr("dado da ligação (aba Geometria)");
+}
+
+QString ConnectionService::missingDataMessage(int type, const QStringList &keys)
+{
+    if (keys.isEmpty()) {
+        return {};
+    }
+    QStringList places;
+    for (const QString &key : keys) {
+        places << fieldPlace(type, key);
+    }
+    places.removeDuplicates();
+    QString why;
+    if (keys.size() == 1) {
+        const QString k = keys.first();
+        if (k == QLatin1String("anchorEmbed") || k == QLatin1String("anchorFy") || k == QLatin1String("anchorSurface") || k == QLatin1String("anchorHook") || k == QLatin1String("anchorBond")) {
+            why = QObject::tr("Sem ele a aderência do chumbador não pode ser verificada.");
+        } else if (k == QLatin1String("fck")) {
+            why = QObject::tr("Sem ele a pressão de contato e a aderência no concreto não podem ser verificadas.");
+        } else if (k.endsWith(QLatin1String("Fy")) || k.endsWith(QLatin1String("Fu")) || k.startsWith(QLatin1String("fy")) || k.startsWith(QLatin1String("fu"))) {
+            why = QObject::tr("Sem ele a resistência do aço do componente não pode ser calculada.");
+        } else {
+            why = QObject::tr("Sem ele a verificação que depende desse dado não pode ser feita.");
+        }
+    } else {
+        why = QObject::tr("Sem esses dados as verificações que dependem deles não podem ser feitas.");
+    }
+    return QObject::tr("Falta informar: %1. %2 Nenhum valor é presumido.").arg(places.join(QStringLiteral("; ")), why);
+}
+
+QStringList ConnectionService::missingKeysOf(const NodeConnection &c, const MemberLookup &lookup)
+{
+    QStringList keys = requiredMissingKeys(c, lookup);
+    for (const QString &key : tubularMissingKeys(c)) {
+        if (!keys.contains(key)) {
+            keys << key;
+        }
+    }
+    return keys;
+}
+
 QStringList ConnectionService::contextViolations(const NodeConnection &c, const MemberLookup &lookup)
 {
     QStringList out;
     if (const QStringList missing = requiredMissingKeys(c, lookup); !missing.isEmpty()) {
-        out << QObject::tr("Dados ausentes: a ligação não traz as chaves obrigatórias da tipologia (%1 chave(s)): %2. Nenhum valor é presumido: informe-as no formulário ou use "
-                           "\"Preencher com o valor padrão para eu revisar\".").arg(missing.size()).arg(missing.join(QStringLiteral(", ")));
+        out << missingDataMessage(c.type, missing);
     }
     // Tubular: chave geometrica ausente nao vira valor presumido; vale mesmo sem modelo (e dado da propria ligacao)
-    for (const QString &key : tubularMissingKeys(c)) {
-        out << QObject::tr("Ligação tubular: a grandeza geométrica \"%1\" não está informada na ligação; nenhum valor é presumido. Informe-a no formulário.").arg(key);
+    for (const QString &key : tubularMissingKeys(c)) {   // uma mensagem por dado (cada uma vira uma verificacao NAO VERIFICAVEL propria, como sempre)
+        out << missingDataMessage(c.type, {key});
     }
     // Consulta de barras NAO informada (std::function vazia, por esquecimento): nada do contexto pode ser verificado => NAO VERIFICAVEL.
     // Quem calcula sem modelo de proposito declara `withoutModel()` (nenhum bloqueio de contexto).
@@ -1707,6 +1774,15 @@ int ConnectionService::applyModelDimensions(NodeConnection &c, const MemberLooku
         } else if (face == 2) {
             c.values[QStringLiteral("supOffset")] = value(c, "supTw", 0.0) / 2.0;
             c.values[QStringLiteral("supT")] = value(c, "supTw", 0.0);
+        }
+    }
+    // "Usar as dimensoes do modelo" tambem grava o que o arquivo nao traz e o modelo entrega (mesmo valor que a verificacao ja usava): a ligacao fica completa e sincronizada
+    if (lookup) {
+        QStringList filled;
+        const NodeConnection withModel = withModelFill(c, lookup, &filled);
+        for (const QString &key : filled) {
+            c.values[key] = withModel.values.value(key);
+            ++changed;
         }
     }
     if (changed > 0) {
@@ -1850,8 +1926,11 @@ ConnectionService::Evaluation ConnectionService::applyGates(const NodeConnection
     }
     for (const QString &cause : context) {
         // o nome diz a causa real (antes todas apareciam como "Perfil incompatível")
-        const bool incomplete = cause.startsWith(QStringLiteral("Ligação tubular"));
-        const bool missingKeys = cause.startsWith(QStringLiteral("Dados ausentes"));
+        bool incomplete = false;
+        for (const QString &key : tubularMissingKeys(c)) {
+            incomplete = incomplete || cause == missingDataMessage(c.type, {key});
+        }
+        const bool missingKeys = !incomplete && cause.startsWith(QStringLiteral("Falta informar"));
         const bool absent = cause.contains(QStringLiteral("não encontrada no modelo"));
         const bool unavailable = cause.startsWith(QStringLiteral("Modelo indisponível"));
         const bool divergence = cause.startsWith(QStringLiteral("Dimensões gravadas diferem"));
@@ -2113,7 +2192,7 @@ static void appendFatigue(ConnectionService::Evaluation &e, const NodeConnection
             unv.name = "Fadiga (chapa ligada por pino)";
             unv.clause = "NBR 8800:2024, Anexo H";
             unv.status = D::CheckStatus::Unverifiable;
-            unv.reason = "dados ausentes (plateB, holeD ou plateT)";
+            unv.reason = ConnectionService::missingDataMessage(c.type, {QStringLiteral("plateB"), QStringLiteral("holeD"), QStringLiteral("plateT")}).toStdString();
             e.checks.push_back(std::move(unv));
         } else {
             const double net = std::max(1.0, (value(c, "plateB", 0.0) - value(c, "holeD", 0.0)) * value(c, "plateT", 0.0));
