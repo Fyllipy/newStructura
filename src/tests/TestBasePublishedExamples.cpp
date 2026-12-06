@@ -204,10 +204,10 @@ const std::vector<PbeProfile> &pbeProfiles()
     return v;
 }
 // formula do manual (casos 1 a 4 + momento da placa na face da mesa + limite de tracao = flexao da placa), generalizada aos perfis acima (mesma deducao do W250x73)
-double pbeMdMaxProfile(const PbeProfile &pr, double nKn)
+double pbeMdMaxProfile(const PbeProfile &pr, double nKn, bool capByThickness = false)
 {
     const double cap = pr.t * pr.t / 6.0 * 1.25 * kFyPlate / 1.1;
-    const double tensionCap = cap * pr.bf / (pr.arm - pr.d / 2.0);
+    const double tensionCap = capByThickness ? 4.0 * cap : cap * pr.bf / (pr.arm - pr.d / 2.0);   // true = H3 (independe do perfil)
     const double fcLim = std::min(kFck * 1.8 / (1.4 * 1.4), kFck);
     const double A = pr.A, B = pr.B, m = (A - 0.95 * pr.d) / 2.0;
     const auto state = [&](double mKnm, double &fcMax, double &plateM, double &td) {
@@ -510,6 +510,73 @@ private slots:
         QVERIFY(inside > 0);
         QCOMPARE(inside, 19);
         QCOMPARE(unsafe, 12);
+    }
+
+    // N2: causa do desvio do L3, SEM religar nada e SEM parametro livre. Texto do cap. 11 (p. 235-237): flexao da placa "tc >= raiz(6 Mmax / (1,25 fy/1,1)), Mmax = momento fletor maximo de
+    // calculo na placa" (secao, largura e braco NAO impressos); chumbador "dc >= raiz(4 Td / (nc fy/1,1))" e "raiz(4 Td / (0,75 nc fu/1,35))" (nc nao definido no texto); Td = fc A B/4 - Nd
+    // (casos 3 e 4); "A carga axial devera ser sempre de compressao". Observacao dos dados: o Td do manual em N = 0 (= Mdmax/(braco + A/3)) depende SO da espessura da placa:
+    // t = 50 -> 473,5 kN (W250x73 e W200x100), t = 37,5 -> 266 kN (W200x59, W250x44,8, W250x38,5), t = 31,5 -> 188 kN (W150x37,1); razoes = (t/t')^2.
+    // Hipoteses declaradas (nenhuma tem parametro livre): H1 = chumbadores tracionados (2 Ft,Rd); H2 = flexao da placa na face da mesa, largura bf (limite inferido no K1);
+    // H3 = Td <= 4 (t^2/6)(1,25 fy/1,1) (forma do manual, constante 4 fixada no W250x73 do K1 e NAO ajustada aos outros perfis); H4 = pressao no concreto sem confinamento (A2/A1 = 1).
+    void gerdauPbe_n2_hypotheses()
+    {
+        struct Hyp { const char *name; int unsafe = 0; int total = 0; double worst = -1e9; };
+        Hyp h[5] = {{"produto (EN, T-stub + chumbadores)"}, {"H1 chumbadores tracionados"}, {"H2 flexao da placa, largura bf"}, {"H3 Td <= 4 (t2/6)(1,25 fy/1,1)"}, {"H4 concreto sem confinamento"}};
+        QStringList lines;
+        for (const auto &pr : pbeProfiles()) {
+            const double ab = kPi * pr.anchorD * pr.anchorD / 4.0;
+            BaseComponentsInput in;
+            in.plateThickness = pr.t; in.plateFy = kFyPlate; in.fjd = BP::basePlateBearingStrength(kFck, 1.4, 1.8);
+            in.flangeThickness = pr.tf; in.flangeWidth = pr.bf; in.plateWidth = pr.B;
+            in.m = JC::baseAnchorRowM(pr.arm - pr.d / 2.0, pr.weld); in.ex = pr.ex; in.w = pr.w; in.e = pr.e;
+            in.zT = pr.arm; in.zC = (pr.d - pr.tf) / 2.0;
+            in.anchorFtRd = 0.75 * ab * 400.0 / 1.35; in.anchorStressArea = 0.75 * ab; in.anchorsPerRow = 2; in.rowsForPrying = 1.0;
+            in.elongationLength = 8.0 * pr.anchorD + 50.0 + pr.t + pr.anchorD;
+            const auto parts = BaseResistanceService::components(in);
+            const double plateCap = pr.t * pr.t / 6.0 * 1.25 * kFyPlate / 1.1;
+            const double capH1 = 2.0 * in.anchorFtRd, capH2 = plateCap * pr.bf / (pr.arm - pr.d / 2.0), capH3 = 4.0 * plateCap;
+            auto in4 = in; in4.fjd = BP::basePlateBearingStrength(kFck, 1.4, 1.0);
+            const auto parts4 = BaseResistanceService::components(in4);
+            for (const auto &p : pr.pts) {
+                const auto base = BaseResistanceService::atAxial(in, parts, "N", -p.n * 1e3, p.m * 1e6, true);
+                if (!base.inDomain)
+                    continue;
+                QString row = QStringLiteral("%1 N=%2 manual %3 | modo %4 FT %5 kN").arg(QString::fromLatin1(pr.name)).arg(p.n).arg(p.m, 0, 'f', 1).arg(parts.tension.mode).arg(parts.tension.resistance / 1e3, 0, 'f', 0);
+                for (int i = 0; i < 5; ++i) {
+                    auto pp = i == 4 ? parts4 : parts;
+                    if (i == 1) pp.tension.resistance = std::min(pp.tension.resistance, capH1);
+                    if (i == 2) pp.tension.resistance = std::min(pp.tension.resistance, capH2);
+                    if (i == 3) pp.tension.resistance = std::min(pp.tension.resistance, capH3);
+                    const auto r = BaseResistanceService::atAxial(i == 4 ? in4 : in, pp, "N", -p.n * 1e3, p.m * 1e6, false);
+                    const double dev = pct(r.mjRdKnm, p.m);
+                    ++h[i].total;
+                    if (dev > 2.0) ++h[i].unsafe;
+                    h[i].worst = std::max(h[i].worst, dev);
+                    row += QStringLiteral(" | H%1 %2 (%3%4 %)").arg(i).arg(r.mjRdKnm, 0, 'f', 1).arg(dev >= 0 ? QStringLiteral("+") : QString()).arg(dev, 0, 'f', 1);
+                }
+                lines << row;
+            }
+        }
+        // H3 aplicada a TABELA INTEIRA (formula de 2008 com o limite 4 (t2/6)(1,25 fy/1,1), constante fixada no W250x73 do K1): pontos reproduzidos (|erro| < 1 %)
+        int tableOk = 0, tableAll = 0;
+        for (const auto &pr : pbeProfiles())
+            for (const auto &p : pr.pts) {
+                ++tableAll;
+                const double md = pbeMdMaxProfile(pr, p.n, true);
+                tableOk += (p.m == 0.0 ? md < 0.5 : std::abs(pct(md, p.m)) < 1.0);
+            }
+        lines << QStringLiteral("H3 na tabela inteira dos 5 perfis: %1 de %2 pontos reproduzidos (< 1 %)").arg(tableOk).arg(tableAll);
+        QString sum;
+        for (const auto &x : h)
+            sum += QStringLiteral("\n%1: contra a seguranca (> +2 %) %2 de %3; pior %4 %").arg(QString::fromLatin1(x.name)).arg(x.unsafe).arg(x.total).arg(x.worst, 0, 'f', 1);
+        qInfo().noquote() << "N2" << lines.join(QStringLiteral("\n")) << sum;
+        QCOMPARE(h[0].total, 19);
+        QCOMPARE(h[0].unsafe, 12);      // produto: o mesmo achado do L3; em TODOS os 12 pontos o T-stub da EN governa pelos chumbadores (modo 3), nao pela placa
+        QCOMPARE(h[1].unsafe, 12);      // H1 nao muda nada: o produto ja e limitado pelos chumbadores
+        QCOMPARE(h[2].unsafe, 0);       // H2 (flexao da placa, largura bf): os 19 ficam conservadores (-10 % a -43 %), mas e o limite inferido no K1, nao o do manual
+        QCOMPARE(h[3].unsafe, 1);       // H3 (forma do manual): 18 de 19 conservadores ou iguais; W200x100 N=475 fica +9,8 %
+        QCOMPARE(h[4].unsafe, 12);      // H4 nao muda nada: os pontos sao governados pela tracao
+        QCOMPARE(tableOk, tableAll);    // H3 reproduz a tabela inteira (105 pontos) dos 5 perfis: e a regra empirica do manual, NAO impressa
     }
 
     // K2(e): P398 E.1 pela camada de componentes do produto. O exemplo tem 4 chumbadores por fileira: o portao RECUSA (3 ou mais por fileira = LIMITE DO METODO); a camada de

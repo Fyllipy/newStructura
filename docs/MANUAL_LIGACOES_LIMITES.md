@@ -78,3 +78,5 @@ O código (`baseMomentResistanceTensionCompression`, `BaseResistanceService::com
 - **Emendas com talas (3, 131, 136, 148):** sem exemplo resolvido nem ensaio reproduzível de Sj,ini na pasta (Yılmaz mede a rigidez do sistema; Yan trata emenda de pilar SHS). Continua ⊘.
 - **Tubulares circulares T/Y (186) e demais (181–185):** sem fórmula de rigidez validada nem exemplo resolvido (Ajwad: ramal em chapa, não aplicável; Garifullin: RHS, o método dos componentes superestima 1,1 a 2,1×). Continua ⊘.
 - **Mistas (161–167):** Anexo O implementado, mas sem reprodução de ensaio; a força axial no painel e a laje *slim-floor* não são cobertas pelo Anexo O. Continua ⊘ ao usuário.
+
+**Causa (N2):** nos 12 pontos contra a segurança o T-stub da EN é governado pelos chumbadores (modo 3); o manual limita a tração por uma flexão da placa não impressa (empiricamente Td ≤ 4 (t²/6)(1,25 fy/1,1), 105 de 105 pontos reproduzidos). Nada no texto da EN ou da NBR 8800:2024 demonstra erro do produto; a liberação segue desligada. Ver `REFERENCIAS_PUBLICADAS.md`, seção N2.
