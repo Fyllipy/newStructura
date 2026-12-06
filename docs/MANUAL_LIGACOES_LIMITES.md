@@ -1,0 +1,59 @@
+# Módulo de ligações — o que é verificado e onde estão os limites
+
+Texto para o engenheiro que usa o módulo. Descreve só o que o programa faz hoje. Onde o programa **não** faz algo, está dito. A conferência final e a responsabilidade técnica são do projetista.
+
+## 1. O que o módulo verifica
+
+Para cada ligação cadastrada em um nó, o módulo calcula, com os esforços das combinações da análise:
+
+- **Resistência** pela NBR 8800:2024: parafusos (6.3), furação e distâncias (6.3.9 a 6.3.12), soldas (6.2), chapas e cantoneiras (6.5), forças localizadas na mesa e na alma (5.7), painel de alma do pilar (5.7.7.1), efeito de alavanca na chapa de extremidade (6.3.5.4), bases de pilar (6.7).
+- **Resposta mecânica** (rigidez e curva M–θ) pelo método dos componentes da EN 1993-1-8:2005, usado como método **complementar**; a resistência segue a NBR 8800.
+- **Comportamento requerido do nó** (rígido, semirrígido, rotulado) comparado com o da ligação, quando há resposta mecânica.
+
+A família e as verificações de cada tipologia estão em `docs/CATALOGO_LIGACOES.md` e em `docs/architecture/joint_engine/AUDITORIA_PRONTIDAO_COMERCIAL.md`.
+
+## 2. Normas por verificação
+
+| Verificação | Norma |
+|---|---|
+| Parafusos, furação, soldas, chapas, apoio, painel, alavanca da chapa | NBR 8800:2024 (itens citados na ficha de cada verificação) |
+| Barras formadas a frio e suas ligações | NBR 14762:2010 |
+| Ligações mistas | NBR 8800:2024, Anexo O |
+| Ligações tubulares soldadas | CIDECT DG1 (não é norma brasileira) |
+| Rigidez, curva M–θ, classificação | EN 1993-1-8:2005 (método complementar) |
+| Concreto da base (pressão, Ec) | NBR 8800:2024 6.7; NBR 6118:2023, 21.2.1 e 8.2.8 |
+| Gusset: flambagem da chapa | método complementar (AISC); nunca conformidade com a NBR |
+
+## 3. Como ler os estados
+
+| Símbolo | Estado | Significado |
+|---|---|---|
+| ✔ | atende | resistência atendida e, havendo requerido, atendido |
+| ▲ | atenção | a resistência atende, mas o comportamento requerido não é atendido |
+| ✖ | reprova | alguma verificação reprovou |
+| ⊘ | não verificável | falta dado ou o caso está fora do domínio do método; o motivo aparece na ficha. Não é aprovação |
+| ○ | não calculada | ainda não foi calculada (por exemplo, sem esforços) |
+| ⟳ | desatualizada | uma entrada mudou depois do cálculo; recalcule |
+| ⁇ | indeterminado | ver 4 |
+
+## 4. O que significa "⁇ indeterminado"
+
+O programa **não consegue afirmar** nem que atende nem que não atende, e por isso não mostra número. Acontece, por exemplo, quando a tipologia não tem modelo de rigidez (o requerido fica ⁇), quando falta um dado que o programa se recusa a presumir, ou quando o caso sai do domínio em que o método foi validado. O ⁇ nunca deve ser lido como "aprovado". A ficha informa a causa.
+
+## 5. Limites declarados
+
+1. **Alavanca da mesa do pilar:** só com **1 fileira** tracionada (escolha do programa). Com 2 fileiras a soma por largura tributária da NBR diverge do T-stub da EN.
+2. **Reforço de alma do pilar:** as dimensões são **indicativas** (5.7.7.2); não há dimensionamento. Aparece em magenta, "NÃO FABRICAR", e não sai no IFC, nos arquivos .nc1 nem no plano de corte.
+3. **Ancoragem dos chumbadores no concreto:** **não verificada**.
+4. **Bases (4, 172, 173):** só a rigidez inicial Sj,ini e **somente no domínio sem tração nos chumbadores**, em todas as combinações. Com tração, ⁇. Não há curva M–θ nem Mj,Rd de base. O método é simplificado (EN 1993-1-8, 6.3.4): neste domínio a rigidez calculada fica cerca de 22 % a 25 % abaixo da do MEF, de modo que o requerido pode ser comparado de forma conservadora ou não conservadora dentro dessa faixa. Ec vem do fck pela NBR 6118:2023, 8.2.8 (Ecs), com o agregado que o usuário declara, ou é informado diretamente; sem isso, ⁇. A classificação (EN 5.2.2.5(2)) só sai com comprimento e inércia do pilar vindos do modelo e contraventamento declarado no nó; "não declarado" mostra só o Sj,ini.
+5. **S690:** sem validação contra o MEF.
+6. **Mesa do pilar:** sem validação contra o MEF.
+7. **Tubulares:** critério do CIDECT, não da NBR. Sem diagonal no modelo, ⊘.
+8. **Gusset:** flambagem da chapa por método complementar.
+9. **Capacidade de rotação (EN 6.4):** não é verificada em nenhuma tipologia.
+10. **Rigidez:** há tipologias sem modelo de rigidez; nelas o requerido fica ⁇.
+11. **Detalhamento:** as cotas e os desenhos da ficha são auxiliares, em parte esquemáticos; recortes, folgas, enchimentos, soldas de enrijecedores e demais itens de fabricação devem ser conferidos pelo projetista.
+
+## 6. Arquivos antigos
+
+Ligações salvas antes dos campos novos de base (agregado e Ec) mantêm o veredito de resistência; só a rigidez da base fica ⁇ até o agregado (ou Ec) ser informado.
