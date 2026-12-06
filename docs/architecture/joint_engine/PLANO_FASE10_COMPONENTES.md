@@ -197,3 +197,50 @@ Dados mínimos que qualquer ensaio precisa trazer: geometria completa (incluindo
 ## Fora desta rodada (registro)
 
 Treliça (121–125), gusset (2), pino (191, 192), formado a frio (6) e capacidade de rotação.
+
+## Rodada de 06/12/2026 — pedido "Fase 10: modelo mecânico", avaliação por família
+
+Regra aplicada: tipologia só mostra resposta mecânica depois de validada contra referência independente (exemplo publicado ≤ 5 % ou MEF com método provado ≤ 20 %, **3 casos distintos**). Nada foi calibrado; nenhum golden de resistência mudou; as 6 completas (7, 135, 144, 145, 146, 147) não foram tocadas.
+
+### 1. Bases 4, 172, 173 — Mj,Rd (EN 6.2.8.3, Tabela 6.7) e curva M–θ no domínio sem tração: **não validou, continua só Sj,ini**
+
+Achado novo desta rodada (leitura do texto do SCI P398, Apêndice E, Exemplo E.1, folhas 4 e 5, em `normas/`): o único exemplo publicado de **resistência** de base na pasta tem as duas situações com **tração nos chumbadores** (situação 1: N_L,f = +182 kN de tração, com M = 350 kN·m e N = −2000 kN; situação 2: +1007 kN). O JRC 2.3.7 também tem tração (ver acima). Ou seja:
+
+| Fonte | Domínio | Serve para o domínio liberado (sem tração)? |
+|---|---|---|
+| JRC 2015, 2.3.7 | com tração | não |
+| P398, E.1, situação 1 | com tração (esquerda tracionada, 182 kN) | não |
+| P398, E.1, situação 2 | com tração (1007 kN) | não |
+| MEF (Mecway, linear) | sem tração | só para **rigidez** (desvios −22 % e −25 %, fora dos 20 %); não dá Mj,Rd, que exige escoamento e contato não linear |
+
+Sem nenhum caso publicado no domínio sem tração, a curva M–θ do domínio liberado ficaria sem Mj,Rd validado. Implementar a Tabela 6.7 completa e validá-la nos três casos **com** tração (JRC 2.3.7, P398 E.1 s.1 e s.2) é possível, mas liberaria Mj,Rd num domínio que o dono **não** liberou e que tem rigidez com desvio de +57 % no MEF (caso b). Estimativa: mais de uma semana humana (T-stubs em tração e compressão, Tabelas 6.6 e 6.7, guarda de domínio, três casos, testes e ficha). **Não iniciado; passou-se à família seguinte.**
+
+### 2. Tipo 143 (perfis T) — rigidez do T-stub (k4/k5): **não validou, continua só Mj,Rd**
+
+Não há exemplo publicado de Sj,ini para perfil T na pasta. O MEF independente exige parafuso sólido com contato no furo (`docs/validacao_bases/PROTOCOLO_MEF_PARAFUSADAS.md`) e o método ainda não foi provado reproduzindo o Sj,ini do tipo 7 com esse modelo de parafuso. Estimativa: > 1 semana. **Não iniciado.**
+
+### 3. Emendas com talas (3, 131, 136, 148): **não validou, continua ⁇**
+
+Mesma dependência de k11/k12 (contato do parafuso) e mesma falta de exemplo publicado (P398 D.1 é só resistência). Estimativa: > 1 semana. **Não iniciado.**
+
+### 4. Mistas 161–167: **não validou, continua ⁇**
+
+NBR 8800:2024, Anexo O (O.2 e O.3.1) dá a rigidez em forma fechada, mas não há exemplo resolvido na pasta nem a EN 1994-1-1. Um MEF teria de receber a lei dos conectores e da armadura. Estimativa: > 1 semana. **Não iniciado.**
+
+### 5. Tubulares circulares T/Y (CIDECT DG 9) — tipo 186: **não validou, continua ⁇**
+
+O DG 9 tem a fórmula (eqs. 6.2 e 6.3) e **um** exemplo numérico; a regra pede 3 casos distintos, e o MEF de nó tubular (casca) para os outros dois não está provado. Estimativa: > 1 semana. **Não iniciado.**
+
+### 6. Emendas à tração (132–134, 137) e demais: **sem requisito** (o requisito do projeto é rotacional).
+
+### 7. Ligações simples (0, 1, 101–116, 152) — Q2: **não implementado** ("rotulada por declaração" não foi feita; estado registrado acima).
+
+### Contagem
+
+Tipologias com resposta mecânica completa: **6** (7, 135, 144, 145, 146, 147) — **inalterada**. Só Mj,Rd: 1 (143). Só Sj,ini no domínio sem tração: 3 (4, 172, 173; critério A, já em produto). Sem modelo: 51. O CSV `AUDITORIA_MATRIZ_TIPOLOGIAS.csv` e o seletor não mudaram porque nenhuma tipologia mudou de estado.
+
+### O que destravaria cada item (pedido ao usuário)
+
+1. Bases: um ensaio ou exemplo publicado de base **sem tração** com Mj,Rd e Sj,ini (as referências (?) da tabela abaixo não estão na pasta), **ou** a decisão de liberar também o domínio com tração (aí valem JRC 2.3.7 e P398 E.1 s.1 e s.2 para a resistência, e o desvio de rigidez de +57 % precisa de decisão).
+2. 143 e emendas: o protocolo de MEF com parafuso sólido provado, ou um ensaio publicado.
+3. Mistas: um exemplo resolvido do Anexo O.
