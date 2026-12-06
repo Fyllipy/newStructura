@@ -1755,6 +1755,57 @@ private slots:
         checkAll("fonte maior");
     }
 
+    // 1.2: a memoria de medidas e invalidada quando muda a fonte OU a escala (DPI logico, razao de pixels). Mudar a fonte da tabela, o tamanho em pixels ou a fonte da aplicacao forca
+    // remedicao (o contador de medidas reais sobe); repetir sem mudar nao mede de novo; e a chave de qualquer mudanca de DPI/escala difere da anterior.
+    void a1_fitTableRowsCacheIsInvalidatedByFontAndScaleChanges()
+    {
+        QTableWidget table(4, 1);
+        table.setColumnWidth(0, 120);
+        for (int r = 0; r < 4; ++r) {
+            table.setItem(r, 0, new QTableWidgetItem(QStringLiteral("texto exclusivo da chave de escala numero %1 que quebra em linhas").arg(r)));
+        }
+        int &count = Structura::UI::fitTableRowsMeasureCount();
+        Structura::UI::fitTableRows(&table);
+        const int afterFirst = count;
+        QVERIFY(afterFirst > 0);
+        Structura::UI::fitTableRows(&table);
+        QCOMPARE(count, afterFirst);   // igual: nada remedido
+        QFont bigger = table.font();
+        bigger.setPointSize(bigger.pointSize() + 5);
+        table.setFont(bigger);
+        Structura::UI::fitTableRows(&table);
+        QVERIFY2(count > afterFirst, "mudar a fonte da tabela deve remedir");
+        const int afterFont = count;
+        QFont pixelFont = bigger;
+        pixelFont.setPixelSize(bigger.pointSize() * 2 + 3);   // outro tamanho em pixels
+        table.setFont(pixelFont);
+        Structura::UI::fitTableRows(&table);
+        QVERIFY(count > afterFont);
+        // fonte da aplicacao (tabela sem fonte propria): a mudanca chega a tabela e forca remedicao
+        QTableWidget inheriting(2, 1);
+        inheriting.setColumnWidth(0, 120);
+        inheriting.setItem(0, 0, new QTableWidgetItem(QStringLiteral("texto herdado da fonte da aplicacao, com quebra de linha")));
+        Structura::UI::fitTableRows(&inheriting);
+        const int beforeApp = count;
+        const QFont original = QGuiApplication::font();
+        QFont appFont = original;
+        appFont.setPointSize(original.pointSize() + 7);
+        QGuiApplication::setFont(appFont);
+        QTableWidget after(2, 1);
+        after.setColumnWidth(0, 120);
+        after.setItem(0, 0, new QTableWidgetItem(QStringLiteral("texto herdado da fonte da aplicacao, com quebra de linha")));
+        Structura::UI::fitTableRows(&after);
+        QVERIFY(count > beforeApp);
+        QGuiApplication::setFont(original);
+        // escala: mesma fonte e mesmas metricas, outro DPI logico ou outra razao de pixels => outra chave (QT_SCALE_FACTOR, QT_FONT_DPI, monitor diferente)
+        const QFont f = table.font();
+        const QFontMetrics fm(f);
+        const QString base = Structura::UI::measureKeyPrefix(f, 96.0, 1.0, fm);
+        QVERIFY(base != Structura::UI::measureKeyPrefix(f, 144.0, 1.0, fm));
+        QVERIFY(base != Structura::UI::measureKeyPrefix(f, 96.0, 1.5, fm));
+        QCOMPARE(base, Structura::UI::measureKeyPrefix(f, 96.0, 1.0, fm));
+    }
+
     // A1 + A2 (caminho real com 1.000 ligacoes): dois cliques seguidos no botao "Verificar todas".
     // O 1o clique deve rodar resistencia em < 1000 ms; o 2o clique nao pode chamar forces nem finished,
     // nao pode sobrescrever m_lastMs e deve exibir "Nada a reverificar: todas as 1000 ligacoes ja estao atualizadas."

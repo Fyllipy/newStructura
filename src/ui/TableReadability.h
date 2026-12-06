@@ -9,11 +9,29 @@
 #include <QTableWidget>
 #include <QEvent>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QHash>
+#include <QScreen>
 #include <QTimer>
 #include <algorithm>
 
 namespace Structura::UI {
+
+/// Prefixo da chave da memoria de medidas: tudo que muda o numero que boundingRect devolve alem da largura e do texto. A fonte (familia, tamanho, estilo) NAO basta:
+/// o mesmo tamanho em pontos vira outro tamanho em pixels quando muda o DPI logico (QT_SCALE_FACTOR, QT_FONT_DPI, tela de outro monitor, escala do Windows), e a razao de pixels
+/// do dispositivo tambem. As metricas reais (altura e largura media) entram como ultima defesa: se qualquer coisa mudar a medida da fonte, a chave muda e o texto e remedido.
+inline QString measureKeyPrefix(const QFont &font, double logicalDpi, double devicePixelRatio, const QFontMetrics &metrics)
+{
+    return font.key() + QLatin1Char('|') + QString::number(logicalDpi, 'f', 2) + QLatin1Char('|') + QString::number(devicePixelRatio, 'f', 3) + QLatin1Char('|')
+           + QString::number(metrics.height()) + QLatin1Char('/') + QString::number(metrics.averageCharWidth());
+}
+
+/// Quantas medidas reais (boundingRect) ja foram feitas: os testes confirmam que mudar fonte ou escala forca a remedicao e que repetir nao.
+inline int &fitTableRowsMeasureCount()
+{
+    static int count = 0;
+    return count;
+}
 
 /// Altura de cada linha = a do texto mais alto entre as colunas, quebrando linha na largura util da coluna (calculo proprio: o do Qt subestimava textos longos).
 inline void fitTableRows(QTableWidget *table)
@@ -25,7 +43,8 @@ inline void fitTableRows(QTableWidget *table)
     if (measured.size() > 20000) {
         measured.clear();
     }
-    const QString fontKey = table->font().key();
+    const QScreen *screen = table->screen() ? table->screen() : QGuiApplication::primaryScreen();
+    const QString fontKey = measureKeyPrefix(table->font(), screen ? screen->logicalDotsPerInchY() : 0.0, table->devicePixelRatioF(), fm);
     for (int row = 0; row < table->rowCount(); ++row) {
         int height = fm.height() + 8;
         for (int col = 0; col < table->columnCount(); ++col) {
@@ -38,6 +57,7 @@ inline void fitTableRows(QTableWidget *table)
             const QString key = fontKey + QLatin1Char('|') + QString::number(usable) + QLatin1Char('|') + text;
             auto found = measured.constFind(key);
             if (found == measured.constEnd()) {
+                ++fitTableRowsMeasureCount();
                 found = measured.insert(key, fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, text).height());
             }
             height = std::max(height, found.value() + 8);
