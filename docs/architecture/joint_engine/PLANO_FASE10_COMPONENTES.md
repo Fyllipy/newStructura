@@ -280,3 +280,11 @@ Bases 4, 172 e 173: **resistência (Mj,Rd, FT,Rd, FC,Rd) com tração nos chumba
 
 ## Atualização rodada N1 (06/12/2026)
 A liberação do Mj,Rd das bases com tração (rodada K) está **DESLIGADA** por decisão do dono: **não liberado: 12 de 19 pontos contra a segurança no PBE (L3)**. Nenhum recorte do domínio; a causa está em investigação (N2). Ponto de controle único: `BaseResistanceService::releasedToUser`. Contagem de tipologias com resposta mecânica completa: 6 (inalterada).
+
+## Frente O (modelos desligados): escopo levantado, nada implementado (rodada N)
+- **O1, tipologia 143 (perfis T parafusados):** hoje `NbrResistanceOnly` (resistência pela NBR 8800, 6.3.5, `ColumnFlangeLever`); o núcleo EN de T-stub existe em `src/design/TStub.h`. O exemplo do manual Gerdau (cap. 8, p. 159, W310x44,5; T de W460x68 com Lt = 170: Td = 301 kN, Cd = 372 kN) é **consulta de tabela** (tabelas LT/LMTS, p. 162–186, geometria na figura de cada página): reproduzi-lo exige ler a tabela e a figura (p. 177 e 182) e comparar com a resistência do T pelo texto de 2024. Sj,ini de 143: **sem fonte independente de rigidez** (plano, seção 2) → continua ⁇; só a resistência pode avançar. Esforço: resistência 2 a 3 dias; Sj,ini ≥ 1 semana (k4/k5 de dois T-stubs + k10 + k11/k12 sem fonte).
+- **O2, emendas com chapa de extremidade:** confirmar no catálogo quais de 3, 131, 136, 148 são chapa de extremidade; Yılmaz é rigidez do sistema (kN/mm) com M6 em escala reduzida: conversão para Sj,ini só com o modelo de viga do ensaio (3 a 4 dias). Com talas: ⊘ (k11/k12, ≥ 10 dias).
+- **O3, mistas (161–167):** Anexo O já implementado; falta extrair entradas dos ensaios de Tristão e Bessa (4 a 6 dias).
+- **O4, tubulares:** resistência pelo cap. 7 da EN e NBR 16239 com os casos da Silva 2012 (5 a 8 dias); rigidez T/Y ⊘.
+- **O5, famílias do manual Gerdau:** levantamento de tabela de exemplos resolvidos pendente (2 dias).
+Nenhuma família nova foi ligada ao usuário nem tem código novo; contagem de tipologias com resposta mecânica completa: **6**.
