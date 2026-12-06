@@ -89,6 +89,9 @@ public:
         /// Cortante no painel de alma do pilar (N) pelo equilibrio do no (mesas das vigas + cortante dos pilares, com sinal); < 0 = nao calculado
         double panelShear {-1.0};
         double columnAxial {0.0};     ///< esforco normal do pilar no no (N, modulo), com `panelShear`
+        /// Momentos por eixo da secao da barra (N.mm, modulo): Major = Mx (eixo da inercia Iz do modelo), Minor = My. < 0 = nao informado (plano de flexao desconhecido).
+        double momentMajor {-1.0};
+        double momentMinor {-1.0};
     };
 
     struct Forces {

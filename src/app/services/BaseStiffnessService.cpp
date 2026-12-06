@@ -39,7 +39,8 @@ BaseColumnData BaseStiffnessService::columnFromModel(double lengthMm, double are
     BaseColumnData d;
     d.lengthMm = lengthMm > 0.0 ? lengthMm : 0.0;
     d.areaMm2 = areaM2 > 0.0 ? areaM2 * 1e6 : 0.0;
-    d.inertiaMm4 = std::max(izM4, iyM4) > 0.0 ? std::max(izM4, iyM4) * 1e12 : 0.0;
+    d.inertiaMm4 = izM4 > 0.0 ? izM4 * 1e12 : 0.0;   // eixo de Mx (Iz do modelo), nao "a maior": a orientacao e verificada abaixo
+    d.strongAxisInPlane = izM4 > 0.0 && iyM4 > 0.0 && izM4 >= iyM4;
     d.fyMPa = fyMPa > 0.0 ? fyMPa : 0.0;
     return d;
 }
@@ -160,6 +161,27 @@ BaseStiffnessResult BaseStiffnessService::evaluate(const NodeConnection &c, cons
     out.lines.push_back("  Sem curva M–θ nem Mj,Rd (a Tabela 6.7 não está validada); a ancoragem dos chumbadores no concreto continua não verificada.");
 
     // ---- classificacao 5.2.2.5(2): so com pilar do modelo e contraventamento declarado
+    // plano de flexao do pilar: a EN pede a inercia do pilar NO PLANO da ligacao. O modelo da Mx (eixo de Iz) e My por combinacao; a base so e classificada se o
+    // eixo de Mx e o forte da secao e a flexao e praticamente uniaxial (|My| <= 5 % |Mx| em todas as combinacoes). Do contrario, ⁇.
+    std::string planeProblem;
+    if (!column.strongAxisInPlane) {
+        planeProblem = "o eixo de flexão Mx do modelo não é o eixo forte da seção do pilar (ou a orientação não consta do modelo)";
+    } else {
+        for (const auto &fc : forces->cases) {
+            if (fc.momentMajor < 0.0 || fc.momentMinor < 0.0) {
+                planeProblem = "o modelo não informou os momentos por eixo (Mx, My) de cada combinação";
+                break;
+            }
+            if (fc.momentMinor > BaseStiffnessService::kMinorMomentTolerance * fc.momentMajor) {
+                planeProblem = "a combinação \"" + (fc.name.isEmpty() ? std::string("combinação") : fc.name.toStdString()) + "\" tem flexão fora do eixo forte (|My| > 5 % |Mx|)";
+                break;
+            }
+        }
+        if (forces->cases.isEmpty()) {
+            planeProblem = "o modelo não informou os momentos por eixo (Mx, My) de cada combinação";
+        }
+    }
+    out.lines.push_back("  Plano de flexão do pilar (EN 5.2.2.5): inércia do pilar em torno do eixo de Mx do modelo, aceita só se for o eixo forte da seção e se |My| <= 5 % |Mx| em todas as combinações.");
     JC::ColumnBaseClassInput ci;
     ci.sjIni = first.stiffness;
     ci.columnLength = column.lengthMm;
@@ -168,9 +190,11 @@ BaseStiffnessResult BaseStiffnessService::evaluate(const NodeConnection &c, cons
     ci.fy = column.fyMPa;
     ci.steelModulus = steelModulusMPa;
     ci.bracing = bracing;
-    const JC::ColumnBaseClassResult cr = JC::classifyColumnBase(ci);
+    const JC::ColumnBaseClassResult cr = planeProblem.empty() ? JC::classifyColumnBase(ci) : JC::ColumnBaseClassResult {};
     out.classKind = cr.kind;
-    if (cr.kind == JC::ColumnBaseClass::Undetermined) {
+    if (!planeProblem.empty()) {
+        out.classification = "classificação ⁇ (não concluída): plano de flexão do pilar não determinado (" + planeProblem + "). Mostrado só o Sj,ini; o requerido fica ⁇.";
+    } else if (cr.kind == JC::ColumnBaseClass::Undetermined) {
         std::string what;
         for (const std::string &m : cr.missing) {
             what += (what.empty() ? "" : "; ") + m;

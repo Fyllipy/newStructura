@@ -28,6 +28,9 @@ struct BaseColumnData {
     double inertiaMm4 {0.0};
     double areaMm2 {0.0};
     double fyMPa {0.0};
+    /// Inercia do pilar no plano de flexao da base: a da secao em torno do eixo de Mx (Iz do modelo). So vale se esse for o eixo forte (Iz >= Iy): a geometria da
+    /// rigidez (z = d - tf) e a da flexao em torno do eixo forte. false = orientacao do pilar nao determinada pelo modelo.
+    bool strongAxisInPlane {false};
 };
 
 struct BaseStiffnessResult {
@@ -49,6 +52,8 @@ class BaseStiffnessService
 public:
     /// Pilar a partir do modelo (SI: area em m2, inercias em m4; o eixo forte e a maior das duas). 0 em qualquer dado ausente.
     [[nodiscard]] static BaseColumnData columnFromModel(double lengthMm, double areaM2, double izM4, double iyM4, double fyMPa);
+    /// Tolerancia do plano de flexao: a classificacao so vale com |My| <= 5 % de |Mx| em TODAS as combinacoes (flexao praticamente uniaxial no eixo forte).
+    static constexpr double kMinorMomentTolerance = 0.05;
     [[nodiscard]] static bool isBase(const Structura::App::ProjectData::NodeConnection &connection);
     /// `forces`: as combinacoes de que depende a guarda do dominio (TODAS precisam estar sem tracao nos chumbadores). `column` e `bracing` (1 contraventada,
     /// 2 nao contraventada, 0 nao declarada) so alimentam a classificacao; sem eles fica so o Sj,ini. `steelModulusMPa`: E do aco.

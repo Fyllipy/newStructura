@@ -778,6 +778,8 @@ private slots:
         fc.name = "C1";
         fc.axial = -nKn * 1000.0;   // + tracao
         fc.moment = mKnm * 1e6;
+        fc.momentMajor = mKnm * 1e6;   // Mx; My = 0: flexao uniaxial no eixo forte
+        fc.momentMinor = 0.0;
         f.cases = {fc};
         f.axial = fc.axial;
         f.moment = fc.moment;
@@ -853,6 +855,44 @@ private slots:
         const auto col = columnOf(4000.0);
         QVERIFY(std::abs(col.areaMm2 - 4940.0) < 1e-6 && std::abs(col.inertiaMm4 - 8.581e7) < 1e-3);
         QVERIFY(AS::BaseStiffnessService::columnFromModel(4000.0, 0.0, 0.0, 0.0, 345.0).inertiaMm4 == 0.0);   // ausente = 0 (nunca presumido)
+    }
+
+    // 1.1: plano de flexao do pilar. A EN 5.2.2.5 pede a inercia do pilar NO PLANO da ligacao; o modelo da Mx (eixo de Iz) e My por combinacao. Sem o eixo forte em Mx
+    // ou com flexao fora do eixo forte (|My| > 5 % |Mx|) a classificacao fica ⁇ com a razao "plano de flexao do pilar nao determinado"; o Sj,ini continua aparecendo.
+    void d3_classificationNeedsTheBendingPlaneOfTheColumn()
+    {
+        const NC base = baseWith(1, 0.0);
+        const std::string reason = "plano de flexão do pilar não determinado";
+        // pilar girado 90 graus (Iz < Iy): o eixo de Mx e o fraco
+        const auto rotated = AS::BaseStiffnessService::columnFromModel(4000.0, 4.94e-3, 1.0e-6, 8.581e-5, 345.0);
+        QVERIFY(!rotated.strongAxisInPlane);
+        auto r = AS::BaseStiffnessService::evaluate(base, compressionOnly(500.0, 20.0), rotated, 1, kE);
+        QVERIFY(r.available && r.classKind == JC::ColumnBaseClass::Undetermined);
+        QVERIFY2(r.classification.find(reason) != std::string::npos, r.classification.c_str());
+        // flexao biaxial: My = 20 % de Mx
+        auto biaxial = compressionOnly(500.0, 20.0);
+        biaxial.cases[0].momentMinor = 0.2 * biaxial.cases[0].momentMajor;
+        r = AS::BaseStiffnessService::evaluate(base, biaxial, columnOf(4000.0), 1, kE);
+        QVERIFY(r.available && r.classKind == JC::ColumnBaseClass::Undetermined);
+        QVERIFY2(r.classification.find(reason) != std::string::npos && r.classification.find("My") != std::string::npos, r.classification.c_str());
+        // momentos por eixo nao informados pelo modelo
+        auto unknown = compressionOnly(500.0, 20.0);
+        unknown.cases[0].momentMajor = -1.0;
+        unknown.cases[0].momentMinor = -1.0;
+        r = AS::BaseStiffnessService::evaluate(base, unknown, columnOf(4000.0), 1, kE);
+        QVERIFY(r.available && r.classKind == JC::ColumnBaseClass::Undetermined);
+        QVERIFY2(r.classification.find(reason) != std::string::npos, r.classification.c_str());
+        // dentro da tolerancia (My = 5 % de Mx) e eixo forte: classifica (5.2a, lambda0 = 0,40)
+        auto nearUniaxial = compressionOnly(500.0, 20.0);
+        nearUniaxial.cases[0].momentMinor = 0.05 * nearUniaxial.cases[0].momentMajor;
+        r = AS::BaseStiffnessService::evaluate(base, nearUniaxial, columnOf(4000.0), 1, kE);
+        QVERIFY2(r.classKind == JC::ColumnBaseClass::Rigid, r.classification.c_str());
+        // o criterio fica escrito na memoria do calculo (ficha e memorial)
+        bool documented = false;
+        for (const std::string &line : r.lines) {
+            documented = documented || line.find("Plano de flexão do pilar") != std::string::npos;
+        }
+        QVERIFY(documented);
     }
 
     // No estado da ligacao: base so rigidez (nenhuma curva), com a declaracao; com tracao, ⁇; as demais tipologias nao mudam

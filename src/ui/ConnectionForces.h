@@ -68,6 +68,8 @@ inline std::optional<Structura::App::Services::ConnectionService::Forces> connec
         fc.shear = std::hypot(e.Vy, e.Vz);
         fc.axial = e.N;
         fc.moment = std::max(std::abs(e.Mx), std::abs(e.My));
+        fc.momentMajor = std::abs(e.Mx);
+        fc.momentMinor = std::abs(e.My);
         forces.cases.append(fc);
     }
     return forces;
