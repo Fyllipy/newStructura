@@ -68,3 +68,8 @@ Ligações salvas antes dos campos novos de base (agregado e Ec) mantêm o vered
 
 ### Limite empírico de 55 % de FC,Rd (L3, achado pendente de decisão)
 O limite de 55 % de FC,Rd das bases com tração é **empírico**: foi fixado abaixo do último ponto que concorda com o Manual Gerdau PBE no perfil W250x73 (tabela da p. 266, N = 369 kN, 57 %, +3 %). Em outros 5 perfis do mesmo manual (p. 243, 254, 257, 263, 264), **12 dos 19 pontos dentro do domínio ficam acima do Mdmax do manual (até +59 %)**; o limite de tração do manual não está impresso e o inferido no W250x73 não se repete. Ver `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`, seção L3. A ficha e o memorial ainda não trazem esta declaração (aguarda a decisão do dono sobre restringir ou desligar o domínio).
+
+### Famílias que continuam ⊘ (rodada M)
+- **Emendas com talas (3, 131, 136, 148):** sem exemplo resolvido nem ensaio reproduzível de Sj,ini na pasta (Yılmaz mede a rigidez do sistema; Yan trata emenda de pilar SHS). Continua ⊘.
+- **Tubulares circulares T/Y (186) e demais (181–185):** sem fórmula de rigidez validada nem exemplo resolvido (Ajwad: ramal em chapa, não aplicável; Garifullin: RHS, o método dos componentes superestima 1,1 a 2,1×). Continua ⊘.
+- **Mistas (161–167):** Anexo O implementado, mas sem reprodução de ensaio; a força axial no painel e a laje *slim-floor* não são cobertas pelo Anexo O. Continua ⊘ ao usuário.

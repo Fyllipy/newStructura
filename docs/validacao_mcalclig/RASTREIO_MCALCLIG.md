@@ -33,3 +33,7 @@ Resumo: 7 itens; 7 confirmados em 2023/2024; 2 divergências de material (decidi
 ## Rodada G/H (06/12/2026)
 
 Nenhum ponto novo foi apoiado no material do mCalcLIG. As fontes da rodada (Oliveira, CBFEM book, Gerdau, Leissmann, Gonçalves, Maggi, UFJF) são publicações de terceiros; as cláusulas da EN 1993-1-8:2005 usadas (6.2.5, 6.2.6.9, 6.2.8.3 e Tabela 6.7, 6.3.4) foram conferidas no texto em `normas/`. A NBR 8800:2024, 6.7.1.3 e 6.7.2, foi conferida para o arrancamento (ver `REFERENCIAS_PUBLICADAS.md`, G7 (d)). Nenhum caso foi validado contra o mCalcLIG executado.
+
+## Rodada L/M (06/12/2026)
+
+Nenhum ponto novo foi apoiado no material do mCalcLIG. Fontes da rodada: Manual Gerdau PBE (L3), CBFEM book (L4), teses Tristão, Bessa, Yılmaz, artigos de Duarte, Yan, Ajwad, Garifullin, Nardino e dissertação Silva (M). O `RELATORIO.md` continua dizendo "nenhum caso validado contra o mCalcLIG executado".

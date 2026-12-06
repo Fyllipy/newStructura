@@ -272,3 +272,8 @@ Detalhe e premissas: `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`. **Nenh
 
 ## Atualização rodada K
 Bases 4, 172 e 173: **resistência (Mj,Rd, FT,Rd, FC,Rd) com tração nos chumbadores liberada no domínio restrito** (BaseResistanceService; 2 chumbadores por fileira, 4 no total, N ≤ 0, concreto ≤ 55 % de FC,Rd). Sj,ini e curva M–θ com tração desligados. Pendências: G3 (Leissmann, Gonçalves), 10.2 do CBFEM, G5 (UFJF), famílias do manual Gerdau, golden numerics.txt (contagem de campos das 3 bases +3 e linhas de barras divergentes no HEAD: aguardam autorização/investigação).
+
+## Atualização rodada L/M (06/12/2026)
+- **L3:** o limite de 55 % de FC,Rd das bases com tração é empírico e **não se sustenta** em outros 5 perfis do Manual Gerdau PBE (12 de 19 pontos contra a segurança, até +59 %); domínio **não alterado**, decisão do dono pendente. Ver `REFERENCIAS_PUBLICADAS.md`, seção L3.
+- **L4:** CBFEM 10.1 decomposto: k2/k3 dependem da dimensão da solda em beff; Mj,Rd do produto concorda com o CBFEM do livro (+0,5 %) e fica +7,6 % acima do CM; nada ajustado.
+- **M (mistas, emendas e tubulares):** inventário de 9 documentos e casos por família em `REFERENCIAS_PUBLICADAS.md` (M1, M2). Estados inalterados: mistas 161–167, emendas 3/131/136/148 e tubulares 181–186 continuam ⊘; contagem de tipologias com resposta mecânica completa: **6** (inalterada). Esforços estimados: mistas 4 a 6 dias (+3 a 5), emendas com talas ≥ 10, tubulares CHS T/Y 5 a 10. Critério proposto para ensaios: decisão do dono.
