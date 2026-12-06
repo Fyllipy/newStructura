@@ -58,16 +58,21 @@ O programa **não consegue afirmar** nem que atende nem que não atende, e por i
 
 Ligações salvas antes dos campos novos de base (agregado e Ec) mantêm o veredito de resistência; só a rigidez da base fica ⁇ até o agregado (ou Ec) ser informado.
 
-## Bases (4, 172, 173): Mj,Rd com tração nos chumbadores (rodada K)
+## Bases (4, 172, 173): Mj,Rd com tração nos chumbadores — NÃO LIBERADO (decisão do dono, rodada N1)
 
-**Passou a ser calculado** (método complementar da EN 1993-1-8:2005, 6.2.6.9, 6.2.6.11-12, 6.2.8, Tabela 6.7; a NBR 8800:2024 não traz o método dos componentes e suas verificações da base não mudaram): o Mj,Rd e as resistências FT,Rd (T-stub tracionado) e FC,Rd (concreto sob a mesa), por combinação, na ficha e no memorial. Não altera o veredito da NBR; a base não fica ✔ enquanto a ancoragem pelo cone de concreto for ⊘ LIMITE DO MÉTODO.
+**O usuário vê ⊘ LIMITE DO MÉTODO em todo o domínio com tração.** Motivo: no Manual Gerdau PBE (NBR 8800:2008), **12 de 19 pontos de 5 perfis ficam contra a segurança** (Mj,Rd da EN acima do Mdmax do manual, até +58,8 %). O limite anterior de 55 % de FC,Rd era empírico (um só perfil, W250x73) e não se sustentou; **não foi substituído por outro recorte** (seria calibrar a 5 perfis de uma única fonte).
 
-**Domínio liberado (restrito pelo portão K1):** 4 chumbadores, 2 por fileira tracionada (nb = 1); esforço axial de compressão ou nulo; lado esquerdo tracionado e direito comprimido; concreto a no máximo 55 % de FC,Rd no estado resistente.
+| Perfil (página) | Pontos contra a segurança | Maior desvio |
+|---|---|---|
+| W200x59 (254) | N = 76 e 0 | +58,8 % |
+| W200x100 (257) | N = 475 | +15,5 % |
+| W250x44,8 (264) | N = 169, 113, 56, 0 | +16,8 % |
+| W250x38,5 (263) | N = 146, 97, 49, 0 | +16,4 % |
+| W150x37,1 (243) | N = 128 | +15,2 % |
 
-**Continua ⊘ (LIMITE DO MÉTODO, com o motivo):** 3 ou mais chumbadores por fileira (a EN fixa nb só para fileiras de 2); mais de uma fileira por lado (6, 8 chumbadores); tração axial (sem evidência); ambos os lados comprimidos ou tracionados; concreto acima de 55 % de FC,Rd (o PBE do manual Gerdau fica 26 % a 96 % abaixo da EN em N = 492 a 737 kN). Dado ausente (chumbadores por fileira, graute, porca, comprimento embutido): FALTA INFORMAR. **Sj,ini e curva M–θ com tração seguem desligados.**
+O código (`baseMomentResistanceTensionCompression`, `BaseResistanceService::components/atAxial`), os dados e os testes permanecem; só deixa de chegar ao usuário, por um único ponto de controle: `BaseResistanceService::releasedToUser` (padrão `false`). Sj,ini e a curva M–θ com tração seguem desligados; Sj,ini sem tração, a resistência à compressão e as demais saídas da base não mudam.
 
-### Limite empírico de 55 % de FC,Rd (L3, achado pendente de decisão)
-O limite de 55 % de FC,Rd das bases com tração é **empírico**: foi fixado abaixo do último ponto que concorda com o Manual Gerdau PBE no perfil W250x73 (tabela da p. 266, N = 369 kN, 57 %, +3 %). Em outros 5 perfis do mesmo manual (p. 243, 254, 257, 263, 264), **12 dos 19 pontos dentro do domínio ficam acima do Mdmax do manual (até +59 %)**; o limite de tração do manual não está impresso e o inferido no W250x73 não se repete. Ver `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`, seção L3. A ficha e o memorial ainda não trazem esta declaração (aguarda a decisão do dono sobre restringir ou desligar o domínio).
+**Critério de religação (proposta, decisão do dono):** nenhum ponto contra a segurança acima de +5 % em pelo menos 5 perfis do PBE e pelo menos 3 casos independentes do manual Gerdau dentro do domínio.
 
 ### Famílias que continuam ⊘ (rodada M)
 - **Emendas com talas (3, 131, 136, 148):** sem exemplo resolvido nem ensaio reproduzível de Sj,ini na pasta (Yılmaz mede a rigidez do sistema; Yan trata emenda de pilar SHS). Continua ⊘.

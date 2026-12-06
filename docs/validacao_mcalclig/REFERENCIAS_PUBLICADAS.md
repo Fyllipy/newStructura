@@ -231,3 +231,6 @@ Lidos por extração de texto completa; tabelas e figuras de resultados renderiz
 
 **Próximo passo mais barato e esforço (dias de trabalho humano):** mistas: extrair as entradas de 3 ensaios de Tristão/Bessa sem axial e reproduzir com o Anexo O — **4 a 6 dias**, destravar 161–167 com fonte independente adicional — **+3 a 5**; emendas com talas: sem exemplo nem ensaio de Sj,ini; implementar k11/k12 e um MEF com contato — **≥ 10 dias**; tubulares CHS T/Y: implementar DG9 e obter 2 casos independentes (MEF de casca provado) — **5 a 10 dias**.
 O que um caso exigir e a norma de 2024 não cobrir (Anexo O): a força axial no painel da alma e a laje *slim-floor* (CoSFB) **não** estão no Anexo O.
+
+## N1: liberação das bases com tração DESLIGADA (decisão do dono, 06/12/2026)
+Onde acima se lê "liberado", "domínio liberado" ou "limite de 55 % de FC,Rd" (K1, K2, L3), vale: **não liberado: 12 de 19 pontos contra a segurança no PBE (L3)**. O usuário vê ⊘ LIMITE DO MÉTODO. Resumo: W200x59 +58,8 % (N = 76, 0); W200x100 +15,5 % (N = 475); W250x44,8 +16,8 %; W250x38,5 +16,4 %; W150x37,1 +15,2 %. As linhas do `EVIDENCIA_BASES.csv` "dominio liberado" passam a "função desligada (não liberada)". Ponto de controle: `BaseResistanceService::releasedToUser`.

@@ -182,6 +182,8 @@ private:
             f.moment = fc.moment;
             return f;
         };
+        // N1: o golden da FUNCAO desligada permanece (ligado so aqui, por escopo); o que o usuario ve e testado em TestConnectionState (⊘ LIMITE DO METODO)
+        struct ReleaseScope { bool prev; ReleaseScope() : prev(AS::BaseResistanceService::releasedToUser) { AS::BaseResistanceService::releasedToUser = true; } ~ReleaseScope() { AS::BaseResistanceService::releasedToUser = prev; } } releaseScope;
         auto line = [&](const char *tag, const Structura::App::ProjectData::NodeConnection &conn, const ConnectionService::Forces &f) {
             const auto r = AS::BaseResistanceService::evaluate(conn, f);
             out << "resistencia-base " << tag << " ";

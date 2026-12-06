@@ -2,6 +2,7 @@
 // resistencia e requisito separados e impressao digital das entradas (um teste por tipo de entrada).
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
+#include "app/services/BaseResistanceService.h"
 #include "ui/ConnectionDialog.h"
 
 #include <QtTest/QtTest>
@@ -253,8 +254,8 @@ private slots:
         QCOMPARE(noYoung.mechanical, MechanicalStatus::Unavailable);   // sem E nao ha resposta (nada e presumido)
     }
 
-    // K2: base com tracao nos chumbadores: Mj,Rd (EN, complementar) aparece no estado; Sj,ini com tracao CONTINUA desligado; 3 por fileira e dado ausente viram ⊘ com a causa
-    void baseMjRdWithTensionIsAddedAndStiffnessStaysOff()
+    // N1: o Mj,Rd da base com tracao NAO e liberado ao usuario (12 de 19 pontos do PBE contra a seguranca): estado em TODO o dominio = ⊘ LIMITE DO METODO, sem numero
+    void baseMjRdWithTensionIsNotReleasedToUser()
     {
         const auto lookup = ConnectionService::withoutModel();
         auto base = make(4);
@@ -272,23 +273,31 @@ private slots:
         f.cases = {fc};
         f.axial = fc.axial;
         f.moment = fc.moment;
+        QVERIFY(!BaseResistanceService::releasedToUser);   // padrao desligado
+        const auto off = ConnectionStateService::compute(base, inputsWith(lookup, f));
+        QCOMPARE(off.baseMjRdKnm, 0.0);
+        QCOMPARE(off.baseMjRdCause, ConnectionService::UnverifiableCause::MethodLimit);
+        QVERIFY2(off.baseMjRdNote.contains(QStringLiteral("NÃO liberado")) && off.baseMjRdNote.contains(QStringLiteral("12 de 19")), qPrintable(off.baseMjRdNote));
+        QCOMPARE(off.sjIniKnm, 0.0);
+        QVERIFY(off.mechanical != MechanicalStatus::StiffnessOnly && off.mechanical != MechanicalStatus::Curve);
+        // dado ausente e 3 por fileira tambem ficam ⊘ pelo mesmo ponto de controle
+        auto three = base;
+        three.values["anchorsPerRow"] = 3.0;
+        QCOMPARE(ConnectionStateService::compute(three, inputsWith(lookup, f)).baseMjRdCause, ConnectionService::UnverifiableCause::MethodLimit);
+        // a funcao continua intacta: religada SO neste escopo, o calculo anterior reaparece (K2)
+        struct Scope { Scope() { BaseResistanceService::releasedToUser = true; } ~Scope() { BaseResistanceService::releasedToUser = false; } } scope;
         const auto ok = ConnectionStateService::compute(base, inputsWith(lookup, f));
         QVERIFY2(ok.baseMjRdKnm > 0.0, qPrintable(ok.baseMjRdNote));
         QCOMPARE(ok.baseMjRdCause, ConnectionService::UnverifiableCause::None);
-        QCOMPARE(ok.sjIniKnm, 0.0);   // Sj,ini com tracao: desligado
-        QVERIFY(ok.mechanical != MechanicalStatus::StiffnessOnly && ok.mechanical != MechanicalStatus::Curve);
+        QCOMPARE(ok.sjIniKnm, 0.0);   // Sj,ini com tracao: desligado em qualquer caso
         QVERIFY(ok.baseMjRdNote.contains(QStringLiteral("complementar")));
-        auto three = base;
-        three.values["anchorsPerRow"] = 3.0;
         const auto limited = ConnectionStateService::compute(three, inputsWith(lookup, f));
-        QCOMPARE(limited.baseMjRdKnm, 0.0);
         QCOMPARE(limited.baseMjRdCause, ConnectionService::UnverifiableCause::MethodLimit);
-        QVERIFY2(limited.baseMjRdNote.contains(QStringLiteral("LIMITE DO MÉTODO")) && limited.baseMjRdNote.contains(QStringLiteral("3 chumbadores")), qPrintable(limited.baseMjRdNote));
+        QVERIFY2(limited.baseMjRdNote.contains(QStringLiteral("3 chumbadores")), qPrintable(limited.baseMjRdNote));
         auto missing = base;
         missing.values["groutT"] = 0.0;
         const auto noGrout = ConnectionStateService::compute(missing, inputsWith(lookup, f));
         QCOMPARE(noGrout.baseMjRdCause, ConnectionService::UnverifiableCause::MissingInput);
-        QVERIFY2(noGrout.baseMjRdNote.contains(QStringLiteral("graute")), qPrintable(noGrout.baseMjRdNote));
     }
 
     // K3(b): inclinacao da viga pelo no, funcao pura (a mesma que MainWindow::connectionModelSkew usa)

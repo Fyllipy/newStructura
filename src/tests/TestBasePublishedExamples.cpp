@@ -452,10 +452,10 @@ private slots:
                 ++inside;
                 QVERIFY2(r.mjRdKnm < p.m, qPrintable(id));   // dentro do dominio a EN fica ABAIXO do manual (lado seguro)
                 QVERIFY2(r.concreteUtilization <= BaseResistanceService::kMaxConcreteUtilization, qPrintable(id));
-                add(QStringLiteral("Gerdau PBE x produto (BaseResistanceService, dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
+                add(QStringLiteral("Gerdau PBE x produto (BaseResistanceService, funcao desligada: nao liberada)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
             } else {
                 QVERIFY2(raw.concreteUtilization > BaseResistanceService::kMaxConcreteUtilization, qPrintable(id));
-                addDiverges(QStringLiteral("Gerdau PBE x EN sem portao (FORA do dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, raw.mjRdKnm);
+                addDiverges(QStringLiteral("Gerdau PBE x EN sem portao (funcao desligada, fora do dominio testado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, raw.mjRdKnm);
             }
         }
         QCOMPARE(inside, 3);   // N = 0, 123 e 246 kN
@@ -492,7 +492,7 @@ private slots:
                     if (!safe) ++unsafe;
                     lines << QStringLiteral("DENTRO %1 | produto %2 | manual %3 | %4 %5 % | %6").arg(id).arg(r.mjRdKnm, 0, 'f', 1).arg(p.m, 0, 'f', 1)
                                  .arg(dev >= 0 ? QStringLiteral("+") : QString()).arg(dev, 0, 'f', 1).arg(safe ? QStringLiteral("conservador") : QStringLiteral("CONTRA A SEGURANCA"));
-                    add(QStringLiteral("Gerdau PBE outros perfis x produto (dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
+                    add(QStringLiteral("Gerdau PBE outros perfis x produto (funcao desligada: nao liberada)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
                 } else if (p.m > 0.0) {
                     ++outside;
                     lines << QStringLiteral("FORA   %1 | EN sem portao %2 | manual %3 | %4 % | concreto %5 % de FC,Rd").arg(id).arg(raw.mjRdKnm, 0, 'f', 1).arg(p.m, 0, 'f', 1)
@@ -504,7 +504,7 @@ private slots:
         // A formula de 2008 (leitura da geometria nas figuras) reproduz a regiao COMPRIMIDA da tabela em todos os perfis (|erro| < 1 % em 16 a 18 dos 21 pontos): a leitura esta certa.
         for (const auto &pr : pbeProfiles())
             QVERIFY2(reproduced2008.value(QString::fromLatin1(pr.name)) >= 16, pr.name);
-        // ACHADO L3 (decisao do dono pendente): dentro do dominio liberado, 12 de 19 pontos ficam CONTRA A SEGURANCA em relacao ao manual (ate +59 %, W200x59 N=0). O limite de tracao
+        // ACHADO L3 (decisao do dono: liberacao DESLIGADA, N1): dentro do dominio testado, 12 de 19 pontos ficam CONTRA A SEGURANCA em relacao ao manual (ate +59 %, W200x59 N=0). O limite de tracao
         // inferido no W250x73 (flexao da placa com largura bf) NAO reproduz a cauda tracionada dos outros perfis (a tabela fica acima dele): a regra de 55 % nao se sustenta.
         // O teste fixa o achado; se o dominio for restringido, este numero deve cair a 0.
         QVERIFY(inside > 0);

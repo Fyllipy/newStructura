@@ -36,8 +36,7 @@ constexpr double kGammaA1 = 1.10, kGammaA2 = 1.35;   // NBR 8800:2024, Tabela 3
 std::string BaseResistanceResult::declaration()
 {
     return "Mj,Rd e resistência dos componentes pela EN 1993-1-8:2005 (6.2.6.11-12, 6.2.8, Tabela 6.7), método COMPLEMENTAR à NBR 8800:2024, que não traz o método dos componentes; "
-           "as verificações da NBR da base não mudam. Evidência: JRC 2.3.7, SCI P398 E.1, PBE do manual Gerdau (N = 0 a 369 kN: de -11 % a +3 %; N = 492 a 737 kN: EN 26 % a 96 % acima do manual, "
-           "região excluída) e Oliveira 2015 (nb = 3 reproduz; a leitura literal nb = 1,5 dá -31,6 % e -16,2 % em duas espessuras, conservador). Fontes acadêmicas e oficiais distintas. "
+           "as verificações da NBR da base não mudam. Evidência: JRC 2.3.7, SCI P398 E.1, PBE do manual Gerdau (W250x73: de -11 % a +3 %; em outros 5 perfis, 12 de 19 pontos ficam contra a segurança, até +58,8 %: NÃO LIBERADO) e Oliveira 2015 (nb = 3 reproduz; a leitura literal nb = 1,5 dá -31,6 % e -16,2 % em duas espessuras, conservador). Fontes acadêmicas e oficiais distintas. "
            "Sj,ini e curva M–θ com tração continuam desligados.";
 }
 
@@ -100,6 +99,10 @@ BaseResistanceResult BaseResistanceService::evaluate(const NodeConnection &c, co
         out.reason = why;
         return out;
     };
+
+    if (!releasedToUser) {
+        return fail(Cause::MethodLimit, "Mj,Rd da base com tração NÃO liberado: no PBE do manual Gerdau (NBR 8800:2008), 12 de 19 pontos de 5 perfis ficam contra a segurança (até +58,8 %) e o limite de tração do manual não está impresso; o cálculo segue em validação e nenhum valor é apresentado. A verificação da NBR 8800:2024 da base não muda.");
+    }
 
     // ---- dados da ficha (nada presumido)
     std::string missing;

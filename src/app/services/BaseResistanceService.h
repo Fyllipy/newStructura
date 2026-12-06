@@ -1,5 +1,6 @@
 #pragma once
 
+// *** N1 (decisao do dono): LIBERACAO DESLIGADA (releasedToUser = false): ao usuario chega so ⊘ LIMITE DO METODO; 12 de 19 pontos do PBE (5 perfis) ficam contra a seguranca. O texto abaixo descreve o calculo, nao o que o usuario ve. ***
 // BASES DE PILAR (tipologias 4, 172 e 173): Mj,Rd e resistencia dos componentes NO DOMINIO COM TRACAO nos chumbadores, pelo metodo dos componentes da
 // EN 1993-1-8:2005 (6.2.6.11 e 6.2.6.12, 6.2.8 e Tabela 6.7). METODO COMPLEMENTAR a NBR 8800:2024, que nao traz o metodo dos componentes: as verificacoes da NBR
 // da base (checkBasePlate) NAO mudam. Decisao do dono: liberar so o Mj,Rd e a resistencia dos componentes; Sj,ini e curva M-teta com tracao seguem desligados.
@@ -69,6 +70,10 @@ class BaseResistanceService
 public:
     /// Maior utilizacao de FC,Rd com evidencia concordante (PBE do manual: 0,571 em N = 369 kN, +3 %; a seguinte, 0,65, diverge +26 %); adotado abaixo do ultimo ponto que concorda.
     static constexpr double kMaxConcreteUtilization = 0.55;
+    /// PONTO UNICO DE CONTROLE (decisao do dono, rodada N1): o Mj,Rd com tracao NAO e liberado ao usuario. Motivo: no PBE do manual Gerdau, 12 de 19 pontos de 5 perfis
+    /// (W200x59, W200x100, W250x44,8, W250x38,5, W150x37,1) ficam CONTRA A SEGURANCA (ate +58,8 %). Com false, evaluate() devolve LIMITE DO METODO em todo o dominio; as
+    /// funcoes (components, atAxial, baseMomentResistanceTensionCompression), os dados e os testes permanecem. Religar so por decisao do dono (criterio em MANUAL_LIGACOES_LIMITES.md).
+    static inline bool releasedToUser = false;
     /// Camada de componentes: FT,Rd (T-stub tracionado, EN 6.2.6.11 e Tabela 6.2) e FC,Rd (concreto sob a mesa, 6.2.6.9).
     [[nodiscard]] static BaseComponentsResult components(const BaseComponentsInput &input);
     /// Mj,Rd para um esforco axial (+ tracao) e um momento. `gated` = true aplica o DOMINIO LIBERADO (compressao ou N = 0, tracao governando ou concreto <= 55 % de FC,Rd, Tabela 6.7);
