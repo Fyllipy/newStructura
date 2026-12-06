@@ -1344,7 +1344,7 @@ QList<ModelDim> modelDims(const NodeConnection &c)
         out.append({c.memberId, false, {QStringLiteral("beamFy"), QStringLiteral("webFy")}, {}, QObject::tr("fy da viga"), 1});
         out.append({c.memberId, false, {QStringLiteral("beamFu"), QStringLiteral("webFu")}, {}, QObject::tr("fu da viga"), 2});
         out.append({c.memberId, false, {QStringLiteral("beamR")}, {QStringLiteral("r")}, QObject::tr("Raio de concordância mesa–alma"), 0, true});
-        if (c.type == NodeConnection::kBasePlate || c.type == 172 || c.type == 173) {   // base de pilar: a barra da ligacao e o pilar
+        if (ConnectionCatalog::baseType(c.type) == NodeConnection::kBasePlate) {   // base de pilar: a barra da ligacao e o pilar
             out.append({c.memberId, false, {QStringLiteral("colD")}, {d, D}, QObject::tr("Altura do pilar"), 0, true});
             out.append({c.memberId, false, {QStringLiteral("colBf")}, {bf, b}, QObject::tr("Largura da mesa do pilar"), 0, true});
             out.append({c.memberId, false, {QStringLiteral("colTf")}, {tf}, QObject::tr("Espessura da mesa do pilar"), 0, true});

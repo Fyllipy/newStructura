@@ -5,6 +5,7 @@
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionPairRules.h"
 #include "app/services/ConnectionRequirementService.h"
+#include "app/services/ConnectionDuplicateService.h"
 #include "app/services/ConnectionRequiredKeys.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
@@ -126,6 +127,7 @@ struct Harness {
     int lastSelectedInModel {0};
     int sheetOpened {0};
     int goToFieldFor {0};
+    int cleanCalls {0};
     int lastSheetId {0};
     bool lastSheetEdit {false};
     int selectedNode {0};
@@ -223,6 +225,20 @@ struct Harness {
         cb.applyModelDimensionsTo = [this](const QList<int> &ids) {
             appliedTo = ids;
             return ids;   // todas mudaram
+        };
+        cb.auditDuplicates = [this]() {
+            Structura::App::ProjectData::ProjectExtras e;
+            e.connections = connections;
+            return Structura::App::Services::ConnectionDuplicateService::audit(e);
+        };
+        cb.cleanDuplicates = [this](const Structura::App::Services::ConnectionDuplicateService::Audit &audit) {
+            ++cleanCalls;
+            Structura::App::ProjectData::ProjectExtras e;
+            e.connections = connections;
+            QVector<QPair<int, NodeConnection>> removed;
+            const QList<int> ids = Structura::App::Services::ConnectionDuplicateService::apply(e, audit, &removed);
+            connections = e.connections;
+            return ids;
         };
         cb.removeConnections = [this](const QList<int> &ids) {
             for (const int id : ids) {
@@ -324,6 +340,26 @@ private slots:
         panel.selectRow(okRow);
         QVERIFY2(!panel.goToFieldButton()->isVisibleTo(&panel), "so a linha que falta dado oferece \"Ir para o campo\"");
         Structura::App::Services::setRequiredKeysEnforcedTypes({});
+    }
+
+    // Fase 9, frente 3.2: "Limpar ligacoes duplicadas…" mostra a previa, so age apos confirmacao explicita e nunca mexe em quem nao e duplicada
+    void cleanDuplicatesShowsPreviewNeedsConfirmationAndKeepsTheOthers()
+    {
+        Harness h;
+        h.connections = {shearTab(1, 10), shearTab(2, 10), shearTab(3, 11)};
+        h.connections[1].memberId = h.connections[0].memberId;   // 1 e 2: mesmo par, mesmo no, mesma tipologia
+        ConnectionManagerPanel panel(h.callbacks());
+        h.confirmAnswer = false;
+        QCOMPARE(panel.cleanDuplicates(), -1);   // recusou: nada muda
+        QCOMPARE(h.connections.size(), 3);
+        QCOMPARE(h.cleanCalls, 0);
+        QVERIFY2(panel.lastDuplicatePreview().contains(QStringLiteral("Preservar: L-001")) && panel.lastDuplicatePreview().contains(QStringLiteral("Remover: L-002")), qPrintable(panel.lastDuplicatePreview()));
+        QVERIFY(h.lastConfirmText.contains(QStringLiteral("Limpar agora?")));
+        h.confirmAnswer = true;
+        QCOMPARE(panel.cleanDuplicates(), 1);
+        QCOMPARE(h.cleanCalls, 1);
+        QCOMPARE(h.connections.size(), 2);
+        QVERIFY(h.connections[0].id == 1 && h.connections[1].id == 3);
     }
 
     void filtersByStateAndByTypologyMatchTheData()

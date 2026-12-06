@@ -17,6 +17,7 @@
 #include "DesignRunData.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/ConnectionDuplicateService.h"
 #include "app/services/ConnectionHistoryService.h"
 #include "app/services/ConnectionPairRules.h"
 #include "app/services/ConnectionRequirementService.h"
@@ -456,6 +457,41 @@ void MainWindow::onConnectionManager()
         return QString();
     };
     // ---- C5: lote ----
+    cb.auditDuplicates = [this]() {
+        Structura::App::Services::ConnectionDuplicateService::ModelRefs refs;
+        QSet<int> members, nodes;
+        for (const auto &bar : m_sceneController->bars()) {
+            members.insert(bar.externalId);
+        }
+        for (const auto &node : m_sceneController->nodeInfos()) {
+            nodes.insert(node.externalId);
+        }
+        refs.memberExists = [members](int id) { return members.contains(id); };
+        refs.nodeExists = [nodes](int id) { return nodes.contains(id); };
+        return Structura::App::Services::ConnectionDuplicateService::audit(m_extras, refs);
+    };
+    cb.cleanDuplicates = [this](const Structura::App::Services::ConnectionDuplicateService::Audit &audit) {
+        StateGuard guard(this, tr("Limpar ligações duplicadas"));   // um passo so no Desfazer
+        QVector<QPair<int, NodeConnection>> removed;
+        const QList<int> ids = Structura::App::Services::ConnectionDuplicateService::apply(m_extras, audit, &removed);
+        for (const auto &r : removed) {
+            m_removedConnections.append(r);
+        }
+        if (!removed.isEmpty()) {
+            m_removedGroups.append(static_cast<int>(removed.size()));
+        }
+        for (const auto &g : audit.duplicates) {
+            m_connectionStates.remove(g.keepId);   // a preservada pode ter recebido dados: recalcula
+        }
+        for (const int id : ids) {
+            m_connectionStates.remove(id);
+        }
+        if (!ids.isEmpty()) {
+            syncConnectionVisuals();
+            syncSolidVisuals();
+        }
+        return ids;
+    };
     cb.removeConnections = [this](const QList<int> &ids) {
         StateGuard guard(this, tr("Excluir ligações"));
         int removed = 0;

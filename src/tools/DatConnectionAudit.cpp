@@ -10,6 +10,7 @@
 // Codigo de saida: 0 = nada a sinalizar; 1 = ha divergencia, violacao de dominio ou verificacao invalida; 2 = erro de leitura/uso.
 #include "app/ISceneModelGateway.h"
 #include "app/services/AnalysisService.h"
+#include "app/services/ConnectionDuplicateService.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionRequirementService.h"
 #include "app/services/ConnectionService.h"
@@ -22,6 +23,7 @@
 
 #include <QCoreApplication>
 #include <QHash>
+#include <QSet>
 #include <QTextStream>
 
 #include <cmath>
@@ -99,6 +101,7 @@ int main(int argc, char **argv)
     QTextStream out(stdout);
     double shearKn = 20.0, momentKnm = 20.0, tensionKn = 0.0;
     bool listAll = false;
+    bool duplicatesOnly = false;   // --duplicates: so a auditoria de ligacoes iguais/orfas (frente 3), sem verificar nada
     QStringList files;
     const QStringList args = app.arguments().mid(1);
     for (int i = 0; i < args.size(); ++i) {
@@ -106,6 +109,8 @@ int main(int argc, char **argv)
             shearKn = args[++i].toDouble();
         } else if (args[i] == QLatin1String("--moment-knm") && i + 1 < args.size()) {
             momentKnm = args[++i].toDouble();
+        } else if (args[i] == QLatin1String("--duplicates")) {
+            duplicatesOnly = true;
         } else if (args[i] == QLatin1String("--all")) {
             listAll = true;
         } else if (args[i] == QLatin1String("--tension-kn") && i + 1 < args.size()) {
@@ -137,6 +142,26 @@ int main(int argc, char **argv)
             continue;
         }
         out << "== " << path << " — " << extras.connections.size() << " ligacao(oes)\n";
+        if (duplicatesOnly) {
+            ConnectionDuplicateService::ModelRefs refs;
+            QSet<int> members, nodes;
+            for (const auto &bar : gateway.bars()) {
+                members.insert(bar.externalId);
+            }
+            for (const auto &node : gateway.nodeInfos()) {
+                nodes.insert(node.externalId);
+            }
+            refs.memberExists = [members](int id) { return members.contains(id); };
+            refs.nodeExists = [nodes](int id) { return nodes.contains(id); };
+            const auto audit = ConnectionDuplicateService::audit(extras, refs);
+            out << "   duplicadas removiveis: " << audit.removableCount() << " em " << audit.duplicates.size() << " grupo(s); mesmo par com outra tipologia: " << audit.otherTypes.size()
+                << "; mesma ligacao por nos diferentes: " << audit.otherNodes.size() << "; orfas: " << audit.orphans.size() << "\n";
+            if (!audit.empty()) {
+                out << ConnectionDuplicateService::previewText(audit) << "\n";
+                exitCode = std::max(exitCode, 1);
+            }
+            continue;
+        }
         auto lookup = [&](int memberId) -> std::optional<ConnectionService::BeamInfo> {
             for (const auto &bar : gateway.bars()) {
                 if (bar.externalId != memberId) {

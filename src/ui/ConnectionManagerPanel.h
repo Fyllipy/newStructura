@@ -5,6 +5,7 @@
 // "ir para" no modelo e no dialogo, "Verificar todas" (medido) e a acao em lote "Usar as dimensoes do modelo". Nenhuma edicao de ligacao.
 
 #include "app/ProjectDataTypes.h"
+#include "app/services/ConnectionDuplicateService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 #include "ConnectionManagerModel.h"
@@ -59,6 +60,8 @@ public:
         std::function<int()> createConnection;                    ///< fluxo de criacao existente (escolhe tipologia e seleciona no modelo); devolve o id da nova ligacao (0 = cancelado)
         std::function<bool(int done, int total)> progress;        ///< progresso do lote; false = o usuario cancelou
         std::function<QList<int>(const QList<int> &ids)> applyModelDimensionsTo;   ///< usar as dimensoes do modelo nas selecionadas (uma entrada no desfazer); devolve as que mudaram
+        std::function<Structura::App::Services::ConnectionDuplicateService::Audit()> auditDuplicates;   ///< auditoria de ligacoes iguais (somente leitura)
+        std::function<QList<int>(const Structura::App::Services::ConnectionDuplicateService::Audit &)> cleanDuplicates;   ///< aplica a limpeza (um passo de Desfazer)
         std::function<int(const QList<int> &ids)> removeConnections;               ///< exclui varias (um grupo para Desfazer exclusao)
         std::function<QString(const NodeConnection &, const Structura::App::Services::ConnectionState &)> memorial;   ///< memorial de uma ligacao
         std::function<QList<int>(const QList<int> &ids)> fillDefaultsTo;   ///< IM-11: preencher o padrao a revisar nas selecionadas (uma entrada no desfazer); devolve as que mudaram
@@ -151,6 +154,9 @@ public:
     BatchReport verifySelected();           ///< resistencia das selecionadas
     int useModelDimensionsOnSelected();     ///< -1 = recusado; senao quantas mudaram
     int fillDefaultsOnSelected();           ///< IM-11: -1 = recusado; senao quantas ligacoes receberam valores padrao a revisar
+    /// "Limpar ligacoes duplicadas…": auditoria, previa por grupo, confirmacao explicita e limpeza em um passo. Devolve quantas removeu (-1 = recusado, 0 = nada a limpar).
+    int cleanDuplicates();
+    [[nodiscard]] QString lastDuplicatePreview() const { return m_lastDuplicatePreview; }
     int removeSelectedMany();               ///< -1 = recusado; senao quantas excluiu
     QString copyMemorialOfSelected();       ///< junta o memorial das selecionadas e copia
     [[nodiscard]] BatchReport lastBatchReport() const { return m_lastReport; }
@@ -194,6 +200,7 @@ private:
     QLabel *m_sumBlock {nullptr};
     QPushButton *m_sumOpen {nullptr};
     QPushButton *m_sumShow {nullptr};
+    QString m_lastDuplicatePreview;   ///< ultima previa da limpeza de duplicadas (testes)
     QPushButton *m_sumGoToField {nullptr};   ///< "Ir para o campo": so quando a verificacao esta NAO VERIFICAVEL por dado que falta
     QPushButton *m_exportTable {nullptr};
     QPushButton *m_more {nullptr};

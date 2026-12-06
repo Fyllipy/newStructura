@@ -295,6 +295,7 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
         menu->addSeparator();
         menu->addAction(tr("Usar as dimensões do modelo nas selecionadas"), this, [this]() { useModelDimensionsOnSelected(); });
         menu->addAction(tr("Preencher com o padrão para revisar…"), this, [this]() { fillDefaultsOnSelected(); });
+        menu->addAction(tr("Limpar ligações duplicadas…"), this, [this]() { cleanDuplicates(); });
         menu->addAction(tr("Excluir as selecionadas…"), this, [this]() { removeSelectedMany(); });
         menu->addAction(tr("Copiar memorial das selecionadas"), this, [this]() { copyMemorialOfSelected(); });
         m_batch->setMenu(menu);
@@ -1554,6 +1555,35 @@ int ConnectionManagerPanel::fillDefaultsOnSelected()
         m_cb.finished();
     }
     return changed.size();
+}
+
+int ConnectionManagerPanel::cleanDuplicates()
+{
+    if (!m_cb.auditDuplicates || !m_cb.cleanDuplicates) {
+        return 0;
+    }
+    const auto audit = m_cb.auditDuplicates();
+    m_lastDuplicatePreview = Structura::App::Services::ConnectionDuplicateService::previewText(audit);
+    if (audit.duplicates.isEmpty()) {
+        QMessageBox::information(this, tr("Ligações duplicadas"),
+                                 audit.empty() ? tr("Nenhuma ligação duplicada, repetida ou órfã.") : tr("Nenhuma duplicata a remover.\n\n%1").arg(m_lastDuplicatePreview));
+        return 0;
+    }
+    const QString question = tr("%1 ligação(ões) duplicada(s) serão removidas, uma preservada por grupo. As removidas só entregam à preservada os dados que ela não tem, e o histórico delas fica registrado nela. "
+                                "\"Desfazer\" (ou \"Desfazer exclusão\") devolve tudo em um passo.\n\n%2\n\nLimpar agora?")
+                                .arg(audit.removableCount()).arg(m_lastDuplicatePreview);
+    if (m_cb.confirm && !m_cb.confirm(question)) {
+        return -1;
+    }
+    const QList<int> removed = m_cb.cleanDuplicates(audit);
+    for (const int id : removed) {
+        m_states.remove(id);
+    }
+    reload();
+    if (m_cb.finished) {
+        m_cb.finished();
+    }
+    return static_cast<int>(removed.size());
 }
 
 int ConnectionManagerPanel::removeSelectedMany()
