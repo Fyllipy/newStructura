@@ -1,3 +1,4 @@
+#include <QRegularExpression>
 #include <QSet>
 #include "ConnectionService.h"
 #include "ConnectionRequiredKeys.h"
@@ -2659,8 +2660,17 @@ QString ConnectionService::Evaluation::statusText() const
         return s.unverifiable > 0 ? QObject::tr("REPROVADA (+%1 NÃO VERIFICÁVEL)").arg(s.unverifiable) : QObject::tr("REPROVADA");
     }
     const QString category = ConnectionService::unverifiableCategory(*this);
-    if (category.startsWith(QStringLiteral("DADOS AUSENTES"))) {
-        return QObject::tr("NÃO VERIFICÁVEL — DADOS INSUFICIENTES") + category.mid(QStringLiteral("DADOS AUSENTES").size());
+    const auto cause = ConnectionService::unverifiableCause(*this);
+    if (cause == UnverifiableCause::MissingInput || cause == UnverifiableCause::InvalidInput) {
+        const QString extra = category.contains(QLatin1Char('+')) ? QStringLiteral(" ") + category.mid(category.lastIndexOf(QLatin1Char('+'))) : QString();
+        QString item;
+        for (const D::Check &check : checks) {
+            if (check.status == D::CheckStatus::Unverifiable) {
+                item = ConnectionService::missingItemOfCheck(check);
+                break;
+            }
+        }
+        return QObject::tr("NÃO VERIFICÁVEL — %1").arg(ConnectionService::unverifiableCauseLabel(cause)) + (item.isEmpty() ? QString() : QStringLiteral(": ") + item) + extra;
     }
     return category.isEmpty() ? QString::fromStdString(s.label()) : QObject::tr("NÃO VERIFICÁVEL — %1").arg(category);
 }
@@ -2702,6 +2712,55 @@ QString ConnectionService::unverifiableCategoryForCheck(const D::Check &check)
         return QObject::tr("LIMITE DO MÉTODO");   // metodo ainda nao liberado para esta configuracao (nao e dado ausente)
     }
     return QObject::tr("DADOS AUSENTES");   // tubular incompleto, barra ausente, modelo indisponivel, aco/espessura, entradas invalidas
+}
+
+ConnectionService::UnverifiableCause ConnectionService::unverifiableCauseForCheck(const D::Check &check)
+{
+    if (check.status != D::CheckStatus::Unverifiable) {
+        return UnverifiableCause::None;
+    }
+    const QString category = unverifiableCategoryForCheck(check);
+    if (category == QObject::tr("LIMITE DO MÉTODO")) {
+        return UnverifiableCause::MethodLimit;
+    }
+    if (category != QObject::tr("DADOS AUSENTES")) {
+        return UnverifiableCause::Other;   // perfil incompativel, divergencia, fora do dominio, padrao a revisar...
+    }
+    return check.unverifiableKind == "DADO INVÁLIDO" ? UnverifiableCause::InvalidInput : UnverifiableCause::MissingInput;
+}
+
+QString ConnectionService::unverifiableCauseLabel(UnverifiableCause cause)
+{
+    switch (cause) {
+    case UnverifiableCause::MissingInput: return QObject::tr("FALTA INFORMAR");
+    case UnverifiableCause::InvalidInput: return QObject::tr("DADO INVÁLIDO");
+    case UnverifiableCause::MethodLimit: return QObject::tr("LIMITE DO MÉTODO");
+    case UnverifiableCause::None:
+    case UnverifiableCause::Other: break;
+    }
+    return {};
+}
+
+QString ConnectionService::missingItemOfCheck(const D::Check &check)
+{
+    const QString reason = QString::fromStdString(check.reason);
+    const QString prefix = QStringLiteral("Falta informar: ");
+    if (!reason.startsWith(prefix)) {
+        return {};
+    }
+    QString item = reason.mid(prefix.size());
+    const int cut = item.indexOf(QRegularExpression(QStringLiteral("[.;]\s")));
+    return cut > 0 ? item.left(cut) : item;
+}
+
+ConnectionService::UnverifiableCause ConnectionService::unverifiableCause(const Evaluation &evaluation)
+{
+    for (const D::Check &check : evaluation.checks) {
+        if (check.status == D::CheckStatus::Unverifiable) {
+            return unverifiableCauseForCheck(check);
+        }
+    }
+    return UnverifiableCause::None;
 }
 
 QString ConnectionService::unverifiableCategory(const Evaluation &evaluation)

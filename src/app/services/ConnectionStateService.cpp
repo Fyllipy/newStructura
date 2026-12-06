@@ -153,7 +153,14 @@ ConnectionState ConnectionStateService::fromEvaluation(const NodeConnection &con
     }
     if (summary.unverifiable > 0 || evaluation.checks.empty()) {
         state.category = ConnectionService::unverifiableCategory(evaluation);
-        state.dataMissing = state.category.startsWith(QStringLiteral("DADOS AUSENTES"));
+        state.unverifiableCause = ConnectionService::unverifiableCause(evaluation);
+        state.dataMissing = state.unverifiableCause == ConnectionService::UnverifiableCause::MissingInput || state.unverifiableCause == ConnectionService::UnverifiableCause::InvalidInput;
+        for (const D::Check &check : evaluation.checks) {
+            if (check.status == D::CheckStatus::Unverifiable) {
+                state.missingItem = ConnectionService::missingItemOfCheck(check);
+                break;
+            }
+        }
     }
     for (const D::Check &check : evaluation.checks) {
         if (state.resistance == ResistanceStatus::Fails && !check.ok() && check.status != D::CheckStatus::Unverifiable) {
@@ -296,8 +303,11 @@ QString ConnectionStateService::unverifiableLabel(const ConnectionState &state)
     if (state.category.isEmpty()) {
         return {};
     }
-    if (state.dataMissing) {
-        return QObject::tr("DADOS INSUFICIENTES") + state.category.mid(QStringLiteral("DADOS AUSENTES").size());
+    const QString label = ConnectionService::unverifiableCauseLabel(state.unverifiableCause);
+    if (state.dataMissing || state.unverifiableCause == ConnectionService::UnverifiableCause::MethodLimit) {
+        const int plus = state.category.lastIndexOf(QLatin1Char('+'));
+        const QString extra = plus >= 0 ? QStringLiteral(" ") + state.category.mid(plus) : QString();
+        return label + (state.missingItem.isEmpty() ? QString() : QStringLiteral(": ") + state.missingItem) + extra;
     }
     return state.category;
 }

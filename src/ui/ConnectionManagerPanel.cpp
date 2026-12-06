@@ -1031,7 +1031,8 @@ void ConnectionManagerPanel::updateSummaryPanel()
     m_sumOpen->setEnabled(s.canOpenSheet);
     m_sumShow->setEnabled(s.canShowInModel);
     // a linha NAO VERIFICAVEL por dado que falta leva direto ao campo (a mensagem diz qual)
-    m_sumGoToField->setVisible(have && connectionIndexAt(rows.first().row()) >= 0 && state.resistance == ResistanceStatus::Unverifiable && state.dataMissing);
+    m_sumGoToField->setVisible(have && connectionIndexAt(rows.first().row()) >= 0 && state.resistance == ResistanceStatus::Unverifiable
+                                 && (state.unverifiableCause == ConnectionService::UnverifiableCause::MissingInput || state.unverifiableCause == ConnectionService::UnverifiableCause::InvalidInput));
 }
 
 void ConnectionManagerPanel::goToMissingFieldOfSelected()

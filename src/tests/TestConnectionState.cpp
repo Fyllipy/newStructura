@@ -103,6 +103,29 @@ class TestConnectionState : public QObject
     Q_OBJECT
 
 private slots:
+    // I3: o rotulo do selo vem do CODIGO da causa, nao do texto: FALTA INFORMAR (+ item), DADO INVALIDO, LIMITE DO METODO; o que aciona o botao e o codigo
+    void unverifiableLabelFollowsTheCauseCode()
+    {
+        using UC = ConnectionService::UnverifiableCause;
+        ConnectionState st;
+        st.resistance = ResistanceStatus::Unverifiable;
+        st.category = QStringLiteral("DADOS AUSENTES +1");
+        st.unverifiableCause = UC::MissingInput;
+        st.missingItem = QStringLiteral("Espessura da chapa (aba Geometria)");
+        st.dataMissing = true;
+        QCOMPARE(ConnectionStateService::unverifiableLabel(st), QStringLiteral("FALTA INFORMAR: Espessura da chapa (aba Geometria) +1"));
+        st.unverifiableCause = UC::InvalidInput;
+        st.missingItem.clear();
+        QCOMPARE(ConnectionStateService::unverifiableLabel(st), QStringLiteral("DADO INVÁLIDO +1"));
+        st.unverifiableCause = UC::MethodLimit;
+        st.dataMissing = false;
+        st.category = QStringLiteral("LIMITE DO MÉTODO");
+        QCOMPARE(ConnectionStateService::unverifiableLabel(st), QStringLiteral("LIMITE DO MÉTODO"));
+        st.unverifiableCause = UC::Other;
+        st.category = QStringLiteral("PERFIL INCOMPATÍVEL");
+        QCOMPARE(ConnectionStateService::unverifiableLabel(st), QStringLiteral("PERFIL INCOMPATÍVEL"));
+    }
+
     void fiveDistinctStates()
     {
         const auto lookup = ConnectionService::withoutModel();
@@ -185,7 +208,9 @@ private slots:
         };
         const auto missing = ConnectionStateService::compute(make(NodeConnection::kEndPlate), inputsWith(noSteel, smallForces()));
         if (missing.resistance == ResistanceStatus::Unverifiable && missing.dataMissing) {
-            QVERIFY(ConnectionStateService::unverifiableLabel(missing).contains(QStringLiteral("DADOS INSUFICIENTES")));
+            QCOMPARE(missing.unverifiableCause, ConnectionService::UnverifiableCause::MissingInput);
+            QVERIFY2(ConnectionStateService::unverifiableLabel(missing).startsWith(QStringLiteral("FALTA INFORMAR")), qPrintable(ConnectionStateService::unverifiableLabel(missing)));
+            QVERIFY(!ConnectionStateService::unverifiableLabel(missing).contains(QStringLiteral("DADOS INSUFICIENTES")));
         }
         // o statusText do servico de ligacoes concorda com o estado
         const auto evalProfile = ConnectionService::evaluate(make(NodeConnection::kEndPlate), smallForces(), channel);

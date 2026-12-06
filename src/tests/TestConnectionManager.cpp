@@ -345,6 +345,9 @@ private slots:
         QVERIFY2(panel.summaryCause().contains(QStringLiteral("Espessura da chapa")) && panel.summaryCause().contains(QStringLiteral("aba Geometria")), qPrintable(panel.summaryCause()));
         QVERIFY(!panel.summaryCause().contains(QStringLiteral("chave"), Qt::CaseInsensitive));
         QVERIFY(panel.goToFieldButton()->isVisibleTo(&panel));
+        // I3: o botao nao depende do texto do selo (agora FALTA INFORMAR, antes DADOS INSUFICIENTES)
+        const QString block = panel.findChild<QLabel *>(QStringLiteral("summaryStateBlock"))->text();
+        QVERIFY2(!block.contains(QStringLiteral("DADOS INSUFICIENTES")) && block.contains(QStringLiteral("FALTA INFORMAR")), qPrintable(block));
         panel.goToFieldButton()->click();
         QCOMPARE(h.goToFieldFor, 1);
         panel.selectRow(okRow);

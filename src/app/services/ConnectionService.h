@@ -148,6 +148,15 @@ public:
     static QVector<FieldDef> fatigueFields();
     /// Categoria real de UMA verificacao nao verificavel (mesma regra usada no selo e na tabela de verificacoes).
     static QString unverifiableCategoryForCheck(const Structura::Design::Connections::Check &check);
+    /// Codigo da causa do NAO VERIFICAVEL (nao depende de texto exibido). Botao "Ir para o campo" e estado usam este codigo.
+    enum class UnverifiableCause { None, MissingInput, InvalidInput, MethodLimit, Other };
+    [[nodiscard]] static UnverifiableCause unverifiableCauseForCheck(const Structura::Design::Connections::Check &check);
+    /// Rotulo exibido da causa: FALTA INFORMAR, DADO INVALIDO, LIMITE DO METODO; vazio para None/Other.
+    [[nodiscard]] static QString unverifiableCauseLabel(UnverifiableCause cause);
+    /// Item que falta ("campo (aba, grupo)") de uma verificacao FALTA INFORMAR; vazio nos demais.
+    [[nodiscard]] static QString missingItemOfCheck(const Structura::Design::Connections::Check &check);
+    /// Causa e item da 1a verificacao nao verificavel da avaliacao.
+    [[nodiscard]] static UnverifiableCause unverifiableCause(const Evaluation &evaluation);
     /// Categoria real do NAO VERIFICAVEL para o resumo do veredito: a da primeira verificacao nao verificavel (perfil incompativel, divergencia com o modelo, fora do dominio,
     /// dados ausentes, peca que nao cabe, limite do metodo), seguida de "+N" quando ha outras. Sem verificacao executada: "nenhuma verificacao executada".
     static QString unverifiableCategory(const Evaluation &evaluation);

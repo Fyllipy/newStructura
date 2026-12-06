@@ -68,7 +68,9 @@ struct ConnectionState {
     int failedCount {0};
     int unverifiableCount {0};
     double eta {0.0};                      ///< aproveitamento (so se Passes ou Fails)
-    bool dataMissing {false};              ///< a causa e dado ausente (unico caso em que "DADOS INSUFICIENTES" e correto)
+    ConnectionService::UnverifiableCause unverifiableCause {ConnectionService::UnverifiableCause::None};   ///< codigo da causa (botao "Ir para o campo" e logica usam este, nunca o texto)
+    QString missingItem;                   ///< item que falta (FALTA INFORMAR), para o selo
+    bool dataMissing {false};              ///< derivado do codigo: FALTA INFORMAR ou DADO INVALIDO (ha campo a corrigir)
 
     // resposta mecanica
     MechanicalStatus mechanical {MechanicalStatus::NotComputed};
@@ -149,7 +151,7 @@ public:
     [[nodiscard]] static QString glyphSymbol(const ConnectionState &state);
     /// Veredito do requerido para o memorial (separado da resistencia).
     [[nodiscard]] static ConnectionService::RequirementVerdict requirementVerdict(const ConnectionState &state);
-    /// "DADOS INSUFICIENTES" so quando a causa e dado ausente.
+    /// Rotulo pela causa: FALTA INFORMAR (+ item), DADO INVALIDO, LIMITE DO METODO ou a categoria real.
     [[nodiscard]] static QString unverifiableLabel(const ConnectionState &state);
 };
 
