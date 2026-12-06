@@ -173,6 +173,72 @@ struct PbePoint { double n, m; };
 const PbePoint kPbe[] = {{2458, 0}, {2335, 12.4}, {2212, 24.8}, {2089, 37.2}, {1966, 49.6}, {1843, 62.0}, {1721, 74.3}, {1598, 86.7}, {1457, 100.9}, {1352, 111.5}, {1229, 122.0},
                          {1106, 128.5}, {983, 130.9}, {860, 129.2}, {737, 125.0}, {615, 148.2}, {492, 171.6}, {369, 195.0}, {246, 209.9}, {123, 189.4}, {0, 168.9}};
 
+// L3: outros perfis do PBE do manual Gerdau (cap. 11, tabelas das p. 243, 254, 257, 263, 264). Geometria LIDA NAS FIGURAS renderizadas: A x B da placa, afastamento do
+// chumbador (ex), distancia entre eixos dos chumbadores em x (2*braco) e em y (w), diametro, espessura da placa = a COTA INTERNA do par "50 | t" do corte A-A
+// (31,5; 37,5; 50: 1.1/4", 1.1/2", 2"; a cota externa, 50, e constante), perna do filete so quando impressa (W150x37,1: 8 mm; W250x73: 9; demais: nao impressa -> 0).
+// Perfil (d, bf, tf) de data/catalog_steel.json. Concreto fck = 20 MPa (nota da pagina).
+struct PbeProfile {
+    const char *name;
+    double A, B, t, arm, ex, w, e, d, bf, tf, anchorD, weld;
+    std::vector<PbePoint> pts;
+};
+const std::vector<PbeProfile> &pbeProfiles()
+{
+    static const std::vector<PbeProfile> v {
+        {"W200x59", 450, 400, 37.5, 165, 60, 200, 100, 210, 205, 14.2, 38.1, 0.0,
+         {{1528, 0}, {1452, 7.0}, {1375, 14.1}, {1299, 21.1}, {1222, 28.2}, {1146, 35.2}, {1070, 42.2}, {993, 49.3}, {917, 56.3}, {840, 63.3}, {764, 69.1}, {688, 72.7},
+          {611, 74.0}, {535, 73.0}, {458, 72.2}, {382, 84.7}, {306, 97.2}, {229, 109.9}, {153, 106.8}, {76, 95.3}, {0, 83.9}}},
+        {"W200x100", 500, 400, 50.0, 190, 60, 200, 100, 229, 210, 23.7, 38.1, 0.0,
+         {{2374, 0}, {2255, 12.2}, {2137, 24.4}, {2018, 36.6}, {1899, 48.7}, {1781, 60.9}, {1662, 73.1}, {1543, 85.3}, {1424, 97.5}, {1306, 109.7}, {1187, 119.7},
+          {1068, 125.8}, {950, 128.0}, {831, 126.3}, {712, 125.5}, {594, 148.0}, {475, 170.6}, {356, 193.0}, {237, 208.4}, {119, 188.6}, {0, 168.9}}},
+        {"W250x44.8", 500, 350, 37.5, 180, 70, 160, 95, 266, 148, 13.0, 31.75, 0.0,
+         {{1128, 39.5}, {1072, 45.1}, {1015, 50.8}, {959, 56.4}, {902, 62.1}, {846, 67.7}, {790, 72.9}, {733, 76.9}, {677, 79.4}, {620, 80.5}, {564, 80.3}, {508, 78.7},
+          {451, 77.0}, {395, 87.1}, {338, 97.3}, {282, 107.4}, {226, 117.5}, {169, 120.5}, {113, 111.1}, {56, 101.6}, {0, 92.3}}},
+        {"W250x38.5", 500, 350, 37.5, 180, 70, 160, 95, 262, 147, 11.2, 31.75, 0.0,
+         {{972, 50.7}, {923, 55.6}, {875, 60.4}, {826, 65.3}, {778, 69.9}, {729, 73.6}, {680, 76.3}, {632, 77.8}, {583, 78.3}, {535, 77.8}, {486, 76.2}, {437, 75.2},
+          {389, 83.9}, {340, 92.7}, {292, 101.3}, {243, 110.1}, {194, 119.0}, {146, 116.6}, {97, 108.5}, {49, 100.5}, {0, 92.3}}},
+        {"W150x37.1", 350, 250, 31.5, 125, 50, 130, 60, 162, 154, 11.6, 25.4, 8.0,
+         {{855, 0}, {812, 3.1}, {770, 6.1}, {727, 9.2}, {684, 12.2}, {641, 15.3}, {599, 18.3}, {556, 21.4}, {513, 24.5}, {470, 27.6}, {428, 30.1}, {385, 31.6},
+          {342, 32.2}, {299, 31.8}, {257, 31.4}, {214, 36.8}, {171, 42.1}, {128, 47.5}, {86, 52.8}, {43, 50.4}, {0, 45.4}}},
+    };
+    return v;
+}
+// formula do manual (casos 1 a 4 + momento da placa na face da mesa + limite de tracao = flexao da placa), generalizada aos perfis acima (mesma deducao do W250x73)
+double pbeMdMaxProfile(const PbeProfile &pr, double nKn)
+{
+    const double cap = pr.t * pr.t / 6.0 * 1.25 * kFyPlate / 1.1;
+    const double tensionCap = cap * pr.bf / (pr.arm - pr.d / 2.0);
+    const double fcLim = std::min(kFck * 1.8 / (1.4 * 1.4), kFck);
+    const double A = pr.A, B = pr.B, m = (A - 0.95 * pr.d) / 2.0;
+    const auto state = [&](double mKnm, double &fcMax, double &plateM, double &td) {
+        const double n = nKn * 1e3, mm = mKnm * 1e6, e = n > 0.0 ? mm / n : 1e12;
+        const auto trapezoid = [&](double fmax, double x) {
+            if (x >= m) { const double fm = fmax * (x - m) / x; return m * m * (2.0 * fmax + fm) / 6.0; }
+            return fmax * x / 2.0 * (m - x / 3.0);
+        };
+        td = 0.0;
+        if (e < A / 6.0) {
+            fcMax = n / (A * B) * (A + 6.0 * e) / A;
+            const double fmin = n / (A * B) * (A - 6.0 * e) / A, fm = fcMax - (fcMax - fmin) * m / A;
+            plateM = m * m * (2.0 * fcMax + fm) / 6.0;
+        } else if (e < A / 3.0) {
+            const double x = 3.0 * (A / 2.0 - e);
+            fcMax = 2.0 * n / (x * B); plateM = trapezoid(fcMax, x);
+        } else {
+            fcMax = n > 0.0 ? 4.0 * n / (A * B) * ((e + pr.arm) / (A / 3.0 + pr.arm)) : 4.0 * mm / (A * B) / (pr.arm + A / 3.0);
+            plateM = trapezoid(fcMax, A / 2.0); td = fcMax * A * B / 4.0 - n;
+        }
+    };
+    double lo = 0.0, hi = 600.0;
+    for (int i = 0; i < 80; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        double f, pm, td;
+        state(mid, f, pm, td);
+        (pm <= cap && f <= fcLim && td <= tensionCap ? lo : hi) = mid;
+    }
+    return lo;
+}
+
 } // namespace
 
 class TestBasePublishedExamples : public QObject {
@@ -393,6 +459,57 @@ private slots:
             }
         }
         QCOMPARE(inside, 3);   // N = 0, 123 e 246 kN
+    }
+
+    // L3: 5 outros perfis do PBE pelo fluxo do produto (portao incluido). Lb = 8 d + graute 50 + t + d (arruela + meia porca, aprox.). Por ponto DENTRO do dominio:
+    // Mj,Rd do produto, Mdmax do manual, desvio e lado. Registra tambem os pontos fora (concreto > 55 % de FC,Rd) como "diverge", sem alterar o dominio.
+    void gerdauPbe_l3_otherProfiles()
+    {
+        int inside = 0, unsafe = 0, outside = 0;
+        QMap<QString, int> reproduced2008;
+        QStringList lines;
+        for (const auto &pr : pbeProfiles()) {
+            const double ab = kPi * pr.anchorD * pr.anchorD / 4.0;
+            BaseComponentsInput in;
+            in.plateThickness = pr.t; in.plateFy = kFyPlate; in.fjd = BP::basePlateBearingStrength(kFck, 1.4, 1.8);
+            in.flangeThickness = pr.tf; in.flangeWidth = pr.bf; in.plateWidth = pr.B;
+            in.m = JC::baseAnchorRowM(pr.arm - pr.d / 2.0, pr.weld); in.ex = pr.ex; in.w = pr.w; in.e = pr.e;
+            in.zT = pr.arm; in.zC = (pr.d - pr.tf) / 2.0;
+            in.anchorFtRd = 0.75 * ab * 400.0 / 1.35; in.anchorStressArea = 0.75 * ab; in.anchorsPerRow = 2; in.rowsForPrying = 1.0;
+            in.elongationLength = 8.0 * pr.anchorD + 50.0 + pr.t + pr.anchorD;
+            const auto parts = BaseResistanceService::components(in);
+            QVERIFY2(parts.ok, pr.name);
+            for (const auto &p : pr.pts) {
+                if (std::abs(pct(pbeMdMaxProfile(pr, p.n), p.m)) < 1.0 || (p.m == 0.0 && pbeMdMaxProfile(pr, p.n) < 0.5))
+                    ++reproduced2008[QString::fromLatin1(pr.name)];
+                const auto r = BaseResistanceService::atAxial(in, parts, "N", -p.n * 1e3, p.m * 1e6, true);
+                const auto raw = BaseResistanceService::atAxial(in, parts, "N", -p.n * 1e3, p.m * 1e6, false);
+                const QString id = QStringLiteral("%1 N=%2 kN").arg(QString::fromLatin1(pr.name)).arg(p.n);
+                if (r.inDomain) {
+                    ++inside;
+                    const double dev = pct(r.mjRdKnm, p.m);
+                    const bool safe = r.mjRdKnm <= p.m * 1.0005;
+                    if (!safe) ++unsafe;
+                    lines << QStringLiteral("DENTRO %1 | produto %2 | manual %3 | %4 %5 % | %6").arg(id).arg(r.mjRdKnm, 0, 'f', 1).arg(p.m, 0, 'f', 1)
+                                 .arg(dev >= 0 ? QStringLiteral("+") : QString()).arg(dev, 0, 'f', 1).arg(safe ? QStringLiteral("conservador") : QStringLiteral("CONTRA A SEGURANCA"));
+                    add(QStringLiteral("Gerdau PBE outros perfis x produto (dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
+                } else if (p.m > 0.0) {
+                    ++outside;
+                    lines << QStringLiteral("FORA   %1 | EN sem portao %2 | manual %3 | %4 % | concreto %5 % de FC,Rd").arg(id).arg(raw.mjRdKnm, 0, 'f', 1).arg(p.m, 0, 'f', 1)
+                                 .arg(pct(raw.mjRdKnm, p.m), 0, 'f', 1).arg(100.0 * raw.concreteUtilization, 0, 'f', 0);
+                }
+            }
+        }
+        qInfo().noquote() << "L3 dentro" << inside << "fora" << outside << "contra a seguranca" << unsafe << "\n" + lines.join("\n");
+        // A formula de 2008 (leitura da geometria nas figuras) reproduz a regiao COMPRIMIDA da tabela em todos os perfis (|erro| < 1 % em 16 a 18 dos 21 pontos): a leitura esta certa.
+        for (const auto &pr : pbeProfiles())
+            QVERIFY2(reproduced2008.value(QString::fromLatin1(pr.name)) >= 16, pr.name);
+        // ACHADO L3 (decisao do dono pendente): dentro do dominio liberado, 12 de 19 pontos ficam CONTRA A SEGURANCA em relacao ao manual (ate +59 %, W200x59 N=0). O limite de tracao
+        // inferido no W250x73 (flexao da placa com largura bf) NAO reproduz a cauda tracionada dos outros perfis (a tabela fica acima dele): a regra de 55 % nao se sustenta.
+        // O teste fixa o achado; se o dominio for restringido, este numero deve cair a 0.
+        QVERIFY(inside > 0);
+        QCOMPARE(inside, 19);
+        QCOMPARE(unsafe, 12);
     }
 
     // K2(e): P398 E.1 pela camada de componentes do produto. O exemplo tem 4 chumbadores por fileira: o portao RECUSA (3 ou mais por fileira = LIMITE DO METODO); a camada de

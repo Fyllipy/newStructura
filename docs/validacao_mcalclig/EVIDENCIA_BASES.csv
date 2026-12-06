@@ -96,6 +96,25 @@ Gerdau PBE x EN sem portao (FORA do dominio liberado);W250x73 N=369 kN;Mj,Rd EN 
 Gerdau PBE x produto (BaseResistanceService, dominio liberado);W250x73 N=246 kN;Mj,Rd EN (kN.m) vs Mdmax manual;209.900;186.148;-11.32;diverge (documentado)
 Gerdau PBE x produto (BaseResistanceService, dominio liberado);W250x73 N=123 kN;Mj,Rd EN (kN.m) vs Mdmax manual;189.400;171.461;-9.47;diverge (documentado)
 Gerdau PBE x produto (BaseResistanceService, dominio liberado);W250x73 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;168.900;156.775;-7.18;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x59 N=76 kN;Mj,Rd EN (kN.m) vs Mdmax manual;95.300;140.654;47.59;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x59 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;83.900;133.213;58.78;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x100 N=475 kN;Mj,Rd EN (kN.m) vs Mdmax manual;170.600;197.047;15.50;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x100 N=356 kN;Mj,Rd EN (kN.m) vs Mdmax manual;193.000;184.831;-4.23;validado
+Gerdau PBE outros perfis x produto (dominio liberado);W200x100 N=237 kN;Mj,Rd EN (kN.m) vs Mdmax manual;208.400;172.616;-17.17;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x100 N=119 kN;Mj,Rd EN (kN.m) vs Mdmax manual;188.600;160.503;-14.90;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W200x100 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;168.900;148.288;-12.20;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x44.8 N=169 kN;Mj,Rd EN (kN.m) vs Mdmax manual;120.500;129.230;7.24;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x44.8 N=113 kN;Mj,Rd EN (kN.m) vs Mdmax manual;111.100;122.146;9.94;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x44.8 N=56 kN;Mj,Rd EN (kN.m) vs Mdmax manual;101.600;114.935;13.13;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x44.8 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;92.300;107.851;16.85;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x38.5 N=146 kN;Mj,Rd EN (kN.m) vs Mdmax manual;116.600;125.773;7.87;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x38.5 N=97 kN;Mj,Rd EN (kN.m) vs Mdmax manual;108.500;119.628;10.26;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x38.5 N=49 kN;Mj,Rd EN (kN.m) vs Mdmax manual;100.500;113.609;13.04;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W250x38.5 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;92.300;107.464;16.43;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W150x37.1 N=128 kN;Mj,Rd EN (kN.m) vs Mdmax manual;47.500;54.711;15.18;diverge (documentado)
+Gerdau PBE outros perfis x produto (dominio liberado);W150x37.1 N=86 kN;Mj,Rd EN (kN.m) vs Mdmax manual;52.800;51.553;-2.36;validado
+Gerdau PBE outros perfis x produto (dominio liberado);W150x37.1 N=43 kN;Mj,Rd EN (kN.m) vs Mdmax manual;50.400;48.319;-4.13;validado
+Gerdau PBE outros perfis x produto (dominio liberado);W150x37.1 N=0 kN;Mj,Rd EN (kN.m) vs Mdmax manual;45.400;45.086;-0.69;validado
 SCI P398 E.1 (camada de componentes do produto);situacao 1;MEd / Mj,Rd (publicado: 2144/2193);0.978;0.981;0.30;validado
 SCI P398 E.1 (camada de componentes do produto);situacao 2;MEd / Mj,Rd (publicado: 799/812);0.984;0.985;0.06;validado
 CBFEM book 10.1 (CM);IPE400/HEB300;k1;4.700;4.663;-0.79;validado
