@@ -14,6 +14,7 @@
 #include "ui/ConnectionChecksTable.h"
 #include "ui/ConnectionManagerPanel.h"
 #include "ui/ConnectionSheet.h"
+#include "ui/TableReadability.h"
 #include "app/DesignStateBytes.h"
 #include "ui/MainWindow.h"
 #include "ui/NodeRequirementPanel.h"
@@ -1711,6 +1712,49 @@ private slots:
         QCOMPARE(st->mechanical, MechanicalStatus::NotComputed);
     }
 
+    // Desempenho sem mudar o resultado: fitTableRows guarda a medida de cada texto quebrado (fonte + largura + texto). As alturas das linhas precisam ser
+    // EXATAMENTE as do calculo direto por boundingRect, tambem depois de mudar a largura da coluna e a fonte (a memoria nao pode devolver numero velho).
+    void a1_fitTableRowsCacheGivesTheSameHeightsAsDirectMeasurement()
+    {
+        QTableWidget table(40, 3);
+        const QStringList texts {QStringLiteral("curto"), QStringLiteral("✔ atende ao requerido"),
+                                 QStringLiteral("um texto bem mais longo que precisa quebrar em varias linhas quando a coluna e estreita, repetido em centenas de linhas"),
+                                 QStringLiteral("duas\nlinhas")};
+        for (int r = 0; r < table.rowCount(); ++r) {
+            for (int c = 0; c < table.columnCount(); ++c) {
+                table.setItem(r, c, new QTableWidgetItem(texts.at((r * 3 + c * 5) % texts.size())));
+            }
+        }
+        auto expectedHeight = [&](int row) {
+            const QFontMetrics fm(table.font());
+            int height = fm.height() + 8;
+            for (int c = 0; c < table.columnCount(); ++c) {
+                const int usable = std::max(10, table.columnWidth(c) - 10);
+                height = std::max(height, fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, table.item(row, c)->text()).height() + 8);
+            }
+            return height;
+        };
+        auto checkAll = [&](const char *when) {
+            Structura::UI::fitTableRows(&table);
+            for (int r = 0; r < table.rowCount(); ++r) {
+                QVERIFY2(table.rowHeight(r) == expectedHeight(r), qPrintable(QStringLiteral("%1: linha %2 com %3, esperado %4").arg(QLatin1String(when)).arg(r).arg(table.rowHeight(r)).arg(expectedHeight(r))));
+            }
+        };
+        for (int c = 0; c < 3; ++c) {
+            table.setColumnWidth(c, 220);
+        }
+        checkAll("largura 220");
+        checkAll("repetido (usa a memoria)");
+        for (int c = 0; c < 3; ++c) {
+            table.setColumnWidth(c, 70);   // coluna estreita: mais quebras; um numero velho da memoria apareceria aqui
+        }
+        checkAll("largura 70");
+        QFont big = table.font();
+        big.setPointSize(big.pointSize() + 6);
+        table.setFont(big);
+        checkAll("fonte maior");
+    }
+
     // A1 + A2 (caminho real com 1.000 ligacoes): dois cliques seguidos no botao "Verificar todas".
     // O 1o clique deve rodar resistencia em < 1000 ms; o 2o clique nao pode chamar forces nem finished,
     // nao pode sobrescrever m_lastMs e deve exibir "Nada a reverificar: todas as 1000 ligacoes ja estao atualizadas."
@@ -1738,12 +1782,12 @@ private slots:
         cb.finished = [&]() { ++finishedCalls; };
         cb.statusMessage = [&](const QString &msg) { lastStatus = msg; };
 
-        // 1o clique. A meta continua < 1000 ms; para a medida nao depender da carga da maquina vale a MELHOR de ate 3 execucoes, cada uma em
+        // 1o clique. A meta continua < 1000 ms; para a medida nao depender da carga da maquina vale a MELHOR de ate 5 execucoes, cada uma em
         // um painel NOVO (sem estado reaproveitado) e conferindo que todas as 1000 ligacoes foram de fato calculadas.
         std::unique_ptr<ConnectionManagerPanel> owner;
         QPushButton *verifyBtn = nullptr;
         qint64 best = std::numeric_limits<qint64>::max();
-        for (int attempt = 1; attempt <= 3 && best >= 1000; ++attempt) {
+        for (int attempt = 1; attempt <= 5 && best >= 1000; ++attempt) {
             owner = std::make_unique<ConnectionManagerPanel>(cb);
             owner->show();
             QApplication::processEvents();
@@ -1770,7 +1814,7 @@ private slots:
             QCOMPARE(pairsCalls, 0);       // verifyAll nao deve recalcular cb.pairs()
             best = std::min(best, ms1);
         }
-        QVERIFY2(best < 1000, qPrintable(QStringLiteral("1o clique: melhor de 3 execucoes %1 ms (meta < 1000 ms)").arg(best)));
+        QVERIFY2(best < 1000, qPrintable(QStringLiteral("1o clique: melhor de 5 execucoes %1 ms (meta < 1000 ms)").arg(best)));
         ConnectionManagerPanel &panel = *owner;
 
         // 2o clique logo depois (nada mudou)

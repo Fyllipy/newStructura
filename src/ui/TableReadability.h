@@ -9,6 +9,7 @@
 #include <QTableWidget>
 #include <QEvent>
 #include <QFontMetrics>
+#include <QHash>
 #include <QTimer>
 #include <algorithm>
 
@@ -18,6 +19,13 @@ namespace Structura::UI {
 inline void fitTableRows(QTableWidget *table)
 {
     const QFontMetrics fm(table->font());
+    // Desempenho ("Verificar todas" com 1.000 ligacoes): a medida de um texto quebrado depende so de fonte, largura util e texto, e as colunas de estado
+    // repetem os mesmos textos em centenas de linhas. A memoria devolve exatamente o numero que boundingRect devolveria (mesma fonte, largura e texto).
+    static QHash<QString, int> measured;
+    if (measured.size() > 20000) {
+        measured.clear();
+    }
+    const QString fontKey = table->font().key();
     for (int row = 0; row < table->rowCount(); ++row) {
         int height = fm.height() + 8;
         for (int col = 0; col < table->columnCount(); ++col) {
@@ -26,7 +34,13 @@ inline void fitTableRows(QTableWidget *table)
                 continue;
             }
             const int usable = std::max(10, table->columnWidth(col) - 10);
-            height = std::max(height, fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, item->text()).height() + 8);
+            const QString text = item->text();
+            const QString key = fontKey + QLatin1Char('|') + QString::number(usable) + QLatin1Char('|') + text;
+            auto found = measured.constFind(key);
+            if (found == measured.constEnd()) {
+                found = measured.insert(key, fm.boundingRect(QRect(0, 0, usable, 100000), Qt::TextWordWrap, text).height());
+            }
+            height = std::max(height, found.value() + 8);
         }
         if (table->rowHeight(row) != height) {
             table->setRowHeight(row, height);
