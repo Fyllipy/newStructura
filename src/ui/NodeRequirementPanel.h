@@ -12,6 +12,7 @@
 #include "app/services/ConnectionStateService.h"
 #include "design/jointengine/RequiredBehavior.h"
 #include "ui/ConnectionStyle.h"
+#include "ui/NodeMiniature.h"
 #include "ui/TableReadability.h"
 
 #include <QComboBox>
@@ -34,84 +35,6 @@
 #include <functional>
 
 namespace Structura::UI {
-
-/// Miniatura em isometrica das barras do modelo, com o no em analise destacado (mockup 02_no). Somente leitura.
-class NodeMiniature final : public QWidget
-{
-public:
-    using Point3 = std::array<double, 3>;
-    explicit NodeMiniature(QWidget *parent = nullptr) : QWidget(parent)
-    {
-        setObjectName(QStringLiteral("nodeMiniature"));
-        setMinimumSize(260, 200);
-    }
-    void setModel(const QVector<QPair<Point3, Point3>> &bars, const Point3 &node, const QString &caption)
-    {
-        m_bars = bars;
-        m_node = node;
-        setProperty("segmentCount", static_cast<int>(bars.size()));
-        setProperty("caption", caption);
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.fillRect(rect(), QColor(Qt::white));
-        p.setPen(QColor(0xd5, 0xdc, 0xe6));
-        p.drawRect(rect().adjusted(0, 0, -1, -1));
-        if (m_bars.isEmpty()) {
-            p.setPen(QColor(0x6b, 0x77, 0x88));
-            p.drawText(rect(), Qt::AlignCenter, QObject::tr("sem geometria do modelo"));
-            return;
-        }
-        // isometrica com Z vertical (convencao do modelo): u = (x - y) cos30; para baixo = (x + y) sen30 - z
-        const auto project = [](const Point3 &q) { return QPointF((q[0] - q[1]) * 0.866, (q[0] + q[1]) * 0.5 - q[2]); };
-        QRectF box(project(m_node), QSizeF(0, 0));
-        for (const auto &bar : m_bars) {
-            for (const QPointF &q : {project(bar.first), project(bar.second)}) {
-                box.setLeft(std::min(box.left(), q.x()));
-                box.setRight(std::max(box.right(), q.x()));
-                box.setTop(std::min(box.top(), q.y()));
-                box.setBottom(std::max(box.bottom(), q.y()));
-            }
-        }
-        const double margin = 18.0;
-        const double scale = std::min((width() - 2 * margin) / std::max(box.width(), 1e-9), (height() - 2 * margin) / std::max(box.height(), 1e-9));
-        const QPointF shift(width() / 2.0 - box.center().x() * scale, height() / 2.0 - box.center().y() * scale);
-        const auto map = [&](const Point3 &q) { return project(q) * scale + shift; };
-        p.setPen(QPen(QColor(0x7d, 0x8d, 0xa6), 1.4));
-        for (const auto &bar : m_bars) {
-            p.drawLine(map(bar.first), map(bar.second));
-        }
-        const QPointF mark = map(m_node);
-        p.setPen(QPen(QColor(0xf2, 0x91, 0x00), 3.0));
-        p.setBrush(Qt::NoBrush);
-        p.drawEllipse(mark, 9.0, 9.0);
-        p.setBrush(QColor(0x5b, 0x67, 0x77));
-        p.setPen(Qt::NoPen);
-        p.drawEllipse(mark, 3.5, 3.5);
-        setProperty("highlightPixel", mark.toPoint());
-        const QString caption = property("caption").toString();
-        const QFontMetrics fm(p.font());
-        QRectF tag(mark.x() + 14.0, mark.y() - fm.height(), fm.horizontalAdvance(caption) + 12.0, fm.height() + 6.0);
-        if (tag.right() > width() - 2) {
-            tag.moveRight(mark.x() - 14.0);
-        }
-        tag.moveTop(std::clamp(tag.top(), 2.0, std::max(2.0, height() - tag.height() - 2.0)));
-        p.setPen(QColor(0xd5, 0xdc, 0xe6));
-        p.setBrush(QColor(Qt::white));
-        p.drawRect(tag);
-        p.setPen(QColor(0x1b, 0x24, 0x30));
-        p.drawText(tag, Qt::AlignCenter, caption);
-    }
-
-private:
-    QVector<QPair<Point3, Point3>> m_bars;
-    Point3 m_node {0.0, 0.0, 0.0};
-};
 
 class NodeRequirementPanel final : public QWidget
 {
@@ -236,7 +159,10 @@ public:
         m_pairsTable->horizontalHeader()->setStretchLastSection(true);
         root->addWidget(m_pairsTable, 1);
 
-        QObject::connect(m_pairsTable, &QTableWidget::itemSelectionChanged, this, [this]() { updateActionButtons(); });
+        QObject::connect(m_pairsTable, &QTableWidget::itemSelectionChanged, this, [this]() {
+            updateActionButtons();
+            syncMiniatureHighlight();
+        });
 
         auto *btnRow = new QHBoxLayout;
         m_createSelectedBtn = new QPushButton(QObject::tr("Criar ligação para o par selecionado"), this);
@@ -303,7 +229,7 @@ public:
             if (item.kind == JS::JointKind::BeamColumn && item.required == JE::RequiredKind::Rigid && !std::isfinite(item.kvKp)) {
                 kvKpIndeterminate = true;
             }
-            m_pairsTable->setItem(r, 0, new QTableWidgetItem(QStringLiteral("%1 – %2").arg(item.beamId).arg(item.otherId)));
+            m_pairsTable->setItem(r, 0, new QTableWidgetItem(pairText(item.beamId, item.otherId)));
             m_pairsTable->setItem(r, 1, new QTableWidgetItem(QString::fromStdString(JS::kindName(item.kind))));
             const QString reqText = item.basis == JE::RequirementBasis::NotApplicable ? QObject::tr("Não aplicável")
                                                                                        : QString::fromStdString(JE::requiredKindName(item.required));
@@ -367,11 +293,51 @@ public:
 
     using Point3 = NodeMiniature::Point3;
     /// IM-15 (mockup 02_no): miniatura do modelo com o no destacado.
+    void setMiniature(const QVector<NodeMiniature::Bar> &bars, const Point3 &node, int barsAtNode)
+    {
+        m_miniature->setBars(bars, node, QObject::tr("Nó %1 · %2 barras").arg(m_assessment.nodeId > 0 ? QString::number(m_assessment.nodeId) : QStringLiteral("—")).arg(barsAtNode));
+        syncMiniatureHighlight();
+    }
     void setMiniature(const QVector<QPair<Point3, Point3>> &bars, const Point3 &node, int barsAtNode)
     {
         m_miniature->setModel(bars, node, QObject::tr("Nó %1 · %2 barras").arg(m_assessment.nodeId > 0 ? QString::number(m_assessment.nodeId) : QStringLiteral("—")).arg(barsAtNode));
     }
 
+    /// Rotulo do par, igual em toda a interface: "viga 14 — apoio 18 (pilar)".
+    [[nodiscard]] QString pairText(int beamId, int otherId) const
+    {
+        const QString role = memberRole(otherId);
+        return QObject::tr("viga %1 — apoio %2%3").arg(beamId).arg(otherId).arg(role.isEmpty() || role == QObject::tr("não classificada") ? QString() : QStringLiteral(" (%1)").arg(role));
+    }
+    [[nodiscard]] QString memberRole(int memberId) const
+    {
+        for (const auto &m : m_assessment.members) {
+            if (m.memberId == memberId) {
+                return QString::fromStdString(Structura::Design::JointEngine::nodeMemberRoleName(m.role));
+            }
+        }
+        return {};
+    }
+    [[nodiscard]] QString memberProfile(int memberId) const
+    {
+        for (const auto &m : m_assessment.members) {
+            if (m.memberId == memberId) {
+                return QString::fromStdString(m.label);
+            }
+        }
+        return {};
+    }
+    [[nodiscard]] double memberLengthM(int memberId) const
+    {
+        for (const auto &m : m_assessment.members) {
+            if (m.memberId == memberId) {
+                return m.lengthM;
+            }
+        }
+        return std::nan("");
+    }
+    [[nodiscard]] QStringList miniatureBarLabels() const { return m_miniature->barLabels(); }
+    [[nodiscard]] QStringList miniatureHighlightedMembers() const { return m_miniature->property("highlightedMembers").toStringList(); }
     [[nodiscard]] QString titleText() const { return m_title->text(); }
     [[nodiscard]] int barRowCount() const { return m_barsTable->rowCount(); }
     [[nodiscard]] QString barCell(int row, int col) const { return m_barsTable->item(row, col) ? m_barsTable->item(row, col)->text() : QString(); }
@@ -424,6 +390,18 @@ private:
             }
         }
         return -1;
+    }
+
+    /// Destaca na miniatura as duas barras do par selecionado na tabela.
+    void syncMiniatureHighlight()
+    {
+        QSet<int> ids;
+        const int row = m_pairsTable ? m_pairsTable->currentRow() : -1;
+        if (row >= 0 && row < static_cast<int>(m_assessment.items.size())) {
+            ids.insert(m_assessment.items[static_cast<std::size_t>(row)].beamId);
+            ids.insert(m_assessment.items[static_cast<std::size_t>(row)].otherId);
+        }
+        m_miniature->setHighlightedMembers(ids);
     }
 
     void updateActionButtons()

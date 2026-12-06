@@ -650,6 +650,33 @@ void MainWindow::onConnectionManager()
                 options.memberLabels[bar.externalId] = connectionSectionInfo(bar.sectionId).name.toStdString();
             }
         }
+        // barras do modelo com o numero de cada uma (rotulo da miniatura); `nodePoint` recebe a posicao do no
+        const auto labeledMiniatureBars = [this](int targetNodeId, Structura::UI::NodeMiniature::Point3 *nodePoint, int *barsAtNode = nullptr) {
+            using Point3 = Structura::UI::NodeMiniature::Point3;
+            QHash<QUuid, Point3> position;
+            QUuid target;
+            for (const auto &node : m_sceneController->nodeInfos()) {
+                position.insert(node.id, Point3 {node.x, node.y, node.z});
+                if (node.externalId == targetNodeId) {
+                    target = node.id;
+                }
+            }
+            QVector<Structura::UI::NodeMiniature::Bar> bars;
+            int atNode = 0;
+            for (const auto &bar : m_sceneController->bars()) {
+                if (position.contains(bar.startNodeId) && position.contains(bar.endNodeId)) {
+                    bars.append({position.value(bar.startNodeId), position.value(bar.endNodeId), bar.externalId});
+                    atNode += (bar.startNodeId == target || bar.endNodeId == target) ? 1 : 0;
+                }
+            }
+            if (barsAtNode) {
+                *barsAtNode = atNode;
+            }
+            if (nodePoint && position.contains(target)) {
+                *nodePoint = position.value(target);
+            }
+            return position.contains(target) ? bars : QVector<Structura::UI::NodeMiniature::Bar> {};
+        };
         QDialog dlg(this);
         dlg.setWindowTitle(tr("Nó %1 — análise do requisito").arg(nodeId));
         dlg.resize(1180, 700);
@@ -709,7 +736,7 @@ void MainWindow::onConnectionManager()
                 m_connectionManagerPanel->reload();
             }
         };
-        ncb.createForPairs = [this, &dlg, &createdFirstId](int targetNodeId, const QVector<QPair<int, int>> &pairs) {
+        ncb.createForPairs = [this, &dlg, &createdFirstId, &panel, labeledMiniatureBars](int targetNodeId, const QVector<QPair<int, int>> &pairs) {
             if (pairs.isEmpty()) {
                 return;
             }
@@ -725,7 +752,48 @@ void MainWindow::onConnectionManager()
                 tp.support = p.second > 0 ? connectionModelMember(p.second) : std::nullopt;
                 targets.append(tp);
             }
+            // barras do par: numero, papel, perfil, comprimento e grupo (do projeto); a miniatura do no traz os numeros
+            const auto groupOf = [this](int memberId) {
+                for (const auto &group : m_extras.groups) {
+                    if (group.members.contains(memberId)) {
+                        return group.name;
+                    }
+                }
+                return QString();
+            };
+            for (auto &tp : targets) {
+                const auto facts = [&](int id, const std::optional<ConnectionService::BeamInfo> &info, const QString &fallbackRole) {
+                    Structura::UI::TypologySelectionDialog::MemberFacts f;
+                    f.id = id;
+                    f.role = panel && !panel->memberRole(id).isEmpty() ? panel->memberRole(id) : fallbackRole;
+                    f.profile = panel && !panel->memberProfile(id).isEmpty() ? panel->memberProfile(id) : (info ? info->name : QString());
+                    const double length = panel ? panel->memberLengthM(id) : std::nan("");
+                    f.lengthM = std::isfinite(length) ? length : -1.0;
+                    f.group = groupOf(id);
+                    return f;
+                };
+                tp.beamFacts = facts(tp.beamMemberId, tp.beam, tr("viga"));
+                if (tp.supportMemberId > 0) {
+                    tp.supportFacts = facts(tp.supportMemberId, tp.support, tr("apoio"));
+                }
+            }
             Structura::UI::TypologySelectionDialog picker(targets, &dlg);
+            {
+                Structura::UI::NodeMiniature::Point3 nodePoint {};
+                const auto bars = labeledMiniatureBars(targetNodeId, &nodePoint);
+                if (!bars.isEmpty()) {
+                    picker.setMiniature(bars, nodePoint, tr("Nó %1").arg(targetNodeId));
+                }
+            }
+            // enquanto o dialogo esta aberto, as barras do par selecionado ficam destacadas no modelo 3D; ao fechar volta a selecao anterior
+            const QSet<QUuid> previousSelection = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid> {};
+            picker.setHighlightCallback([this, previousSelection](const QVector<int> &memberIds) {
+                if (memberIds.isEmpty()) {
+                    m_sceneController->setSelectedBars(previousSelection);
+                    return;
+                }
+                m_sceneController->setSelectedBars(Structura::UI::TypologySelectionDialog::barIdsForMembers(m_sceneController->bars(), memberIds));
+            });
             if (picker.exec() != QDialog::Accepted || picker.selectedType() < 0) {
                 return;
             }
@@ -793,26 +861,12 @@ void MainWindow::onConnectionManager()
         panel = new Structura::UI::NodeRequirementPanel(ncb, &dlg);
         panel->setNodeData(Structura::App::Services::NodeBehaviorService::assess(build.model, nodeId, forceToKn, options),
                            options.structuralSystem, options.bracing, m_extras.connections, m_connectionStates);
-        {   // IM-15: miniatura do modelo com o no destacado
-            using Point3 = Structura::UI::NodeRequirementPanel::Point3;
-            QHash<QUuid, Point3> position;
-            QUuid target;
-            for (const auto &node : m_sceneController->nodeInfos()) {
-                position.insert(node.id, Point3 {node.x, node.y, node.z});
-                if (node.externalId == nodeId) {
-                    target = node.id;
-                }
-            }
-            QVector<QPair<Point3, Point3>> segments;
+        {   // IM-15: miniatura do modelo com o no destacado e o numero de cada barra
+            Structura::UI::NodeMiniature::Point3 nodePoint {};
             int atNode = 0;
-            for (const auto &bar : m_sceneController->bars()) {
-                if (position.contains(bar.startNodeId) && position.contains(bar.endNodeId)) {
-                    segments.append({position.value(bar.startNodeId), position.value(bar.endNodeId)});
-                    atNode += (bar.startNodeId == target || bar.endNodeId == target) ? 1 : 0;
-                }
-            }
-            if (position.contains(target)) {
-                panel->setMiniature(segments, position.value(target), atNode);
+            const auto bars = labeledMiniatureBars(nodeId, &nodePoint, &atNode);
+            if (!bars.isEmpty()) {
+                panel->setMiniature(bars, nodePoint, atNode);
             }
         }
         layout->addWidget(panel);

@@ -17,6 +17,7 @@
 #include "app/services/TypologyCapabilityService.h"
 #include "ui/ConnectionPreview.h"
 #include "ui/ConnectionStyle.h"
+#include "ui/NodeMiniature.h"
 #include "ui/TableReadability.h"
 
 #include <QApplication>
@@ -28,12 +29,15 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
+#include <QSet>
+#include <QUuid>
 #include <QSplitter>
 #include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QVector>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -87,6 +91,15 @@ public:
     using NodeConnection = Structura::App::ProjectData::NodeConnection;
     using TypologyRow = Structura::App::Services::TypologyRow;
 
+    /// Dados de uma barra do par para a lista "Barras do par" (numero, papel, perfil, comprimento e nome/grupo).
+    struct MemberFacts {
+        int id {0};
+        QString role;       ///< "viga", "pilar", "diagonal"...
+        QString profile;
+        double lengthM {-1.0};   ///< < 0 = nao informado
+        QString group;      ///< nome do grupo de barras; vazio = sem grupo
+    };
+
     struct TargetPair {
         int connectionId {0};
         int nodeId {0};
@@ -94,6 +107,8 @@ public:
         int supportMemberId {0};
         std::optional<BeamInfo> beam;
         std::optional<BeamInfo> support;
+        MemberFacts beamFacts;      ///< id 0 = sem dados (a lista mostra so o numero)
+        MemberFacts supportFacts;
     };
 
     struct PairCompatibility {
@@ -207,6 +222,36 @@ public:
         m_detailSummary->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt;"));
         detailLayout->addWidget(m_detailSummary);
 
+        // Barras de cada par: miniatura do no com os numeros e lista (numero, papel, perfil, comprimento, nome/grupo)
+        m_miniature = new NodeMiniature(detailCard);
+        m_miniature->setMinimumSize(200, 120);
+        m_miniature->setMaximumHeight(150);
+        m_miniature->hide();
+        detailLayout->addWidget(m_miniature);
+        m_membersTable = new QTableWidget(0, 5, detailCard);
+        m_membersTable->setObjectName(QStringLiteral("typologyMembersTable"));
+        m_membersTable->setHorizontalHeaderLabels({QObject::tr("Barra"), QObject::tr("Papel"), QObject::tr("Perfil"), QObject::tr("L (m)"), QObject::tr("Nome / grupo")});
+        m_membersTable->verticalHeader()->hide();
+        m_membersTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_membersTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+        m_membersTable->setSelectionMode(QAbstractItemView::SingleSelection);
+        m_membersTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+        m_membersTable->horizontalHeader()->setStretchLastSection(true);
+        m_membersTable->setMaximumHeight(150);
+        detailLayout->addWidget(m_membersTable);
+        QObject::connect(m_membersTable, &QTableWidget::itemSelectionChanged, this, [this]() {
+            const int row = m_membersTable->currentRow();
+            if (row >= 0 && !m_rebuildingMembers) {
+                m_activePair = row / 2;
+                notifyHighlight();
+            }
+        });
+        QObject::connect(this, &QDialog::finished, this, [this](int) {
+            if (m_highlight) {
+                m_highlight({});   // ao fechar, o modelo volta ao normal
+            }
+        });
+
         m_previewDrawing = new ConnectionPreview(detailCard);
         m_previewDrawing->setObjectName(QStringLiteral("typologyPreview"));
         m_previewDrawing->setDimensioned2D(true);   // desenho cotado nas tipologias com cotas; nas demais, o 3D de exemplo
@@ -253,7 +298,44 @@ public:
         });
 
         updateHeader();
+        rebuildMembers();
         rebuildTable();
+    }
+
+    /// Ids de cena das barras cujo numero do modelo esta em `memberIds` (para destaca-las no 3D). `Bars` = qualquer lista de barras com `id` e `externalId`.
+    template <class Bars>
+    [[nodiscard]] static QSet<QUuid> barIdsForMembers(const Bars &bars, const QVector<int> &memberIds)
+    {
+        QSet<QUuid> ids;
+        for (const auto &bar : bars) {
+            if (memberIds.contains(bar.externalId)) {
+                ids.insert(bar.id);
+            }
+        }
+        return ids;
+    }
+
+    /// Miniatura do no (barras com numero) mostrada no painel lateral.
+    void setMiniature(const QVector<NodeMiniature::Bar> &bars, const NodeMiniature::Point3 &node, const QString &caption)
+    {
+        m_miniature->setBars(bars, node, caption);
+        m_miniature->show();
+        notifyHighlight();
+    }
+    /// Chamado com os numeros das barras do par selecionado (e vazio ao fechar), para destaca-las no modelo 3D.
+    void setHighlightCallback(std::function<void(const QVector<int> &)> callback)
+    {
+        m_highlight = std::move(callback);
+        notifyHighlight();
+    }
+    [[nodiscard]] QTableWidget *membersTable() const { return m_membersTable; }
+    [[nodiscard]] NodeMiniature *miniature() const { return m_miniature; }
+    [[nodiscard]] int activePair() const { return m_activePair; }
+    void selectPair(int index)
+    {
+        if (index >= 0 && index < m_pairs.size()) {
+            m_membersTable->selectRow(index * 2);
+        }
     }
 
     [[nodiscard]] int selectedType() const { return m_selectedType; }
@@ -380,6 +462,77 @@ private:
         return out;
     }
 
+    static QString lengthText(double lengthM)
+    {
+        return lengthM >= 0.0 ? QString::number(lengthM, 'f', 3).replace(QLatin1Char('.'), QLatin1Char(',')) : QStringLiteral("—");
+    }
+
+    void rebuildMembers()
+    {
+        m_rebuildingMembers = true;
+        m_membersTable->setRowCount(static_cast<int>(m_pairs.size()) * 2);
+        for (int i = 0; i < m_pairs.size(); ++i) {
+            const TargetPair &pair = m_pairs.at(i);
+            for (int k = 0; k < 2; ++k) {
+                MemberFacts f = k == 0 ? pair.beamFacts : pair.supportFacts;
+                const int id = k == 0 ? pair.beamMemberId : pair.supportMemberId;
+                if (f.id <= 0) {
+                    f.id = id;
+                }
+                if (f.role.isEmpty()) {
+                    f.role = k == 0 ? QObject::tr("viga") : QObject::tr("apoio");
+                }
+                const auto &beam = k == 0 ? pair.beam : pair.support;
+                if (f.profile.isEmpty() && beam) {
+                    f.profile = beam->name;
+                }
+                const int row = i * 2 + k;
+                m_membersTable->setItem(row, 0, new QTableWidgetItem(f.id > 0 ? QString::number(f.id) : QStringLiteral("—")));
+                m_membersTable->setItem(row, 1, new QTableWidgetItem(f.role));
+                m_membersTable->setItem(row, 2, new QTableWidgetItem(f.profile.isEmpty() ? QStringLiteral("—") : f.profile));
+                m_membersTable->setItem(row, 3, new QTableWidgetItem(lengthText(f.lengthM)));
+                m_membersTable->setItem(row, 4, new QTableWidgetItem(f.group.isEmpty() ? QStringLiteral("—") : f.group));
+                if (k == 0 && m_pairs.size() > 1) {   // separa visualmente os pares
+                    for (int c = 0; c < 5; ++c) {
+                        m_membersTable->item(row, c)->setBackground(i % 2 == 0 ? QColor(0xf4, 0xf7, 0xfb) : QColor(Qt::white));
+                    }
+                } else if (m_pairs.size() > 1) {
+                    for (int c = 0; c < 5; ++c) {
+                        m_membersTable->item(row, c)->setBackground(i % 2 == 0 ? QColor(0xf4, 0xf7, 0xfb) : QColor(Qt::white));
+                    }
+                }
+            }
+        }
+        m_rebuildingMembers = false;
+        m_membersTable->setVisible(!m_pairs.isEmpty());
+        if (!m_pairs.isEmpty()) {
+            m_membersTable->selectRow(0);
+            m_activePair = 0;
+        }
+    }
+
+    [[nodiscard]] QVector<int> activeMembers() const
+    {
+        QVector<int> ids;
+        if (m_activePair >= 0 && m_activePair < m_pairs.size()) {
+            ids << m_pairs.at(m_activePair).beamMemberId;
+            if (m_pairs.at(m_activePair).supportMemberId > 0) {
+                ids << m_pairs.at(m_activePair).supportMemberId;
+            }
+        }
+        return ids;
+    }
+
+    void notifyHighlight()
+    {
+        const QVector<int> ids = activeMembers();
+        QSet<int> set(ids.begin(), ids.end());
+        m_miniature->setHighlightedMembers(set);
+        if (m_highlight) {
+            m_highlight(ids);
+        }
+    }
+
     void updateHeader()
     {
         const int n = std::max(1, static_cast<int>(m_pairs.size()));
@@ -393,8 +546,8 @@ private:
         }
         for (const auto &p : m_pairs) {
             const QString txt = p.connectionId > 0
-                ? QStringLiteral("%1 · %2→%3").arg(Structura::App::Services::ConnectionStateService::idLabel(p.connectionId)).arg(p.beamMemberId).arg(p.supportMemberId)
-                : QStringLiteral("%1→%2").arg(p.beamMemberId).arg(p.supportMemberId);
+                ? QObject::tr("%1 · viga %2 — apoio %3").arg(Structura::App::Services::ConnectionStateService::idLabel(p.connectionId)).arg(p.beamMemberId).arg(p.supportMemberId)
+                : QObject::tr("viga %1 — apoio %2").arg(p.beamMemberId).arg(p.supportMemberId);
             auto *chip = new QLabel(txt, this);
             chip->setStyleSheet(QStringLiteral("background:#eef2f8; border:1px solid #d5dce6; border-radius:9px; padding:1px 8px; font-weight:600; font-size:8.5pt; color:#1b2430;"));
             m_pairsChipsLayout->addWidget(chip);
@@ -588,6 +741,11 @@ private:
     QPushButton *m_backBtn {nullptr};
     QLabel *m_titleLabel {nullptr};
     QHBoxLayout *m_pairsChipsLayout {nullptr};
+    NodeMiniature *m_miniature {nullptr};
+    QTableWidget *m_membersTable {nullptr};
+    std::function<void(const QVector<int> &)> m_highlight;
+    int m_activePair {0};
+    bool m_rebuildingMembers {false};
     QLineEdit *m_searchEdit {nullptr};
     QPushButton *m_filterApplicableBtn {nullptr};
     QPushButton *m_filterAllBtn {nullptr};

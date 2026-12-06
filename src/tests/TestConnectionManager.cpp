@@ -1224,7 +1224,7 @@ private slots:
         QCOMPARE(nodeScreen.barCell(0, 2), QStringLiteral("W310x32.7"));
         QVERIFY2(nodeScreen.continuityWarningText().contains(QStringLiteral("continuidade do modelo")), qPrintable(nodeScreen.continuityWarningText()));
         QCOMPARE(nodeScreen.pairRowCount(), 3);
-        QCOMPARE(nodeScreen.pairCell(0, 0), QStringLiteral("14 – 18"));
+        QCOMPARE(nodeScreen.pairCell(0, 0), QStringLiteral("viga 14 — apoio 18 (pilar)"));   // F9-1: o par diz quem e a viga e quem e o apoio
         QVERIFY(nodeScreen.pairCell(0, 4).contains(QStringLiteral("707,9")));
         QVERIFY(nodeScreen.pairCell(0, 5).contains(QStringLiteral("sem ligação")));
         QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 14 → 18"));
@@ -1346,6 +1346,87 @@ private slots:
         dlg.setOnlyApplicableFilter(true);
         QVERIFY2(!dlg.selectTypology(NodeConnection::kEndPlate), "Chapa de extremidade nao se aplica ao par com perfil U e deve ser filtrada");
         QVERIFY2(dlg.selectTypology(NodeConnection::kGusset), "Tipologia compativel com perfil W e U deve permanecer no filtro 'Aplicaveis a todos os pares'");
+    }
+
+    // Fase 9, frente 1: as barras do par ficam identificadas (numero na miniatura, lista com papel/perfil/comprimento/grupo) e destacadas no modelo enquanto o dialogo esta aberto
+    void f9_pairBarsAreIdentifiedAndHighlighted()
+    {
+        using Structura::UI::NodeMiniature;
+        using Structura::UI::TypologySelectionDialog;
+        // miniatura da tela do no: os numeros das barras aparecem e o par selecionado fica destacado
+        namespace JE = Structura::Design::JointEngine;
+        namespace JS = Structura::Design::JointClass;
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 10;
+        JE::NodeMemberFacts b14, c18, b48;
+        b14.memberId = 14; b14.role = JE::NodeMemberRole::Beam; b14.label = "W310x32.7"; b14.lengthM = 6.0;
+        c18.memberId = 18; c18.role = JE::NodeMemberRole::Column; c18.label = "W250x73"; c18.lengthM = 3.5;
+        b48.memberId = 48; b48.role = JE::NodeMemberRole::Beam; b48.label = "W310x32.7"; b48.lengthM = 5.0;
+        assessment.members = {b14, c18, b48};
+        JE::RequiredBehaviorItem p1;
+        p1.beamId = 14; p1.otherId = 18; p1.kind = JS::JointKind::BeamColumn; p1.required = JE::RequiredKind::Rigid; p1.basis = JE::RequirementBasis::ModelImplicitContinuity;
+        JE::RequiredBehaviorItem p2 = p1;
+        p2.beamId = 48;
+        assessment.items = {p1, p2};
+        Structura::UI::NodeRequirementPanel nodeScreen;
+        nodeScreen.setNodeData(assessment, 1, 1);
+        const QVector<NodeMiniature::Bar> bars {{{0, 0, 0}, {0, 0, 3}, 18}, {{0, 0, 3}, {6, 0, 3}, 14}, {{0, 0, 3}, {0, 5, 3}, 48}};
+        nodeScreen.setMiniature(bars, {0, 0, 3}, 3);
+        QCOMPARE(nodeScreen.miniatureBarLabels(), (QStringList {QStringLiteral("14"), QStringLiteral("18"), QStringLiteral("48")}));
+        QCOMPARE(nodeScreen.pairCell(1, 0), QStringLiteral("viga 48 — apoio 18 (pilar)"));
+        nodeScreen.selectPairRow(1);
+        QCOMPARE(nodeScreen.miniatureHighlightedMembers(), (QStringList {QStringLiteral("18"), QStringLiteral("48")}));
+        nodeScreen.selectPairRow(0);
+        QCOMPARE(nodeScreen.miniatureHighlightedMembers(), (QStringList {QStringLiteral("14"), QStringLiteral("18")}));
+        nodeScreen.resize(900, 600);
+        nodeScreen.show();
+        QTest::qWait(20);
+        QVERIFY(!nodeScreen.findChild<QWidget *>(QStringLiteral("nodeMiniature"))->grab().isNull());   // desenha com os rotulos sem falhar
+
+        // dialogo de tipologia: lista das barras de cada par e destaque no modelo
+        TypologySelectionDialog::TargetPair a, b;
+        a.nodeId = b.nodeId = 10;
+        a.beamMemberId = 14; a.supportMemberId = 18;
+        b.beamMemberId = 48; b.supportMemberId = 18;
+        a.beamFacts = {14, QStringLiteral("viga"), QStringLiteral("W310x32.7"), 6.0, QStringLiteral("Vigas do piso")};
+        a.supportFacts = {18, QStringLiteral("pilar"), QStringLiteral("W250x73"), 3.5, QString()};
+        b.beamFacts = {48, QStringLiteral("viga"), QStringLiteral("W200x15"), 5.0, QString()};
+        b.supportFacts = a.supportFacts;
+        QVector<QVector<int>> calls;
+        {
+            TypologySelectionDialog dlg({a, b});
+            dlg.setHighlightCallback([&calls](const QVector<int> &ids) { calls.append(ids); });
+            dlg.setMiniature(bars, {0, 0, 3}, QStringLiteral("Nó 10"));
+            auto *members = dlg.membersTable();
+            QCOMPARE(members->rowCount(), 4);
+            QCOMPARE(members->item(0, 0)->text(), QStringLiteral("14"));
+            QCOMPARE(members->item(0, 1)->text(), QStringLiteral("viga"));
+            QCOMPARE(members->item(0, 2)->text(), QStringLiteral("W310x32.7"));
+            QCOMPARE(members->item(0, 3)->text(), QStringLiteral("6,000"));
+            QCOMPARE(members->item(0, 4)->text(), QStringLiteral("Vigas do piso"));
+            QCOMPARE(members->item(1, 1)->text(), QStringLiteral("pilar"));
+            QCOMPARE(members->item(2, 0)->text(), QStringLiteral("48"));
+            QCOMPARE(dlg.miniature()->barLabels(), (QStringList {QStringLiteral("14"), QStringLiteral("18"), QStringLiteral("48")}));
+            QCOMPARE(calls.last(), (QVector<int> {14, 18}));   // o primeiro par vem destacado
+            dlg.selectPair(1);
+            QCOMPARE(calls.last(), (QVector<int> {48, 18}));
+            QCOMPARE(dlg.miniature()->property("highlightedMembers").toStringList(), (QStringList {QStringLiteral("18"), QStringLiteral("48")}));
+            dlg.resize(1100, 700);
+            dlg.show();
+            if (const QString out = qEnvironmentVariable("STRUCTURA_F9_CAPTURE"); !out.isEmpty()) {   // capturas para o roteiro de tela
+                QDir().mkpath(out);
+                dlg.grab().save(out + QStringLiteral("/depois_dialogo_tipologia.png"));
+                nodeScreen.grab().save(out + QStringLiteral("/depois_analise_do_no.png"));
+            }
+            dlg.reject();   // fechar o dialogo devolve o modelo ao normal
+            QVERIFY2(calls.last().isEmpty(), "ao fechar o dialogo o destaque deve sumir");
+        }
+        // ids de cena: so as barras do par
+        struct FakeBar { QUuid id; int externalId; };
+        const QVector<FakeBar> scene {{QUuid::createUuid(), 14}, {QUuid::createUuid(), 18}, {QUuid::createUuid(), 48}};
+        const auto ids = TypologySelectionDialog::barIdsForMembers(scene, {14, 18});
+        QCOMPARE(ids.size(), 2);
+        QVERIFY(ids.contains(scene[0].id) && ids.contains(scene[1].id) && !ids.contains(scene[2].id));
     }
 
     // IM-15: tela do no com miniatura; seletor de tipologia com as 3 colunas do mockup, nomes inteiros e desenho cotado; resumo do gerenciador com desenho
