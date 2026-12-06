@@ -614,7 +614,8 @@ private slots:
     }
 
     // Laco de proposta (emenda): com uma verificacao nao verificavel na entrada, a proposta para {A, B} tem de atender B como a proposta so para B.
-    // Regressao SEM fase vermelha: nao foi achado caso em que o laco antigo errasse (a nao verificavel que a proposta resolve some na 1a volta).
+    // Regressao SEM fase vermelha: defeito não reproduzido neste serviço. Conferido revertendo so o laco de proposta ao criterio antigo (D::worstRatio): o teste
+    // continuou passando, porque a nao verificavel que a proposta resolve some na 1a volta e o laco antigo acabava escolhendo a combinacao certa.
     void cases_proposalStillDesignsForTheFailingCombination()
     {
         NC c = flanged(NC::kSplice);
