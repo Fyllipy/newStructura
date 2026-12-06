@@ -267,7 +267,7 @@ peca Tala de alma 6.3 x 90 x 210 mm 2 0.9346995 0
 peca Parafuso d = 20 mm das mesas (+ porca e arruelas) 24 0.147203550631 0
 peca Parafuso d = 20 mm da alma (+ porca e arruelas) 6 0.134552199936 0
 solidos 100 25660.6
-### legado tipo 4 campos 21
+### legado tipo 4 campos 26
 descricao Placa 25.0 mm, 4 chumbadores d25 mm, fck 25 MPa governa Placa de base: espessura minima (tp,min) caso ELU1 max 1.73114140823
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 200 mm; a = 205 mm
@@ -322,6 +322,9 @@ chk Comprimento minimo efetivo (solda pilar-placa) | 6.2.6.2.3 | 648.4 40 mm 0.0
    L = 648.4 mm >= max(4a ; 40) = 40.0 mm
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: dados ausentes para a ancoragem por aderência: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador. Nada é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
@@ -2254,7 +2257,7 @@ peca Cantoneira 9.5 mm, abas 85 x 85, comprimento 210 mm 2 2.513550375 0
 peca Parafuso d = 20 mm na alma (corte duplo) 3 0.15585973795 0
 peca Parafuso d = 20 mm no apoio 6 0.144873038661 0
 solidos 38 25573.7
-### Base de pilar rígida com chapa de enrijecimento tipo 172 campos 26
+### Base de pilar rígida com chapa de enrijecimento tipo 172 campos 31
 descricao Placa 25.0 mm, 4 chumbadores d25 mm, fck 25 MPa governa Solda nervura - placa de base (dois filetes) caso ELU1 max 1.59777945469
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 200 mm; a = 205 mm
@@ -2321,6 +2324,9 @@ chk Solda nervura - placa de base (dois filetes) | NBR 8800:2024, 6.2.5 | 344.41
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: dados ausentes para a ancoragem por aderência: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador. Nada é presumido.
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 200 x 510 mm 1 20.0175 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 4 2.50372049052 0
 peca Arruela especial 8.0 x 75 x 75 mm 4 0.35325 0
@@ -2330,7 +2336,7 @@ rigidez a compressao agregado granito contraventada Sj,ini 102629.2643 kN.m/rad 
 rigidez b sem agregado nem Ec indeterminado ⁇ indeterminado: dados ausentes para a rigidez: informe o agregado do concreto (αE da NBR 6118, 8.2.8) ou o módulo Ec
 rigidez c contraventamento nao declarado Sj,ini 102629.2643 kN.m/rad Ec 24150 MPa classe indeterminada requerido 0 kN.m/rad razao classificação ⁇ (não concluída): falta contraventamento do nó (declaração do projeto: não declarado). Mostrado só o Sj,ini; o requerido fica ⁇.
 rigidez d combinacao com tracao indeterminado ⁇ indeterminado: a combinação "T" pode tracionar os chumbadores (N = 200.0 kN, M = 0.0 kN·m): com tração e alavanca o método simplificado desvia +57 % do MEF e a rigidez não é dada
-### Base de pilar engastada tipo 173 campos 26
+### Base de pilar engastada tipo 173 campos 31
 descricao Placa 25.0 mm, 8 chumbadores d25 mm, fck 25 MPa governa Placa de base: espessura minima (tp,min) caso ELU1 max 2.51925763249
 chk Caso de calculo | 6.7.1.4 | 0 1 - 0 000
    e = M/N = 2000.0 mm; lx = d + 4 a1 = 510 mm; ly = (0,5 nb - 1) a2 + 2 a1 = 400 mm; a = 205 mm
@@ -2396,6 +2402,9 @@ chk Solda nervura - placa de base (dois filetes) | NBR 8800:2024, 6.2.5 | 394.52
    tau = F/(2 te c) = 394.5 MPa
 chk Ancoragem dos chumbadores no concreto | NBR 6118:2023 (não implementado) | 0 0 - 1000000000 000
    NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte
+   A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
+chk Ancoragem dos chumbadores por aderência | NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5 | 0 0 - 1000000000 000
+   NÃO VERIFICÁVEL — DADOS INSUFICIENTES: dados ausentes para a ancoragem por aderência: comprimento embutido disponível; tipo de extremidade (reta ou gancho); condição de aderência (boa ou má); categoria do aço do chumbador para η1 (Tabela 8.2); fy do chumbador. Nada é presumido.
    A ligação não pode ser apresentada como aprovada enquanto esta verificação obrigatória não puder ser realizada.
 peca Placa de base 25.0 x 400 x 510 mm 1 40.035 0
 peca Chumbador d = 25 mm, ASTM A36, comprimento 565 mm (+ 2 porcas) 8 2.50372049052 0

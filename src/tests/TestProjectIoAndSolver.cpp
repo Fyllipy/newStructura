@@ -2776,7 +2776,7 @@ private slots:
             // BL-2: nenhuma verificacao calculada reprova, mas a ancoragem (nao calculada) impede a aprovacao
             const auto e = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             QCOMPARE(e.summary().failed, 0);
-            QCOMPARE(e.summary().unverifiable, 1);
+            QCOMPARE(e.summary().unverifiable, 2);   // as duas linhas de ancoragem: arrancamento/ruptura (limite do metodo) e aderencia (dados do usuario ausentes)
             QVERIFY(!e.approved());
             c.id = 3;
             list.append(c);

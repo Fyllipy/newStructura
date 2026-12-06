@@ -48,6 +48,12 @@ struct BasePlateInput {
     double blockN {0.0};           ///< mm; 0 = minimo da Tabela 18
     double blockB {0.0};
     double frictionCoefficient {0.45};
+    // ancoragem dos chumbadores por aderencia (NBR 6118:2023, 9.4.2). Nada e presumido: 0 = nao informado => a verificacao e NAO VERIFICAVEL por dados ausentes
+    double anchorEmbed {0.0};      ///< comprimento embutido disponivel (mm)
+    int anchorHook {0};            ///< 0 = nao informado; 1 = reta (alpha = 1,0); 2 = gancho com cobrimento >= 3 phi no plano normal ao do gancho (alpha = 0,7)
+    int anchorBond {0};            ///< 0 = nao informado; 1 = boa aderencia (eta2 = 1,0); 2 = ma aderencia (eta2 = 0,7) - 9.3.1
+    int anchorSurface {0};         ///< 0 = nao informado; 1 = CA-25 (eta1 = 1,00); 2 = CA-50 (2,25); 3 = CA-60 (1,00) - Tabela 8.2
+    double anchorFy {0.0};         ///< fyk do chumbador (MPa); fyd = fyk/1,15 (Tabela 12.1, combinacoes normais)
     // solda pilar-placa
     double weldLeg {6.0};
     double weldFw {485.0};
@@ -82,6 +88,18 @@ BasePlateGeometry basePlateGeometry(const BasePlateInput &input);
 /// Devolve o maior momento fletor por unidade de largura, |M| / (q b^2), na placa inteira. Usada nas nervuras das bases de pilar: b = espacamento
 /// das nervuras, a = comprimento das nervuras a partir da mesa do pilar (borda y = 0), borda y = a livre.
 double plateMomentCoefficient(double aOverB, bool farEdgeFree, double nu = 0.3);
+
+/// Ancoragem por aderencia do chumbador (NBR 6118:2023): fbd = eta1 eta2 eta3 fctd (9.3.2.1); lb = phi fyd/(4 fbd) >= 25 phi (9.4.2.4);
+/// lb,nec = alpha lb As,calc/As,ef >= lb,min = max(0,3 lb ; 10 phi ; 100 mm) (9.4.2.5); fctd = 0,7 fct,m/gamac (8.2.5). `ftSd` = tracao de calculo por chumbador (N).
+struct AnchorageBondResult {
+    bool complete {false};          ///< todos os dados informados
+    std::vector<std::string> missing;
+    double fctd {0}, eta1 {0}, eta2 {0}, eta3 {0}, fbd {0}, fyd {0};
+    double lb {0}, lbMin {0}, alpha {0}, asCalc {0}, asEf {0}, lbNec {0};   ///< mm e mm2
+};
+AnchorageBondResult anchorageByBond(const BasePlateInput &input, double ftSd);
+Check anchorageBondCheck(const BasePlateInput &input, double ftSd);
+extern const char *const kAnchorageBondCheckName;
 
 std::vector<Check> checkBasePlate(const BasePlateInput &input);
 std::vector<Part> partsBasePlate(const BasePlateInput &input);

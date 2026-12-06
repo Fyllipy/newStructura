@@ -160,6 +160,75 @@ BasePlateGeometry basePlateGeometry(const BasePlateInput &in)
     return g;
 }
 
+const char *const kAnchorageBondCheckName = "Ancoragem dos chumbadores por aderência";
+
+AnchorageBondResult anchorageByBond(const BasePlateInput &in, double ftSd)
+{
+    AnchorageBondResult r;
+    if (!(in.anchorEmbed > 0.0)) {
+        r.missing.push_back("comprimento embutido disponível");
+    }
+    if (in.anchorHook != 1 && in.anchorHook != 2) {
+        r.missing.push_back("tipo de extremidade (reta ou gancho)");
+    }
+    if (in.anchorBond != 1 && in.anchorBond != 2) {
+        r.missing.push_back("condição de aderência (boa ou má)");
+    }
+    if (in.anchorSurface < 1 || in.anchorSurface > 3) {
+        r.missing.push_back("categoria do aço do chumbador para η1 (Tabela 8.2)");
+    }
+    if (!(in.anchorFy > 0.0)) {
+        r.missing.push_back("fy do chumbador");
+    }
+    if (!(in.fck > 0.0) || !(in.gammaC > 0.0) || !(in.anchorDiameter > 0.0)) {
+        r.missing.push_back("fck, γc e diâmetro do chumbador");
+    }
+    if (!r.missing.empty()) {
+        return r;
+    }
+    r.complete = true;
+    const double phi = in.anchorDiameter;
+    const double fctm = in.fck <= 50.0 ? 0.3 * std::pow(in.fck, 2.0 / 3.0) : 2.12 * std::log(1.0 + 0.1 * (in.fck + 8.0));   // 8.2.5
+    r.fctd = 0.7 * fctm / in.gammaC;                                                                                        // fctk,inf / gamac
+    r.eta1 = in.anchorSurface == 2 ? 2.25 : 1.0;                                                                           // Tabela 8.2
+    r.eta2 = in.anchorBond == 1 ? 1.0 : 0.7;                                                                               // 9.3.2.1
+    r.eta3 = phi < 32.0 ? 1.0 : (132.0 - phi) / 100.0;
+    r.fbd = r.eta1 * r.eta2 * r.eta3 * r.fctd;
+    r.fyd = in.anchorFy / 1.15;                                                                                            // Tabela 12.1
+    r.lb = std::max(phi * r.fyd / (4.0 * r.fbd), 25.0 * phi);                                                              // 9.4.2.4
+    r.alpha = in.anchorHook == 2 ? 0.7 : 1.0;                                                                              // 9.4.2.5
+    r.asEf = kPi * phi * phi / 4.0;
+    r.asCalc = std::max(0.0, ftSd) / r.fyd;
+    r.lbMin = std::max({0.3 * r.lb, 10.0 * phi, 100.0});
+    r.lbNec = std::max(r.alpha * r.lb * r.asCalc / r.asEf, r.lbMin);
+    return r;
+}
+
+Check anchorageBondCheck(const BasePlateInput &in, double ftSd)
+{
+    const std::string clause = "NBR 6118:2023, 9.3.2.1 e 9.4.2.4 a 9.4.2.5";
+    const AnchorageBondResult r = anchorageByBond(in, ftSd);
+    if (!r.complete) {
+        std::string what;
+        for (const std::string &m : r.missing) {
+            what += (what.empty() ? "" : "; ") + m;
+        }
+        return unverifiableCheck(kAnchorageBondCheckName, clause, "dados ausentes para a ancoragem por aderência: " + what + ". Nada é presumido.");
+    }
+    Check c = lengthRatio(kAnchorageBondCheckName, clause, r.lbNec, in.anchorEmbed);
+    c.lines.push_back(fmtn("fctd = 0,7 fct,m/gc = 0,7 x %.3f / %.2f = %.3f MPa (8.2.5: fct,m = 0,3 fck^(2/3) se fck <= 50 MPa, senão 2,12 ln[1 + 0,1 (fck + 8)])", r.fctd * in.gammaC / 0.7, in.gammaC, r.fctd));
+    c.lines.push_back(fmtn("fbd = eta1 eta2 eta3 fctd = %.2f x %.2f x %.2f x %.3f = %.3f MPa (9.3.2.1; eta1: Tabela 8.2; eta2: %s aderência, 9.3.1; eta3 = %s)", r.eta1, r.eta2, r.eta3, r.fctd, r.fbd,
+                           in.anchorBond == 1 ? "boa" : "má", in.anchorDiameter < 32.0 ? "1,0 para phi < 32 mm" : "(132 - phi)/100 para phi >= 32 mm"));
+    c.lines.push_back(fmtn("fyd = fyk/gs = %.0f / 1,15 = %.1f MPa (Tabela 12.1); lb = phi fyd/(4 fbd) = %.0f x %.1f / (4 x %.3f) = %.0f mm, não menor que 25 phi = %.0f mm (9.4.2.4)", in.anchorFy, r.fyd, in.anchorDiameter,
+                           r.fyd, r.fbd, in.anchorDiameter * r.fyd / (4.0 * r.fbd), 25.0 * in.anchorDiameter));
+    c.lines.push_back(fmtn("As,calc = Ft,Sd/fyd = %.0f / %.1f = %.1f mm2; As,ef = pi phi2/4 = %.1f mm2; alpha = %.1f (%s, 9.4.2.5)", std::max(0.0, ftSd), r.fyd, r.asCalc, r.asEf, r.alpha,
+                           in.anchorHook == 2 ? "gancho com cobrimento >= 3 phi no plano normal ao do gancho" : "barra sem gancho"));
+    c.lines.push_back(fmtn("lb,nec = alpha lb As,calc/As,ef = %.0f mm, não menor que lb,min = max(0,3 lb ; 10 phi ; 100 mm) = %.0f mm: lb,nec adotado = %.0f mm <= lb disponível = %.0f mm", r.alpha * r.lb * r.asCalc / r.asEf, r.lbMin,
+                           r.lbNec, in.anchorEmbed));
+    c.lines.push_back("Não verificados aqui: armadura transversal na ancoragem (9.4.2.6), confinamento (9.4.1.1), dobramento e ponta reta do gancho (9.4.2.3); a categoria do aço (η1) e o cobrimento do gancho são declaração do projetista.");
+    return c;
+}
+
 std::vector<Check> checkBasePlate(const BasePlateInput &in)
 {
     std::vector<Check> checks;
@@ -438,6 +507,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
             checks.push_back(wp);
         }
     }
+    checks.push_back(anchorageBondCheck(in, ftSd));
     return checks;
 }
 
@@ -490,7 +560,9 @@ BasePlateProposal proposeBasePlate(BasePlateInput base)
                     if (in.fck < row.fckMin) {
                         continue;
                     }
-                    const auto checks = checkBasePlate(in);
+                    auto checks = checkBasePlate(in);
+                    // a aderencia sem os dados do usuario (NAO VERIFICAVEL por dados ausentes) nao bloqueia a proposta das demais verificacoes; com dados, participa
+                    checks.erase(std::remove_if(checks.begin(), checks.end(), [](const Check &k) { return k.name == kAnchorageBondCheckName && k.status == CheckStatus::Unverifiable; }), checks.end());
                     const double worst = worstRatio(checks);
                     if (worst > 1.0 + 1e-9) {
                         continue;

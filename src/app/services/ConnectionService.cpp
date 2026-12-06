@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace Structura::App::Services {
 
@@ -299,6 +300,11 @@ D::BasePlateInput toBasePlate(const NodeConnection &c, double shear, double axia
     in.blockN = value(c, "blockN", 0.0);
     in.blockB = value(c, "blockB", 0.0);
     in.frictionCoefficient = value(c, "mu", 0.45);
+    in.anchorEmbed = value(c, "anchorEmbed", 0.0);   // ancoragem por aderencia: sem valor presumido (0 = nao informado)
+    in.anchorHook = static_cast<int>(value(c, "anchorHook", 0.0) + 0.5);
+    in.anchorBond = static_cast<int>(value(c, "anchorBond", 0.0) + 0.5);
+    in.anchorSurface = static_cast<int>(value(c, "anchorSurface", 0.0) + 0.5);
+    in.anchorFy = value(c, "anchorFy", 0.0);
     in.weldLeg = value(c, "weldLeg", 6.0);
     in.weldFw = value(c, "weldFw", 485.0);
     in.ribs = static_cast<int>(value(c, "ribs", 0.0) + 0.5);
@@ -545,8 +551,13 @@ std::vector<D::Check> checksOf(const NodeConnection &c, const ConnectionService:
         }
         return checks;
     }
-    case NodeConnection::kBasePlate:
-        return D::checkBasePlate(toBasePlate(c, fc.shear, fc.axial, fc.moment));
+    case NodeConnection::kBasePlate: {
+        auto checks = D::checkBasePlate(toBasePlate(c, fc.shear, fc.axial, fc.moment));
+        // a aderencia sem os dados do usuario (NAO VERIFICAVEL por dados ausentes) nao e calculo por combinacao: entra depois, no portao da ancoragem (appendAnchorageLimit),
+        // para nao mudar a verificacao/combinacao governantes nem a proposta; com dados, e calculada por combinacao e participa normalmente
+        checks.erase(std::remove_if(checks.begin(), checks.end(), [](const D::Check &k) { return k.name == D::kAnchorageBondCheckName && k.status == D::CheckStatus::Unverifiable; }), checks.end());
+        return checks;
+    }
     default:
         return D::checkTubularJoint(toTubular(c, fc));
     }
@@ -778,6 +789,19 @@ QVector<ConnectionService::FieldDef> ConnectionService::fields(int type)
         add("anchorD", QObject::tr("Diâmetro do chumbador"), 19, 50, 1, mm, {}, QObject::tr("Os demais dados (a1, a2, ancoragem, arruelas) vêm da Tabela 18 da NBR 8800."));
         add("anchors", QObject::tr("Número de chumbadores (4 a 8)"), 4, 8, 0, QString());
         add("anchorFub", QObject::tr("fub do chumbador"), 300, 1000, 0, mpa);
+        add("anchorFy", QObject::tr("fy do chumbador (para a ancoragem por aderência; 0 = não informado)"), 0, 1000, 0, mpa,
+            {}, QObject::tr("NBR 6118:2023, Tabela 12.1: fyd = fyk/1,15. Só entra na ancoragem por aderência; sem valor, essa verificação fica não verificável por dados ausentes."));
+        add("anchorSurface", QObject::tr("Categoria do aço do chumbador para a aderência (η1)"), 0, 3, 0, QString(),
+            {QObject::tr("(não informado)"), QObject::tr("CA-25 / barra lisa (η1 = 1,00)"), QObject::tr("CA-50 (η1 = 2,25)"), QObject::tr("CA-60 (η1 = 1,00)")},
+            QObject::tr("NBR 6118:2023, Tabela 8.2. A tabela não traz barra rosqueada: a categoria é declaração do projetista."));
+        add("anchorEmbed", QObject::tr("Comprimento embutido disponível do chumbador (0 = não informado)"), 0, 5000, 0, mm,
+            {}, QObject::tr("Comprimento disponível para a ancoragem por aderência, comparado ao comprimento necessário da NBR 6118:2023, 9.4.2.5."));
+        add("anchorHook", QObject::tr("Extremidade do chumbador"), 0, 2, 0, QString(),
+            {QObject::tr("(não informado)"), QObject::tr("Reta (α = 1,0)"), QObject::tr("Gancho, cobrimento ≥ 3 φ no plano normal ao do gancho (α = 0,7)")},
+            QObject::tr("NBR 6118:2023, 9.4.2.5. Gancho com cobrimento menor que 3 φ: use Reta."));
+        add("anchorBond", QObject::tr("Condição de aderência"), 0, 2, 0, QString(),
+            {QObject::tr("(não informado)"), QObject::tr("Boa aderência (η2 = 1,0)"), QObject::tr("Má aderência (η2 = 0,7)")},
+            QObject::tr("NBR 6118:2023, 9.3.1: posição da barra durante a concretagem."));
         section(QObject::tr("Placa de base"));
         add("plateT", QObject::tr("Espessura da placa"), 6, 100, 1, mm);
         add("plateFy", QObject::tr("fy da placa"), 150, 800, 0, mpa);
@@ -1081,7 +1105,7 @@ NodeConnection ConnectionService::makeDefaultRaw(int type, const BeamInfo &beam,
         // B1 (I-9): sem bf na secao, colBf fica ausente (nunca presumir 150 mm)
         c.values = {{"colD", beam.depth}, {"colTw", beam.tw}, {"colTf", beam.tf}, {"colFy", beam.fy}, {"colFu", beam.fu},
                     {"anchorD", 25.0}, {"anchors", 4.0}, {"anchorFub", 400.0}, {"plateT", 25.0}, {"plateFy", plateFy}, {"plateFu", plateFu}, {"fck", 25.0},
-                    {"concAgg", 0.0}, {"concEc", 0.0}, {"gammaC", 1.4}, {"blockN", 0.0}, {"blockB", 0.0}, {"mu", 0.45}, {"weldLeg", 6.0}, {"weldFw", 485.0}};
+                    {"concAgg", 0.0}, {"concEc", 0.0}, {"anchorFy", 0.0}, {"anchorSurface", 0.0}, {"anchorEmbed", 0.0}, {"anchorHook", 0.0}, {"anchorBond", 0.0}, {"gammaC", 1.4}, {"blockN", 0.0}, {"blockB", 0.0}, {"mu", 0.45}, {"weldLeg", 6.0}, {"weldFw", 485.0}};
         if (beam.bf > 0.0) {
             c.values[QStringLiteral("colBf")] = beam.bf;
         }
@@ -1755,11 +1779,29 @@ void appendAnchorageLimit(const Structura::App::ProjectData::NodeConnection &c, 
     if (ConnectionCatalog::baseType(c.type) != Structura::App::ProjectData::NodeConnection::kBasePlate || e.checks.empty()) {
         return;
     }
+    // (i) aderencia (NBR 6118:2023, 9.4.2) e calculada em checkBasePlate; sem os dados do usuario ela e NAO VERIFICAVEL por dados ausentes e vai para DEPOIS de (ii), para
+    // que a causa da ficha continue sendo o limite do metodo (o veredito das bases antigas nao muda). (ii) arrancamento/cone, ruptura do concreto e cisalhamento: limite do metodo.
+    auto bondIt = std::find_if(e.checks.begin(), e.checks.end(), [](const D::Check &k) { return k.name == D::kAnchorageBondCheckName; });
+    if (bondIt == e.checks.end()) {   // dados ausentes (nao foi calculada por combinacao): entra aqui como NAO VERIFICAVEL, sem esforcos
+        e.checks.push_back(D::anchorageBondCheck(toBasePlate(c, 0.0, 0.0, 0.0), 0.0));
+        bondIt = std::prev(e.checks.end());
+    }
+    const bool bondEvaluated = bondIt->status == D::CheckStatus::Evaluated;
     D::Check anchorage = D::unverifiableCheck(kAnchorageCheckName, "NBR 6118:2023 (não implementado)",
-                                              "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte");
+                                              bondEvaluated ? "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento do cone de concreto, ruptura do concreto por tração e cisalhamento do concreto: breakout e pryout): "
+                                                              "a aderência é verificada na linha própria; verifique à parte os demais modos"
+                                                            : "ancoragem dos chumbadores no concreto não verificada pelo programa (arrancamento, aderência e ruptura do concreto): verifique à parte");
     anchorage.unverifiableKind = "LIMITE DO MÉTODO";   // nao falta dado: a verificacao nao esta implementada (mesma categoria da ficha)
     anchorage.lines.front() = anchorage.statusLabel() + ": " + anchorage.reason;
+    std::optional<D::Check> bond;
+    if (bondIt != e.checks.end()) {
+        bond = *bondIt;
+        e.checks.erase(bondIt);
+    }
     e.checks.push_back(std::move(anchorage));
+    if (bond) {
+        e.checks.push_back(std::move(*bond));
+    }
     e.maxRatio = D::reportedRatio(e.checks);   // sem reprovacao: sentinela de nao verificavel; com reprovacao: a maior razao calculada
 }
 }

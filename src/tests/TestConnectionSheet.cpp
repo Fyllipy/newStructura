@@ -7,6 +7,7 @@
 #include "app/services/MaterialLibrary.h"
 #include "app/services/ConnectionRequiredKeys.h"
 #include "ui/ConnectionChecksTable.h"
+#include "design/BasePlate.h"
 #include "design/EndPlateConnection.h"
 #include "design/jointengine/RequiredBehavior.h"
 #include "ui/ConnectionPreview.h"
@@ -930,8 +931,10 @@ private slots:
             QVERIFY(ConnectionService::propose(c, f));
             const auto evaluation = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
             const QString memorial = ConnectionService::memorialText(c, f, evaluation, ConnectionService::RequirementVerdict::Indeterminate);
-            QVERIFY2(!memorial.contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(memorial));
+            // a ancoragem por arrancamento/ruptura NAO e dado ausente (limite do metodo); a linha de aderencia, sem os dados do usuario, e a unica "dados insuficientes"
+            QVERIFY2(!memorial.contains(QStringLiteral("DADOS INSUFICIENTES: ancoragem dos chumbadores no concreto")), qPrintable(memorial));
             QVERIFY(memorial.contains(QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO: ancoragem")));
+            QVERIFY(memorial.contains(QStringLiteral("DADOS INSUFICIENTES: dados ausentes para a ancoragem por aderência")));
             for (const auto &check : evaluation.checks) {
                 if (check.name == "Ancoragem dos chumbadores no concreto") {
                     QCOMPARE(QString::fromStdString(check.statusLabel()), QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO"));
@@ -1558,7 +1561,7 @@ private slots:
             QCOMPARE(failing.governing, calculated.governing);
             QCOMPARE(failing.governingCase, QStringLiteral("ELU2"));
             QVERIFY(failing.maxRatio < D::kUnverifiableEtaFloor);
-            QCOMPARE(failing.checks.size(), calculated.checks.size() + 1);
+            QCOMPARE(failing.checks.size(), calculated.checks.size() + 2);   // as duas linhas de ancoragem: arrancamento/ruptura (limite do metodo) e aderencia (dados ausentes)
         }
         // 3) ficha
         Model m;
@@ -1575,6 +1578,105 @@ private slots:
         QVERIFY(chip);
         QVERIFY2(chip->text().contains(QStringLiteral("⊘")) && !chip->text().contains(QStringLiteral("✔")), qPrintable(chip->text()));
         QVERIFY(sheet.verificationsText().contains(anchorage));
+    }
+
+    // Frente 2: ancoragem dos chumbadores POR ADERENCIA (NBR 6118:2023, 9.3.2.1, 9.4.2.4, 9.4.2.5). Calculo manual: fck = 25 MPa, phi = 25 mm, fyk = 250 MPa, gamac = 1,4:
+    // fct,m = 0,3 x 25^(2/3) = 2,5650; fctd = 0,7 x 2,5650/1,4 = 1,2825 MPa; fyd = 250/1,15 = 217,39 MPa; Ft,Sd = 100 kN => As,calc = 460,0 mm2; As,ef = 490,87 mm2.
+    // (a) CA-50 (eta1 = 2,25), boa (eta2 = 1,0), reta: fbd = 2,8856; phi fyd/(4 fbd) = 470,9 < 25 phi = 625 => lb = 625; lb,min = max(187,5 ; 250 ; 100) = 250; lb,nec = 625 x 0,9371 = 585,7 mm.
+    // (b) CA-25 (eta1 = 1,0), ma (eta2 = 0,7), gancho (alpha = 0,7): fbd = 0,8977; lb = 1513,5 mm; lb,min = 454,0; lb,nec = 0,7 x 1513,5 x 0,9371 = 992,8 mm.
+    // Sem tracao (Ft,Sd = 0) em (b): lb,nec = lb,min = 454,0 mm.
+    void bl2_anchorageByBondFollowsNbr6118AndNeverReplacesTheOtherModes()
+    {
+        namespace D = Structura::Design::Connections;
+        D::BasePlateInput in;
+        in.fck = 25.0;
+        in.gammaC = 1.4;
+        in.anchorDiameter = 25.0;
+        in.anchorFy = 250.0;
+        in.anchorEmbed = 700.0;
+        in.anchorHook = 1;
+        in.anchorBond = 1;
+        in.anchorSurface = 2;
+        auto r = D::anchorageByBond(in, 100.0e3);
+        QVERIFY(r.complete);
+        QVERIFY(std::abs(r.fctd - 1.28248196) < 1e-6);
+        QVERIFY(std::abs(r.fbd - 2.88558441) < 1e-6);
+        QVERIFY(std::abs(r.fyd - 217.3913043) < 1e-6);
+        QVERIFY(std::abs(r.lb - 625.0) < 1e-9);   // o minimo 25 phi (9.4.2.4) governa
+        QVERIFY(std::abs(r.asCalc - 460.0) < 1e-9 && std::abs(r.asEf - 490.8738521) < 1e-6);
+        QVERIFY(std::abs(r.lbMin - 250.0) < 1e-9);
+        QVERIFY(std::abs(r.lbNec - 585.6901906) < 1e-6);
+        in.anchorSurface = 1;
+        in.anchorBond = 2;
+        in.anchorHook = 2;
+        r = D::anchorageByBond(in, 100.0e3);
+        QVERIFY(std::abs(r.fbd - 0.89773737) < 1e-6);
+        QVERIFY(std::abs(r.lb - 1513.4667382) < 1e-6);
+        QVERIFY(std::abs(r.lbMin - 454.0400215) < 1e-6);
+        QVERIFY(std::abs(r.lbNec - 992.7933370) < 1e-6);
+        QVERIFY(std::abs(D::anchorageByBond(in, 0.0).lbNec - 454.0400215) < 1e-6);
+        // dados ausentes: nada e presumido, cada item faltante e nomeado
+        D::BasePlateInput empty;
+        empty.fck = 25.0;
+        const auto missing = D::anchorageByBond(empty, 0.0);
+        QVERIFY(!missing.complete && missing.missing.size() >= 4);
+        const auto missingCheck = D::anchorageBondCheck(empty, 0.0);
+        QVERIFY(missingCheck.status == D::CheckStatus::Unverifiable);
+        QVERIFY(QString::fromStdString(missingCheck.reason).contains(QStringLiteral("comprimento embutido")));
+
+        // no servico: base antiga (sem os campos) => aderencia NAO VERIFICAVEL por dados ausentes, depois do limite do metodo; a causa continua LIMITE DO METODO
+        NodeConnection c = ConnectionService::makeDefault(4, ipe300(), 250.0, 400.0);
+        c.id = 1;
+        c.nodeId = 10;
+        c.memberId = 14;
+        ConnectionService::Forces f;
+        f.shear = 20.0e3;
+        f.axial = -200.0e3;
+        f.compression = 200.0e3;
+        f.moment = 20.0e6;
+        ConnectionService::ForceCase fc;
+        fc.name = QStringLiteral("ELU1");
+        fc.shear = 20.0e3;
+        fc.axial = -200.0e3;
+        fc.moment = 20.0e6;
+        f.cases = {fc};
+        QVERIFY(ConnectionService::propose(c, f));
+        auto indexOf = [](const ConnectionService::Evaluation &e, const char *name) {
+            for (int i = 0; i < static_cast<int>(e.checks.size()); ++i) {
+                if (e.checks[static_cast<size_t>(i)].name == name) {
+                    return i;
+                }
+            }
+            return -1;
+        };
+        const auto old = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+        const int oldBond = indexOf(old, "Ancoragem dos chumbadores por aderência");
+        const int oldOther = indexOf(old, "Ancoragem dos chumbadores no concreto");
+        QVERIFY(oldBond >= 0 && oldOther >= 0 && oldOther < oldBond);
+        QVERIFY(old.checks[static_cast<size_t>(oldBond)].status == D::CheckStatus::Unverifiable);
+        QVERIFY(!old.approved());
+        QVERIFY2(Structura::App::Services::ConnectionStateService::resistanceText(Structura::App::Services::ConnectionStateService::fromEvaluation(c, old)).contains(QStringLiteral("LIMITE DO MÉTODO")), "a causa da base antiga segue sendo o limite do método");
+        // com os dados informados e embutimento suficiente: a aderencia e calculada (atende), mas o arrancamento/cone/ruptura do concreto seguem NAO VERIFICAVEIS: nunca "atende"
+        c.values[QStringLiteral("anchorFy")] = 250.0;
+        c.values[QStringLiteral("anchorSurface")] = 2.0;
+        c.values[QStringLiteral("anchorEmbed")] = 700.0;
+        c.values[QStringLiteral("anchorHook")] = 1.0;
+        c.values[QStringLiteral("anchorBond")] = 1.0;
+        const auto full = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+        const int fullBond = indexOf(full, "Ancoragem dos chumbadores por aderência");
+        QVERIFY(fullBond >= 0 && full.checks[static_cast<size_t>(fullBond)].status == D::CheckStatus::Evaluated);
+        QVERIFY(full.checks[static_cast<size_t>(fullBond)].ok());
+        const int fullOther = indexOf(full, "Ancoragem dos chumbadores no concreto");
+        QVERIFY(fullOther >= 0 && full.checks[static_cast<size_t>(fullOther)].status == D::CheckStatus::Unverifiable);
+        QVERIFY(QString::fromStdString(full.checks[static_cast<size_t>(fullOther)].reason).contains(QStringLiteral("breakout")));
+        QCOMPARE(QString::fromStdString(full.checks[static_cast<size_t>(fullOther)].statusLabel()), QStringLiteral("NÃO VERIFICÁVEL — LIMITE DO MÉTODO"));
+        QVERIFY(!full.approved());
+        // embutimento curto: reprova pela aderencia (lb,nec = lb,min = 250 mm > 200 mm)
+        c.values[QStringLiteral("anchorEmbed")] = 200.0;
+        const auto shortEmbed = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+        QVERIFY(shortEmbed.summary().failed > 0);
+        const int shortBond = indexOf(shortEmbed, "Ancoragem dos chumbadores por aderência");
+        QVERIFY(shortBond >= 0 && !shortEmbed.checks[static_cast<size_t>(shortBond)].ok());
     }
 
     // IM-6: grafico M-teta com eixos graduados em mrad e kN.m, limites rotulados, 2/3 Mj,Rd, legenda e os dois sentidos no 1o quadrante, sem corte

@@ -34,6 +34,7 @@
 
 #include <QFile>
 #include <QtTest>
+#include <algorithm>
 
 using namespace Structura::Design;
 using Structura::Visualization::SectionShapes;
@@ -668,7 +669,10 @@ private slots:
         base.shear = 40000.0;
         const C::BasePlateProposal proposal = C::proposeBasePlate(base);
         QVERIFY(proposal.found);
-        QVERIFY(C::worstRatio(C::checkBasePlate(proposal.input)) <= 1.0 + 1e-9);
+        auto proposedChecks = C::checkBasePlate(proposal.input);
+        // a aderencia dos chumbadores sem os dados do usuario e NAO VERIFICAVEL por dados ausentes e nao entra na proposta (o limite continua sendo a razao das demais)
+        proposedChecks.erase(std::remove_if(proposedChecks.begin(), proposedChecks.end(), [](const C::Check &k) { return k.name == C::kAnchorageBondCheckName && k.status == C::CheckStatus::Unverifiable; }), proposedChecks.end());
+        QVERIFY(C::worstRatio(proposedChecks) <= 1.0 + 1e-9);
         QVERIFY(!C::partsBasePlate(proposal.input).empty());
         QVERIFY(C::anchorFor(26.0).db >= 26.0);
     }
