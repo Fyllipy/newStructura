@@ -221,6 +221,38 @@ struct BaseCompressionResult {
 };
 [[nodiscard]] BaseCompressionResult baseStiffnessWithoutAnchorTension(const BaseCompressionInput &input);
 
+// ---------------------------------------------------------------------------------------------------------------- bases: resistencia (DESLIGADO)
+// EN 1993-1-8:2005, 6.2.5 (T-stub), 6.2.6.9 (concreto sob a mesa), 6.2.8.3 e Tabela 6.7 (Mj,Rd). Nada aqui e chamado pelo produto: serve ao teste de validacao
+// (TestMechanicalDirections) e fica pronto para uma eventual liberacao do dominio COM tracao nos chumbadores (decisao do usuario). Unidades: N, mm, MPa.
+
+/// Modos do T-stub tracionado da placa de base (Tabela 6.2): 1 = plastificacao completa da placa, 12 = modo 1-2 sem alavanca, 2 = placa + chumbador, 3 = chumbador.
+struct BaseTensionTStub {
+    bool ok {false};
+    double resistance {0.0};   ///< FT,Rd (N), uma linha de chumbadores
+    int mode {0};
+    bool prying {false};
+    double n {0.0};            ///< min(e, 1,25 m)
+};
+/// `anchorTension` = Ft,Rd de UM chumbador; `anchorsPerRow` normalmente 2. Com alavanca (Lb <= 8,8 m^3 As/(leff tp^3)): min(modo 1, modo 2, modo 3);
+/// sem alavanca: min(modo 1-2 = 2 Mpl/m, modo 3). Mpl = 0,25 leff tp^2 fy / gammaM0.
+[[nodiscard]] BaseTensionTStub baseTensionTStubResistance(double leff, double plateThickness, double fy, double m, double edge, double anchorTension, int anchorsPerRow,
+                                                          double elongationLength, double stressArea, double gammaM0);
+/// Concreto sob a mesa (6.2.6.9, equacao 6.5): c = tp raiz(fy / (3 fjd gammaM0)); beff = tf + 2c; leff = min(bf + 2c, largura da placa); FC,Rd = beff leff fjd.
+struct BaseCompressionTStub {
+    bool ok {false};
+    double c {0.0}, beff {0.0}, leff {0.0}, resistance {0.0};
+};
+[[nodiscard]] BaseCompressionTStub baseCompressionTStubResistance(double fjd, double plateThickness, double fy, double flangeThickness, double flangeWidth, double plateWidth,
+                                                                  double gammaM0);
+/// Mj,Rd da Tabela 6.7, lado esquerdo tracionado e direito comprimido, z = zT,l + zC,r. Cobre N = 0 (e infinito: min(FT,l, FC,r) z) e os trechos e > zT,l ou e < -zC,r:
+/// min( FT,l z / (zC,r/e + 1), -FC,r z / (zT,l/e - 1) ). Fora disso devolve ok = false (as outras linhas da tabela NAO foram implementadas).
+struct BaseMomentResistance {
+    bool ok {false};
+    double moment {0.0};   ///< N.mm
+    double leverArm {0.0};
+};
+[[nodiscard]] BaseMomentResistance baseMomentResistanceTensionCompression(double ftLeft, double fcRight, double zTensionLeft, double zCompressionRight, double axial, double moment);
+
 /// Modulo de elasticidade do concreto pela NBR 6118:2023, 8.2.8 (sem ensaio): Eci = alphaE 5600 raiz(fck) para fck <= 50 MPa e
 /// Eci = 21,5e3 alphaE (fck/10 + 1,25)^(1/3) acima; Ecs = alphaI Eci, alphaI = 0,8 + 0,2 fck/80 <= 1,0. O Ecs (secante) e o que a norma manda usar na avaliacao do
 /// comportamento de um elemento ou secao. alphaE nao e presumido: 1,2 basalto e diabasio; 1,0 granito e gnaisse; 0,9 calcario; 0,7 arenito.

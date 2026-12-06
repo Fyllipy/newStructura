@@ -793,4 +793,66 @@ EquivalentModel deriveEquivalent(int kind, double sIniKnm, double mjRdKnm, doubl
     return e;
 }
 
+BaseTensionTStub baseTensionTStubResistance(double leff, double tp, double fy, double m, double edge, double anchorTension, int anchorsPerRow, double lb, double as,
+                                            double gammaM0)
+{
+    BaseTensionTStub r;
+    if (leff <= 0.0 || tp <= 0.0 || fy <= 0.0 || m <= 0.0 || anchorTension <= 0.0 || anchorsPerRow < 1 || gammaM0 <= 0.0)
+        return r;
+    const double mpl = 0.25 * leff * tp * tp * fy / gammaM0;
+    const double sumFt = anchorsPerRow * anchorTension;
+    r.n = std::min(edge, 1.25 * m);
+    r.prying = anchorPryingDevelops(lb, m, as, leff, tp);
+    const double mode3 = sumFt;
+    if (r.prying) {
+        const double mode1 = 4.0 * mpl / m;
+        const double mode2 = (2.0 * mpl + r.n * sumFt) / (m + r.n);
+        r.resistance = mode1;
+        r.mode = 1;
+        if (mode2 < r.resistance) { r.resistance = mode2; r.mode = 2; }
+        if (mode3 < r.resistance) { r.resistance = mode3; r.mode = 3; }
+    } else {
+        const double mode12 = 2.0 * mpl / m;
+        r.resistance = mode12;
+        r.mode = 12;
+        if (mode3 < r.resistance) { r.resistance = mode3; r.mode = 3; }
+    }
+    r.ok = true;
+    return r;
+}
+
+BaseCompressionTStub baseCompressionTStubResistance(double fjd, double tp, double fy, double tf, double bf, double plateWidth, double gammaM0)
+{
+    BaseCompressionTStub r;
+    if (fjd <= 0.0 || tp <= 0.0 || fy <= 0.0 || tf <= 0.0 || bf <= 0.0 || plateWidth <= 0.0 || gammaM0 <= 0.0)
+        return r;
+    r.c = tp * std::sqrt(fy / (3.0 * fjd * gammaM0));
+    r.beff = tf + 2.0 * r.c;
+    r.leff = std::min(bf + 2.0 * r.c, plateWidth);
+    r.resistance = r.beff * r.leff * fjd;
+    r.ok = true;
+    return r;
+}
+
+BaseMomentResistance baseMomentResistanceTensionCompression(double ftLeft, double fcRight, double zTl, double zCr, double axial, double moment)
+{
+    BaseMomentResistance r;
+    if (ftLeft <= 0.0 || fcRight <= 0.0 || zTl <= 0.0 || zCr <= 0.0)
+        return r;
+    r.leverArm = zTl + zCr;
+    if (axial == 0.0) {
+        if (moment <= 0.0)
+            return r;
+        r.moment = std::min(ftLeft, fcRight) * r.leverArm;
+        r.ok = true;
+        return r;
+    }
+    const double e = moment / axial;
+    if (!(e > zTl || e < -zCr))
+        return r;
+    r.moment = std::min(ftLeft * r.leverArm / (zCr / e + 1.0), -fcRight * r.leverArm / (zTl / e - 1.0));
+    r.ok = true;
+    return r;
+}
+
 } // namespace Structura::Design::JointComponents

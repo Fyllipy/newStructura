@@ -36,11 +36,13 @@ Premissas (o que a figura e o texto não definem): graute de **50 mm** sob a pla
 | FC,Rd, t = 15,88 a 25,40 | **reproduzidos** com fjd = 17,0 MPa (0,85·30/1,5; os quatro valores dão 16,99 a 17,00) | |
 | FC,Rd, t = 28,58 e 31,75 | publicado 617,0 kN nos dois; a equação 6.5 sem limite dá 645 e 708 kN (+4,5 % e +14,7 %). Há um limite no autor que o texto não descreve | **inexplicado** |
 | Mj,Rd = FT·z, z = 120 + 73,85 = 193,85 mm | confere (229,6 × 0,19385 = 44,5 kN·m) | |
-| **Sj,ini** | publicado 1,38·10⁵ a 1,44·10⁵ kN·m/rad (t ≤ 22,23) e 1,24–1,25·10⁵ (t ≥ 25,4). Pela EN 6.3.4 / Tabela 6.11 sai **1,2–2,2·10⁴** kN·m/rad (−85 % a −90 %). **Mesmo o limite superior (k15 e k16 → ∞, só k13) dá 5,4·10⁴**, menos da metade do publicado | **não reproduzido e não reproduzível** pela fórmula da EN: o valor publicado é maior que o teto da própria Tabela 6.11. Nenhuma premissa de Ec, Lb ou graute explica |
+| **Sj,ini** | publicado 1,38·10⁵ a 1,44·10⁵ kN·m/rad (t ≤ 22,23) e 1,24–1,25·10⁵ (t ≥ 25,4). Pela EN 6.3.4 / Tabela 6.11 o programa dá **1,44·10⁴ a 2,05·10⁴** (**−84 % a −90 %**, teste executado). O teto da EN (k15 e k16 → ∞, só k13) é 8,6·10⁴ a 1,27·10⁵: o publicado fica de 0,98 a 1,6 vez o teto, isto é, **equivale a uma ligação sem flexibilidade da placa e dos chumbadores**; a EN completa dá só 16 a 18 % do teto | **não reproduzido**: o valor publicado só é compatível com k15 e k16 muito maiores que os da Tabela 6.11. Nenhuma premissa razoável de Ec, Lb ou graute explica |
 | Salto 1,44 → 1,24 (t = 22,23 → 25,40) | a **direção** (queda quando some a alavanca: k15 de 0,85 para 0,425 e k16 de 1,6 para 2,0) é a da EN; o texto do autor descreve o sentido invertido ("reduz de 0,85 para 0,425 ... conduzindo a valores maiores"), o que é erro de redação. A razão publicada (0,86) não é reproduzida em magnitude porque o nível absoluto já não fecha | **não reproduzido** |
 | Alavanca | o publicado indica alavanca até t = 22,23. Pela condição Lb ≤ 8,8 m³ As/(leff tp³) com Lb pela EN (8d + graute + placa + arruela + meia porca ≈ 285 mm) só há alavanca em t = 15,88; o publicado exige Lb ≤ 143 mm. O autor deve ter usado Lb menor (por exemplo sem o termo 8 d) | **inexplicado** |
 
 Consequência: **FT,Rd e Mj,Rd reproduzem nos 6 casos a 0,01 % a 1,7 %** (t = 25,40: 307,6 kN exato com modo 1-2 sem alavanca), **desde que** ΣFt = 317,2 kN (inferido do próprio modo 3 publicado, não calculável com os dados do texto: −12,6 % com γM2 = 1,25) e que a decisão de alavanca seja a do autor (a condição de Lb pela EN não a reproduz). Sem essas duas premissas, só 3 dos 6 casos (t = 25,40; 28,58; 31,75) reproduzem sem premissa extra. **Sj,ini do Oliveira não confirma a rigidez da EN**: é uma contradição de método ou de dado, não uma diferença pequena.
+
+Estado: `TestBasePublishedExamples` compilado e executado (8 slots, 8 passam); o CSV de evidência sai com `STRUCTURA_BASES_EVIDENCE`. Correções ao texto anterior: o teto (só k13) não é 5,4·10⁴, e sim 8,6·10⁴ a 1,27·10⁵; o valor da EN completa é −84 % a −90 %, não −85 % a −90 %; FT,Rd e Mj,Rd com a alavanca calculada pela EN (Lb de 8d…) saem −31,6 % (t = 19,05) e −16,2 % (t = 22,23) contra o publicado.
 
 ### O que isso significa para o critério A (fidelidade à EN, ≤ 5 % em exemplo publicado)
 
@@ -50,7 +52,7 @@ Consequência: **FT,Rd e Mj,Rd reproduzem nos 6 casos a 0,01 % a 1,7 %** (t = 25
 
 ### (d) Oliveira × MEF caso (b) (alavanca, +57 %)
 
-O MEF (b) diz que a EN **superestima** a rigidez em 57 % quando há alavanca; o Oliveira publica uma rigidez **muito maior** que a da EN (8 a 10 vezes). As duas coisas apontam no mesmo sentido (a EN com alavanca não é conservadora), mas o Oliveira está tão acima da EN que não pode ser tomado como confirmação do MEF: é uma divergência de método do autor (provavelmente o seu programa soma os componentes de outra forma ou usa k13 maior), não uma diferença pequena. **Não há contradição lógica; há duas evidências, uma de erro de método.**
+O MEF (b) diz que a EN **superestima** a rigidez em 57 % quando há alavanca; o Oliveira publica uma rigidez **muito maior** que a da EN (6 a 10 vezes). As duas coisas apontam no mesmo sentido (a EN com alavanca não é conservadora), mas o Oliveira está tão acima da EN que não pode ser tomado como confirmação do MEF: é uma divergência de método do autor (provavelmente o seu programa soma os componentes de outra forma ou usa k13 maior), não uma diferença pequena. **Não há contradição lógica; há duas evidências, uma de erro de método.**
 
 ## G7. CBFEM book (Wald et al., 2021)
 
@@ -77,7 +79,7 @@ O MEF (b) diz que a EN **superestima** a rigidez em 57 % quando há alavanca; o 
 | SCI P398 E.1 | oficial | Fc,pl,Rd; FT,Rd; razões de utilização (s.1 e s.2) | 2193; 812 kN; 0,978; 0,985 | teste novo | esperado < 1 % (a executar) |
 | Oliveira 2015 | acadêmica | m, leff, FT,Rd e Mj,Rd (6 espessuras, com ΣFt = 317,2 inferido), FC (4 casos) | ver acima | Python | ≤ 1,7 % (0,01 % em 5 dos 6) |
 | Oliveira 2015 | acadêmica | FT modo 3, FC t ≥ 28,58 | 317,2; 617,0 | Python | −12,6 % (γM2 = 1,25) / −0,7 % (γM2 = 1,10, hipótese); +4,5 % e +14,7 % |
-| Oliveira 2015 | acadêmica | Sj,ini | 1,24–1,44·10⁵ | Python | −85 % a −90 % |
+| Oliveira 2015 | acadêmica | Sj,ini | 1,24–1,44·10⁵ | teste executado | −84 % a −90 % |
 | CBFEM book, ensaio Bajer 2014 | ensaio (via livro oficial) | Sj,ini | 10 MNm/rad medido | CM do livro: 29 | CM +190 % sobre o ensaio |
 | CBFEM book, SHS 150×16 | MEF de terceiro | Sj,ini | CM 29 / CBFEM 10,4 | não reproduzido (tubular) | — |
 | MEF desta pasta (a)–(d) | MEF provado em tipo 7 | Sj,ini | — | EN | −22 %, +57 %, −0,9 %, −25 % |
@@ -101,5 +103,5 @@ Conclusão sobre o critério A: **Mj,Rd com tração: atendido pelos casos ofici
 
 ## Situação desta rodada
 
-- Escrito mas **não compilado nem testado**: `src/design/JointComponents.{h,cpp}` (funções desligadas `baseTensionTStubResistance`, `baseCompressionTStubResistance`, `baseMomentResistanceTensionCompression`) e `src/tests/TestBasePublishedExamples.cpp`. Motivo: memória livre da máquina em 3,2 a 3,4 GB durante todo o período (regra: abaixo de 6 GB, esperar ou parar e relatar). Os números "esperado" acima vêm das contas em Python.
-- Não feito: G3 (Leissmann, Gonçalves, Maggi: tabelas e figuras são imagens e exigem leitura das páginas), G4 (Gerdau), G5 (UFJF), G6 além das colunas, G7 (e) completo.
+- **Compilado e executado:** `src/design/JointComponents.{h,cpp}` (funções desligadas `baseTensionTStubResistance`, `baseCompressionTStubResistance`, `baseMomentResistanceTensionCompression`) e `src/tests/TestBasePublishedExamples.cpp` (8 slots, 8 passam). Os testes não têm fase vermelha de comportamento: as funções não existiam (falha de compilação) e a primeira execução falhou no slot do Sj,ini por um erro meu de análise (teto), corrigido acima.
+- **Ainda não feito:** G3 (Leissmann, Gonçalves, Maggi: tabelas e figuras são imagens), G4 (Gerdau), G5 (UFJF), G7 (e) completo e o teste do 10.1 no programa.
