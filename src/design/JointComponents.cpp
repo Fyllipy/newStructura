@@ -794,7 +794,7 @@ EquivalentModel deriveEquivalent(int kind, double sIniKnm, double mjRdKnm, doubl
 }
 
 BaseTensionTStub baseTensionTStubResistance(double leff, double tp, double fy, double m, double edge, double anchorTension, int anchorsPerRow, double lb, double as,
-                                            double gammaM0)
+                                            double gammaM0, double rowsForPrying)
 {
     BaseTensionTStub r;
     if (leff <= 0.0 || tp <= 0.0 || fy <= 0.0 || m <= 0.0 || anchorTension <= 0.0 || anchorsPerRow < 1 || gammaM0 <= 0.0)
@@ -802,7 +802,7 @@ BaseTensionTStub baseTensionTStubResistance(double leff, double tp, double fy, d
     const double mpl = 0.25 * leff * tp * tp * fy / gammaM0;
     const double sumFt = anchorsPerRow * anchorTension;
     r.n = std::min(edge, 1.25 * m);
-    r.prying = anchorPryingDevelops(lb, m, as, leff, tp);
+    r.prying = anchorPryingDevelops(lb, m, as * (rowsForPrying > 0.0 ? rowsForPrying : static_cast<double>(anchorsPerRow)), leff, tp);
     const double mode3 = sumFt;
     if (r.prying) {
         const double mode1 = 4.0 * mpl / m;

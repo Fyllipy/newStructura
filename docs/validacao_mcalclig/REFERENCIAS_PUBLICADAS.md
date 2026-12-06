@@ -2,13 +2,13 @@
 
 Regra: fontes de terceiros; nada é calibrado para bater; divergência é analisada pelo texto da norma e relatada. Aqui só entram dados de entrada e resultados dos casos escolhidos, com fonte e página — nada de tabelas ou trechos inteiros.
 
-Estado desta rodada (06/12/2026): **G1 (inventário) feito; G2 e G7 parcialmente**: contas feitas em Python e lidas nas fontes; o teste em C++ está escrito mas **não foi compilado nem executado** (ver "Situação" no fim). **G3 a G6 não foram feitos**; o que já se sabe de cada fonte está no inventário.
+Estado (06/12/2026): G1 (inventário) feito; **G2 revisado e executado em teste (I1)**; G7 parcial; G3 a G5 em andamento (ver o relatório). O Oliveira ex. 3 trata a resistência da base **com tração**; Sj,ini dele não vale como evidência.
 
 ## G1. Inventário
 
 | Arquivo | Fonte, ano | Norma e edição | O que traz | Dados completos para reproduzir? | Serve a |
 |---|---|---|---|---|---|
-| `290.pdf` | Oliveira, tese UFMG, 2015 (acadêmica) | EN 1993-1-8:2005 (método dos componentes) | Cap. 5–6: pórticos com ligações semirrígidas; ex. 3 (6.4): base com 6 espessuras de placa; ex. 2.1/2.2: chapa de extremidade estendida com 6 espessuras. Tabelas com Mj,Rd, Sj,ini, FT,Rd, FC,Rd, modo de falha, curvas M–θ | **Parcial**: geometria da base na Figura 6.13 (lida); Ec, Lb, γ do chumbador e o comprimento do graute/arruela/porca **não estão** | 4, 172, 173 (com tração); 7 (chapa estendida) |
+| `290.pdf` | Oliveira, tese UFMG, 2015 (acadêmica) | EN 1993-1-8:2005 (método dos componentes) | Cap. 5–6: pórticos com ligações semirrígidas; ex. 3 (6.4): base com 6 espessuras de placa e 3 chumbadores por lado; ex. 2.1/2.2: chapa de extremidade estendida com 6 espessuras. Tabelas com Mj,Rd, Sj,ini, FT,Rd, FC,Rd, modo de falha, curvas M–θ | **Parcial**: geometria da base na Figura 6.13 (lida); Ec, Lb, γ do chumbador e o comprimento do graute/arruela/porca **não estão** | 4, 172, 173 (com tração); 7 (chapa estendida) |
 | `TF Espees Versão FINAL.pdf` | Leissmann, trabalho final UFMG, 2017 (acadêmica) | EN 1993-1-8:2005 e NBR 8800:2008 | Cap. 7: chapa de extremidade, 7 espessuras (6,35 a 25,4 mm), sem e com enrijecedor no pilar; Tabelas 7.1 a 7.4 (Sj,ini, Mj,Rd, classificação); exemplo 4.2.4 de Queiroz e Vilela (2012) | **Parcial**: tabelas e figuras são imagens; geometria da chapa e dos parafusos só nas figuras | 7 e variantes com enrijecedor |
 | `content.pdf` | Gonçalves, dissertação UNL, 2014 (acadêmica) | EN 1993-1-8 (Eurocódigo 3) | Cap. 4: dois casos de estudo (chapa de extremidade não reforçada e reforçada) calculados à mão e no Powerconnect, erros relatados (<1 % no global do caso 1; "diferenças significativas" no caso 2: 15,76 % na resistência do banzo e alma da viga à compressão, 12,66 % na rigidez dos parafusos tracionados, ~100 % na solda ao corte). Quadros A.1 a A.10 | **Parcial**: quadros em imagem (equações 4.209–4.214 também) | 7 e variantes com enrijecedor |
 | `2000ME_YuriIvanMaggi.pdf` | Maggi, dissertação USP-São Carlos, 2000 (acadêmica) | NBR 8800 (versão da época) e EC3 | Cap. 5–6: MEF de ligação viga-coluna com chapa de topo; tensões na viga, chapa e parafusos; comparação com os ensaios de Ribeiro (tese) | **Não** reproduz Sj,ini por componentes; serve como MEF/ensaio | 7 (comportamento, sem Sj,ini por componente) |
@@ -18,41 +18,46 @@ Estado desta rodada (06/12/2026): **G1 (inventário) feito; G2 e G7 parcialmente
 
 Fontes já em uso antes desta rodada: JRC 2015 (ex. 2.3.7, cap. 3), SCI P398 (apêndices C a F), CIDECT DG 9, EN 1993-1-8:2005, NBR 8800:2024, NBR 6118:2023.
 
-## G2. Oliveira (2015), exemplo 3, item 6.4 — base com seis espessuras de placa
+## G2. Oliveira (2015), exemplo 3, item 6.4 — base com seis espessuras de placa (revisado em I1)
 
-Fonte: `290.pdf`, Figura 6.13 e Tabelas 6.9 e 6.10 (PDF p. 210–213; numeração do trabalho 193–196). **Anotação da inconsistência:** o texto escreve "16,88 mm" e as tabelas e a Figura 6.14 mostram "#15,88"; as chapas comerciais são 15,875 mm (5/8″) e a sequência 15,875 / 19,05 / 22,23 / 25,4 / 28,58 / 31,75 é a de múltiplos de 1/8″. **Vale 15,88 mm** (as tabelas); "16,88" é erro de digitação do texto.
+Fonte: `290.pdf`, Figura 6.13 (PDF p. 210) e Tabelas 6.9 e 6.10 (p. 211–212; trabalho 194–195). Inconsistência anotada: o texto escreve "16,88 mm"; tabelas e Figura 6.14 mostram "#15,88". **Vale 15,88 mm (5/8″)**; "16,88" é erro de digitação.
 
-Entradas: W150x29,8 A572 (d 157, bf 153, tf 9,3, tw 6,6); placa 340 × 280 mm A36 (fy 250); 4 chumbadores Ø1″ (fu 380 MPa) a 240 mm (no plano do momento) e 180 mm (paralelo às mesas), bordas de 50 mm; solda de filete 6 mm; fck 30 MPa; graute 30 MPa.
+**Correção da rodada anterior (I1).** A versão anterior lia a figura errado (2 chumbadores por lado, área bruta do Ø25,4 mm) e, para fechar, **inferia** a soma dos chumbadores (317,2 kN) do modo 3 publicado: calibração circular. Foi removida. Releitura da Figura 6.13 renderizada a 300 dpi:
 
-Premissas (o que a figura e o texto não definem): graute de **50 mm** sob a placa (cota "50" da figura; há uma cota "5" que não se identifica); concreto Ec = 30 000 MPa (NBR 6118:2023, 8.2.8: 5600 √fck = 30 672 MPa; outras leituras dão de 26 000 a 33 000 MPa); arruela de 4 mm e porca de 22,2 mm (1″); chumbador com comprimento livre de 8 d.
+- **(a) Chumbadores:** a vista em planta mostra **6 chumbadores, 3 por lado** (furos Ø27), em 3 fileiras a 50 / 140 / 230 mm (cotas 50-90-90-50 na direção paralela às mesas) e a 240 mm entre lados (cotas 50-240-50); os chumbadores ficam fora das mesas do pilar.
+- **(b) Área resistente:** o chumbador de 1″ é rosca UNC de 8 fios por polegada; área resistente à tração **0,606 pol² = 391 mm²** (tabela de roscas UNC do AISC Manual; confere com a fórmula de ASME B1.1, π/4 (d − 0,9743 p)² = 390,8 mm²). É valor de tabela: **não está em nenhum texto da pasta `normas/`** (conferência pendente). Não é a área bruta (506,7 mm²).
+- **(c) Ft,Rd sem inferência:** 0,9 · 380 · 391 / 1,25 = 106,98 kN por chumbador; 3 por lado = **320,9 kN contra 317,2 kN publicados (+1,2 %)**. Fecha dentro de 5 % **sem inferência**; a inferência e a dependência dela foram removidas do teste e dos documentos.
+- **(d) Condição de alavanca:** a Tabela 6.2 da EN com a emenda AC2 (página 68 do PDF, renderizada) dá **Lb* = 8,8 m³ As nb / (Σleff,1 tp³)**, com nb = "número de fileiras de parafusos (com 2 parafusos por fileira)". O pareamento correto é **As de um chumbador × nb**, contra Σleff do mesmo T-stub. Para 3 chumbadores em linha a definição de nb é ambígua (1,5 fileira de 2). Resultado da sensibilidade (modo e erro de FT,Rd, t = 19,05 e 22,23): nb = 1 ou 1,5: sem alavanca, **−31,6 % e −16,1 %**; nb = 2: acerta 19,05 e erra 22,23 (−16,1 %); **nb = 3 (um por chumbador, área total contra comprimento total): reproduz os modos e os erros caem para +0,8 % e +0,7 %**. **Sim, o desvio anterior vinha de pareamento errado** (As de um chumbador contra o T-stub inteiro). O programa usa nb = nº de chumbadores do T-stub por padrão; é a leitura que a dimensão sustenta, mas **o texto da EN não a fixa**, e a escolha coincide com a do autor: é premissa declarada, não verificação.
+- **Lb** pela EN (8 d + graute 50 mm + placa + arruela 4 mm + meia porca 11,1 mm) = 284 a 300 mm; a decisão de alavanca é robusta a ±20 mm nesses valores (limites de Lb* de 911, 527, 332, 222, 156, 114 mm).
 
-### Reprodução (contas em Python; `build-dev/tmp/f10/ol.py`, `fc.py`, `sj.py`, não versionados)
+Entradas: W150x29,8 A572 (d 157, bf 153, tf 9,3, tw 6,6); placa 340 × 280 mm A36 (fy 250); fck = fgk = 30 MPa; solda 6 mm; m = 36,7 mm e leff = 140 mm (Tabela 6.6, 0,5 bp).
 
-| Grandeza | Resultado | Leitura |
-|---|---|---|
-| m = 36,7 mm e leff = 140 mm | **reproduzidos** (m = 120 − 78,5 − 0,8·6; leff = 0,5·bp = 140 mm, o menor dos limites da Tabela 6.6) | o modo 1-2 em t = 25,40 sai com **2·Mpl/m = 307,6 kN**, igual ao publicado |
-| FT,Rd, modo 2 (t = 15,88; 19,05; 22,23) | **reproduzidos a 0,01 %** (229,6; 253,1; 280,9 kN) com ΣFt = 317,2 kN (inferido do modo 3 publicado) e n = 45,875 mm; Mj,Rd = 44,5; 49,1; 54,5 kN·m idem | confirma a equação do modo 2 e n = min(e; 1,25 m) **se se aceitar ΣFt = 317,2 kN** |
-| FT,Rd, modo 3 (t ≥ 28,58) | publicado 317,2 kN = 2 × 158,6 kN. Com 0,9·fub·As/γM2: γM2 = 1,25 e As = 506,7 mm² dá 277,3 kN (**−12,6 %**); só γM2 = 1,10 dá 315,0 kN (−0,7 %). **O texto não diz γM2 = 1,10** | divergência **inexplicada**; registrada como hipótese |
-| FC,Rd, t = 15,88 a 25,40 | **reproduzidos** com fjd = 17,0 MPa (0,85·30/1,5; os quatro valores dão 16,99 a 17,00) | |
-| FC,Rd, t = 28,58 e 31,75 | publicado 617,0 kN nos dois; a equação 6.5 sem limite dá 645 e 708 kN (+4,5 % e +14,7 %). Há um limite no autor que o texto não descreve | **inexplicado** |
-| Mj,Rd = FT·z, z = 120 + 73,85 = 193,85 mm | confere (229,6 × 0,19385 = 44,5 kN·m) | |
-| **Sj,ini** | publicado 1,38·10⁵ a 1,44·10⁵ kN·m/rad (t ≤ 22,23) e 1,24–1,25·10⁵ (t ≥ 25,4). Pela EN 6.3.4 / Tabela 6.11 o programa dá **1,44·10⁴ a 2,05·10⁴** (**−84 % a −90 %**, teste executado). O teto da EN (k15 e k16 → ∞, só k13) é 8,6·10⁴ a 1,27·10⁵: o publicado fica de 0,98 a 1,6 vez o teto, isto é, **equivale a uma ligação sem flexibilidade da placa e dos chumbadores**; a EN completa dá só 16 a 18 % do teto | **não reproduzido**: o valor publicado só é compatível com k15 e k16 muito maiores que os da Tabela 6.11. Nenhuma premissa razoável de Ec, Lb ou graute explica |
-| Salto 1,44 → 1,24 (t = 22,23 → 25,40) | a **direção** (queda quando some a alavanca: k15 de 0,85 para 0,425 e k16 de 1,6 para 2,0) é a da EN; o texto do autor descreve o sentido invertido ("reduz de 0,85 para 0,425 ... conduzindo a valores maiores"), o que é erro de redação. A razão publicada (0,86) não é reproduzida em magnitude porque o nível absoluto já não fecha | **não reproduzido** |
-| Alavanca | o publicado indica alavanca até t = 22,23. Pela condição Lb ≤ 8,8 m³ As/(leff tp³) com Lb pela EN (8d + graute + placa + arruela + meia porca ≈ 285 mm) só há alavanca em t = 15,88; o publicado exige Lb ≤ 143 mm. O autor deve ter usado Lb menor (por exemplo sem o termo 8 d) | **inexplicado** |
+### (e) Erros por caso (teste executado; `EVIDENCIA_BASES.csv`)
 
-Consequência: **FT,Rd e Mj,Rd reproduzem nos 6 casos a 0,01 % a 1,7 %** (t = 25,40: 307,6 kN exato com modo 1-2 sem alavanca), **desde que** ΣFt = 317,2 kN (inferido do próprio modo 3 publicado, não calculável com os dados do texto: −12,6 % com γM2 = 1,25) e que a decisão de alavanca seja a do autor (a condição de Lb pela EN não a reproduz). Sem essas duas premissas, só 3 dos 6 casos (t = 25,40; 28,58; 31,75) reproduzem sem premissa extra. **Sj,ini do Oliveira não confirma a rigidez da EN**: é uma contradição de método ou de dado, não uma diferença pequena.
+| t (mm) | FT,Rd pub. → programa (kN) | erro | modo pub. → programa | Mj,Rd pub. → programa (kN·m) | erro | FC,Rd pub. → programa (kN) | erro |
+|---|---|---|---|---|---|---|---|
+| 15,88 | 229,6 → 231,7 | +0,9 % | 2 → 2 | 44,5 → 44,9 | +0,9 % | 302,1 → 302,1 | 0,0 % |
+| 19,05 | 253,1 → 255,2 | +0,8 % | 2 → 2 | 49,1 → 49,5 | +0,8 % | 377,9 → 377,9 | 0,0 % |
+| 22,23 | 280,9 → 283,0 | +0,7 % | 2 → 2 | 54,5 → 54,9 | +0,7 % | 460,4 → 460,4 | 0,0 % |
+| 25,40 | 307,6 → 307,6 | 0,0 % | 1-2 → 1-2 | 59,6 → 59,6 | +0,1 % | 549,6 → 549,6 | 0,0 % |
+| 28,58 | 317,2 → 320,9 | +1,2 % | 3 → 3 | 61,5 → 62,2 | +1,2 % | 617,0 → 645,5 | +4,6 % |
+| 31,75 | 317,2 → 320,9 | +1,2 % | 3 → 3 | 61,5 → 62,2 | +1,2 % | 617,0 → 713,5 | **+15,6 %** (diverge) |
 
-Estado: `TestBasePublishedExamples` compilado e executado (8 slots, 8 passam); o CSV de evidência sai com `STRUCTURA_BASES_EVIDENCE`. Correções ao texto anterior: o teto (só k13) não é 5,4·10⁴, e sim 8,6·10⁴ a 1,27·10⁵; o valor da EN completa é −84 % a −90 %, não −85 % a −90 %; FT,Rd e Mj,Rd com a alavanca calculada pela EN (Lb de 8d…) saem −31,6 % (t = 19,05) e −16,2 % (t = 22,23) contra o publicado.
+FC,Rd usa fjd = 0,85 · 30 / 1,5 = 17 MPa (valor de cálculo, não inferido). Para t = 31,75 o autor aplica um limite que o texto não descreve: **diverge (documentado)**; não afeta Mj,Rd, que é governado pelo chumbador.
 
-### O que isso significa para o critério A (fidelidade à EN, ≤ 5 % em exemplo publicado)
+**Critério A (≤ 5 %) para Mj,Rd:** com as premissas declaradas (As = 391 mm² de tabela; nb = nº de chumbadores; Lb pela EN; graute 50 mm) **6 de 6 dentro de 1,2 %**. Sem a leitura nb = nº de chumbadores (nb literal 1 ou 1,5), **4 de 6**. Casos independentes de resistência com tração: Oliveira (6 casos, 1 fonte acadêmica), SCI P398 E.1 (2 situações, oficial) e JRC 2.3.7 (oficial): **9 casos em 3 fontes (2 oficiais, 1 acadêmica)**.
 
-- **Mj,Rd**: atendido em casos independentes? Os seis do Oliveira (uma fonte acadêmica, mesmo trabalho), condicionados às duas premissas acima. Fonte oficial: o SCI P398 E.1 e o JRC 2.3.7 reproduzem os T-stubs (FT,Rd: 812 kN e 205,1 kN; FC,Rd: 2193 kN; ver testes) e as razões publicadas de utilização (0,978 e 0,985). Total: **8 casos de resistência com tração, 2 fontes oficiais e 1 acadêmica**; os 6 do Oliveira dependem de premissa (3 só do ΣFt inferido, 3 também da decisão de alavanca).
-- **Sj,ini**: **não atendido**. O JRC 2.3.7 reproduz Sj,ini (−1,2 %; um caso oficial) e o Oliveira não (−85 a −90 %). Um caso independente a favor e seis contra: não vale a regra de 3 casos.
-- **O que isso não prova**: acerto contra o comportamento real. Os desvios do MEF (a) −22 %, (b) +57 %, (c) −0,9 %, (d) −25 % continuam declarados e o ensaio publicado do CBFEM (G7) dá Sj,ini medido menor que o da EN (ver abaixo).
+### Sj,ini do Oliveira: descartado como evidência
 
-### (d) Oliveira × MEF caso (b) (alavanca, +57 %)
+A Figura 6.14 mostra que o valor publicado (≈ 1,4·10⁵ kN·m/rad) é a **inclinação das curvas M–θ do próprio autor** (M ≈ 30 kN·m em ≈ 0,0003 rad), isto é, o método dele, fora da EN. A EN completa dá 71 % a 84 % **abaixo** dele (2,3 a 3,7·10⁴ kN·m/rad, com a área correta dos chumbadores). **Esta fonte não serve para Sj,ini**; o teste registra as linhas como "diverge (documentado)" e não como validação.
 
-O MEF (b) diz que a EN **superestima** a rigidez em 57 % quando há alavanca; o Oliveira publica uma rigidez **muito maior** que a da EN (6 a 10 vezes). As duas coisas apontam no mesmo sentido (a EN com alavanca não é conservadora), mas o Oliveira está tão acima da EN que não pode ser tomado como confirmação do MEF: é uma divergência de método do autor (provavelmente o seu programa soma os componentes de outra forma ou usa k13 maior), não uma diferença pequena. **Não há contradição lógica; há duas evidências, uma de erro de método.**
+### (d do pedido anterior) Oliveira × MEF caso (b) (alavanca, +57 %)
+
+Com Sj,ini do Oliveira descartado, **não há comparação a fazer**: o valor publicado não é da EN. O MEF (b) continua isolado (EN +57 % com alavanca).
+
+### Contagem das linhas de evidência (I2)
+
+Teste `TestBasePublishedExamples`: 10 slots passam (6 de validação ou guarda, 3 de divergência documentada, 1 de casos não avaliados). **Linhas de evidência: 24 validado | 11 diverge (documentado) | 3 não avaliado** (CSV com coluna `situacao`). "Passou" não significa validado: as 11 linhas divergentes são os modos com nb = 1 e 1,5, FC,Rd em t = 31,75 e os seis Sj,ini descartados; as 3 não avaliadas são HEB 240 (Bajer), SHS 150×16 e o 10.2.
 
 ## G7. CBFEM book (Wald et al., 2021)
 
@@ -75,16 +80,15 @@ O MEF (b) diz que a EN **superestima** a rigidez em 57 % quando há alavanca; o 
 | Fonte | Tipo | Grandeza | Publicado | Programa (EN, desligado) | Erro |
 |---|---|---|---|---|---|
 | JRC 2015, 2.3.7 | oficial | Sj,ini (kN·m/rad) | 37 902 | já testado (`baseAssemblyReproducesTheJrcRotationalStiffness`) | −1,2 % (sem arredondar; 0,0 % com os arredondamentos do autor) |
-| JRC 2015, 2.3.7 | oficial | FT,3,Rd e FT,1-2,Rd | 205,1 e 417,4 kN | teste novo | esperado < 0,5 % (a executar) |
-| SCI P398 E.1 | oficial | Fc,pl,Rd; FT,Rd; razões de utilização (s.1 e s.2) | 2193; 812 kN; 0,978; 0,985 | teste novo | esperado < 1 % (a executar) |
-| Oliveira 2015 | acadêmica | m, leff, FT,Rd e Mj,Rd (6 espessuras, com ΣFt = 317,2 inferido), FC (4 casos) | ver acima | Python | ≤ 1,7 % (0,01 % em 5 dos 6) |
-| Oliveira 2015 | acadêmica | FT modo 3, FC t ≥ 28,58 | 317,2; 617,0 | Python | −12,6 % (γM2 = 1,25) / −0,7 % (γM2 = 1,10, hipótese); +4,5 % e +14,7 % |
-| Oliveira 2015 | acadêmica | Sj,ini | 1,24–1,44·10⁵ | teste executado | −84 % a −90 % |
+| JRC 2015, 2.3.7 | oficial | FT,3,Rd e FT,1-2,Rd | 205,1 e 417,4 kN | teste executado | ≤ 0,01 % |
+| SCI P398 E.1 | oficial | Fc,pl,Rd; FT,Rd; razões de utilização (s.1 e s.2) | 2193; 812 kN; 0,978; 0,985 | teste executado | ≤ 0,3 % |
+| Oliveira 2015 | acadêmica | FT,Rd, Mj,Rd e FC,Rd (6 espessuras, sem inferência) | ver G2 | teste executado | ≤ 1,2 % (FC t = 31,75: +15,6 %) |
+| Oliveira 2015 | acadêmica (**descartada para Sj,ini**) | Sj,ini | 1,24–1,44·10⁵ (método do autor) | teste executado | −71 % a −84 % |
 | CBFEM book, ensaio Bajer 2014 | ensaio (via livro oficial) | Sj,ini | 10 MNm/rad medido | CM do livro: 29 | CM +190 % sobre o ensaio |
 | CBFEM book, SHS 150×16 | MEF de terceiro | Sj,ini | CM 29 / CBFEM 10,4 | não reproduzido (tubular) | — |
 | MEF desta pasta (a)–(d) | MEF provado em tipo 7 | Sj,ini | — | EN | −22 %, +57 %, −0,9 %, −25 % |
 
-Conclusão sobre o critério A: **Mj,Rd com tração: atendido pelos casos oficiais (JRC, P398, esperado, a executar) e pelos 6 do Oliveira sob premissa; Sj,ini com tração: não atendido** (um caso oficial a favor; Oliveira, ensaio e MEF contra). **Nenhuma base é liberada.**
+Conclusão sobre o critério A: **Mj,Rd com tração: atendido por 9 casos em 3 fontes (JRC, P398, Oliveira; esta com premissas declaradas); Sj,ini com tração: não atendido** (um caso oficial a favor, JRC; o Oliveira não vale como fonte; o ensaio e o MEF contra). **Nenhuma base é liberada.**
 
 ### (c) Caps. 10.1 e 10.2 — soldada e chapa de extremidade com enrijecedor (reforçam 144 e 7)
 
@@ -103,5 +107,5 @@ Conclusão sobre o critério A: **Mj,Rd com tração: atendido pelos casos ofici
 
 ## Situação desta rodada
 
-- **Compilado e executado:** `src/design/JointComponents.{h,cpp}` (funções desligadas `baseTensionTStubResistance`, `baseCompressionTStubResistance`, `baseMomentResistanceTensionCompression`) e `src/tests/TestBasePublishedExamples.cpp` (8 slots, 8 passam). Os testes não têm fase vermelha de comportamento: as funções não existiam (falha de compilação) e a primeira execução falhou no slot do Sj,ini por um erro meu de análise (teto), corrigido acima.
-- **Ainda não feito:** G3 (Leissmann, Gonçalves, Maggi: tabelas e figuras são imagens), G4 (Gerdau), G5 (UFJF), G7 (e) completo e o teste do 10.1 no programa.
+- **Compilado e executado:** `TestBasePublishedExamples` (10 slots) e as funções desligadas de `JointComponents`. Fases vermelhas: os slots do Oliveira falhavam com os dados antigos (2 chumbadores, área bruta, inferência): o teste revisado exige o modo certo em t = 19,05 e 22,23, que o pareamento antigo não dava.
+- **Ainda não feito:** G3 a G5, G7 (restante). Ver o relatório da rodada.
