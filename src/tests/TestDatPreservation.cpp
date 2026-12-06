@@ -946,6 +946,136 @@ private slots:
         writeGridModel(tmpDir.filePath(QStringLiteral("lote_1000_ligacoes.dat")), 8, 7, 6, 1000);
     }
 
+    // 1.4: amostra para conferir na tela as bases 4, 172 e 173 (rigidez Sj,ini, classe, requerido, ⁇). Duas arquivos em build-dev/tmp/ (somente sob STRUCTURA_GENERATE_TMP_DATS=1):
+    //   bases_4_172_173_abd.dat (contraventamento DECLARADO como contraventado): 9 pilares de 4 m, W 310 x 38,7, um por tipologia e variacao:
+    //     a = so compressao (PERM -500 kN), agregado informado (granito);   b = so compressao, sem agregado nem Ec;   d = com combinacao em tracao (ELU2 = PERM + 1,5 VENTO, liquido +350 kN).
+    //   bases_4_172_173_c_sem_contraventamento.dat (contraventamento NAO DECLARADO no projeto): 3 pilares, so compressao, agregado informado.
+    void generateBaseStiffnessSampleDatsInBuildTmp()
+    {
+        if (qEnvironmentVariableIsEmpty("STRUCTURA_GENERATE_TMP_DATS")) {
+            QSKIP("Defina STRUCTURA_GENERATE_TMP_DATS=1 para gerar os arquivos .dat em build-dev/tmp/");
+        }
+        const QDir rootDir(QStringLiteral(STRUCTURA_SOURCE_DIR));
+        QDir tmpDir(rootDir.filePath(QStringLiteral("build-dev/tmp")));
+        if (!tmpDir.exists()) {
+            QVERIFY(rootDir.mkpath(QStringLiteral("build-dev/tmp")));
+        }
+        struct Column {
+            int type;
+            char variant;   // 'a', 'b', 'c' (agregado informado, usado no arquivo sem contraventamento) ou 'd'
+        };
+        auto write = [&](const QString &filePath, const QVector<Column> &columns, int bracing) {
+            MemoryGateway gw;
+            QVector<ProjectData::MaterialInfo> mats;
+            ProjectData::MaterialInfo steel;
+            steel.uuid = QUuid::createUuid();
+            steel.externalId = 1;
+            steel.name = QStringLiteral("A572 Gr.50");
+            steel.youngModulus = 2.0e11;
+            steel.shearModulus = 7.7e10;
+            steel.unitWeight = 78.5;
+            steel.fy = 345.0;
+            steel.fu = 450.0;
+            mats.append(steel);
+            QVector<ProjectData::SectionInfo> secs;
+            ProjectData::SectionInfo secW;
+            secW.uuid = QUuid::createUuid();
+            secW.externalId = 1;
+            secW.name = QStringLiteral("W310x38.7");
+            secW.family = QStringLiteral("W Laminado");
+            secW.area = 4.94e-3;
+            secW.iz = 8.581e-5;   // eixo forte = eixo de Mx do modelo
+            secW.iy = 7.27e-6;
+            secW.j = 1.27e-7;
+            secW.geometry = {{QStringLiteral("d"), 310.0}, {QStringLiteral("bf"), 165.0}, {QStringLiteral("tw"), 5.8}, {QStringLiteral("tf"), 9.7}, {QStringLiteral("r"), 10.0}};
+            secs.append(secW);
+            QVector<ProjectData::NodeSupport> supports;
+            QVector<ProjectData::NodalLoad> nodalLoads;
+            QVector<ProjectData::MemberLoad> memberLoads;
+            ProjectData::ProjectExtras extras;
+            extras.design.defaultSteel = QStringLiteral("ASTM A572 Gr.50");
+            extras.design.defaultSteelDeclared = true;
+            extras.design.structuralSystem = 1;
+            extras.design.bracingCondition = bracing;
+            ProjectData::LoadCase perm;
+            perm.name = QStringLiteral("PERM");
+            perm.abbreviation = QStringLiteral("PERM");
+            ProjectData::LoadCase wind;
+            wind.name = QStringLiteral("VENTO");
+            wind.abbreviation = QStringLiteral("VENTO");
+            extras.loadCases.append(perm);
+            extras.loadCases.append(wind);
+            ProjectData::LoadCombination elu1;
+            elu1.name = QStringLiteral("ELU1");
+            elu1.factors.append({QStringLiteral("PERM"), 1.4});
+            ProjectData::LoadCombination elu2;
+            elu2.name = QStringLiteral("ELU2");
+            elu2.factors.append({QStringLiteral("PERM"), 1.0});
+            elu2.factors.append({QStringLiteral("VENTO"), 1.5});
+            extras.combinations.append(elu1);
+            extras.combinations.append(elu2);
+
+            ConnectionService::BeamInfo column;
+            column.name = secW.name;
+            column.family = secW.family;
+            column.geometry = secW.geometry;
+            column.depth = 310.0;
+            column.bf = 165.0;
+            column.tf = 9.7;
+            column.tw = 5.8;
+            column.fy = 345.0;
+            column.fu = 450.0;
+            int nodeId = 1;
+            int barId = 1;
+            for (int i = 0; i < columns.size(); ++i) {
+                const Column &col = columns.at(i);
+                const int baseExt = nodeId++;
+                const int topExt = nodeId++;
+                const QUuid baseUid = gw.addPointWithId(i * 4.0, 0.0, 0.0, baseExt);
+                const QUuid topUid = gw.addPointWithId(i * 4.0, 0.0, 4.0, topExt);
+                const int bid = barId++;
+                const QUuid bu = gw.addBar(baseUid, topUid, steel.uuid, secW.uuid);
+                gw.setBarExternalId(bu, bid);
+                ProjectData::NodeSupport sup;
+                sup.nodeId = baseExt;
+                for (int d = 0; d < 6; ++d) {
+                    sup.restraints[d] = true;
+                }
+                supports.append(sup);
+                ProjectData::NodalLoad down;
+                down.nodeId = topExt;
+                down.loadCase = QStringLiteral("PERM");
+                down.fz = col.variant == 'd' ? -100.0e3 : -500.0e3;
+                nodalLoads.append(down);
+                if (col.variant == 'd') {
+                    ProjectData::NodalLoad up;
+                    up.nodeId = topExt;
+                    up.loadCase = QStringLiteral("VENTO");
+                    up.fz = 300.0e3;
+                    nodalLoads.append(up);
+                }
+                auto conn = ConnectionService::makeDefault(col.type, column, 250.0, 400.0);
+                conn.id = extras.allocateConnectionId();
+                conn.nodeId = baseExt;
+                conn.memberId = bid;
+                conn.atEnd = false;
+                conn.values[QStringLiteral("concAgg")] = col.variant == 'b' ? 0.0 : 1.0;   // 1 = granito/gnaisse (alphaE 1,0); b = nao informado
+                extras.connections.append(conn);
+            }
+            DatModelIoService io(true);
+            QString err;
+            QVERIFY2(io.save(filePath, &gw, mats, secs, supports, nodalLoads, memberLoads, extras, &err), qPrintable(err));
+        };
+        QVector<Column> abd;
+        for (const int type : {4, 172, 173}) {
+            for (const char v : {'a', 'b', 'd'}) {
+                abd.append({type, v});
+            }
+        }
+        write(tmpDir.filePath(QStringLiteral("bases_4_172_173_abd.dat")), abd, 1);
+        write(tmpDir.filePath(QStringLiteral("bases_4_172_173_c_sem_contraventamento.dat")), {{4, 'c'}, {172, 'c'}, {173, 'c'}}, 0);
+    }
+
     // B3: abrir e verificar um .dat que grava supMember SEM supType nao pode preencher supType/supD/... sozinho
     // nem alterar qualquer chave da ligacao (applyModelDimensions so roda em acoes explicitas do usuario).
     void b3_openingAndVerifyingDatWithSupMemberWithoutSupTypeNeverMutatesKeys()
