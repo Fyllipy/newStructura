@@ -29,3 +29,7 @@ Divergências com o material do mCalcLIG (decisão: vale NBR 6118:2023):
 - a nota de gancho (2 φ / 100 mm) do mCalcLIG não foi usada.
 
 Resumo: 7 itens; 7 confirmados em 2023/2024; 2 divergências de material (decididas pela norma).
+
+## Rodada G/H (06/12/2026)
+
+Nenhum ponto novo foi apoiado no material do mCalcLIG. As fontes da rodada (Oliveira, CBFEM book, Gerdau, Leissmann, Gonçalves, Maggi, UFJF) são publicações de terceiros; as cláusulas da EN 1993-1-8:2005 usadas (6.2.5, 6.2.6.9, 6.2.8.3 e Tabela 6.7, 6.3.4) foram conferidas no texto em `normas/`. A NBR 8800:2024, 6.7.1.3 e 6.7.2, foi conferida para o arrancamento (ver `REFERENCIAS_PUBLICADAS.md`, G7 (d)). Nenhum caso foi validado contra o mCalcLIG executado.

@@ -244,3 +244,21 @@ Tipologias com resposta mecânica completa: **6** (7, 135, 144, 145, 146, 147) �
 1. Bases: um ensaio ou exemplo publicado de base **sem tração** com Mj,Rd e Sj,ini (as referências (?) da tabela abaixo não estão na pasta), **ou** a decisão de liberar também o domínio com tração (aí valem JRC 2.3.7 e P398 E.1 s.1 e s.2 para a resistência, e o desvio de rigidez de +57 % precisa de decisão).
 2. 143 e emendas: o protocolo de MEF com parafuso sólido provado, ou um ensaio publicado.
 3. Mistas: um exemplo resolvido do Anexo O.
+
+## Atualização de 06/12/2026 (G2 e G7): referências novas e o que cada uma cobre
+
+Detalhe e premissas: `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`. **Nenhuma tipologia mudou de estado; as 6 completas continuam 6.**
+
+| Referência (pasta `normas/`) | Cobre | Rigidez? | Situação |
+|---|---|---|---|
+| Oliveira 2015 (`290.pdf`), ex. 3, 6.4 | base com tração (6 espessuras): FT,Rd, FC,Rd, Mj,Rd, Sj,ini, modo de falha | sim, mas **Sj,ini publicado excede o teto da Tabela 6.11** (k15, k16 → ∞) | resistência reproduzida em 0,01 % a 1,7 % com ΣFt = 317,2 kN inferido e alavanca do autor; **Sj,ini não reproduzido (−85 a −90 %)** |
+| CBFEM book (Wald et al., 2021), 10.3 | base HEB 240 (ensaio Bajer 2014: Sj,ini medido 10 MNm/rad; CM 29), SHS 150×16 (CM 29; CBFEM 10,4) | sim (CM, CBFEM e ensaio) | **o ensaio dá rigidez menor que a da EN**; não reproduzido (dados incompletos / perfil tubular) |
+| CBFEM book, 10.1 e 10.2 | soldada IPE 400/HEB 300 (Sj,ini 74,3) e chapa de extremidade IPE 330/HEB 200 (40,2) | sim | 10.1 conferido à mão (+0,3 %); sem teste no programa; 10.2 geometria só em figura |
+| CBFEM book, 5.7 | chapa com 4 parafusos por linha (ensaios Samaan 2017) | não (resistência) | CM do livro 18–64 % abaixo do ensaio; alerta para o tipo 7 com 4 por linha |
+| Gerdau 2018 (NBR 8800:2008), cap. 3–12 | catálogo de resistências e exemplos (inclui bases PBE, 143, 144, 136, mistas) | não | **ainda não usado** |
+| Leissmann 2017, Gonçalves 2014, Maggi 2000 | chapa de extremidade (Sj,ini, Mj,Rd por espessura; com/sem enrijecedor; MEF e ensaios) | sim | **ainda não usados** (tabelas em imagem) |
+| TCC UFJF 2025 | viga-pilar flexível e rígida pela NBR 8800:2024 | não | fonte secundária; **ainda não usado** |
+
+**Continuam sem referência de rigidez:** perfis T (143), emendas com talas (3, 131, 136, 148), mistas (161–167) e tubulares (5, 181–186; a CIDECT DG 9 cobre só T/Y circulares). O CBFEM book (cap. 7) traz nós tubulares CHS/RHS, **não lidos por inteiro** nesta rodada.
+
+**Código preparado e desligado (não compilado ainda):** `baseTensionTStubResistance`, `baseCompressionTStubResistance`, `baseMomentResistanceTensionCompression` (Tabela 6.7, só a linha esquerda tracionada / direita comprimida). Falta para uma liberação: guarda de domínio com tração, campos Ec, graute, porca, arruela e comprimento do chumbador, curva M–θ, as outras linhas da Tabela 6.7 e o aviso do ensaio na ficha e no memorial.

@@ -1794,3 +1794,31 @@ Total de pares tipologia×dado: 1929 — (i) 400, (ii) 63, (iii) 1466.
 - Passaram à classe (i) dados que o modelo já conhecia mas a verificação não usava: raio de concordância da viga (`beamR`) e do apoio (`supR`) e, nas bases de pilar (4, 172, 173), altura, mesa, alma, fy e fu do pilar. Entram **só quando faltam** (não geram divergência com o gravado).
 - Continuam (iii) por natureza: aço da chapa/cantoneira/chapa de nó (o modelo não tem material de chapa), concreto e chumbadores, geometria de furação, soldas e escolhas de método.
 - A inclinação do banzo (`skew`) é calculada na criação a partir da geometria do nó (`attachConnectionToSupport`); o `BeamInfo` não carrega a geometria do nó, então uma ligação antiga sem ela continua pedindo o dado (pendente: derivar na abertura).
+
+## H5 — os 20 campos mais frequentes da classe (iii) (1466 itens)
+
+Fonte: nova geração do CSV (`TestRequiredKeys::writeKeyAuditWhenAsked`, com `STRUCTURA_KEYS_AUDIT`), mesma contagem da primeira auditoria (400 / 63 / 1466). **Nada abaixo foi implementado; as derivações são propostas e dependem de aprovação.** "Contagem" = nº de tipologias em que o campo aparece (alguns rótulos se repetem em grupos diferentes).
+
+| # | Campo (chave) | Contagem | Por que não vem do modelo nem de outro campo / proposta |
+|---|---|---|---|
+| 1 | Raio de concordância alma–mesa (`beamR`) | 17 | **Artefato da sonda**: o produto já preenche `r` da barra (Frente 2, `modelDims`, fillOnly); a sonda da auditoria entrega uma seção sem `r`. Proposta: acrescentar `r` à seção da sonda e reclassificar (esperado: sai da classe iii). |
+| 2 | Perna do filete tala–apoio (`weldSup`) | 14 | É decisão de projeto da solda. Proposta: mostrar a perna mínima da NBR 8800:2024 (Tabela 8, pela espessura da parte mais grossa) como **sugestão que o usuário aceita**; nunca gravar sozinho. |
+| 3 | Folga entre a viga e o apoio, e (`gap`) | 14 | Detalhe construtivo (folga de montagem), não é geometria do nó. Proposta: sugerir pela distância entre a extremidade da barra e a face do apoio no modelo, se a barra terminar nela; senão fica a cargo do usuário. |
+| 4–5 | fy e fu da tala (`plateFy`, `plateFu`) | 14 + 14 | Aço da peça de ligação, escolhido pelo projetista, que pode diferir do da viga. Proposta: lista de aços (como no perfil) e opção "mesmo aço da viga", marcada pelo usuário. |
+| 6 | Diâmetro do parafuso (`db`, grupo Parafusos) | 13 | Escolha de projeto. Proposta: lista padronizada (M16 a M30); sem valor inicial. |
+| 7 | Chapas de enchimento, Ce (`fillers`) | 10 | Depende da diferença de espessura entre as partes na montagem real. Proposta: pergunta "há enchimento?" (sim/não); sem presumir. |
+| 8 | Inclinação da barra em relação à normal da face do apoio (`skew`) | 9 | **Vem do modelo** (geometria do nó: barra e apoio); só é calculada na criação. Proposta H1: derivar na verificação, sem gravar (origem "do modelo"). |
+| 9 | Espessura da tala (`plateT`) | 8 | Resultado do dimensionamento, não do modelo. Proposta (a verificar se o programa expõe a espessura mínima da tala nessa tipologia): oferecer o valor comercial seguinte à espessura mínima como sugestão. |
+| 10 | Diâmetro do parafuso (`db`, parafusos na alma da viga) | 8 | Igual ao nº 6. |
+| 11 | Espaçamento vertical (`pitch`) | 8 | Arranjo dos furos escolhido pelo projetista. Proposta: sugerir o mínimo da NBR 8800:2024 (3 db) e o usual (3 db a 4 db) com a altura da alma como limite superior. |
+| 12 | Espaçamento entre linhas, g (`gauge`) | 8 | Idem. |
+| 13 | Distância do furo extremo à borda, vertical (`edgeV`) | 8 | Idem: mínimo normativo por diâmetro e tipo de borda. |
+| 14 | Distância da última linha à borda livre (`edgeH`) | 8 | Idem. |
+| 15 | Primeira linha de furos – face do apoio (`a`) | 8 | Posição do furo, escolha de projeto; só o limite mínimo (folga para a chave) vem da norma e do apoio. |
+| 16 | Parafusos por linha (`rows`) | 8 | Resultado do dimensionamento (quantos), não do modelo. Proposta: sugerir o menor número que atende. |
+| 17 | Linhas de parafusos (`lines`) | 8 | Idem. |
+| 18 | Chapas de enchimento (`fillers`, ligação por atrito) | 8 | Igual ao nº 7. |
+| 19 | Ligação na extremidade do apoio (`supEnd`) | 7 | Condição de contorno do apoio (nó contínuo, de extremidade, etc.). Proposta: derivar da topologia do nó (o apoio termina no nó ou continua) e pedir confirmação. |
+| 20 | Comprimento destravado do apoio (`supLb`) | 7 | Depende dos travamentos, que o modelo não tem. Proposta: sugerir o comprimento da barra de apoio como limite superior, com confirmação do usuário (0 = contido). |
+
+Resumo: dos 20, **2 são do modelo e podem ser derivados sem escolha do usuário** (nº 1, artefato da sonda; nº 8, H1), 1 pode ser derivado da topologia com confirmação (nº 19), e os demais são **decisão de projeto** — o que a regra "nada de valor presumido" proíbe preencher; o máximo permitido é sugestão com aceite do usuário.

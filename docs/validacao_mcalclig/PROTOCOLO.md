@@ -60,3 +60,9 @@ Os arquivos contêm só números e a identificação do caso; não há capturas 
 ## 7. Pré-validação pelas formulações transcritas
 
 `calc_mcalclig.py` aplica as fórmulas dos dois documentos em `docs/MCALCLIG_*.md` (não executa o programa) e grava o resultado em `formulas/`. É uma conferência das **formulações**, não do mCalcLIG real, e cobre só as verificações cujo documento define todas as variáveis. Análise em `ANALISE_DIVERGENCIAS.md`. Para rodar: `python -I calc_mcalclig.py <pasta_dos_csv> <pasta_de_saida>` e depois `STRUCTURA_MCALCLIG_COMPARE=<pasta_de_saida> TestMcalcligValidation.exe compareFilesWhenAsked`.
+
+## Colunas de fonte publicada (G6)
+
+`CASOS_A_RODAR.csv` ganhou três colunas no fim: `fonte_publicada`, `pagina` e `valor_publicado`. Elas ficam **vazias** nos casos gerados pelo Structura e preenchidas nos casos extraídos de publicações (hoje: os 6 casos da base de Oliveira 2015, prefixo `P-OLIV`). O objetivo é a comparação em três pontos: **publicado × mCalcLIG × Structura**. Rode os mesmos dados no mCalcLIG executado e preencha as colunas `mcalclig_*` em `VERIFICACOES_A_PREENCHER.csv`.
+
+Atenção: a comparação com o valor publicado **não conta como validação contra o mCalcLIG**; o `RELATORIO.md` continua dizendo que nenhum caso foi validado contra o mCalcLIG executado. Os casos publicados são de uma base com tração (N = 0, momento puro): o mCalcLIG segue a NBR 8800 e não dá Mj,Rd nem Sj,ini pela EN; use-os para comparar as verificações que ele tem (espessura da placa, chumbadores, solda) e registre as diferenças.
