@@ -1,5 +1,7 @@
 #include "ConnectionDialog.h"
 
+#include "app/services/ConnectionService.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -218,6 +220,29 @@ void ConnectionDialog::verify()
     showChecks(checks);
 }
 
+QString ConnectionDialog::incompleteVerdictText(const std::vector<C::Check> &checks)
+{
+    using Cause = Structura::App::Services::ConnectionService::UnverifiableCause;
+    QString label, item;
+    for (const auto &c : checks) {
+        if (c.status != C::CheckStatus::Unverifiable) {
+            continue;
+        }
+        const Cause cause = Structura::App::Services::ConnectionService::unverifiableCauseForCheck(c);
+        label = Structura::App::Services::ConnectionService::unverifiableCauseLabel(cause);
+        if (label.isEmpty()) {
+            label = Structura::App::Services::ConnectionService::unverifiableCategoryForCheck(c);   // PERFIL INCOMPATIVEL, FORA DO DOMINIO...
+        }
+        item = Structura::App::Services::ConnectionService::missingItemOfCheck(c);
+        break;
+    }
+    if (label.isEmpty()) {
+        label = tr("NENHUMA VERIFICAÇÃO EXECUTADA");
+    }
+    return tr("NÃO VERIFICÁVEL — %1%2: a ligação NÃO está aprovada (há verificação obrigatória que não pôde ser realizada ou nenhuma foi executada).")
+        .arg(label, item.isEmpty() ? QString() : QStringLiteral(" (") + item + QLatin1Char(')'));
+}
+
 void ConnectionDialog::showChecks(const std::vector<C::Check> &checks)
 {
     m_table->setRowCount(static_cast<int>(checks.size()));
@@ -253,7 +278,7 @@ void ConnectionDialog::showChecks(const std::vector<C::Check> &checks)
     const bool ok = global.status == Structura::Design::Connections::Summary::Approved;
     m_verdict->setStyleSheet(ok ? QStringLiteral("color:#1e8449; font-weight:600;") : QStringLiteral("color:#c0392b; font-weight:600;"));
     if (global.status == Structura::Design::Connections::Summary::Incomplete) {
-        m_verdict->setText(tr("NÃO VERIFICÁVEL — DADOS INSUFICIENTES: a ligação NÃO está aprovada (há verificação obrigatória que não pôde ser realizada ou nenhuma foi executada)."));
+        m_verdict->setText(incompleteVerdictText(checks));
     } else {
         m_verdict->setText(ok ? tr("A ligação atende às verificações listadas (razão máxima %1).").arg(worst, 0, 'f', 3)
                               : tr("A ligação NÃO atende (razão máxima %1).").arg(worst, 0, 'f', 3));

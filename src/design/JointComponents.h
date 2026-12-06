@@ -235,10 +235,11 @@ struct BaseTensionTStub {
 };
 /// `anchorTension` = Ft,Rd de UM chumbador; `stressArea` = As de UM chumbador. Com alavanca (Lb <= Lb* = 8,8 m^3 As nb / (Sleff,1 tp^3), EN Tabela 6.2 com AC2):
 /// min(modo 1, modo 2, modo 3); sem alavanca: min(modo 1-2 = 2 Mpl/m, modo 3). Mpl = 0,25 leff tp^2 fy / gammaM0.
-/// `rowsForPrying` = nb. A EN define nb como "numero de fileiras (com 2 parafusos por fileira)": para um T-stub de 3 chumbadores em linha a leitura e ambigua; 0 (padrao)
-/// usa nb = numero de chumbadores do T-stub (area total contra comprimento efetivo total). O teste do Oliveira mostra o efeito de nb = 1 e 1,5.
+/// `rowsForPrying` = nb, OBRIGATORIO e sem valor padrao. A EN define nb como "numero de fileiras de parafusos (com 2 parafusos por fileira)": 2 chumbadores -> 1;
+/// 4 -> 2; 3 chumbadores em linha -> 1,5 (leitura literal). A leitura nb = numero de chumbadores (3) reproduz o Oliveira, mas o texto da EN nao a confirma.
+/// O chamador declara qual leitura usa; os testes registram as duas.
 [[nodiscard]] BaseTensionTStub baseTensionTStubResistance(double leff, double plateThickness, double fy, double m, double edge, double anchorTension, int anchorsPerRow,
-                                                          double elongationLength, double stressArea, double gammaM0, double rowsForPrying = 0.0);
+                                                          double elongationLength, double stressArea, double gammaM0, double rowsForPrying);
 /// Concreto sob a mesa (6.2.6.9, equacao 6.5): c = tp raiz(fy / (3 fjd gammaM0)); beff = tf + 2c; leff = min(bf + 2c, largura da placa); FC,Rd = beff leff fjd.
 struct BaseCompressionTStub {
     bool ok {false};

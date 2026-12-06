@@ -2,6 +2,7 @@
 // resistencia e requisito separados e impressao digital das entradas (um teste por tipo de entrada).
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
+#include "ui/ConnectionDialog.h"
 
 #include <QtTest/QtTest>
 
@@ -103,6 +104,23 @@ class TestConnectionState : public QObject
     Q_OBJECT
 
 private slots:
+    // J3: o dialogo de verificacao rapida (alcancavel pelo gerenciador, botao "calculadora") tambem diz a causa, nao "DADOS INSUFICIENTES"
+    void calculatorDialogVerdictNamesTheCause()
+    {
+        namespace D = Structura::Design::Connections;
+        using Dlg = Structura::UI::ConnectionDialog;
+        const auto missing = D::unverifiableCheck("Parafusos", "6.3", "Falta informar: diâmetro do parafuso (aba Geometria).");
+        const auto invalid = D::unverifiableCheck("Solda", "6.2", "A espessura deve ser maior que zero.");
+        const auto limit = D::unverifiableCheck("Chapa", "x", "A metodologia aprovada não cobre esta configuração.");
+        const QString m = Dlg::incompleteVerdictText({missing}), i = Dlg::incompleteVerdictText({invalid}), l = Dlg::incompleteVerdictText({limit});
+        QVERIFY2(m.contains(QStringLiteral("FALTA INFORMAR")) && m.contains(QStringLiteral("diâmetro do parafuso")), qPrintable(m));
+        QVERIFY2(i.contains(QStringLiteral("DADO INVÁLIDO")), qPrintable(i));
+        QVERIFY2(l.contains(QStringLiteral("LIMITE DO MÉTODO")), qPrintable(l));
+        for (const QString &t : {m, i, l})
+            QVERIFY2(!t.contains(QStringLiteral("DADOS INSUFICIENTES")), qPrintable(t));
+        QVERIFY(Dlg::incompleteVerdictText({}).contains(QStringLiteral("NENHUMA VERIFICAÇÃO EXECUTADA")));
+    }
+
     // I3: o rotulo do selo vem do CODIGO da causa, nao do texto: FALTA INFORMAR (+ item), DADO INVALIDO, LIMITE DO METODO; o que aciona o botao e o codigo
     void unverifiableLabelFollowsTheCauseCode()
     {

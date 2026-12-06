@@ -802,7 +802,7 @@ BaseTensionTStub baseTensionTStubResistance(double leff, double tp, double fy, d
     const double mpl = 0.25 * leff * tp * tp * fy / gammaM0;
     const double sumFt = anchorsPerRow * anchorTension;
     r.n = std::min(edge, 1.25 * m);
-    r.prying = anchorPryingDevelops(lb, m, as * (rowsForPrying > 0.0 ? rowsForPrying : static_cast<double>(anchorsPerRow)), leff, tp);
+    r.prying = anchorPryingDevelops(lb, m, as * rowsForPrying, leff, tp);
     const double mode3 = sumFt;
     if (r.prying) {
         const double mode1 = 4.0 * mpl / m;

@@ -45,7 +45,7 @@ Entradas: W150x29,8 A572 (d 157, bf 153, tf 9,3, tw 6,6); placa 340 × 280 mm A3
 
 FC,Rd usa fjd = 0,85 · 30 / 1,5 = 17 MPa (valor de cálculo, não inferido). Para t = 31,75 o autor aplica um limite que o texto não descreve: **diverge (documentado)**; não afeta Mj,Rd, que é governado pelo chumbador.
 
-**Critério A (≤ 5 %) para Mj,Rd:** com as premissas declaradas (As = 391 mm² de tabela; nb = nº de chumbadores; Lb pela EN; graute 50 mm) **6 de 6 dentro de 1,2 %**. Sem a leitura nb = nº de chumbadores (nb literal 1 ou 1,5), **4 de 6**. Casos independentes de resistência com tração: Oliveira (6 casos, 1 fonte acadêmica), SCI P398 E.1 (2 situações, oficial) e JRC 2.3.7 (oficial): **9 casos em 3 fontes (2 oficiais, 1 acadêmica)**.
+**Critério A (≤ 5 %) para Mj,Rd:** atendido nos 6 casos do Oliveira **só com nb = nº de chumbadores (premissa não confirmada pelo texto da EN)**; com a leitura literal (nb = 1,5), 4 de 6. Os casos do P398 E.1 e do JRC 2.3.7 contam à parte (2 situações e 2 resistências, ambos oficiais; nenhum fixa nb, ver J1(c)).
 
 ### Sj,ini do Oliveira: descartado como evidência
 
@@ -58,6 +58,63 @@ Com Sj,ini do Oliveira descartado, **não há comparação a fazer**: o valor pu
 ### Contagem das linhas de evidência (I2)
 
 Teste `TestBasePublishedExamples`: 10 slots passam (6 de validação ou guarda, 3 de divergência documentada, 1 de casos não avaliados). **Linhas de evidência: 24 validado | 11 diverge (documentado) | 3 não avaliado** (CSV com coluna `situacao`). "Passou" não significa validado: as 11 linhas divergentes são os modos com nb = 1 e 1,5, FC,Rd em t = 31,75 e os seis Sj,ini descartados; as 3 não avaliadas são HEB 240 (Bajer), SHS 150×16 e o 10.2.
+
+## J1. nb da condição de alavanca (Tabela 6.2, emenda AC2)
+
+Lb* = 8,8 m³ As nb / (Σleff,1 tp³); nb = "número de fileiras de parafusos (com 2 parafusos por fileira)". O código das bases (desligado) agora recebe `nb` como parâmetro **obrigatório, sem valor padrão** (`JointComponents.h`, `baseTensionTStubResistance`). O teste registra os dois cenários.
+
+**(b) Oliveira, 6 casos** (FT,Rd e Mj,Rd com erro; modo programa; publicado: 2, 2, 2, 1-2, 3, 3):
+
+| t (mm) | Lb* nb=1,5 / nb=3 (mm) | nb = 1,5 (literal): modo, erro FT / Mj | nb = 3 (leitura do Oliveira): modo, erro FT / Mj |
+|---|---|---|---|
+| 15,88 | 456 / 911 (Lb 284) | 2: +0,9 % / +0,9 % | 2: +0,9 % / +0,9 % |
+| 19,05 | 264 / 527 (Lb 287) | **1-2: −31,6 % / −31,7 %** | 2: +0,8 % / +0,8 % |
+| 22,23 | 166 / 332 (Lb 291) | **1-2: −16,2 % / −16,2 %** | 2: +0,7 % / +0,7 % |
+| 25,40 | 111 / 222 (Lb 294) | 1-2: 0,0 % / +0,1 % | 1-2: 0,0 % / +0,1 % |
+| 28,58 | 78 / 156 (Lb 297) | 3: +1,2 % / +1,2 % | 3: +1,2 % / +1,2 % |
+| 31,75 | 57 / 114 (Lb 300) | 3: +1,2 % / +1,2 % | 3: +1,2 % / +1,2 % |
+
+Na leitura literal divergem **t = 19,05 e 22,23**: com Lb* abaixo de Lb (264 < 287; 166 < 291 mm) a alavanca "não se desenvolve" e o modo 2 (que governa no publicado) deixa de existir, restando o modo 1-2 (2 Mpl/m), menor que o modo 2.
+
+**(c) Outras fontes:** nada fixa a leitura. EN 6.2.4 e 6.2.6.12: só repetem "número de fileiras com 2 parafusos por fileira". JRC 2015 (Wald, 2.3.4, eq. 2.50): Lb,min = 8,82 m³ As / (leff t³), com As = área do parafuso e leff do T-stub equivalente, **sem fator nb** (uma fileira de 2 parafusos, coerente com nb = 1 da EN). SCI P398 E.1 e JRC 2.3.7: o teste verifica que nb = 1 ou 2 (JRC) e nb = 2 ou 4 (P398) dão o mesmo modo (Lb muito acima de Lb*): **não discriminam**. CBFEM book: cita só o efeito de alavanca (sem a fórmula). **Nada achado** com chumbadores em fileira de 3 ou mais.
+
+## J2. Área do chumbador de 1″ (dois critérios, ambos declarados)
+
+| Cálculo | Área (mm²) | Ft,Rd por chumbador (kN) | 3 por lado (kN) | erro vs 317,2 kN |
+|---|---|---|---|---|
+| EN 1993-1-8, Tabela 3.4: 0,9 fub As / γM2, As = 391 (tabela de roscas UNC, **fonte externa, não está na pasta**), γM2 = 1,25 | 391,0 | 106,98 | 320,9 | +1,2 % |
+| NBR 8800:2024, 6.3.2.2 e 6.3.3.1: Abe fub / γa2, Abe = 0,75 Ab = 0,75 · 506,7; γa2 = 1,35 (Tabela 3, combinações normais) | 380,0 | 106,97 | 320,9 | +1,2 % |
+
+As duas contas diferem em 0,01 % e dão o mesmo resultado (+1,2 %); não se escolheu a que fecha melhor. O produto aplicaria a NBR (0,75 Ab, 6.3.2.2); o Oliveira usa a EN.
+
+## J3. Diálogo antigo de verificação (`ConnectionDialog`)
+
+É **alcançável**: o botão "calculadora" do Gerenciador de ligações abre `MainWindow::onOpenConnectionCalculator` (`MainWindowConnectionStates.cpp:685`). O veredito agora usa o rótulo da causa (mesmo enum), com teste (`TestConnectionState::calculatorDialogVerdictNamesTheCause`).
+
+## G4a. Manual Gerdau (NBR 8800:2008), bases PBR e PBE
+
+Fonte: `Manual Ligações para Estruturas de Aço.pdf`, cap. 10 (PBR, tabelas das p. 205–232) e cap. 11 (PBE, p. 235–266). **Só os casos escolhidos**; as figuras foram renderizadas para ler placa, bloco e espessura. Os perfis conferem com `data/catalog_steel.json`.
+
+Coeficientes de 2008 **deduzidos das fórmulas do próprio manual** (10.4 e 11.4), usados só no teste: concreto fc ≤ fck √(A2/A1) / (1,4 × 1,4) ≤ fck, com A2 homotético contido no bloco; placa tp ≥ √(6 Mmax / (1,25 fy / 1,1)), Mmax = fc l²/2, l = máx(m, n), m = (Apb − 0,95 d)/2, n = (Bpb − 0,80 bf)/2. Texto de 2024 (6.7.2.2 a, página renderizada): tp,min = ℓmax √(2 σ / (fy/γa1)); σc,Rd = mín(0,85 fck/γc √(A2/A1); 1,7 fck/γc) (funções do produto `basePlateMinThicknessUniform` e `basePlateBearingStrength`, extraídas de `checkBasePlate` sem mudar a conta).
+
+**PBR (12 casos, fck 20 MPa, A36):**
+
+| Grupo | Casos | Governa | Fórmula do manual (2008) vs publicado | NBR 8800:2024 (funções do produto) vs publicado |
+|---|---|---|---|---|
+| placa (flexão) | 10 de 12 (W150 22,5/29,8/37,1, W310 21/38,7/52) | placa | **−0,0 a +0,2 %** | **+20,0 a +20,2 %** |
+| concreto sob a placa | W150x29,8 t=25 (857) e W150x37,1 t=31,5 (979) | concreto | **+4,2 %** (manual ~4 % abaixo do cálculo; resíduo **sem explicação**) | +24,0 % |
+
+Modos de falha cobertos: flexão da placa (10) e compressão no concreto (2). **Tração/arrancamento dos chumbadores: não há no PBR** (só 2 chumbadores sem tração). **Ancoragem no concreto continua ⊘ no programa; nada foi liberado.**
+
+**Diferença de edição.** A tensão que a placa suporta na NBR 8800:2024 é 0,5 fyd t²/ℓ²; na fórmula do manual é (1,25/3) fyd t²/ℓ² = 0,4167 fyd t²/ℓ². Razão 2024/manual = **1,200 em todos os 10 casos de placa** (testado). A diferença está **demonstrada na aritmética das duas fórmulas**, mas **atribuí-la à mudança de edição não está demonstrado**: o texto da NBR 8800:2008 não está na pasta, e o 1,25 e o limite fck/(1,4·1,4) são escolhas impressas no manual. **Não aceita como explicada: investigação.** O programa, pela NBR 8800:2024, dá +20 % em relação ao manual nos casos de placa. O programa não aceita a placa livre do manual (deriva a placa da Tabela 18 dos chumbadores), por isso a comparação é feita pelas funções da fórmula, não por `checkBasePlate`.
+
+**PBE (W250x73, placa 500 × 350 × 50 mm, 4 chumbadores Ø1½″ a 380 mm, bloco 900 × 750 mm):** a espessura de 50 mm está **cotada na figura** (corte A-A). A fórmula do manual (casos 1 a 3 do 11.4 + momento da placa na face da mesa, 1,25 fy/1,1) reproduz o Mdmax tabelado em **18 de 21 pontos (|erro| < 0,05 %)**, todos governados pela flexão da placa. Nos 3 últimos pontos (N = 246, 123 e 0 kN) a tabela para em T = 474 kN e o cálculo sem esse limite passa dela (+4,0 %, +27,6 %, +56,9 %): o limite que a tabela usa **não foi identificado** (não é o chumbador, que resiste a ≈ 1013 kN): **diverge (documentado), investigação**. Exemplo 11.3 (Nd = 1900 kN, Md = 45 kN·m): o manual adota o menor Mdmax entre 1843 e 1966 kN (49,6); o cálculo direto em 1900 kN dá mais; 45 < ambos: **a base é adequada** como no manual. Pela NBR 8800:2024 a base PBE não foi calculada com o programa (mesma limitação de geometria).
+
+Contagem das linhas de evidência (`EVIDENCIA_BASES.csv`): **60 validado | 28 diverge (documentado) | 3 não avaliado**.
+
+## Pendente (registrado no plano)
+
+G3 (Leissmann, Gonçalves), G5 (UFJF), G7 (restante) e as demais famílias do manual (LT/LMTS, LMPA, LMSS, EP, LCPP/LCSP, LCHE, LCHS, LMMI) ficam para a próxima rodada.
 
 ## G7. CBFEM book (Wald et al., 2021)
 

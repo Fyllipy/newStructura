@@ -262,3 +262,10 @@ Detalhe e premissas: `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`. **Nenh
 **Continuam sem referência de rigidez:** perfis T (143), emendas com talas (3, 131, 136, 148), mistas (161–167) e tubulares (5, 181–186; a CIDECT DG 9 cobre só T/Y circulares). O CBFEM book (cap. 7) traz nós tubulares CHS/RHS, **não lidos por inteiro** nesta rodada.
 
 **Código preparado e desligado (compilado e testado: `TestBasePublishedExamples`, 10 slots; linhas de evidência 24 validado / 11 diverge documentado / 3 não avaliado):** `baseTensionTStubResistance`, `baseCompressionTStubResistance`, `baseMomentResistanceTensionCompression` (Tabela 6.7, só a linha esquerda tracionada / direita comprimida). Falta para uma liberação: guarda de domínio com tração, campos Ec, graute, porca, arruela e comprimento do chumbador, curva M–θ, as outras linhas da Tabela 6.7 e o aviso do ensaio na ficha e no memorial.
+
+## Atualização 06/12/2026 (rodada J/G4a)
+
+- **Bases:** nb da alavanca explícito; resultado do Oliveira depende da leitura de nb (6 de 6 com nb = nº de chumbadores, 4 de 6 com a literal); nenhuma fonte fixa nb. Área do chumbador: EN (391 mm²) e NBR (0,75 Ab) dão o mesmo valor (+1,2 %). Nada liberado.
+- **Manual Gerdau, bases (tipo 4, só compressão/flexão):** PBR 12 casos e PBE 21 pontos reproduzidos pela fórmula do manual (placa: ≤ 0,2 %; 2 casos de concreto +4 %; 3 pontos do PBE sem explicação). A NBR 8800:2024 dá +20 % de tensão admissível na placa; a diferença não foi atribuída à edição. Ancoragem no concreto continua ⊘.
+- **Continuam sem referência de rigidez:** 143, emendas com talas, mistas e tubulares.
+- **Próxima rodada:** G3 (Leissmann, Gonçalves), G5 (UFJF), G7 (restante) e as famílias LT/LMTS, LMPA, LMSS, EP, LCPP/LCSP, LCHE, LCHS, LMMI do manual.

@@ -142,6 +142,16 @@ double plateMomentCoefficient(double aOverB, bool farEdgeFree, double nu)
     return aOverB > 3.0 ? std::max(best, 0.125) : best;   // mais de tres vezes o vao: faixa biapoiada em x (q b^2/8) e o valor limite
 }
 
+double basePlateMinThicknessUniform(double lmax, double sigma, double fyd)
+{
+    return lmax * std::sqrt(2.0 * sigma / fyd);
+}
+
+double basePlateBearingStrength(double fck, double gammaC, double sqrtA2OverA1)
+{
+    return std::min(0.85 * fck / gammaC * sqrtA2OverA1, 1.7 * fck / gammaC);
+}
+
 BasePlateGeometry basePlateGeometry(const BasePlateInput &in)
 {
     BasePlateGeometry g;
@@ -156,7 +166,7 @@ BasePlateGeometry basePlateGeometry(const BasePlateInput &in)
     g.blockN = in.blockN > 0.0 ? in.blockN : std::max({t.blockMin, g.lx + 2.0 * t.en, g.lx + 2.0 * (t.a3 - t.a1)});
     g.blockB = in.blockB > 0.0 ? in.blockB : std::max(g.ly + 2.0 * t.en, g.ly + 2.0 * (t.a3 - t.a1));
     const double ratio = std::sqrt(std::max(1.0, g.blockN * g.blockB / (g.lx * g.ly)));
-    g.sigmaCRd = std::min(0.85 * in.fck / in.gammaC * ratio, 1.7 * in.fck / in.gammaC);
+    g.sigmaCRd = basePlateBearingStrength(in.fck, in.gammaC, ratio);
     return g;
 }
 
@@ -277,7 +287,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
             sigmaSd = nc / areaPlate;
             lc = g.lx;
             lmax = std::max({g.m, g.n, lambda * g.n0});
-            tpMin = lmax * std::sqrt(2.0 * sigmaSd / fyd);
+            tpMin = basePlateMinThicknessUniform(lmax, sigmaSd, fyd);
             vRd = std::min(in.frictionCoefficient * sigmaSd * g.lx * g.ly / in.gammaA2, tauRd * areaPlate);
             reaction = nc;
         } else if (e <= limit) {
@@ -285,7 +295,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
             lc = g.lx - 2.0 * e;
             sigmaSd = nc / (lc * g.ly);
             lmax = lmaxFor(lc);
-            tpMin = lmax * std::sqrt(2.0 * sigmaSd / fyd);
+            tpMin = basePlateMinThicknessUniform(lmax, sigmaSd, fyd);
             vRd = std::min(in.frictionCoefficient * sigmaSd * lc * g.ly / in.gammaA2, tauRd * areaPlate);
             reaction = nc;
         } else {
@@ -299,7 +309,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
             ftSd = std::max(0.0, 2.0 * (reaction - nc) / nb);
             sigmaSd = sRd;
             lmax = lmaxFor(lc);
-            const double tp1 = lmax * std::sqrt(2.0 * sRd / fyd);
+            const double tp1 = basePlateMinThicknessUniform(lmax, sRd, fyd);
             const double tp2 = std::sqrt(std::max(0.0, 2.0 * nb * ftSd * (g.m - t.a1) / (g.ly * fyd)));
             tpMin = std::max(tp1, tp2);
             vRd = std::min(in.frictionCoefficient * sRd * lc * g.ly / in.gammaA2, tauRd * areaPlate);
@@ -326,7 +336,7 @@ std::vector<Check> checkBasePlate(const BasePlateInput &in)
             x = kX * lc / g.lx;
             lambda = x <= 1.0 ? std::min(1.0, 2.0 * std::sqrt(x) / (1.0 + std::sqrt(1.0 - x))) : 1.0;
             lmax = lmaxFor(lc);
-            const double tp1 = lmax * std::sqrt(2.0 * sRd / fyd);
+            const double tp1 = basePlateMinThicknessUniform(lmax, sRd, fyd);
             const double tp2 = std::sqrt(std::max(0.0, 2.0 * nb * ftSd * (g.m - t.a1) / (g.ly * fyd)));
             tpMin = std::max(tp1, tp2);
             sigmaSd = sRd;

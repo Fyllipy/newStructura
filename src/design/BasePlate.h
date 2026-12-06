@@ -83,6 +83,11 @@ struct BasePlateGeometry {
 };
 BasePlateGeometry basePlateGeometry(const BasePlateInput &input);
 
+/// Espessura minima da placa sob pressao uniforme (NBR 8800:2024, 6.7.2.2 a): tp,min = lmax raiz(2 sigma / fyd), fyd = fy / gammaA1. Mesma conta usada por checkBasePlate.
+[[nodiscard]] double basePlateMinThicknessUniform(double lmax, double sigma, double fyd);
+/// Tensao resistente do concreto sob a placa (NBR 8800:2024, 6.6.5 / 6.7): min(0,85 fck/gammaC raiz(A2/A1), 1,7 fck/gammaC). `sqrtA2OverA1` ja inclui o limite A2/A1 >= 1.
+[[nodiscard]] double basePlateBearingStrength(double fck, double gammaC, double sqrtA2OverA1);
+
 /// Placa retangular b x a (a = dimensao ao longo das bordas de comprimento b... ver abaixo) sob pressao uniforme q, com as bordas x = 0, x = b e y = 0
 /// simplesmente apoiadas e a borda y = a livre (`farEdgeFree`) ou simplesmente apoiada: solucao de Levy da placa de Kirchhoff (nu = 0,3).
 /// Devolve o maior momento fletor por unidade de largura, |M| / (q b^2), na placa inteira. Usada nas nervuras das bases de pilar: b = espacamento

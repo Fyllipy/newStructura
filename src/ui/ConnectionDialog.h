@@ -37,6 +37,8 @@ class ConnectionDialog final : public QDialog
 public:
     using Provider = std::function<EndForceEnvelope(bool atEnd)>;
     explicit ConnectionDialog(Provider provider, QWidget *parent = nullptr);
+    /// Veredito quando ha verificacao obrigatoria sem resultado: rotulo pela causa (FALTA INFORMAR, DADO INVALIDO, LIMITE DO METODO), nunca "dados insuficientes" generico.
+    [[nodiscard]] static QString incompleteVerdictText(const std::vector<Structura::Design::Connections::Check> &checks);
 
 private:
     void fetch(bool atEnd);
