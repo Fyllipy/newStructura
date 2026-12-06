@@ -587,6 +587,26 @@ private slots:
         const auto rs = JC::computeResistance(in);
         QVERIFY2(rs.ok, rs.error.c_str());
         add(QStringLiteral("CBFEM book 10.1 (CM)"), QStringLiteral("IPE400/HEB300"), QStringLiteral("Mj,Rd (kN.m)"), 185.0, rs.momentResistanceKnm());
+        if (!qEnvironmentVariableIsEmpty("STRUCTURA_L4_DUMP")) {   // memoria completa dos componentes (L4)
+            for (const auto &l : st.lines) qInfo().noquote() << "ST" << QString::fromStdString(l);
+            for (const auto &l : rs.lines) qInfo().noquote() << "RS" << QString::fromStdString(l);
+            for (const auto &c : st.components) qInfo().noquote() << "CMP" << QString::fromStdString(c.symbol) << QString::fromStdString(c.name) << "k=" << c.k << "F,Rd=" << c.resistance;
+        }
+        if (!qEnvironmentVariableIsEmpty("STRUCTURA_L4_DUMP")) {   // L4: sensibilidade a UM parametro por vez (diagnostico, nada e ajustado)
+            struct Variant { const char *name; double throat, gamma, radius; };
+            for (const Variant &v : {Variant {"produto (a=9 garganta, gamma 1,10, r=27)", 9.0, 1.10, 27.0}, Variant {"a = 9/raiz2 (9 como perna)", 9.0 / std::sqrt(2.0), 1.10, 27.0},
+                                      Variant {"gamma = 1,00 (EN)", 9.0, 1.00, 27.0}, Variant {"a = 9/raiz2 e gamma = 1,00", 9.0 / std::sqrt(2.0), 1.00, 27.0},
+                                      Variant {"r = 0 (sem raio)", 9.0, 1.10, 0.0}}) {
+                JC::ModelInput w = in;
+                w.flangeThroat = v.throat; w.gammaYield = v.gamma; w.colRadius = v.radius;
+                const auto s2 = JC::computeStiffness(w);
+                const auto r2 = JC::computeResistance(w);
+                double a2 = 0.0, a3 = 0.0;
+                for (const auto &c : s2.components) { if (c.symbol == "k2") a2 = c.k; if (c.symbol == "k3") a3 = c.k; }
+                qInfo().noquote() << QStringLiteral("VAR %1 | k2=%2 k3=%3 Sj,ini=%4 Mj,Rd=%5 Fc,wc=%6 N").arg(QString::fromLatin1(v.name)).arg(a2, 0, 'f', 2).arg(a3, 0, 'f', 2)
+                                         .arg(s2.initialStiffness / 1e9, 0, 'f', 1).arg(r2.momentResistanceKnm(), 0, 'f', 1).arg(r2.columnWebCompression, 0, 'f', 0);
+            }
+        }
         qInfo() << "K5 10.1: k1" << k1 << "k2" << k2 << "k3" << k3 << "z" << z << "Sj,ini" << st.initialStiffness / 1e9 << "Mj,Rd" << rs.momentResistanceKnm() << "cap" << QString::fromStdString(rs.capComponent);
     }
 

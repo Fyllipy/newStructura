@@ -184,3 +184,20 @@ Geometria lida nas figuras renderizadas (placa A × B, afastamento e distância 
 - **O limite de 55 % de FC,Rd é empírico**: foi fixado abaixo do último ponto que concorda com o manual em UM perfil (W250x73, N = 369 kN, 57 %, +3 %). **Não se sustenta nos demais perfis** (acima).
 - **Dentro do domínio liberado pelo portão:** Gerdau PBE (6 perfis, só estes pontos). **Fora (4 e 3 chumbadores por fileira):** P398 E.1 e Oliveira. **Independentes do manual Gerdau:** JRC 2.3.7 e CBFEM 10.1 (este último não é base com tração).
 - **Ação:** nada alterado no domínio (regra do dono). O teste fixa o achado (inside = 19, unsafe = 12); a decisão de restringir ou desligar é do dono.
+
+## L4: CBFEM 10.1 (soldada IPE 400 / HEB 300, S235) decomposta, produto × livro (p. 198–200)
+Memória do produto (`STRUCTURA_L4_DUMP=1` no slot `cbfem_10_1_weldedEavesJoint`). Valores dos dois lados em cada parâmetro:
+
+| Parâmetro | Produto | Livro | Observação |
+|---|---|---|---|
+| dc = hc − 2 tfc − 2 rc | 208 mm (r = 27) | não impresso | com r = 0 o produto dá k2 = 3,94 (Sj,ini 37,5): o raio é essencial |
+| z = d − tfb | 386,5 mm | não impresso | Sj,ini publicado implica Σ1/ki = 0,4222 mm⁻¹ com z = 386,5 |
+| Avc | 4743 mm² | não impresso | k1 = 4,663 (pub. 4,7): confere |
+| beff,c,wc = tfb + 2√2 ap + 5 (tfc + s) | 268,96 mm (ap = 9 garganta, s = rc = 27) | não impresso | k2 = 9,957; o publicado (9,6; k2 implícito ≈ 9,63) pede beff ≈ 260 mm |
+| ω, kwc, ρ | 0,815; 1,0; 1,0 (λp = 0,67) | não impresso | ρ = 1 e kwc = 1 não explicam a diferença |
+| γ de escoamento | 1,10 (NBR 8800) | EN: 1,00 | com 1,00 o produto sobe a Mj,Rd para 219 (afasta do publicado) |
+| Fc,wc,Rd = Ft,wc,Rd | 515,1 kN | implícito 478,7 kN (185/386,5) | Fc,fb = 684 kN e Vwp = 526 kN não governam |
+
+- **k2 = k3 (+3,7 %) e Sj,ini (+1,7 %):** o parâmetro responsável é a **dimensão da solda em beff** (ap). Lendo o "9 mm" como perna (a = 9/√2 = 6,36 mm) o produto dá k2 = k3 = 9,68 (+0,8 %), Sj,ini = 74,5 (+0,3 %). O texto do livro diz "throat thickness 9 mm", que é a leitura do produto; a leitura da perna reproduz os números, mas **contraria o texto** (não demonstrado qual o livro usou). Nada foi alterado.
+- **Mj,Rd (+7,6 %):** com a = 9/√2 o produto dá 195,4 (+5,6 %); o restante não vem da solda, de ρ, de kwc nem do raio. O livro mostra CM = 185 e CBFEM = 198 para a mesma junta (7 % entre si); **o produto (199,1) concorda com o CBFEM do livro em +0,5 %** e fica +7,6 % acima do CM do livro. O livro não imprime Fc,wc, beff nem ω de CM: não é possível apontar o parâmetro do CM publicado. A resistência da NBR usa γa1 = 1,10; com γ = 1,00 a divergência cresce.
+- **Conclusão:** não é erro do produto demonstrável; é diferença de leitura da fonte (ap) mais valores de CM não impressos. Divergência mantida documentada (diverge), sem ajuste, sem alteração de golden.
