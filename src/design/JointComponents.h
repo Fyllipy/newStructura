@@ -256,6 +256,18 @@ struct BaseMomentResistance {
 };
 [[nodiscard]] BaseMomentResistance baseMomentResistanceTensionCompression(double ftLeft, double fcRight, double zTensionLeft, double zCompressionRight, double axial, double moment);
 
+/// Mj,Rd da Tabela 6.7 (esquerdo tracionado FT, direito comprimido FC) em funcao do ESFORCO AXIAL (+ tracao): Mj,Rd = min(FT z - N zC ; FC z + N zT), z = zT + zC.
+/// Equivale a `baseMomentResistanceTensionCompression` resolvida para o momento com N dado. `tensionGoverns`: o ramo de FT e o menor. `compressionForce`: C no estado
+/// resistente (FT - N se a tracao governa; FC se o concreto governa). ok = false fora do dominio (C <= 0, ou seja, sem compressao no lado direito).
+struct BaseMomentAtAxial {
+    bool ok {false};
+    bool tensionGoverns {false};
+    double moment {0.0};            ///< N.mm
+    double compressionForce {0.0};  ///< N
+    double tensionForce {0.0};      ///< N
+};
+[[nodiscard]] BaseMomentAtAxial baseMomentResistanceAtAxial(double ftLeft, double fcRight, double zTensionLeft, double zCompressionRight, double axial);
+
 /// Modulo de elasticidade do concreto pela NBR 6118:2023, 8.2.8 (sem ensaio): Eci = alphaE 5600 raiz(fck) para fck <= 50 MPa e
 /// Eci = 21,5e3 alphaE (fck/10 + 1,25)^(1/3) acima; Ecs = alphaI Eci, alphaI = 0,8 + 0,2 fck/80 <= 1,0. O Ecs (secante) e o que a norma manda usar na avaliacao do
 /// comportamento de um elemento ou secao. alphaE nao e presumido: 1,2 basalto e diabasio; 1,0 granito e gnaisse; 0,9 calcario; 0,7 arenito.

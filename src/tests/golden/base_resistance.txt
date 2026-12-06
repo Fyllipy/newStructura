@@ -1,0 +1,24 @@
+### base 4
+resistencia-base a sem dados novos ⊘ FALTA INFORMAR Falta informar: número de chumbadores por fileira tracionada, espessura do graute, altura da porca, comprimento embutido do chumbador (aba Geometria, grupos Pilar, Chumbadores, Placa de base e Concreto). Sem esses dados o Mj,Rd da base com tração não é calculado. Nenhum valor é presumido.
+resistencia-base b 4 chumbadores 2 por fileira N=0 Mj,Rd 55.8046937852 kN.m | C1 N 0 M 60 Mj,Rd 55.8046937852 eta 1.07517837533 C/FC 0.298058910945 tracao
+resistencia-base b2 compressao baixa Mj,Rd 70.8196937852 kN.m | C1 N -100 M 60 Mj,Rd 70.8196937852 eta 0.847221963173 C/FC 0.487748370813 tracao
+resistencia-base c 3 por fileira ⊘ LIMITE DO MÉTODO a fileira tracionada tem 3 chumbadores: o texto da EN 1993-1-8 (Tabela 6.2, AC2) fixa nb só para fileiras de 2 parafusos; com 3 ou mais a condição de alavanca fica ambígua (nb = 1,5 ou nb = nº de chumbadores mudam o modo de ruptura) e o Mj,Rd não é calculado.
+resistencia-base d compressao alta ⊘ LIMITE DO MÉTODO combinação "C1": fora da Tabela 6.7 implementada (sem tração nos chumbadores ou ambos os lados comprimidos)
+resistencia-base e tracao axial ⊘ LIMITE DO MÉTODO combinação "C1": esforço axial de tração: sem evidência (PBE, P398 e JRC cobrem compressão ou N = 0)
+resistencia-base f 8 chumbadores ⊘ LIMITE DO MÉTODO a base tem 8 chumbadores com 2 por fileira: só a configuração de 4 chumbadores, uma fileira de 2 por lado, tem evidência e nb definido; mais fileiras por lado exigem o método de fileiras múltiplas (6.2.7), não implementado.
+### base 172
+resistencia-base a sem dados novos ⊘ FALTA INFORMAR Falta informar: número de chumbadores por fileira tracionada, espessura do graute, altura da porca, comprimento embutido do chumbador (aba Geometria, grupos Pilar, Chumbadores, Placa de base e Concreto). Sem esses dados o Mj,Rd da base com tração não é calculado. Nenhum valor é presumido.
+resistencia-base b 4 chumbadores 2 por fileira N=0 Mj,Rd 55.8046937852 kN.m | C1 N 0 M 60 Mj,Rd 55.8046937852 eta 1.07517837533 C/FC 0.298058910945 tracao
+resistencia-base b2 compressao baixa Mj,Rd 70.8196937852 kN.m | C1 N -100 M 60 Mj,Rd 70.8196937852 eta 0.847221963173 C/FC 0.487748370813 tracao
+resistencia-base c 3 por fileira ⊘ LIMITE DO MÉTODO a fileira tracionada tem 3 chumbadores: o texto da EN 1993-1-8 (Tabela 6.2, AC2) fixa nb só para fileiras de 2 parafusos; com 3 ou mais a condição de alavanca fica ambígua (nb = 1,5 ou nb = nº de chumbadores mudam o modo de ruptura) e o Mj,Rd não é calculado.
+resistencia-base d compressao alta ⊘ LIMITE DO MÉTODO combinação "C1": fora da Tabela 6.7 implementada (sem tração nos chumbadores ou ambos os lados comprimidos)
+resistencia-base e tracao axial ⊘ LIMITE DO MÉTODO combinação "C1": esforço axial de tração: sem evidência (PBE, P398 e JRC cobrem compressão ou N = 0)
+resistencia-base f 8 chumbadores ⊘ LIMITE DO MÉTODO a base tem 8 chumbadores com 2 por fileira: só a configuração de 4 chumbadores, uma fileira de 2 por lado, tem evidência e nb definido; mais fileiras por lado exigem o método de fileiras múltiplas (6.2.7), não implementado.
+### base 173
+resistencia-base a sem dados novos ⊘ FALTA INFORMAR Falta informar: número de chumbadores por fileira tracionada, espessura do graute, altura da porca, comprimento embutido do chumbador (aba Geometria, grupos Pilar, Chumbadores, Placa de base e Concreto). Sem esses dados o Mj,Rd da base com tração não é calculado. Nenhum valor é presumido.
+resistencia-base b 4 chumbadores 2 por fileira N=0 Mj,Rd 55.8046937852 kN.m | C1 N 0 M 60 Mj,Rd 55.8046937852 eta 1.07517837533 C/FC 0.298058910945 tracao
+resistencia-base b2 compressao baixa Mj,Rd 70.8196937852 kN.m | C1 N -100 M 60 Mj,Rd 70.8196937852 eta 0.847221963173 C/FC 0.487748370813 tracao
+resistencia-base c 3 por fileira ⊘ LIMITE DO MÉTODO a fileira tracionada tem 3 chumbadores: o texto da EN 1993-1-8 (Tabela 6.2, AC2) fixa nb só para fileiras de 2 parafusos; com 3 ou mais a condição de alavanca fica ambígua (nb = 1,5 ou nb = nº de chumbadores mudam o modo de ruptura) e o Mj,Rd não é calculado.
+resistencia-base d compressao alta ⊘ LIMITE DO MÉTODO combinação "C1": fora da Tabela 6.7 implementada (sem tração nos chumbadores ou ambos os lados comprimidos)
+resistencia-base e tracao axial ⊘ LIMITE DO MÉTODO combinação "C1": esforço axial de tração: sem evidência (PBE, P398 e JRC cobrem compressão ou N = 0)
+resistencia-base f 8 chumbadores ⊘ LIMITE DO MÉTODO a base tem 8 chumbadores com 2 por fileira: só a configuração de 4 chumbadores, uma fileira de 2 por lado, tem evidência e nb definido; mais fileiras por lado exigem o método de fileiras múltiplas (6.2.7), não implementado.

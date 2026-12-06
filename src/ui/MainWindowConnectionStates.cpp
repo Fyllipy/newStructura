@@ -842,9 +842,7 @@ void MainWindow::onConnectionManager()
             }
             // enquanto o dialogo esta aberto, as barras do par selecionado ficam destacadas no modelo 3D; ao fechar volta a selecao anterior
             const QSet<QUuid> previousSelection = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid> {};
-            picker.setHighlightCallback([this, previousSelection](const QVector<int> &memberIds) {
-                m_sceneController->setSelectedBars(Structura::UI::TypologySelectionDialog::highlightSelection(m_sceneController->bars(), memberIds, previousSelection));
-            });
+            picker.setHighlightCallback(Structura::UI::TypologySelectionDialog::highlightCallback(*m_sceneController, [this] { return m_sceneController->bars(); }, previousSelection));
             if (picker.exec() != QDialog::Accepted || picker.selectedType() < 0) {
                 return;
             }

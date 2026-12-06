@@ -269,3 +269,6 @@ Detalhe e premissas: `docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md`. **Nenh
 - **Manual Gerdau, bases (tipo 4, só compressão/flexão):** PBR 12 casos e PBE 21 pontos reproduzidos pela fórmula do manual (placa: ≤ 0,2 %; 2 casos de concreto +4 %; 3 pontos do PBE sem explicação). A NBR 8800:2024 dá +20 % de tensão admissível na placa; a diferença não foi atribuída à edição. Ancoragem no concreto continua ⊘.
 - **Continuam sem referência de rigidez:** 143, emendas com talas, mistas e tubulares.
 - **Próxima rodada:** G3 (Leissmann, Gonçalves), G5 (UFJF), G7 (restante) e as famílias LT/LMTS, LMPA, LMSS, EP, LCPP/LCSP, LCHE, LCHS, LMMI do manual.
+
+## Atualização rodada K
+Bases 4, 172 e 173: **resistência (Mj,Rd, FT,Rd, FC,Rd) com tração nos chumbadores liberada no domínio restrito** (BaseResistanceService; 2 chumbadores por fileira, 4 no total, N ≤ 0, concreto ≤ 55 % de FC,Rd). Sj,ini e curva M–θ com tração desligados. Pendências: G3 (Leissmann, Gonçalves), 10.2 do CBFEM, G5 (UFJF), famílias do manual Gerdau, golden numerics.txt (contagem de campos das 3 bases +3 e linhas de barras divergentes no HEAD: aguardam autorização/investigação).

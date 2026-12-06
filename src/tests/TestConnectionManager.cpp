@@ -22,6 +22,7 @@
 #include "ui/NodeRequirementPanel.h"
 #include <QRegularExpression>
 #include "ui/ConnectionPreview.h"
+#include "app/ISelectionHighlighter.h"
 #include "ui/TypologySelectionDialog.h"
 
 #include <limits>
@@ -1543,6 +1544,22 @@ private slots:
             QCOMPARE(applied.last(), (QSet<QUuid> {scene[2].id, scene[1].id}));   // par 48-18
             dlg.reject();
             QCOMPARE(applied.last(), previous);   // ao fechar volta a selecao anterior
+        }
+        // K3(a): a decisao de destaque do dialogo "Nova ligacao" sobre a porta ISelectionHighlighter (o mesmo caminho do MainWindow, com um duplo no lugar do SceneController)
+        {
+            struct FakeHighlighter : Structura::App::ISelectionHighlighter {
+                QVector<QSet<QUuid>> calls;
+                void setSelectedBars(const QSet<QUuid> &ids) override { calls.append(ids); }
+            } fake;
+            const QSet<QUuid> previous {QUuid::createUuid()};
+            TypologySelectionDialog dlg({a, b});
+            dlg.setHighlightCallback(TypologySelectionDialog::highlightCallback(fake, [&scene] { return scene; }, previous));
+            dlg.setMiniature(bars, {0, 0, 3}, QStringLiteral("Nó 10"));
+            QCOMPARE(fake.calls.last(), (QSet<QUuid> {scene[0].id, scene[1].id}));   // aparece ao selecionar
+            dlg.selectPair(1);
+            QCOMPARE(fake.calls.last(), (QSet<QUuid> {scene[2].id, scene[1].id}));
+            dlg.reject();
+            QCOMPARE(fake.calls.last(), previous);   // volta a selecao anterior ao fechar
         }
         const auto ids = TypologySelectionDialog::barIdsForMembers(scene, {14, 18});
         QCOMPARE(ids.size(), 2);

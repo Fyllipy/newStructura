@@ -855,4 +855,20 @@ BaseMomentResistance baseMomentResistanceTensionCompression(double ftLeft, doubl
     return r;
 }
 
+BaseMomentAtAxial baseMomentResistanceAtAxial(double ftLeft, double fcRight, double zTl, double zCr, double axial)
+{
+    BaseMomentAtAxial r;
+    if (ftLeft <= 0.0 || fcRight <= 0.0 || zTl <= 0.0 || zCr <= 0.0)
+        return r;
+    const double z = zTl + zCr;
+    const double byTension = ftLeft * z - axial * zCr;
+    const double byConcrete = fcRight * z + axial * zTl;
+    r.tensionGoverns = byTension <= byConcrete;
+    r.moment = std::min(byTension, byConcrete);
+    r.tensionForce = r.tensionGoverns ? ftLeft : std::max(0.0, fcRight + axial);
+    r.compressionForce = r.tensionGoverns ? ftLeft - axial : fcRight;
+    r.ok = r.moment > 0.0 && r.compressionForce > 0.0 && r.tensionForce > 0.0;
+    return r;
+}
+
 } // namespace Structura::Design::JointComponents

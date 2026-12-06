@@ -341,12 +341,7 @@ std::optional<double> MainWindow::connectionModelSkew(int nodeId, int beamId, in
     if (!axes) {
         return std::nullopt;
     }
-    const double l = std::max(std::sqrt(beamRef->dx * beamRef->dx + beamRef->dy * beamRef->dy + beamRef->dz * beamRef->dz), 1e-12);
-    const std::array<double, 3> s {beamRef->dx / l, beamRef->dy / l, beamRef->dz / l};
-    const auto &y = (*axes)[1], &z = (*axes)[2];
-    const double ay = std::abs(s[0] * y[0] + s[1] * y[1] + s[2] * y[2]);
-    const double az = std::abs(s[0] * z[0] + s[1] * z[1] + s[2] * z[2]);
-    return ConnectionService::skewDegrees(s, ay >= az ? y : z);   // mesma regra de attachConnectionToSupport
+    return ConnectionService::modelSkewDegrees(beamId, supportId, std::array<double, 3> {beamRef->dx, beamRef->dy, beamRef->dz}, axes);   // mesma regra de attachConnectionToSupport
 }
 
 void MainWindow::warnConnectionModelDivergences()

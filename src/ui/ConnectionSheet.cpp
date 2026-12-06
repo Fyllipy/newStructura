@@ -1423,6 +1423,12 @@ QString ConnectionSheet::mechanicalText() const
     if (!m_state.mechanicalNote.isEmpty()) {
         lines << m_state.mechanicalNote;
     }
+    if (m_state.baseMjRdKnm > 0.0) {
+        lines << tr("Mj,Rd da base com tração nos chumbadores (EN 1993-1-8, complementar à NBR) = %1 kN·m").arg(number(m_state.baseMjRdKnm));
+    }
+    if (!m_state.baseMjRdNote.isEmpty()) {
+        lines << m_state.baseMjRdNote;
+    }
     if (const QString method = ConnectionStateService::stiffnessMethodNote(m_state); !method.isEmpty()) {
         lines << method;
     }

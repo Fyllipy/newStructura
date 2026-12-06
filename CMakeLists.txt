@@ -449,6 +449,8 @@ set(STRUCTURA_DESIGN_SOURCES
     src/app/services/ConnectionMechanicalResponseService.cpp
     src/app/services/BaseStiffnessService.h
     src/app/services/BaseStiffnessService.cpp
+    src/app/services/BaseResistanceService.h
+    src/app/services/BaseResistanceService.cpp
     src/app/services/ConnectionDuplicateService.cpp
     src/app/services/ConnectionRequirementService.h
     src/app/services/ConnectionRequirementService.cpp

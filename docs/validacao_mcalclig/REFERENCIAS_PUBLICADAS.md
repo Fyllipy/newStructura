@@ -166,3 +166,12 @@ Conclusão sobre o critério A: **Mj,Rd com tração: atendido por 9 casos em 3 
 
 - **Compilado e executado:** `TestBasePublishedExamples` (10 slots) e as funções desligadas de `JointComponents`. Fases vermelhas: os slots do Oliveira falhavam com os dados antigos (2 chumbadores, área bruta, inferência): o teste revisado exige o modo certo em t = 19,05 e 22,23, que o pareamento antigo não dava.
 - **Ainda não feito:** G3 a G5, G7 (restante). Ver o relatório da rodada.
+
+## K1: PBE, os 3 pontos finais (N = 246, 123, 0 kN) e o portão da liberação
+
+- **O que governa:** a flexão da placa (50 mm) no lado tracionado, na face da mesa do pilar: Td,máx = (tp²/6)(1,25 fy/1,1) bf / (braço) = 118,4 N·mm/mm × 254 mm / 63,5 mm = **473,5 kN** (largura bf, braço = chumbador − d/2). Com Td = 473,5 kN os três pontos saem em 209,9 / 189,4 / 168,9 kN·m, iguais à tabela (< 0,1 %). **Hipótese não impressa no manual** (ele só diz "Mmax = momento máximo de cálculo na placa"); sem parâmetro livre (bf e d do catálogo, braço da figura). Os chumbadores (2 × ø1 1/2": 506,7 kN) não governam. É o domínio de tração (caso C3 da NBR 8800:2024, 6.7.2.2-c; casos 3 e 4 do manual), com a simplificação de bloco triangular sobre A/2.
+- **Código desligado (EN, FT,Rd = 506,7 kN, modo 3; FC,Rd = 1533 kN):** N = 0: 156,7 (−7,2 %); 123: 171,4 (−9,5 %); 246: 186,1 (−11,3 %); 369: 200,8 (+3,0 %); 492: 215,5 (+25,6 %); 615: 230,2 (+55,3 %); 737: 244,7 (+95,8 %).
+- **Decisão do portão:** abaixo de N ≈ 246 kN a EN fica no lado seguro (−7 a −11 %). Acima, o concreto governa no manual (bloco triangular, fc ≤ 18,4 MPa) e a EN (fjd uniforme) passa do manual. Liberado só até 55 % de FC,Rd (o ponto N = 369, 57 %, concorda +3 %; o seguinte, 65 %, diverge +26 %).
+
+## K5 (parcial): CBFEM book 10.1, soldada IPE 400 / HEB 300 (S235, a_f = 9 mm), computeStiffness/computeResistance
+k1 = 4,66 (pub. 4,7); k2 = k3 = 9,96 (pub. 9,6; +3,7 %, não explicado pelo texto); Sj,ini = 75,5 (pub. 74,3; +1,7 %); Mj,Rd = 199,1 kN·m, governa Fc,wc (pub. CM 185; +7,6 %; o CBFEM do livro dá 198). Divergências registradas, nada ajustado. **10.2 (IPE 330 / HEB 200) não feito** (gabarito dos parafusos só na figura); HEB 240 não reproduzido (sem geometria).

@@ -1,6 +1,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include "ConnectionService.h"
+#include "BaseResistanceService.h"
 #include "ConnectionRequiredKeys.h"
 #include "design/InputValidation.h"
 #include "ConnectionCatalog.h"
@@ -803,6 +804,12 @@ QVector<ConnectionService::FieldDef> ConnectionService::fields(int type)
         add("anchorBond", QObject::tr("Condição de aderência"), 0, 2, 0, QString(),
             {QObject::tr("(não informado)"), QObject::tr("Boa aderência (η2 = 1,0)"), QObject::tr("Má aderência (η2 = 0,7)")},
             QObject::tr("NBR 6118:2023, 9.3.1: posição da barra durante a concretagem."));
+        add("anchorsPerRow", QObject::tr("Chumbadores por fileira tracionada (0 = não informado)"), 0, 8, 0, QString(),
+            {}, QObject::tr("Só para o Mj,Rd da base com tração (EN 1993-1-8, método complementar). Só 2 por fileira, 4 chumbadores no total, tem nb definido pela Tabela 6.2; com 3 ou mais o resultado é LIMITE DO MÉTODO."));
+        add("groutT", QObject::tr("Espessura do graute sob a placa (0 = não informado)"), 0, 200, 1, mm,
+            {}, QObject::tr("Entra no comprimento de alongamento do chumbador Lb (EN 1993-1-8, Tabela 6.2) do Mj,Rd com tração."));
+        add("nutHeight", QObject::tr("Altura da porca (0 = não informado)"), 0, 100, 1, mm,
+            {}, QObject::tr("Entra em Lb (0,5 da altura da porca) do Mj,Rd com tração."));
         section(QObject::tr("Placa de base"));
         add("plateT", QObject::tr("Espessura da placa"), 6, 100, 1, mm);
         add("plateFy", QObject::tr("fy da placa"), 150, 800, 0, mpa);
@@ -2155,6 +2162,24 @@ ConnectionService::Evaluation ConnectionService::evaluateUngated(const NodeConne
     return e;
 }
 
+std::optional<double> ConnectionService::modelSkewDegrees(int beamId, int supportId, const std::optional<std::array<double, 3>> &beamAxis,
+                                                          const std::optional<std::array<std::array<double, 3>, 3>> &supportAxes)
+{
+    if (supportId <= 0 || supportId == beamId || !beamAxis || !supportAxes) {
+        return std::nullopt;
+    }
+    const auto &b = *beamAxis;
+    const double l = std::sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
+    if (l <= 1e-12) {
+        return std::nullopt;
+    }
+    const std::array<double, 3> s {b[0] / l, b[1] / l, b[2] / l};
+    const auto &y = (*supportAxes)[1], &z = (*supportAxes)[2];
+    const double ay = std::abs(s[0] * y[0] + s[1] * y[1] + s[2] * y[2]);
+    const double az = std::abs(s[0] * z[0] + s[1] * z[1] + s[2] * z[2]);
+    return skewDegrees(s, ay >= az ? y : z);
+}
+
 double ConnectionService::skewDegrees(const std::array<double, 3> &beamAxis, const std::array<double, 3> &faceNormal)
 {
     auto norm = [](const std::array<double, 3> &v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
@@ -2852,6 +2877,19 @@ QString ConnectionService::memorialText(const NodeConnection &c, const std::opti
                     .arg(check.ratio(), 0, 'f', 3).arg(check.ok() ? QStringLiteral("OK") : QStringLiteral("NAO ATENDE"));
         for (const auto &line : check.lines) {
             text += QStringLiteral("    %1\n").arg(QString::fromStdString(line));
+        }
+    }
+    {
+        // base de pilar: Mj,Rd com tracao (EN 1993-1-8, complementar a NBR) ou o motivo do ⊘; nao muda o veredito
+        const BaseResistanceResult br = BaseResistanceService::evaluate(c, forces);
+        if (br.applicable) {
+            text += QLatin1Char('\n');
+            if (!br.available) {
+                text += QObject::tr("Mj,Rd da base com tração (EN 1993-1-8, complementar): ⊘ %1 — %2\n").arg(unverifiableCauseLabel(br.cause), QString::fromStdString(br.reason));
+            }
+            for (const std::string &line : br.lines) {
+                text += QString::fromStdString(line) + QLatin1Char('\n');
+            }
         }
     }
     return text;

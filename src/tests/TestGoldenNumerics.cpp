@@ -2,6 +2,7 @@
 
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/BaseStiffnessService.h"
+#include "app/services/BaseResistanceService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionSolids.h"
 #include "design/BarDesign.h"
@@ -165,6 +166,55 @@ private:
         dumpBaseStiffness(out, c);
     }
 
+    /// Bases: Mj,Rd com tracao nos chumbadores (EN 1993-1-8, complementar). Situacoes: (a) ficha sem os dados novos, (b) 4 chumbadores, 2 por fileira, N = 0 e compressoes baixas,
+    /// (c) 3 por fileira, (d) compressao alta (concreto acima de 55 % de FC,Rd), (e) tracao axial, (f) base de 8 chumbadores.
+    static void dumpBaseResistance(QTextStream &out, const Structura::App::ProjectData::NodeConnection &c)
+    {
+        namespace AS = Structura::App::Services;
+        auto forces = [](double nKn, double mKnm) {
+            ConnectionService::Forces f;
+            ConnectionService::ForceCase fc;
+            fc.name = "C1";
+            fc.axial = nKn * 1000.0;
+            fc.moment = mKnm * 1e6;
+            f.cases = {fc};
+            f.axial = fc.axial;
+            f.moment = fc.moment;
+            return f;
+        };
+        auto line = [&](const char *tag, const Structura::App::ProjectData::NodeConnection &conn, const ConnectionService::Forces &f) {
+            const auto r = AS::BaseResistanceService::evaluate(conn, f);
+            out << "resistencia-base " << tag << " ";
+            if (!r.available) {
+                out << "⊘ " << AS::ConnectionService::unverifiableCauseLabel(r.cause) << " " << QString::fromStdString(r.reason) << "\n";
+                return;
+            }
+            out << "Mj,Rd " << num(r.mjRdKnm) << " kN.m";
+            for (const auto &k : r.cases) {
+                out << " | " << QString::fromStdString(k.name) << " N " << num(k.axialKn) << " M " << num(k.momentKnm) << " Mj,Rd " << num(k.mjRdKnm) << " eta " << num(k.eta) << " C/FC " << num(k.concreteUtilization)
+                    << (k.tensionGoverns ? " tracao" : " concreto");
+            }
+            out << "\n";
+        };
+        auto full = c;
+        full.values[QStringLiteral("anchors")] = 4.0;
+        full.values[QStringLiteral("anchorsPerRow")] = 2.0;
+        full.values[QStringLiteral("groutT")] = 30.0;
+        full.values[QStringLiteral("nutHeight")] = 20.0;
+        full.values[QStringLiteral("anchorEmbed")] = 400.0;
+        line("a sem dados novos", c, forces(-100.0, 30.0));
+        line("b 4 chumbadores 2 por fileira N=0", full, forces(0.0, 60.0));
+        line("b2 compressao baixa", full, forces(-100.0, 60.0));
+        auto three = full;
+        three.values[QStringLiteral("anchorsPerRow")] = 3.0;
+        line("c 3 por fileira", three, forces(0.0, 60.0));
+        line("d compressao alta", full, forces(-2000.0, 60.0));
+        line("e tracao axial", full, forces(100.0, 60.0));
+        auto eight = full;
+        eight.values[QStringLiteral("anchors")] = 8.0;
+        line("f 8 chumbadores", eight, forces(0.0, 60.0));
+    }
+
     /// Bases 4, 172 e 173: rigidez inicial (so sem tracao nos chumbadores) e classificacao, com o agregado e o pilar do modelo explicitos neste despejo. Quatro situacoes:
     /// (a) compressao, agregado informado, contraventamento declarado; (b) sem agregado nem Ec; (c) contraventamento nao declarado; (d) combinacao com tracao.
     static void dumpBaseStiffness(QTextStream &out, const Structura::App::ProjectData::NodeConnection &c)
@@ -237,6 +287,29 @@ private:
     }
 
 private slots:
+    // K2: bloco novo de Mj,Rd com tracao das bases (EN 1993-1-8, complementar) em arquivo proprio (golden/base_resistance.txt), SEM tocar o numerics.txt.
+    // Regravar: STRUCTURA_GOLDEN_BASE_OUT=<caminho>.
+    void baseResistanceBlock()
+    {
+        QString text;
+        QTextStream out(&text);
+        for (const int type : {4, 172, 173}) {
+            const auto c = ConnectionService::makeDefault(type, beam(), 250.0, 400.0);
+            out << "### base " << type << "\n";
+            dumpBaseResistance(out, c);
+        }
+        out.flush();
+        const QByteArray path = qgetenv("STRUCTURA_GOLDEN_BASE_OUT");
+        if (!path.isEmpty()) {
+            QFile file(QString::fromLocal8Bit(path));
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+            file.write(text.toUtf8());
+        }
+        QFile golden(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/base_resistance.txt"));
+        QVERIFY2(golden.open(QIODevice::ReadOnly | QIODevice::Text), "arquivo dourado ausente");
+        QCOMPARE(QString::fromUtf8(golden.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n")).trimmed(), text.trimmed());
+    }
+
     // Cobertura numerica do tubular depois que o caso legado (makeDefault(kTubular), sem as chaves geometricas) virou NAO VERIFICAVEL:
     // a MESMA ligacao com todos os valores que o calculo antes presumia INFORMADOS explicitamente reproduz exatamente os numeros antigos
     // (golden/tubular_explicit_checks.txt = linhas "chk" do despejo anterior do caso "legado tipo 5").

@@ -1,4 +1,5 @@
 #include "app/services/ConnectionStateService.h"
+#include "app/services/BaseResistanceService.h"
 
 #include <QCryptographicHash>
 #include <QObject>
@@ -226,6 +227,19 @@ ConnectionState ConnectionStateService::compute(const NodeConnection &connection
         }
     }
     if (inputs.withMechanical && BaseStiffnessService::isBase(connection)) {
+        // Mj,Rd da base COM tracao (EN 1993-1-8, complementar): so resistencia; nao toca nem Sj,ini nem o requerido nem o veredito da NBR.
+        const BaseResistanceResult br = BaseResistanceService::evaluate(connection, inputs.forces);
+        state.baseMjRdKnm = br.available ? br.mjRdKnm : 0.0;
+        state.baseMjRdCause = br.available ? ConnectionService::UnverifiableCause::None : br.cause;
+        QStringList brNote;
+        for (const std::string &line : br.lines) {
+            brNote << QString::fromStdString(line);
+        }
+        if (!br.available) {
+            brNote.prepend(QObject::tr("Mj,Rd da base com tração (EN 1993-1-8, complementar): ⊘ %1 — %2")
+                               .arg(ConnectionService::unverifiableCauseLabel(br.cause), QString::fromStdString(br.reason)));
+        }
+        state.baseMjRdNote = brNote.join(QLatin1Char('\n'));
         // BASES: so a rigidez inicial, so sem tracao nos chumbadores; nenhuma curva, nenhum Mj,Rd (a Tabela 6.7 nao esta validada). O requerido segue o fluxo
         // acima e fica indeterminado (⁇) sempre que a classificacao 5.2.2.5(2) nao for conclusiva.
         const BaseStiffnessResult base = BaseStiffnessService::evaluate(connection, inputs.forces, inputs.baseColumn, inputs.context.bracingCondition, inputs.youngMPa);

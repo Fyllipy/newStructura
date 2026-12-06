@@ -253,6 +253,66 @@ private slots:
         QCOMPARE(noYoung.mechanical, MechanicalStatus::Unavailable);   // sem E nao ha resposta (nada e presumido)
     }
 
+    // K2: base com tracao nos chumbadores: Mj,Rd (EN, complementar) aparece no estado; Sj,ini com tracao CONTINUA desligado; 3 por fileira e dado ausente viram ⊘ com a causa
+    void baseMjRdWithTensionIsAddedAndStiffnessStaysOff()
+    {
+        const auto lookup = ConnectionService::withoutModel();
+        auto base = make(4);
+        base.values["colBf"] = 150.0;
+        base.values["anchors"] = 4.0;
+        base.values["anchorsPerRow"] = 2.0;
+        base.values["groutT"] = 30.0;
+        base.values["nutHeight"] = 20.0;
+        base.values["anchorEmbed"] = 400.0;
+        ConnectionService::Forces f;
+        ConnectionService::ForceCase fc;
+        fc.name = QStringLiteral("C1");
+        fc.axial = 0.0;
+        fc.moment = 60.0e6;
+        f.cases = {fc};
+        f.axial = fc.axial;
+        f.moment = fc.moment;
+        const auto ok = ConnectionStateService::compute(base, inputsWith(lookup, f));
+        QVERIFY2(ok.baseMjRdKnm > 0.0, qPrintable(ok.baseMjRdNote));
+        QCOMPARE(ok.baseMjRdCause, ConnectionService::UnverifiableCause::None);
+        QCOMPARE(ok.sjIniKnm, 0.0);   // Sj,ini com tracao: desligado
+        QVERIFY(ok.mechanical != MechanicalStatus::StiffnessOnly && ok.mechanical != MechanicalStatus::Curve);
+        QVERIFY(ok.baseMjRdNote.contains(QStringLiteral("complementar")));
+        auto three = base;
+        three.values["anchorsPerRow"] = 3.0;
+        const auto limited = ConnectionStateService::compute(three, inputsWith(lookup, f));
+        QCOMPARE(limited.baseMjRdKnm, 0.0);
+        QCOMPARE(limited.baseMjRdCause, ConnectionService::UnverifiableCause::MethodLimit);
+        QVERIFY2(limited.baseMjRdNote.contains(QStringLiteral("LIMITE DO MÉTODO")) && limited.baseMjRdNote.contains(QStringLiteral("3 chumbadores")), qPrintable(limited.baseMjRdNote));
+        auto missing = base;
+        missing.values["groutT"] = 0.0;
+        const auto noGrout = ConnectionStateService::compute(missing, inputsWith(lookup, f));
+        QCOMPARE(noGrout.baseMjRdCause, ConnectionService::UnverifiableCause::MissingInput);
+        QVERIFY2(noGrout.baseMjRdNote.contains(QStringLiteral("graute")), qPrintable(noGrout.baseMjRdNote));
+    }
+
+    // K3(b): inclinacao da viga pelo no, funcao pura (a mesma que MainWindow::connectionModelSkew usa)
+    void modelSkewFromAxesBehaves()
+    {
+        using Axes = std::array<std::array<double, 3>, 3>;
+        const Axes straight {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};   // apoio: x, y, z locais
+        // viga na direcao do eixo y do apoio: banzo reto (0 grau)
+        QCOMPARE(*ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {0, 3, 0}, straight), 0.0);
+        // viga a 30 graus de y no plano xy: banzo inclinado
+        const double a = 30.0 * 3.14159265358979 / 180.0;
+        QVERIFY(std::abs(*ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {std::sin(a), std::cos(a), 0}, straight) - 30.0) < 1e-9);
+        // o eixo escolhido e o que mais se alinha (z): viga em z com pequeno desvio em x
+        QVERIFY(std::abs(*ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {std::sin(a), 0, std::cos(a)}, straight) - 30.0) < 1e-9);
+        // barras colineares (viga ao longo de x do apoio): perpendicular a y e a z: 90 graus
+        QVERIFY(std::abs(*ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {5, 0, 0}, straight) - 90.0) < 1e-9);
+        // sem apoio, apoio igual a viga, sem eixos ou eixo nulo: nada (nunca um valor presumido)
+        QVERIFY(!ConnectionService::modelSkewDegrees(1, 0, std::array<double, 3> {0, 1, 0}, straight));
+        QVERIFY(!ConnectionService::modelSkewDegrees(1, 1, std::array<double, 3> {0, 1, 0}, straight));
+        QVERIFY(!ConnectionService::modelSkewDegrees(1, 2, std::nullopt, straight));
+        QVERIFY(!ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {0, 1, 0}, std::nullopt));
+        QVERIFY(!ConnectionService::modelSkewDegrees(1, 2, std::array<double, 3> {0, 0, 0}, straight));
+    }
+
     void resistanceAndRequirementAreNeverMerged()
     {
         const auto lookup = ConnectionService::withoutModel();

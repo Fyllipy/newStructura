@@ -77,6 +77,9 @@ struct ConnectionState {
     QString mechanicalNote;
     double mjRdKnm {0.0};
     double sjIniKnm {0.0};                 ///< base de pilar (StiffnessOnly): rigidez inicial Sj,ini (kN.m/rad)
+    double baseMjRdKnm {0.0};              ///< base de pilar: Mj,Rd com tracao nos chumbadores (EN 1993-1-8, complementar); 0 = nao calculado
+    ConnectionService::UnverifiableCause baseMjRdCause {ConnectionService::UnverifiableCause::None};   ///< por que nao calculado (FALTA INFORMAR, LIMITE DO METODO...)
+    QString baseMjRdNote;                  ///< memoria (ou o motivo do ⊘) do Mj,Rd da base
     bool baseStiffnessDeclaration {false}; ///< a resposta e a rigidez simplificada de base: a ficha traz a declaracao do metodo e dos desvios
 
     // requerido

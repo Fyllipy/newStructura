@@ -38,6 +38,8 @@
 #include <QVector>
 
 #include <functional>
+
+#include "app/ISelectionHighlighter.h"
 #include <optional>
 #include <vector>
 
@@ -321,6 +323,14 @@ public:
     [[nodiscard]] static QSet<QUuid> highlightSelection(const Bars &bars, const QVector<int> &memberIds, const QSet<QUuid> &previous)
     {
         return memberIds.isEmpty() ? previous : barIdsForMembers(bars, memberIds);
+    }
+
+    /// Callback de destaque do dialogo "Nova ligacao" sobre a porta `ISelectionHighlighter` (o SceneController no programa, um duplo nos testes): ao selecionar as barras de um
+    /// par o destaque aparece; com a lista vazia (dialogo fechado) volta a selecao anterior. `bars` entrega a lista atual de barras (com `id` e `externalId`).
+    template <class BarsFn>
+    [[nodiscard]] static std::function<void(const QVector<int> &)> highlightCallback(Structura::App::ISelectionHighlighter &highlighter, BarsFn bars, QSet<QUuid> previous)
+    {
+        return [&highlighter, bars, previous](const QVector<int> &memberIds) { highlighter.setSelectedBars(highlightSelection(bars(), memberIds, previous)); };
     }
 
     /// Miniatura do no (barras com numero) mostrada no painel lateral.

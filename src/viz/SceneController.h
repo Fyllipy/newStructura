@@ -26,6 +26,7 @@
 #include "core/model/Section.h"
 #include "app/GeometrySnapshot.h"
 #include "app/ISceneEditGateway.h"
+#include "app/ISelectionHighlighter.h"
 #include "app/ISceneModelGateway.h"
 #include "viz/postprocessor/SupportGlyphFactory.h"
 #include "viz/structure/StructureRenderer.h"
@@ -70,7 +71,8 @@ struct LoadLabelData {
 
 class SceneController : public QObject,
                         public Structura::App::ISceneEditGateway,
-                        public Structura::App::ISceneModelGateway
+                        public Structura::App::ISceneModelGateway,
+                        public Structura::App::ISelectionHighlighter
 {
     Q_OBJECT
 
@@ -296,7 +298,7 @@ public:
     std::vector<BarInfo> bars() const;
     const Bar *findBar(const QUuid &id) const;
     Bar *findBar(const QUuid &id);
-    void setSelectedBars(const QSet<QUuid> &barIds);
+    void setSelectedBars(const QSet<QUuid> &barIds) override;
     void applySolidSelection();
 
 private:

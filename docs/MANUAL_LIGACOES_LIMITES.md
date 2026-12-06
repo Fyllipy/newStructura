@@ -57,3 +57,11 @@ O programa **não consegue afirmar** nem que atende nem que não atende, e por i
 ## 6. Arquivos antigos
 
 Ligações salvas antes dos campos novos de base (agregado e Ec) mantêm o veredito de resistência; só a rigidez da base fica ⁇ até o agregado (ou Ec) ser informado.
+
+## Bases (4, 172, 173): Mj,Rd com tração nos chumbadores (rodada K)
+
+**Passou a ser calculado** (método complementar da EN 1993-1-8:2005, 6.2.6.9, 6.2.6.11-12, 6.2.8, Tabela 6.7; a NBR 8800:2024 não traz o método dos componentes e suas verificações da base não mudaram): o Mj,Rd e as resistências FT,Rd (T-stub tracionado) e FC,Rd (concreto sob a mesa), por combinação, na ficha e no memorial. Não altera o veredito da NBR; a base não fica ✔ enquanto a ancoragem pelo cone de concreto for ⊘ LIMITE DO MÉTODO.
+
+**Domínio liberado (restrito pelo portão K1):** 4 chumbadores, 2 por fileira tracionada (nb = 1); esforço axial de compressão ou nulo; lado esquerdo tracionado e direito comprimido; concreto a no máximo 55 % de FC,Rd no estado resistente.
+
+**Continua ⊘ (LIMITE DO MÉTODO, com o motivo):** 3 ou mais chumbadores por fileira (a EN fixa nb só para fileiras de 2); mais de uma fileira por lado (6, 8 chumbadores); tração axial (sem evidência); ambos os lados comprimidos ou tracionados; concreto acima de 55 % de FC,Rd (o PBE do manual Gerdau fica 26 % a 96 % abaixo da EN em N = 492 a 737 kN). Dado ausente (chumbadores por fileira, graute, porca, comprimento embutido): FALTA INFORMAR. **Sj,ini e curva M–θ com tração seguem desligados.**

@@ -2,6 +2,7 @@
 // Fontes: Oliveira (UFMG, 2015), exemplo 3, item 6.4, Tabelas 6.9 e 6.10 (PDF p. 211-212); SCI P398 (2013), Exemplo E.1; JRC 2015, 2.3.7.
 // Nada aqui e calibrado: onde o publicado nao fecha, o teste registra o erro (docs/validacao_mcalclig/REFERENCIAS_PUBLICADAS.md).
 // Variavel STRUCTURA_BASES_EVIDENCE = caminho de um CSV com todas as linhas (caso, grandeza, publicado, programa, erro %).
+#include "app/services/BaseResistanceService.h"
 #include "design/BasePlate.h"
 #include "design/JointComponents.h"
 
@@ -13,6 +14,8 @@
 #include <vector>
 
 namespace JC = Structura::Design::JointComponents;
+using Structura::App::Services::BaseComponentsInput;
+using Structura::App::Services::BaseResistanceService;
 
 namespace {
 
@@ -128,7 +131,7 @@ Stress stress2024(const PbrCase &c)
 }
 
 // PBE (W250x73, placa 500 x 350 x 50 mm lida na figura, chumbadores a 380 mm entre eixos, bloco 900 x 750): formulas do 11.4 (casos 1 a 3) e momento da placa na face da mesa
-struct PbeState { double fcMax, plateMoment; };
+struct PbeState { double fcMax, plateMoment, tension; };   // tension = Td dos casos 3 e 4 (kN nao: N)
 constexpr double kPbeA = 500.0, kPbeB = 350.0, kPbeT = 50.0, kPbeAnchorArm = 190.0;
 PbeState pbeState(double nKn, double mKnm)
 {
@@ -141,15 +144,19 @@ PbeState pbeState(double nKn, double mKnm)
     if (e < A / 6.0) {
         const double fmax = n / (A * B) * (A + 6.0 * e) / A, fmin = n / (A * B) * (A - 6.0 * e) / A;
         const double fm = fmax - (fmax - fmin) * m / A;
-        return {fmax, m * m * (2.0 * fmax + fm) / 6.0};
+        return {fmax, m * m * (2.0 * fmax + fm) / 6.0, 0.0};
     }
     if (e < A / 3.0) {
         const double x = 3.0 * (A / 2.0 - e), fmax = 2.0 * n / (x * B);
-        return {fmax, trapezoid(fmax, x)};
+        return {fmax, trapezoid(fmax, x), 0.0};
     }
     const double fc = n > 0.0 ? 4.0 * n / (A * B) * ((e + kPbeAnchorArm) / (A / 3.0 + kPbeAnchorArm)) : 4.0 * mm / (A * B) / (kPbeAnchorArm + A / 3.0);
-    return {fc, trapezoid(fc, A / 2.0)};
+    return {fc, trapezoid(fc, A / 2.0), fc * A * B / 4.0 - n};   // casos 3 e 4: Td = fc A B / 4 - Nd
 }
+// K1: limite de tracao dos 3 ultimos pontos = flexao da placa no lado tracionado, secao na face da mesa do pilar (largura bf, braco = chumbador - d/2). NAO esta impresso
+// no manual (so "Mmax = momento maximo de calculo na placa"); sem parametro livre: bf e d do catalogo, braco da figura. Reproduz os 3 pontos com erro < 0,1 %.
+constexpr double kPbeFlangeWidth = 254.0, kPbeDepth = 253.0;
+constexpr double kPbeTensionCap = kPbeT * kPbeT / 6.0 * 1.25 * kFyPlate / 1.1 * kPbeFlangeWidth / (kPbeAnchorArm - kPbeDepth / 2.0);   // N
 double pbeMdMax(double nKn)
 {
     const double cap = kPbeT * kPbeT / 6.0 * 1.25 * kFyPlate / 1.1;
@@ -158,7 +165,7 @@ double pbeMdMax(double nKn)
     for (int i = 0; i < 80; ++i) {
         const double mid = 0.5 * (lo + hi);
         const auto st = pbeState(nKn, mid);
-        (st.plateMoment <= cap && st.fcMax <= fcLim ? lo : hi) = mid;
+        (st.plateMoment <= cap && st.fcMax <= fcLim && st.tension <= kPbeTensionCap ? lo : hi) = mid;
     }
     return lo;
 }
@@ -327,25 +334,143 @@ private slots:
         }
     }
 
-    // G4a, PBE (cap. 11, W250x73): Mdmax da tabela para as 21 cargas, pela formula do manual (caso 1 a 3, placa de 50 mm lida na figura). Em 18 de 21 pontos reproduz (< 1 %);
-    // nos 3 ultimos (N <= 246 kN) a tabela para em T = 474 kN e o limite nao foi identificado: diverge (documentado), investigacao.
+    // G4a/K1, PBE (cap. 11, W250x73): Mdmax da tabela para as 21 cargas, pela formula do manual (casos 1 a 4, placa de 50 mm lida na figura). Os 18 primeiros pontos
+    // governam por compressao (concreto ou placa no lado comprimido). Nos 3 ultimos (N <= 246) a tabela para em Td = 473,5 kN, que e a flexao da placa no lado tracionado
+    // (limite inferido, nao impresso: ver kPbeTensionCap); com ele os 21 pontos sao reproduzidos (< 1 %).
     void gerdauPbe_tableOfMdMax()
     {
         int reproduced = 0;
         for (const auto &p : kPbe) {
             const double md = pbeMdMax(p.n);
-            if (p.m > 0.0 && p.n >= 369.0)
-                add(QStringLiteral("Gerdau PBE (formula 2008 deduzida)"), QStringLiteral("W250x73 N=%1 kN").arg(p.n), QStringLiteral("Mdmax (kN.m)"), p.m, md);
-            else if (p.m > 0.0)
-                addDiverges(QStringLiteral("Gerdau PBE (formula 2008 deduzida)"), QStringLiteral("W250x73 N=%1 kN").arg(p.n), QStringLiteral("Mdmax (kN.m)"), p.m, md);
-            if (p.n >= 369.0) {
-                QVERIFY2(p.m == 0.0 ? md < 0.5 : std::abs(pct(md, p.m)) < 1.0, qPrintable(QString::number(p.n)));
-                ++reproduced;
+            if (p.m > 0.0)
+                add(QStringLiteral("Gerdau PBE (formula 2008 deduzida + limite de tracao inferido)"), QStringLiteral("W250x73 N=%1 kN").arg(p.n), QStringLiteral("Mdmax (kN.m)"), p.m, md);
+            QVERIFY2(p.m == 0.0 ? md < 0.5 : std::abs(pct(md, p.m)) < 1.0, qPrintable(QString::number(p.n)));
+            ++reproduced;
+        }
+        QCOMPARE(reproduced, 21);
+        // sem o limite de tracao os 3 ultimos pontos passam da tabela (+4,0 %, +27,6 %, +56,9 %): o limite e o que governa neles
+        QCOMPARE(kPbeTensionCap / 1e3 > 473.0 && kPbeTensionCap / 1e3 < 474.0, true);
+    }
+
+    // K1/K2: PBE pelo FLUXO DO PRODUTO (BaseResistanceService: componentes + portao do dominio). Chumbador ø1.1/2" ASTM A36 (fub = 400, Abe = 0,75 Ab, gammaA2 = 1,35), 2 por fileira
+    // (nb = 1), m = 63,5 - 0,8 x 9 (perna do filete lida na figura), ex = 60, e = 80, w = 190. O graute e a porca nao constam da figura: Lb varia entre 380 e 470 mm e o modo
+    // 3 (chumbadores) governa nos dois extremos. Pontos com N <= 246 kN (concreto <= 55 % de FC,Rd) ficam DENTRO do dominio liberado; N = 369 a 737 kN, FORA (portao K1).
+    void gerdauPbe_k2_productFlow()
+    {
+        const double ab = kPi * 38.1 * 38.1 / 4.0;
+        BaseComponentsInput in;
+        in.plateThickness = kPbeT; in.plateFy = kFyPlate; in.fjd = BP::basePlateBearingStrength(kFck, 1.4, 1.8);
+        in.flangeThickness = 14.2; in.flangeWidth = kPbeFlangeWidth; in.plateWidth = kPbeB;
+        in.m = JC::baseAnchorRowM(kPbeAnchorArm - kPbeDepth / 2.0, 9.0); in.ex = 60.0; in.w = 190.0; in.e = 80.0;
+        in.zT = kPbeAnchorArm; in.zC = (kPbeDepth - 14.2) / 2.0;
+        in.anchorFtRd = 0.75 * ab * 400.0 / 1.35; in.anchorStressArea = 0.75 * ab; in.anchorsPerRow = 2; in.rowsForPrying = 1.0;
+        for (const double lb : {380.0, 470.0}) {
+            in.elongationLength = lb;
+            const auto parts = BaseResistanceService::components(in);
+            QVERIFY(parts.ok);
+            QCOMPARE(parts.tension.mode, 3);
+        }
+        in.elongationLength = 420.0;
+        const auto parts = BaseResistanceService::components(in);
+        QVERIFY(std::abs(parts.tension.resistance / 1e3 - 506.7) < 0.5);
+        QVERIFY(BaseResistanceService::geometryLimit(4, 2).empty());
+        int inside = 0;
+        for (const auto &p : kPbe) {
+            if (p.n > 737.0)
+                continue;
+            const auto r = BaseResistanceService::atAxial(in, parts, QStringLiteral("N").toStdString(), -p.n * 1e3, p.m * 1e6, true);
+            const auto raw = BaseResistanceService::atAxial(in, parts, "N", -p.n * 1e3, p.m * 1e6, false);
+            QVERIFY(raw.inDomain);
+            const QString id = QStringLiteral("W250x73 N=%1 kN").arg(p.n);
+            if (r.inDomain) {
+                ++inside;
+                QVERIFY2(r.mjRdKnm < p.m, qPrintable(id));   // dentro do dominio a EN fica ABAIXO do manual (lado seguro)
+                QVERIFY2(r.concreteUtilization <= BaseResistanceService::kMaxConcreteUtilization, qPrintable(id));
+                add(QStringLiteral("Gerdau PBE x produto (BaseResistanceService, dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, r.mjRdKnm);
             } else {
-                QVERIFY2(md > p.m * 1.02, qPrintable(QString::number(p.n)));   // o calculo sem o limite desconhecido passa da tabela (+4 % em N = 246, mais abaixo)
+                QVERIFY2(raw.concreteUtilization > BaseResistanceService::kMaxConcreteUtilization, qPrintable(id));
+                addDiverges(QStringLiteral("Gerdau PBE x EN sem portao (FORA do dominio liberado)"), id, QStringLiteral("Mj,Rd EN (kN.m) vs Mdmax manual"), p.m, raw.mjRdKnm);
             }
         }
-        QCOMPARE(reproduced, 18);
+        QCOMPARE(inside, 3);   // N = 0, 123 e 246 kN
+    }
+
+    // K2(e): P398 E.1 pela camada de componentes do produto. O exemplo tem 4 chumbadores por fileira: o portao RECUSA (3 ou mais por fileira = LIMITE DO METODO); a camada de
+    // componentes, sem portao, reproduz o publicado.
+    void p398_k2_componentsAndGate()
+    {
+        BaseComponentsInput in;
+        in.plateThickness = 50.0; in.plateFy = 255.0; in.fjd = 17.0; in.flangeThickness = 18.7; in.flangeWidth = 307.4; in.plateWidth = 600.0;
+        in.m = 60.0; in.ex = 75.0; in.leffOverride = 300.0; in.zT = 225.0; in.zC = 148.0;
+        in.anchorFtRd = 203.0e3; in.anchorStressArea = 353.0; in.elongationLength = 1.0e5; in.gammaM0 = 1.0; in.anchorsPerRow = 4; in.rowsForPrying = 2.0;
+        const auto parts = BaseResistanceService::components(in);
+        QVERIFY(parts.ok);
+        QVERIFY(std::abs(pct(parts.tension.resistance / 1e3, 812.0)) < 0.5);
+        QVERIFY(std::abs(pct(parts.compression.resistance / 1e3, 2193.0)) < 0.5);
+        // o P398 publica a razao a e = M/N CONSTANTE (Tabela 6.7); o produto reporta Mj,Rd para o N do caso (mesma fronteira). Aqui: as duas situacoes pela Tabela 6.7 com os
+        // componentes do produto, e a fronteira a N constante coincide com a de e constante.
+        const auto s1 = JC::baseMomentResistanceTensionCompression(parts.tension.resistance, parts.compression.resistance, in.zT, in.zC, -2000e3, 350e6);
+        const auto s2 = JC::baseMomentResistanceTensionCompression(parts.tension.resistance, parts.compression.resistance, in.zT, in.zC, -350e3, 350e6);
+        QVERIFY(s1.ok && s2.ok);
+        add(QStringLiteral("SCI P398 E.1 (camada de componentes do produto)"), QStringLiteral("situacao 1"), QStringLiteral("MEd / Mj,Rd (publicado: 2144/2193)"), 2144.0 / 2193.0, 350e6 / s1.moment);
+        add(QStringLiteral("SCI P398 E.1 (camada de componentes do produto)"), QStringLiteral("situacao 2"), QStringLiteral("MEd / Mj,Rd (publicado: 799/812)"), 799.0 / 812.0, 350e6 / s2.moment);
+        QVERIFY(std::abs(pct(350e6 / s1.moment, 2144.0 / 2193.0)) < 1.0);
+        QVERIFY(std::abs(pct(350e6 / s2.moment, 799.0 / 812.0)) < 1.0);
+        const auto boundary = BaseResistanceService::atAxial(in, parts, "s2", -350e3, 350e6, false);   // a N constante: M = FT z - N zC
+        QVERIFY(boundary.inDomain && std::abs(boundary.mjRdKnm * 1e6 - (parts.tension.resistance * (in.zT + in.zC) + 350e3 * in.zC)) < 1.0);
+        QVERIFY(!BaseResistanceService::geometryLimit(8, 4).empty());   // o portao recusa a geometria do P398
+        QVERIFY(!BaseResistanceService::atAxial(in, parts, "s1", -2000e3, 350e6, true).inDomain);   // e o concreto a ~98 % tambem fica fora
+    }
+
+    // K2(a): domicio da geometria e do esforco (cada recusa com motivo)
+    void k2_domainGate()
+    {
+        QVERIFY(BaseResistanceService::geometryLimit(4, 2).empty());
+        QVERIFY(BaseResistanceService::geometryLimit(6, 3).find("3 chumbadores") != std::string::npos);
+        QVERIFY(BaseResistanceService::geometryLimit(8, 2).find("fileiras múltiplas") != std::string::npos);
+        QVERIFY(BaseResistanceService::geometryLimit(4, 1).find("só a configuração") != std::string::npos);
+        BaseComponentsInput in;
+        in.plateThickness = 25.0; in.plateFy = 250.0; in.fjd = 15.0; in.flangeThickness = 10.0; in.flangeWidth = 150.0; in.plateWidth = 250.0;
+        in.m = 40.0; in.ex = 50.0; in.w = 100.0; in.e = 50.0; in.zT = 150.0; in.zC = 145.0;
+        in.anchorFtRd = 80e3; in.anchorStressArea = 300.0; in.elongationLength = 300.0; in.anchorsPerRow = 2;
+        const auto parts = BaseResistanceService::components(in);
+        QVERIFY(parts.ok);
+        QVERIFY(BaseResistanceService::atAxial(in, parts, "N=0", 0.0, 30e6, true).inDomain);
+        const auto tensionAxial = BaseResistanceService::atAxial(in, parts, "T", 50e3, 30e6, true);
+        QVERIFY(!tensionAxial.inDomain && tensionAxial.reason.find("tração") != std::string::npos);
+        const auto highCompression = BaseResistanceService::atAxial(in, parts, "C", -1500e3, 30e6, true);
+        QVERIFY(!highCompression.inDomain);   // C/FC acima de 55 % ou concreto governando
+    }
+
+    // K5: CBFEM book 10.1, ligacao soldada IPE 400 / HEB 300 (S235, a_f = 9 mm), pelo codigo de componentes do produto (computeStiffness/computeResistance, tipo 144).
+    // Publicado (CM): k1 = 4,7; k2 = k3 = 9,6; 2/3 Mj,Rd = 123 kN.m; Sj,ini = 74,3 MNm/rad; Mj,Rd = 185 kN.m. Perfis do catalogo (IPE 400: d 400, bf 180, tf 13,5, tw 8,6;
+    // HEB 300: d 300, bf 300, tf 19, tw 11, r 27).
+    void cbfem_10_1_weldedEavesJoint()
+    {
+        JC::ModelInput in;
+        in.kind = JC::ModelInput::WeldedFlanges;
+        in.youngModulus = 210000.0;
+        in.beamDepth = 400.0; in.beamBf = 180.0; in.beamTf = 13.5; in.beamTw = 8.6; in.beamFy = 235.0;
+        in.colDepth = 300.0; in.colBf = 300.0; in.colTf = 19.0; in.colTw = 11.0; in.colRadius = 27.0; in.colFy = 235.0;
+        in.flangeThroat = 9.0;
+        in.beta = 1.0;
+        const auto st = JC::computeStiffness(in);
+        QVERIFY2(st.ok, st.error.c_str());
+        double k1 = 0.0, k2 = 0.0, k3 = 0.0;
+        for (const auto &c : st.components) {
+            if (c.symbol == "k1") k1 = c.k;
+            if (c.symbol == "k2") k2 = c.k;
+            if (c.symbol == "k3") k3 = c.k;
+        }
+        const double z = st.leverArm;
+        QVERIFY(k1 > 0.0 && k2 > 0.0 && k3 > 0.0);
+        add(QStringLiteral("CBFEM book 10.1 (CM)"), QStringLiteral("IPE400/HEB300"), QStringLiteral("k1"), 4.7, k1);
+        add(QStringLiteral("CBFEM book 10.1 (CM)"), QStringLiteral("IPE400/HEB300"), QStringLiteral("k2"), 9.6, k2);
+        add(QStringLiteral("CBFEM book 10.1 (CM)"), QStringLiteral("IPE400/HEB300"), QStringLiteral("Sj,ini (MNm/rad)"), 74.3, st.initialStiffness / 1e9);
+        const auto rs = JC::computeResistance(in);
+        QVERIFY2(rs.ok, rs.error.c_str());
+        add(QStringLiteral("CBFEM book 10.1 (CM)"), QStringLiteral("IPE400/HEB300"), QStringLiteral("Mj,Rd (kN.m)"), 185.0, rs.momentResistanceKnm());
+        qInfo() << "K5 10.1: k1" << k1 << "k2" << k2 << "k3" << k3 << "z" << z << "Sj,ini" << st.initialStiffness / 1e9 << "Mj,Rd" << rs.momentResistanceKnm() << "cap" << QString::fromStdString(rs.capComponent);
     }
 
     // G4a, exemplo 11.3: Nd = 1900 kN, Md = 45 kN.m; o manual toma o menor Mdmax entre 1843 e 1966 kN (49,6); o calculo direto em 1900 kN da mais, e 45 < ambos

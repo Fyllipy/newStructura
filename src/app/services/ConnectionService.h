@@ -293,6 +293,10 @@ public:
     static Evaluation evaluateExactBeamFrame(const Structura::App::ProjectData::NodeConnection &connection, const Forces &forces);
 
     /// Angulo (graus) entre o eixo da barra e a normal da face do apoio (0 = perpendicular a face; barra de tesoura sobre pilar: a inclinacao do banzo).
+    /// Inclinacao da viga em relacao ao apoio, pela geometria do no: a viga (`beamAxis`, direcao do no para fora) contra o eixo local y ou z do apoio que mais se alinha com
+    /// ela (mesma regra de attachConnectionToSupport). nullopt: sem apoio (supportId <= 0 ou igual a viga), sem eixo da viga ou do apoio, ou eixo nulo. Funcao pura (sem janela).
+    static std::optional<double> modelSkewDegrees(int beamId, int supportId, const std::optional<std::array<double, 3>> &beamAxis,
+                                                  const std::optional<std::array<std::array<double, 3>, 3>> &supportAxes);
     static double skewDegrees(const std::array<double, 3> &beamAxis, const std::array<double, 3> &faceNormal);
     /// Esforcos de uma barra que chega inclinada de `skewDeg` em relacao a normal da face, resolvidos no plano do apoio (normal a face e paralelo a ela):
     /// N_n = |N| cos a + |V| sen a (soma em modulo: sentido de V no plano desconhecido) e V_p = |N| sen a + |V|. Conservador; igual aos esforcos da barra para a = 0.
