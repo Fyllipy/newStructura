@@ -339,6 +339,8 @@ public:
         QString detailingGoverning;
     };
     static SplitUtilization splitUtilization(const Evaluation &evaluation);
+    /// X3(e): aviso quando a tipologia e flexivel por concepcao (so alma/chapa parcial) e o no exige ligacao rigida: o que ha de errado e como proceder. Vazio nas demais.
+    static QString flexibleAgainstRigidWarning(int type);
     static QStringList assumedPremises(const Structura::App::ProjectData::NodeConnection &connection);
 };
 

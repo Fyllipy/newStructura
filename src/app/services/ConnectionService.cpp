@@ -2862,6 +2862,18 @@ QString ConnectionService::partsText(const Evaluation &e)
     return QObject::tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1));
 }
 
+QString ConnectionService::flexibleAgainstRigidWarning(int type)
+{
+    const auto *entry = ConnectionCatalog::find(type);
+    const bool flexible = entry ? (entry->family == ConnectionCatalog::Family::WebShear || entry->family == ConnectionCatalog::Family::FlexEndPlate)
+                                : (type == NodeConnection::kShearTab || type == NodeConnection::kDoubleAngle);
+    if (!flexible) {
+        return {};
+    }
+    return QObject::tr("Atenção: esta tipologia é flexível (transmite cortante, não momento) e o nó exige ligação RÍGIDA. Como proceder: escolha uma ligação rígida "
+                       "(chapa de extremidade ou mesas soldadas) ou, se a viga deve ser rotulada, libere a rotação da extremidade da barra no modelo e rode a análise de novo.");
+}
+
 ConnectionService::SplitUtilization ConnectionService::splitUtilization(const Evaluation &evaluation)
 {
     SplitUtilization out;

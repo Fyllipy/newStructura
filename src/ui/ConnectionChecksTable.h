@@ -29,6 +29,14 @@ public:
     void setDetailExpanded(int row, bool expanded);
     [[nodiscard]] bool isDetailExpanded(int row) const;
     [[nodiscard]] static QString formatNumber(double value);
+
+    static constexpr int kMaxNameWidth = 380;   ///< X3(b): a coluna do nome nao passa disto; o resto vai para Norma e Estado
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void fitColumns();   ///< reparte a largura visivel entre as colunas (textos quebram linha; sem rolagem horizontal)
 };
 
 } // namespace Structura::UI

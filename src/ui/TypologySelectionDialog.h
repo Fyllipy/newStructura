@@ -111,6 +111,7 @@ public:
         std::optional<BeamInfo> support;
         MemberFacts beamFacts;      ///< id 0 = sem dados (a lista mostra so o numero)
         MemberFacts supportFacts;
+        bool requiresRigid {false};   ///< X3(e): o requisito do par e ligacao rigida
     };
 
     struct PairCompatibility {
@@ -121,12 +122,37 @@ public:
 
     /// `applyBlockedReason` nao vazio: o seletor abre para ESCOLHER/NAVEGAR, mas "Aplicar tipologia" fica desabilitado com a explicacao ao lado (X3a): sem par/viga
     /// selecionada nao ha a quem aplicar, e fechar o dialogo perderia a escolha.
-    static int pickConnectionType(QWidget *parent = nullptr, const QString &applyBlockedReason = {})
+    /// `remembered` (opcional): escolha anterior, reaberta marcada; volta com a tipologia marcada mesmo se o dialogo for fechado (X3a).
+    /// `context` (X3h): para o que e a escolha (ex.: "viga 14 selecionada"), no titulo.
+    static int pickConnectionType(QWidget *parent = nullptr, const QString &applyBlockedReason = {}, const QString &context = {}, int *remembered = nullptr)
     {
         TypologySelectionDialog picker({}, parent);
+        if (!context.isEmpty()) {
+            picker.setWindowTitle(QObject::tr("Escolher tipologia da ligação — %1").arg(context));
+        }
         picker.setApplyBlockedReason(applyBlockedReason);
-        return picker.exec() == QDialog::Accepted ? picker.selectedType() : -1;
+        if (remembered) {
+            picker.selectType(*remembered);
+        }
+        const bool accepted = picker.exec() == QDialog::Accepted;
+        if (remembered) {
+            *remembered = picker.selectedType();
+        }
+        return accepted ? picker.selectedType() : -1;
     }
+
+    void selectType(int type)
+    {
+        for (int r = 0; type >= 0 && r < m_table->rowCount(); ++r) {
+            const auto *item = m_table->item(r, 0);
+            if (item && item->data(Qt::UserRole).isValid() && item->data(Qt::UserRole).toInt() == type) {
+                m_table->setCurrentCell(r, 0);
+                m_table->scrollToItem(item);
+                return;
+            }
+        }
+    }
+    [[nodiscard]] QString rigidWarningText() const { return m_rigidWarning->isHidden() ? QString() : m_rigidWarning->text(); }
 
     void setApplyBlockedReason(const QString &reason)
     {
@@ -147,7 +173,13 @@ public:
         , m_rows(Structura::App::Services::TypologyCapabilityService::list())
     {
         setObjectName(QStringLiteral("typologySelectionDialog"));
-        setWindowTitle(QObject::tr("Escolher tipologia da ligação"));
+        if (m_pairs.size() == 1) {   // X3(h): o titulo diz para qual no e par e a escolha
+            setWindowTitle(QObject::tr("Escolher tipologia — nó %1 · viga %2 → apoio %3").arg(m_pairs.first().nodeId).arg(m_pairs.first().beamMemberId).arg(m_pairs.first().supportMemberId));
+        } else if (!m_pairs.isEmpty()) {
+            setWindowTitle(QObject::tr("Escolher tipologia — nó %1 · %2 pares").arg(m_pairs.first().nodeId).arg(m_pairs.size()));
+        } else {
+            setWindowTitle(QObject::tr("Escolher tipologia da ligação"));
+        }
         resize(1180, 700);
         setStyleSheet(ConnectionStyle::sharedStyleSheet());
 
@@ -297,6 +329,12 @@ public:
                 accept();
             }
         });
+        m_rigidWarning = new QLabel(detailCard);
+        m_rigidWarning->setObjectName(QStringLiteral("flexibleAgainstRigidWarning"));
+        m_rigidWarning->setWordWrap(true);
+        m_rigidWarning->setStyleSheet(QStringLiteral("QLabel { border-left:4px solid #e0a100; background:#fff6e0; padding:5px 8px; color:#7a4b00; }"));
+        m_rigidWarning->hide();
+        detailLayout->addWidget(m_rigidWarning);
         m_applyReasonLabel = new QLabel(detailCard);
         m_applyReasonLabel->setObjectName(QStringLiteral("applyBlockedReason"));
         m_applyReasonLabel->setWordWrap(true);
@@ -487,7 +525,7 @@ private:
         case GroupKind::ResistanceOnly:
             return QObject::tr("Somente resistência — sem rigidez, não permite classificar");
         case GroupKind::NoMechanicalModel:
-            return QObject::tr("Sem modelo mecânico — verifica resistência, comparação ficará indeterminada");
+            return QObject::tr("Bases de pilar — só rigidez inicial Sj,ini (sem tração nos chumbadores), sem curva M–θ");
         case GroupKind::NotValidated:
             return QObject::tr("Verificação de resistência — sem modelo mecânico validado");
         }
@@ -648,6 +686,12 @@ private:
             if (groupRows.empty()) {
                 continue;
             }
+            // X3(n): as incompativeis com todos os pares selecionados vao para o fim do grupo
+            if (!m_pairs.isEmpty()) {
+                std::stable_partition(groupRows.begin(), groupRows.end(), [this](const TypologyRow *row) {
+                    return std::any_of(m_pairs.cbegin(), m_pairs.cend(), [this, row](const TargetPair &p) { return checkPairCompatibility(row->type, p).compatible; });
+                });
+            }
 
             // Linha de cabecalho do grupo (nao selecionavel)
             const int headerRow = m_table->rowCount();
@@ -679,7 +723,11 @@ private:
                         }
                     }
                     const int total = static_cast<int>(m_pairs.size());
-                    if (compatCount < total) {   // so quando nao serve a todos: o detalhe por par fica ao lado
+                    if (compatCount == 0) {
+                        nameItem->setText(total == 1 ? QObject::tr("%1  (incompatível com o par selecionado)").arg(row->name)
+                                                     : QObject::tr("%1  (incompatível com os pares selecionados)").arg(row->name));
+                        nameItem->setForeground(QColor(0x80, 0x87, 0x90));
+                    } else if (compatCount < total) {   // so quando nao serve a todos: o detalhe por par fica ao lado
                         nameItem->setText(QObject::tr("%1  (⊘ serve a %2 de %3 pares)").arg(row->name).arg(compatCount).arg(total));
                     }
                 }
@@ -704,8 +752,8 @@ private:
                     mechTip = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
                     chipColor = QColor(0xb2, 0x6a, 0x00);
                 } else {
-                    mechText = QObject::tr("○ sem modelo");
-                    mechTip = QObject::tr("Resistência NBR; sem modelo mecânico");
+                    mechText = QObject::tr("◐ só Sj,ini");
+                    mechTip = QObject::tr("Resistência NBR e rigidez inicial Sj,ini (sem tração nos chumbadores); sem curva M–θ");
                     chipColor = QColor(0x5f, 0x7d, 0x8c);
                 }
                 auto *mechItem = new QTableWidgetItem(mechText);
@@ -773,6 +821,10 @@ private:
         m_detailSummary->setText(ConnectionService::typeSummary(m_selectedType));
         showPreview();
         m_applyBtn->setEnabled(m_applyBlockedReason.isEmpty());
+        const bool rigidPair = std::any_of(m_pairs.cbegin(), m_pairs.cend(), [](const TargetPair &p) { return p.requiresRigid; });
+        const QString warning = rigidPair ? ConnectionService::flexibleAgainstRigidWarning(m_selectedType) : QString();
+        m_rigidWarning->setText(warning);
+        m_rigidWarning->setVisible(!warning.isEmpty());
 
         m_pairCompatTable->setRowCount(static_cast<int>(m_pairs.size()));
         for (int i = 0; i < m_pairCompatTable->rowCount(); ++i) {
@@ -805,6 +857,7 @@ private:
     QTableWidget *m_pairCompatTable {nullptr};
     QPushButton *m_applyBtn {nullptr};
     QLabel *m_applyReasonLabel {nullptr};
+    QLabel *m_rigidWarning {nullptr};
     QString m_applyBlockedReason;
 };
 

@@ -2601,7 +2601,7 @@ chk Painel de alma do pilar (cisalhamento) | NBR 8800:2024, 5.7.7.1 | 150 269.45
 peca Solda de penetracao total das mesas (2 x 165 mm) 2 0.06093503625 165
 peca Filete 6 mm da alma (2 x 291 mm) 1 0.08212356 581.2
 solidos 8 15676.15
-### Viga–pilar rígida com simples tala de alma tipo 145 campos 39
+### Viga–pilar rígida com tala simples de alma tipo 145 campos 39
 descricao Ligação rígida: mesas soldadas por filetes; tala simples de alma t = 9.5 mm governa Apoio: flexão local da mesa caso ELU1 max 1.87512357442
 chk Binario das mesas: Ft = M/(d - tf) + N/2 ; Fc = M/(d - tf) - N/2 | 5.7 / 6.2 | 0 1 kN 0 000
    M = 120.00 kN.m, braco d - tf = 300.3 mm: Ft = 429.60 kN ; Fc = 369.60 kN

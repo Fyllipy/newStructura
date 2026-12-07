@@ -95,7 +95,7 @@ ConnectionChecksTable::ConnectionChecksTable(QWidget *parent)
 {
     setObjectName(QStringLiteral("checksTable"));
     setColumnCount(kColumnCount);
-    setHeaderLabels({tr("Verificação"), tr("Norma"), tr("Solicitação / adotado"), tr("Resistência / limite"), tr("Razão"), tr("Estado")});
+    setHeaderLabels({tr("Verificação"), tr("Norma"), tr("Solicitação\n/ adotado"), tr("Resistência\n/ limite"), tr("Razão"), tr("Estado")});
     setRootIsDecorated(true);
     setAlternatingRowColors(true);
     setUniformRowHeights(false);
@@ -105,11 +105,37 @@ ConnectionChecksTable::ConnectionChecksTable(QWidget *parent)
     setStyleSheet(QStringLiteral("QTreeWidget::item:selected { background:#cfe2ff; color:#102a56; }"));
     auto *h = header();
     h->setStretchLastSection(false);
-    h->setSectionResizeMode(kName, QHeaderView::Stretch);
-    for (const int col : {kClause, kDemand, kResistance, kRatio, kState}) {
-        h->setSectionResizeMode(col, QHeaderView::ResizeToContents);
-    }
+    h->setSectionResizeMode(QHeaderView::Interactive);
     h->setMinimumSectionSize(48);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+}
+
+void ConnectionChecksTable::resizeEvent(QResizeEvent *event)
+{
+    QTreeWidget::resizeEvent(event);
+    fitColumns();
+}
+
+void ConnectionChecksTable::fitColumns()
+{
+    const int width = viewport()->width();
+    if (width <= 0) {
+        return;
+    }
+    // numericas: o que o conteudo e o cabecalho pedem
+    int fixed = 0;
+    for (const int col : {kDemand, kResistance, kRatio}) {
+        const int wanted = std::max(sizeHintForColumn(col), header()->sectionSizeHint(col));
+        setColumnWidth(col, wanted);
+        fixed += columnWidth(col);
+    }
+    const int rest = std::max(0, width - fixed - 2);
+    const int name = std::clamp(static_cast<int>(rest * 0.46), 120, kMaxNameWidth);
+    const int clause = std::max(80, static_cast<int>((rest - name) * 0.45));
+    setColumnWidth(kName, name);
+    setColumnWidth(kClause, clause);
+    setColumnWidth(kState, std::max(90, rest - name - clause));
+    doItemsLayout();   // as alturas das linhas acompanham a quebra de texto
 }
 
 void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
@@ -181,6 +207,7 @@ void ConnectionChecksTable::setChecks(const std::vector<D::Check> &checks)
         }
     }
     collapseAll();
+    fitColumns();
 }
 
 QString ConnectionChecksTable::nameAt(int row) const { return topLevelItem(row) ? topLevelItem(row)->text(kName) : QString(); }

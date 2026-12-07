@@ -215,7 +215,6 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     auto *actionsSlot = new QVBoxLayout;   // as acoes ficam acima do desenho: visiveis mesmo com o painel baixo
     actionsSlot->setContentsMargins(0, 0, 0, 0);
     sideLayout->addLayout(actionsSlot);
-    sideLayout->addWidget(m_sumDrawing);
     m_sumState = new QLabel;
     m_sumState->setWordWrap(true);
     m_sumBlock = new QLabel;
@@ -253,10 +252,19 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     causeCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#0a6a9b; border-bottom:1px solid #cbd4e2;"));
     sideLayout->addWidget(causeCaption);
     sideLayout->addWidget(m_sumCause);
+    sideLayout->addWidget(m_sumDrawing);   // X3(o): o desenho vem depois de "Estado" e "Causa principal" (o painel baixo os cortava)
     sideLayout->addStretch(1);
     sideScroll->setWidget(side);
     middle->addWidget(sideScroll);
     root->addLayout(middle, 1);
+
+    m_emptyNotice = new QLabel;
+    m_emptyNotice->setObjectName(QStringLiteral("emptyManagerNotice"));
+    m_emptyNotice->setWordWrap(true);
+    m_emptyNotice->setAlignment(Qt::AlignCenter);
+    m_emptyNotice->setStyleSheet(QStringLiteral("color:#5b6777; font-size:10.5pt; padding:6px;"));
+    m_emptyNotice->hide();
+    root->addWidget(m_emptyNotice);
 
     m_summary = new QLabel;
     m_summary->setWordWrap(true);
@@ -915,6 +923,11 @@ void ConnectionManagerPanel::rebuildTable()
     m_table->blockSignals(false);
     m_table->setUpdatesEnabled(true);
     refitTableRows(m_table);
+    // X3(f): gerenciador vazio orienta o proximo passo
+    const bool filtered = m_stateFilter != QLatin1String("all") || m_typeFilter >= 0 || !m_search.isEmpty();
+    m_emptyNotice->setText(filtered ? tr("Nenhuma ligação neste filtro. Limpe a busca ou escolha \"Todas\".")
+                                    : tr("Nenhuma ligação. Clique em \"Nova ligação…\" para criar a primeira (selecione antes um nó ou uma viga no modelo)."));
+    m_emptyNotice->setVisible(rowCount == 0);
     m_summary->setText(summaryText());
     updateUndoRemoveButton();
     updateSummaryPanel();

@@ -401,6 +401,20 @@ private slots:
         QVERIFY2(!panel.undoRemoveEnabled(), "um passo devolveu tudo: nao sobra exclusao a desfazer");
     }
 
+    // X3(f): gerenciador sem ligacoes orienta o proximo passo; com ligacoes o aviso some.
+    void x3f_emptyManagerGuidesTheNextStep()
+    {
+        Harness h;
+        ConnectionManagerPanel panel(h.callbacks());
+        auto *notice = panel.findChild<QLabel *>(QStringLiteral("emptyManagerNotice"));
+        QVERIFY(notice);
+        QVERIFY(!notice->isHidden());
+        QVERIFY2(notice->text().contains(QStringLiteral("Nova ligação")), qPrintable(notice->text()));
+        h.connections = makeSet(3);
+        panel.reload();
+        QVERIFY(notice->isHidden());
+    }
+
     void filtersByStateAndByTypologyMatchTheData()
     {
         Harness h;
@@ -1377,7 +1391,7 @@ private slots:
         QCOMPARE(nodeScreen.pairCell(0, 0), QStringLiteral("viga 14 — apoio 18 (pilar)"));   // F9-1: o par diz quem e a viga e quem e o apoio
         QVERIFY(nodeScreen.pairCell(0, 4).contains(QStringLiteral("707,9")));
         QVERIFY(nodeScreen.pairCell(0, 5).contains(QStringLiteral("sem ligação")));
-        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 14 → 18"));
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para viga 14 → pilar 18"));
         QCOMPARE(nodeScreen.createAllBeamColumnButtonText(), QStringLiteral("Criar para os 2 pares viga–pilar"));
 
         nodeScreen.createForSelectedPair();
@@ -1661,6 +1675,47 @@ private slots:
         QVERIFY(dlg.applyReasonLabel()->isHidden());
     }
 
+    // X3(c): no de uma barra: em vez da tabela de pares em branco, a explicacao.
+    void x3c_oneBarNodeSaysThereIsNoPairToConnect()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        Structura::UI::NodeRequirementPanel panel({});
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 1;
+        JE::NodeMemberFacts column;
+        column.memberId = 5;
+        column.role = JE::NodeMemberRole::Column;
+        assessment.members = {column};
+        panel.setNodeData(assessment, 0, 0);
+        QCOMPARE(panel.emptyPairsText(), QStringLiteral("Este nó tem 1 barra: não há par viga–pilar para ligar"));
+    }
+
+    // X3(e), (h), (n): par com requisito rigido: tipologia flexivel avisa como proceder (e a rigida nao); titulo diz no e par; incompativel vem em palavras.
+    void x3e_flexibleTypologyAgainstRigidRequirementWarnsInTheSelector()
+    {
+        Structura::UI::TypologySelectionDialog::TargetPair pair;
+        pair.nodeId = 10;
+        pair.beamMemberId = 21;
+        pair.supportMemberId = 11;
+        pair.requiresRigid = true;
+        Structura::UI::TypologySelectionDialog dlg({pair});
+        QCOMPARE(dlg.windowTitle(), QStringLiteral("Escolher tipologia — nó 10 · viga 21 → apoio 11"));
+        dlg.selectType(101);
+        QCOMPARE(dlg.selectedType(), 101);
+        QVERIFY2(dlg.rigidWarningText().contains(QStringLiteral("flexível")) && dlg.rigidWarningText().contains(QStringLiteral("Como proceder")), qPrintable(dlg.rigidWarningText()));
+        dlg.selectType(NodeConnection::kEndPlate);
+        QVERIFY(dlg.rigidWarningText().isEmpty());
+        pair.requiresRigid = false;
+        Structura::UI::TypologySelectionDialog pinned({pair});
+        pinned.selectType(101);
+        QVERIFY(pinned.rigidWarningText().isEmpty());
+        // (m) as bases tem Sj,ini: nunca "sem modelo"
+        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+            QVERIFY(!dlg.table()->item(r, 2) || dlg.table()->item(r, 2)->text() != QStringLiteral("○ sem modelo"));
+            QVERIFY(!dlg.table()->item(r, 0) || !dlg.table()->item(r, 0)->text().contains(QStringLiteral("serve a 0 de")));
+        }
+    }
+
     void im15_nodeMiniatureTypologyColumnsAndSummaryDrawing()
     {
         using Structura::UI::NodeRequirementPanel;
@@ -1902,7 +1957,7 @@ private slots:
         QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-001")), "Par 14-18 deve mostrar L-001");
         QCOMPARE(nodeScreen.pairCell(1, 5), QStringLiteral("— sem ligação"));
         QCOMPARE(nodeScreen.pairCell(2, 5), QStringLiteral("— sem ligação"));
-        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para viga 48 → apoio 18"));
         QVERIFY2(nodeScreen.createAllBeamColumnButtonText().contains(QStringLiteral("1")),
                  qPrintable(QStringLiteral("Deve contar apenas 1 par viga-pilar sem ligacao; obtido: %1").arg(nodeScreen.createAllBeamColumnButtonText())));
     }
@@ -1961,7 +2016,7 @@ private slots:
         Structura::UI::NodeRequirementPanel nodeScreen;
         nodeScreen.setNodeData(assessment, 1, 1, {l1Inverse, l2});
         QVERIFY2(nodeScreen.pairCell(0, 5).contains(QStringLiteral("L-001")), "Par 14-18 deve reconhecer cobertura do inverso L-1 (18->14) via ConnectionPairRules");
-        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para 48 → 18"));
+        QCOMPARE(nodeScreen.createSelectedButtonText(), QStringLiteral("Criar ligação para viga 48 → apoio 18"));
     }
 
     // Parte A (A2): segundo clique em "Verificar todas" com tudo atualizado nunca e silencioso:

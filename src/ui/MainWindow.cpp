@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "ui/WorkSplitter.h"
 #include "app/Edition.h"
 #include "app/services/MaterialLibrary.h"
 #include "app/Product.h"
@@ -195,8 +196,7 @@ void MainWindow::setupCentralLayouts()
 
     m_vtkWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     // A1: area central = QSplitter vertical criado JA NA CONSTRUCAO (o widget VTK nasce nele e nunca e movido: o contexto OpenGL nao e recriado).
-    m_workSplitter = new QSplitter(Qt::Vertical, contentWidget);
-    m_workSplitter->setChildrenCollapsible(false);
+    m_workSplitter = new Structura::UI::WorkSplitter(contentWidget);   // X3(b): lado a lado ou empilhado conforme a largura
     m_workTop = new QWidget(m_workSplitter);
     auto *topLayout = new QVBoxLayout(m_workTop);
     topLayout->setContentsMargins(0, 0, 0, 0);
@@ -208,9 +208,17 @@ void MainWindow::setupCentralLayouts()
     m_workTitle->setStyleSheet(QStringLiteral("font-weight:700;"));
     auto *hideButton = new QToolButton(topBar);
     hideButton->setText(tr("✕ Ocultar"));
-    hideButton->setToolTip(tr("Oculta a área de trabalho das ligações e devolve toda a altura ao modelo."));
+    hideButton->setToolTip(tr("Oculta a área de trabalho das ligações e devolve todo o espaço ao modelo."));
+    auto *modelButton = new QToolButton(topBar);
+    modelButton->setObjectName(QStringLiteral("collapseModelButton"));
+    modelButton->setCheckable(true);
+    modelButton->setText(tr("Recolher o modelo 3D"));
+    modelButton->setToolTip(tr("Dá todo o espaço à área de ligações; clique de novo para voltar a ver o modelo. A escolha é lembrada."));
+    modelButton->setChecked(static_cast<Structura::UI::WorkSplitter *>(m_workSplitter)->modelCollapsed());
     topBarLayout->addWidget(m_workTitle, 1);
+    topBarLayout->addWidget(modelButton);
     topBarLayout->addWidget(hideButton);
+    connect(modelButton, &QToolButton::toggled, this, [this](bool on) { static_cast<Structura::UI::WorkSplitter *>(m_workSplitter)->setModelCollapsed(on); });
     m_workStack = new QStackedWidget(m_workTop);
     topLayout->addWidget(topBar);
     topLayout->addWidget(m_workStack, 1);

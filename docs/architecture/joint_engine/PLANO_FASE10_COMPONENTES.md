@@ -352,4 +352,4 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 ## Rodada X
 - X1: rasgamento por todos os caminhos (menor adotado), Cts pela 6.5.6; T-stub (alma) passa de atende para reprova; só `numerics.txt` muda.
 - X2: bloco "Premissas adotadas"; grau de parafuso desconhecido vira ⊘; perfil fictício da emenda é só preview; limitações registradas no MAPA.
-- X3: feitos (a), (d), (l); restantes pendentes (ver MAPA_LIBERACAO.md).
+- X3: (a)–(o) feitos, salvo mini-mapa e contraste da seleção (registrados); falta a conferência visual na tela real.

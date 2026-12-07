@@ -84,6 +84,7 @@ public:
     [[nodiscard]] static int topHeightFor(int total, int content, double minFraction, double maxFraction);
     /// Altura que o gerenciador pede: cabecalhos, controles e as linhas da tabela (ate 24 linhas).
     [[nodiscard]] int preferredHeight() const;
+    [[nodiscard]] bool isEmptyList() const { return tableRowCount() == 0; }
 
     /// Relê as ligacoes; os estados ja calculados continuam, marcados "desatualizada" se as entradas mudaram.
     void reload();
@@ -219,6 +220,7 @@ private:
     QComboBox *m_typeCombo {nullptr};
     class ConnectionPreview *m_sumDrawing {nullptr};   ///< IM-15: desenho no resumo
     QLabel *m_summary {nullptr};
+    QLabel *m_emptyNotice {nullptr};
     QPushButton *m_verifyAll {nullptr};
     QPushButton *m_calcAllReq {nullptr};
     QPushButton *m_goTo {nullptr};

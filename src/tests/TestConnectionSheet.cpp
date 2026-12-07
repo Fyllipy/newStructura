@@ -13,11 +13,17 @@
 #include "ui/ConnectionPreview.h"
 #include "ui/MechanicalCurveWidget.h"
 #include "ui/ConnectionSheet.h"
+#include "ui/WorkSplitter.h"
 #include "ui/TypologySelectionDialog.h"
 #include "app/services/TypologyCapabilityService.h"
 #include "design/TubularNbr16239.h"
 
 #include <QApplication>
+#include <QSettings>
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
+#include <QAbstractScrollArea>
+#include <QScrollBar>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QMessageBox>
@@ -834,6 +840,7 @@ private slots:
         QVERIFY(!single->isHidden());
         QVERIFY2(single->text().contains(QStringLiteral("só há uma versão"), Qt::CaseInsensitive), qPrintable(single->text()));
         auto *section = sheet.findChild<QWidget *>(QStringLiteral("versionComparisonSection"));
+        QVERIFY2(section && section->isHidden(), "X3(i): com uma so versao o bloco de comparacao some");
         auto *comboA = sheet.findChild<QComboBox *>(QStringLiteral("compareVersionACombo"));
         auto *table = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareParamsTable"));
         auto *chart = sheet.findChild<QWidget *>(QStringLiteral("versionCompareChart"));
@@ -848,6 +855,7 @@ private slots:
         versions.append(v2);
         sheet.showConnection(v2.snapshot);
         QVERIFY(single->isHidden());
+        QVERIFY(!section->isHidden());
         QVERIFY(comboA->isVisibleTo(section));
         QVERIFY(table->isVisibleTo(section));
     }
@@ -1809,8 +1817,147 @@ private slots:
         }
     }
 
-    // Bloco 1, item 2: campos da Geometria com largura limitada (~140-220 px), valor ao lado do rotulo e duas colunas quando sobrar espaco.
-    void b1_2_geometryFieldsHaveBoundedWidthBesideLabelAndUseTwoColumnsWhenWide()
+    // X3(g): abrir em edicao sem alterar nada nao diz "rascunho nao aplicado"; depois de alterar, diz.
+    void x3g_draftBannerOnlyAfterARealEdit()
+    {
+        Model m;
+        m.stored = endPlate();
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        sheet.beginEdit();
+        auto *banner = sheet.findChild<QLabel *>(QStringLiteral("draftBanner"));
+        QVERIFY(banner);
+        QVERIFY2(!banner->text().contains(QStringLiteral("rascunho não aplicado")), qPrintable(banner->text()));
+        QVERIFY(banner->text().contains(QStringLiteral("nada foi alterado")));
+        auto *box = sheet.findChild<QDoubleSpinBox *>();
+        QVERIFY(box);
+        box->setValue(box->value() + 1.0);
+        QVERIFY(sheet.hasUnsavedDraft());
+        QVERIFY2(banner->text().contains(QStringLiteral("rascunho não aplicado")), qPrintable(banner->text()));
+    }
+
+    // X3(j): o resumo exibido e uma tabela; o simbolo de indeterminado (que aparecia como "??") nao aparece cru e ganha legenda.
+    void x3j_overviewIsATableAndSpellsIndeterminate()
+    {
+        Model m;
+        m.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        m.stored.id = 1;
+        ConnectionSheet sheet(m.callbacks());
+        sheet.showConnection(m.stored);
+        const QString html = sheet.overviewHtml();
+        QVERIFY2(html.startsWith(QStringLiteral("<table")) && html.contains(QStringLiteral("<b>Resistência</b>")), qPrintable(html.left(400)));
+        QVERIFY(!html.contains(QChar(0x2047)));
+        if (sheet.overviewText().contains(QChar(0x2047))) {
+            QVERIFY(html.contains(QStringLiteral("Legenda — indeterminado")));
+        }
+    }
+
+    // X3(b): orientacao do divisor. 1366 px fica empilhado; janela larga fica lado a lado com a ficha nunca abaixo do minimo; recolher o 3D e lembrado.
+    void x3b_splitterIsSideBySideOnlyWhenTheSheetKeepsItsMinimumWidth()
+    {
+        using Structura::UI::WorkSplitter;
+        QCOMPARE(WorkSplitter::orientationFor(1366), Qt::Vertical);
+        QCOMPARE(WorkSplitter::orientationFor(1920), Qt::Horizontal);
+        QCOMPARE(WorkSplitter::orientationFor(1920, 1200), Qt::Vertical);   // pagina que pede mais largura do que 55 % empilha
+        QCoreApplication::setOrganizationName(QStringLiteral("StructuraTests"));   // QSettings precisa de um nome proprio (nao toca nas preferencias do programa)
+        QCoreApplication::setApplicationName(QStringLiteral("TestConnectionSheet"));
+        QSettings().remove(QStringLiteral("workSplitter"));
+        QWidget host;
+        auto *split = new WorkSplitter(&host);
+        auto *top = new QWidget(split);
+        auto *model = new QWidget(split);
+        split->addWidget(top);
+        split->addWidget(model);
+        host.resize(1920, 1000);
+        split->resize(1920, 1000);
+        host.show();
+        split->setPage(QStringLiteral("sheet"), 0, 0.8);
+        QTest::qWait(30);
+        QCOMPARE(split->orientation(), Qt::Horizontal);
+        QVERIFY2(top->width() >= WorkSplitter::kMinSheetWidth, qPrintable(QString::number(top->width())));
+        QVERIFY(std::abs(top->width() - 1056) <= 6);   // 55 %
+        split->resize(1366, 700);
+        QTest::qWait(30);
+        QCOMPARE(split->orientation(), Qt::Vertical);
+        QVERIFY(top->width() >= 1360 && top->height() > model->height());
+        split->setModelCollapsed(true);
+        QVERIFY(model->isHidden() && split->modelCollapsed());
+        top->hide();
+        split->applyModelVisibility();
+        QVERIFY2(!model->isHidden(), "sem a area de trabalho o modelo sempre volta");
+        top->show();
+        split->setModelCollapsed(false);
+        QVERIFY(!model->isHidden());
+        QSettings().remove(QStringLiteral("workSplitter"));
+    }
+
+    // X3(b): na largura minima da ficha (lado a lado) nenhuma aba pede rolagem horizontal, nenhum widget passa da borda e nenhum rotulo/botao de uma linha fica cortado.
+    void x3b_noTabNeedsHorizontalScrollOrClipsAtTheMinimumSheetWidth_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("lado a lado (largura minima)") << static_cast<int>(Structura::UI::WorkSplitter::kMinSheetWidth);
+        QTest::newRow("empilhada (notebook 1366)") << 1366;
+    }
+    void x3b_noTabNeedsHorizontalScrollOrClipsAtTheMinimumSheetWidth()
+    {
+        QFETCH(int, width);
+        QStringList problems;
+        for (const int type : {static_cast<int>(NodeConnection::kEndPlate), static_cast<int>(NodeConnection::kShearTab), static_cast<int>(NodeConnection::kGusset)}) {
+            Model m;
+            m.stored = type == NodeConnection::kEndPlate ? endPlate() : ConnectionService::makeDefault(type, ipe300(), 250.0, 400.0);
+            m.stored.id = 1;
+            ConnectionSheet sheet(m.callbacks());
+            sheet.resize(width, 900);
+            sheet.showConnection(m.stored);
+            sheet.beginEdit();
+            sheet.show();
+            QTest::qWait(60);
+            if (sheet.width() > width) {
+                problems << QStringLiteral("tipo %1: a ficha nao encolhe para %2 px (ficou %3)").arg(type).arg(width).arg(sheet.width());
+            }
+            auto *tabs = sheet.findChild<QTabWidget *>();
+            QVERIFY(tabs);
+            for (int i = 0; i < tabs->count(); ++i) {
+                if (!tabs->isTabEnabled(i)) {
+                    continue;
+                }
+                tabs->setCurrentIndex(i);
+                QTest::qWait(60);
+                const QString where = QStringLiteral("tipo %1, aba %2").arg(type).arg(tabs->tabText(i));
+                for (auto *area : sheet.findChildren<QAbstractScrollArea *>()) {
+                    if (area->isVisible() && area->horizontalScrollBar()->maximum() > 0) {
+                        problems << QStringLiteral("%1: rolagem horizontal em %2 '%3' (+%4 px)").arg(where, QString::fromLatin1(area->metaObject()->className()), area->objectName()).arg(area->horizontalScrollBar()->maximum());
+                    }
+                }
+                for (auto *w : sheet.findChildren<QWidget *>()) {
+                    if (!w->isVisible()) {
+                        continue;
+                    }
+                    const auto *label = qobject_cast<QLabel *>(w);
+                    const auto *button = qobject_cast<QAbstractButton *>(w);
+                    const bool field = label || button || qobject_cast<QAbstractSpinBox *>(w) || qobject_cast<QComboBox *>(w);
+                    if (!field) {
+                        continue;
+                    }
+                    const int right = w->mapTo(&sheet, QPoint(w->width(), 0)).x();
+                    if (right > sheet.width() + 1) {
+                        problems << QStringLiteral("%1: %2 '%3' passa da borda (%4 px)").arg(where, QString::fromLatin1(w->metaObject()->className()), label ? label->text().left(50) : w->objectName()).arg(right - sheet.width());
+                    }
+                    if (label && !label->wordWrap() && !label->text().isEmpty() && label->width() + 1 < label->sizeHint().width()) {
+                        problems << QStringLiteral("%1: rotulo cortado '%2' (%3 de %4 px)").arg(where, label->text().left(60)).arg(label->width()).arg(label->sizeHint().width());
+                    }
+                    if (button && !button->text().isEmpty() && button->width() + 1 < button->minimumSizeHint().width()) {
+                        problems << QStringLiteral("%1: botao cortado '%2'").arg(where, button->text());
+                    }
+                }
+            }
+        }
+        problems.removeDuplicates();
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.mid(0, 25).join(QStringLiteral(" | "))));
+    }
+
+    // Bloco 1, item 2 (revisto em X3b): campos da Geometria com largura limitada (~140-220 px), valor ao lado do rotulo, UMA coluna.
+    void b1_2_geometryFieldsHaveBoundedWidthBesideLabelInOneColumn()
     {
         Model m;
         m.stored = endPlate();
@@ -1842,7 +1989,7 @@ private slots:
                          qPrintable(QStringLiteral("combo esticado demais: %1 px").arg(combo->width())));
             }
         }
-        // duas colunas quando ha espaco (1366 px): pelo menos um par de campos do mesmo grupo divide a mesma linha (mesmo Y, X diferentes)
+        // X3(b) (substitui a regra anterior de duas colunas): uma coluna de campos (nenhum par lado a lado) e o rotulo perto do valor (<= 40 px de vao)
         int sideBySidePairs = 0;
         for (int i = 0; i < visibleSpins.size(); ++i) {
             const QPoint pi = visibleSpins.at(i)->mapTo(&sheet, QPoint(0, 0));
@@ -1853,7 +2000,17 @@ private slots:
                 }
             }
         }
-        QVERIFY2(sideBySidePairs >= 2, qPrintable(QStringLiteral("esperado layout em 2 colunas com largura folgada; pares lado a lado = %1").arg(sideBySidePairs)));
+        QCOMPARE(sideBySidePairs, 0);
+        int measured = 0;
+        for (auto *spin : visibleSpins) {
+            for (auto *label : spin->parentWidget()->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (std::abs(label->geometry().center().y() - spin->geometry().center().y()) <= 4 && label->x() < spin->x()) {
+                    ++measured;
+                    QVERIFY2(spin->x() - label->geometry().right() <= 40, qPrintable(QStringLiteral("valor longe do rotulo: %1 px").arg(spin->x() - label->geometry().right())));
+                }
+            }
+        }
+        QVERIFY(measured >= 4);
     }
 
     // U3 (Fase 3, Bloco 2): aba Classificacao / Visao geral (mockup 06_classificacao.html):

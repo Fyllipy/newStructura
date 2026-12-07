@@ -181,7 +181,7 @@ QVector<ConnectionCatalog::Entry> buildEntries()
         const QString base = QObject::tr("O momento da viga vira binário nas mesas (F = M/(d − tf) ± N/2); verifica as mesas, a alma, a flexão local da mesa do pilar, escoamento e enrugamento da alma, flambagem lateral e o painel de alma (NBR 8800:2024, 5.7, 6.2, 6.3 e 6.5).");
         list.append(moment(143, QObject::tr("Viga–pilar rígida com perfis T (e tala de alma)"), base + QObject::tr(" Perfis T parafusados nas mesas (efeito de alavanca) e tala simples na alma."), 1.0, 1.0, 0.0));
         list.append(moment(144, QObject::tr("Viga–pilar soldada (mesas e alma)"), base + QObject::tr(" Mesas por solda de penetração total e alma por filetes direto no pilar."), 0.0, 0.0, 0.0));
-        list.append(moment(145, QObject::tr("Viga–pilar rígida com simples tala de alma"), base + QObject::tr(" Mesas soldadas ao pilar e tala simples de alma."), 0.0, 1.0, 1.0));
+        list.append(moment(145, QObject::tr("Viga–pilar rígida com tala simples de alma"), base + QObject::tr(" Mesas soldadas ao pilar e tala simples de alma."), 0.0, 1.0, 1.0));
         list.append(moment(146, QObject::tr("Viga–pilar rígida com dupla tala de alma"), base + QObject::tr(" Mesas soldadas ao pilar e dupla tala de alma."), 0.0, 2.0, 1.0));
     }
 

@@ -158,6 +158,13 @@ public:
         m_pairsTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
         m_pairsTable->horizontalHeader()->setStretchLastSection(true);
         root->addWidget(m_pairsTable, 1);
+        m_emptyPairs = new QLabel(this);
+        m_emptyPairs->setObjectName(QStringLiteral("emptyPairsNotice"));
+        m_emptyPairs->setWordWrap(true);
+        m_emptyPairs->setAlignment(Qt::AlignCenter);
+        m_emptyPairs->setStyleSheet(QStringLiteral("color:#5b6777; font-size:10.5pt; padding:16px;"));
+        m_emptyPairs->hide();
+        root->addWidget(m_emptyPairs, 1);
 
         QObject::connect(m_pairsTable, &QTableWidget::itemSelectionChanged, this, [this]() {
             updateActionButtons();
@@ -283,6 +290,13 @@ public:
             m_continuityWarning->hide();
         }
 
+        // X3(c): sem pares, a tabela em branco vira uma explicacao
+        const bool noPairs = m_pairsTable->rowCount() == 0;
+        m_emptyPairs->setText(assessment.members.size() == 1 ? QObject::tr("Este nó tem 1 barra: não há par viga–pilar para ligar")
+                                                             : QObject::tr("Este nó não tem par viga–pilar para ligar"));
+        m_emptyPairs->setVisible(noPairs);
+        m_pairsTable->setVisible(!noPairs);
+
         if (m_pairsTable->rowCount() > 0) {
             const int defaultRow = firstUncoveredBeamCol >= 0 ? firstUncoveredBeamCol : (firstUncoveredAny >= 0 ? firstUncoveredAny : 0);
             m_pairsTable->selectRow(defaultRow);
@@ -303,6 +317,17 @@ public:
         m_miniature->setModel(bars, node, QObject::tr("Nó %1 · %2 barras").arg(m_assessment.nodeId > 0 ? QString::number(m_assessment.nodeId) : QStringLiteral("—")).arg(barsAtNode));
     }
 
+    /// X3(e): o requisito do par e ligacao rigida?
+    [[nodiscard]] bool pairRequiresRigid(int beamId, int otherId) const
+    {
+        for (const auto &item : m_assessment.items) {
+            if (item.beamId == beamId && item.otherId == otherId && item.basis != Structura::Design::JointEngine::RequirementBasis::NotApplicable) {
+                return item.required == Structura::Design::JointEngine::RequiredKind::Rigid;
+            }
+        }
+        return false;
+    }
+    [[nodiscard]] QString emptyPairsText() const { return m_emptyPairs->isHidden() ? QString() : m_emptyPairs->text(); }
     /// Rotulo do par, igual em toda a interface: "viga 14 — apoio 18 (pilar)".
     [[nodiscard]] QString pairText(int beamId, int otherId) const
     {
@@ -410,7 +435,11 @@ private:
         const int row = targetPairRowForSingleButton();
         if (row >= 0 && row < static_cast<int>(m_assessment.items.size())) {
             const auto &item = m_assessment.items[static_cast<std::size_t>(row)];
-            m_createSelectedBtn->setText(QObject::tr("Criar ligação para %1 → %2").arg(item.beamId).arg(item.otherId));
+            const QString role = memberRole(item.otherId);
+            m_createSelectedBtn->setText(QObject::tr("Criar ligação para viga %1 → %2 %3")
+                                             .arg(item.beamId)
+                                             .arg(role.isEmpty() || role == QObject::tr("não classificada") ? QObject::tr("apoio") : role.toLower())
+                                             .arg(item.otherId));
             m_createSelectedBtn->setEnabled(true);
         } else {
             m_createSelectedBtn->setText(QObject::tr("Nenhum par viga–pilar sem ligação"));
@@ -440,6 +469,7 @@ private:
     QComboBox *m_bracingCombo {nullptr};
     QLabel *m_continuityWarning {nullptr};
     QTableWidget *m_pairsTable {nullptr};
+    QLabel *m_emptyPairs {nullptr};
     QPushButton *m_createSelectedBtn {nullptr};
     QPushButton *m_createAllBeamColumnBtn {nullptr};
     QPushButton *m_findSimilarBtn {nullptr};

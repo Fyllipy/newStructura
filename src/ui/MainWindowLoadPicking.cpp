@@ -256,7 +256,7 @@ bool MainWindow::deleteSelectedLoad()
         if (removed) {
             syncLoadVisuals();
             refreshPropertiesPanel();
-            showStatusMessage(tr("Carga excluída."), 3000);
+            showStatusMessage(tr("Carga excluída (Ctrl+Z desfaz)."), 4000);
         }
     }
     updateEditActionsEnabled();

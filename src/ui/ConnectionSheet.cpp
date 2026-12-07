@@ -259,6 +259,7 @@ void ConnectionSheet::buildUi()
     chipsRow->addStretch(1);
     root->addLayout(chipsRow);
     m_header = new QLabel;   // linha de edicao/rascunho (o titulo e o contexto ficam no cabecalho acima)
+    m_header->setObjectName(QStringLiteral("draftBanner"));
     m_header->setWordWrap(true);
     m_header->setStyleSheet(QStringLiteral("font-weight:700; color:#7a4b00;"));
     root->addWidget(m_header);
@@ -309,6 +310,8 @@ void ConnectionSheet::buildUi()
     // A3: campos a esquerda, desenho dimensionado a direita, tabela de verificacoes (ordenada pela razao) embaixo
     auto *geoVertical = new QSplitter(Qt::Vertical);
     auto *geoHorizontal = new QSplitter(Qt::Horizontal);
+    geoHorizontal->setObjectName(QStringLiteral("geometrySplitter"));
+    m_geoSplitter = geoHorizontal;
     auto *leftHost = new QWidget;
     auto *leftLayout = new QVBoxLayout(leftHost);
     leftLayout->setContentsMargins(0, 0, 0, 0);
@@ -396,7 +399,8 @@ void ConnectionSheet::buildUi()
     geometryLayout->addWidget(geoVertical);
     auto *overviewPage = new QWidget;   // 3D e texto: ficam abaixo dos vereditos na "Visao geral" (inserida mais adiante)
     overviewPage->setMinimumHeight(240);
-    auto *overviewLayout = new QHBoxLayout(overviewPage);
+    auto *overviewLayout = new QBoxLayout(QBoxLayout::LeftToRight, overviewPage);
+    m_overviewLayout = overviewLayout;
     overviewLayout->setContentsMargins(0, 0, 0, 0);
     m_preview = new ConnectionPreview;
     overviewLayout->addWidget(m_preview, 1);
@@ -425,12 +429,14 @@ void ConnectionSheet::buildUi()
             vl->setSpacing(2);
             auto *hdr = new QLabel(title.toUpper(), card);
             hdr->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#5b6777; font-size:7.5pt; font-weight:700;"));
+            hdr->setWordWrap(true);
             valOut = new QLabel(QStringLiteral("—"), card);
             valOut->setObjectName(valObjName);
             valOut->setWordWrap(true);
             valOut->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#0a6a9b; font-size:12pt; font-weight:700;"));
             auto *unitLbl = new QLabel(unitHint, card);
             unitLbl->setObjectName(QStringLiteral("kpiUnitHint"));
+            unitLbl->setWordWrap(true);
             unitLbl->setStyleSheet(QStringLiteral("border:none; background:transparent; color:#6b7788; font-size:8pt;"));
             vl->addWidget(hdr);
             vl->addWidget(valOut);
@@ -553,6 +559,7 @@ void ConnectionSheet::buildUi()
             vl->setSpacing(4);
             auto *hdr = new QLabel(heading, card);
             hdr->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt; font-weight:700;"));
+            hdr->setWordWrap(true);
             badgeOut = new QLabel(card);
             badgeOut->setObjectName(badgeObjName);
             badgeOut->setWordWrap(false);
@@ -586,9 +593,10 @@ void ConnectionSheet::buildUi()
         // Tabela direcional (B1: larguras pelo conteudo em todas as colunas, sem Stretch na col 0, deixando a sobra no fim e mantendo "Comparacao" sobre os vereditos)
         m_directionalTable = new QTableWidget(2, 7, classPage);
         m_directionalTable->setObjectName(QStringLiteral("directionalTable"));
-        m_directionalTable->setHorizontalHeaderLabels({tr("Sentido do momento"), tr("Sj,ini (kN·m/rad)"), tr("Mj,Rd (kN·m)"),
-                                                       tr("η = Si/(EIv/Lv)"), tr("Classe"), tr("Requerido"), tr("Comparação")});
+        m_directionalTable->setHorizontalHeaderLabels({tr("Sentido do\nmomento"), tr("Sj,ini\n(kN·m/rad)"), tr("Mj,Rd\n(kN·m)"),
+                                                       tr("η =\nSi/(EIv/Lv)"), tr("Classe"), tr("Requerido"), tr("Comparação")});
         m_directionalTable->verticalHeader()->hide();
+        m_directionalTable->setFrameShape(QFrame::NoFrame);   // X3(b): cabe na largura minima sem rolagem
         m_directionalTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
         m_directionalTable->setSelectionMode(QAbstractItemView::NoSelection);
         m_directionalTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -596,7 +604,7 @@ void ConnectionSheet::buildUi()
         for (int c = 0; c < 7; ++c) {
             m_directionalTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
         }
-        m_directionalTable->setMaximumHeight(112);
+        m_directionalTable->setMaximumHeight(132);
         classLayout->addWidget(m_directionalTable);
 
         // A2 (Fase 4 / C6): bloco "Comparacao entre versoes" (habilitado quando cb.versions esta conectado; placeholder desabilitado quando nao)
@@ -721,6 +729,7 @@ void ConnectionSheet::buildUi()
         if (!m_cb.versions) {
             auto *historyPage = new QLabel(tr("O histórico de alterações da ligação não está disponível nesta janela."));
             historyPage->setAlignment(Qt::AlignCenter);
+            historyPage->setWordWrap(true);
             const int history = m_tabs->addTab(historyPage, tr("Histórico"));
             m_tabs->setTabEnabled(history, false);
             m_tabs->setTabToolTip(history, tr("histórico indisponível nesta janela"));
@@ -976,7 +985,10 @@ void ConnectionSheet::refresh()
     } else {
         m_cachedVersions.clear();
     }
-    m_header->setText(m_editing ? tr("EDIÇÃO (rascunho não aplicado): nada vale até Aplicar") : QString());
+    // X3(g): "rascunho nao aplicado" so quando ha alteracao; a ficha recem-criada abre em edicao sem nada mudado
+    m_header->setText(!m_editing ? QString()
+                      : isModified() ? tr("EDIÇÃO (rascunho não aplicado): nada vale até Aplicar")
+                                     : tr("Modo de edição: nada foi alterado. Mude os campos e clique em Aplicar para gravar."));
     m_header->setVisible(m_editing);
     m_title->setText(titleText());
     setWindowTitle(hasUnsavedDraft() ? (titleText() + tr(" (rascunho não aplicado)")) : titleText());
@@ -1017,7 +1029,7 @@ void ConnectionSheet::refresh()
         m_nextButton->setText(after > 0 ? QStringLiteral("%1 ▸").arg(ConnectionStateService::idLabel(after)) : tr("Próxima ▸"));
         m_backButton->setEnabled(static_cast<bool>(m_cb.back));
     }
-    m_overview->setPlainText(overviewText());
+    m_overview->setHtml(overviewHtml());
     m_geometryText->setPlainText(geometryText());
     m_mechanical->setPlainText(mechanicalText());
     if (m_methodNote) {
@@ -1122,7 +1134,7 @@ void ConnectionSheet::refresh()
                 switch (cmp->outcome) {
                 case O::Meets: out = tr("✔ Atende"); break;
                 case O::DoesNotMeet: out = tr("✖ Não atende"); break;
-                case O::Indeterminate: out = tr("⁇ Indeterminado"); break;
+                case O::Indeterminate: out = tr("Indeterminado"); break;
                 case O::NotApplicable: out = tr("— Não aplicável"); break;
                 }
             }
@@ -1173,6 +1185,7 @@ void ConnectionSheet::refresh()
                 whyLines << m_state.requirementSummary;
             }
         }
+        fitDirectionalTable();
         m_stiffnessRuler->setData(sMin, sMax, siPos, siNeg, reqLabel);
         if (m_chart) {
             m_chart->setStiffnessLimits(sMin, sMax);
@@ -1431,6 +1444,11 @@ QString ConnectionSheet::overviewText() const
     if (!m_state.cause.isEmpty()) {
         lines << tr("Causa: %1").arg(m_state.cause);
     }
+    if (m_state.requiredKind == QString::fromStdString(Structura::Design::JointEngine::requiredKindName(Structura::Design::JointEngine::RequiredKind::Rigid))) {
+        if (const QString warning = ConnectionService::flexibleAgainstRigidWarning(c.type); !warning.isEmpty()) {
+            lines << warning;
+        }
+    }
     if (const QStringList premises = ConnectionService::assumedPremises(c); !premises.isEmpty()) {
         lines << QString();
         lines << tr("Premissas adotadas (não informadas por você):");
@@ -1440,6 +1458,34 @@ QString ConnectionSheet::overviewText() const
         lines << tr("• Método de cálculo versão 2: resultados salvos antes mudaram por mudança de método (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6).");
     }
     return lines.join(QLatin1Char('\n'));
+}
+
+QString ConnectionSheet::overviewHtml() const
+{
+    // X3(j): o mesmo conteudo de overviewText() em tabela curta; o simbolo de "indeterminado" (que aparecia como "??") vira palavra, com legenda
+    QString rows, other;
+    bool indeterminate = false, premises = false;
+    const QStringList lines = overviewText().split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        if (line.contains(QChar(0x2047))) {
+            indeterminate = true;
+            line.remove(QString(QChar(0x2047)) + QLatin1Char(' '));
+            line.remove(QChar(0x2047));
+        }
+        premises = premises || line.startsWith(tr("Premissas adotadas"));
+        const int colon = line.indexOf(QStringLiteral(": "));
+        if (!premises && colon > 0 && colon <= 40) {
+            rows += QStringLiteral("<tr><td style='padding:1px 8px 1px 0'><b>%1</b></td><td style='padding:1px 0'>%2</td></tr>")
+                        .arg(line.left(colon).toHtmlEscaped(), line.mid(colon + 2).toHtmlEscaped());
+        } else if (!line.isEmpty()) {
+            other += QStringLiteral("<p style='margin:2px 0'>%1</p>").arg(line.toHtmlEscaped());
+        }
+    }
+    if (indeterminate) {
+        other += QStringLiteral("<p style='margin:4px 0; color:#5b6777'><i>%1</i></p>")
+                     .arg(tr("Legenda — indeterminado: o programa não tem modelo ou dados para decidir; não é aprovação nem reprovação.").toHtmlEscaped());
+    }
+    return QStringLiteral("<table cellspacing='0'>%1</table>%2").arg(rows, other);
 }
 
 QString ConnectionSheet::geometryText() const
@@ -1953,6 +1999,11 @@ void ConnectionSheet::refreshHistoryTab()
         m_compareVerBCombo->setCurrentIndex(idxB >= 0 ? idxB : 0);
         m_updatingCompareCombos = false;
     }
+    // X3(i): com uma unica versao nao ha o que comparar: o bloco some
+    if (m_versionComparisonSection && m_cb.versions) {
+        m_versionComparisonSection->setVisible(ordered.size() >= 2);
+    }
+
     updateHistoryButtons();
 }
 
@@ -2480,11 +2531,42 @@ bool ConnectionSheet::proposeLighter()
 
 int ConnectionSheet::desiredEditorColumns() const
 {
-    auto *scroll = m_editor ? qobject_cast<QScrollArea *>(m_editor->property("scroll").value<QObject *>()) : nullptr;
-    if (scroll && scroll->viewport() && scroll->viewport()->width() >= 520) {
-        return 2;
+    return 1;   // X3(b): uma coluna de campos, com o rotulo perto do valor
+}
+
+void ConnectionSheet::fitDirectionalTable()
+{
+    if (!m_directionalTable) {
+        return;
     }
-    return width() >= 960 ? 2 : 1;
+    QHeaderView *h = m_directionalTable->horizontalHeader();
+    h->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_directionalTable->resizeColumnsToContents();
+    // X3(b): so quando o conteudo nao cabe, as colunas repartem a largura e o texto quebra linha (sem rolagem horizontal)
+    const int available = width() - 46;   // largura util da aba (o viewport so e dimensionado depois do layout)
+    if (available > 0 && h->length() > available) {
+        h->setSectionResizeMode(QHeaderView::Stretch);
+    }
+    m_directionalTable->setWordWrap(true);
+    m_directionalTable->resizeRowsToContents();
+}
+
+void ConnectionSheet::arrangeForWidth()
+{
+    fitDirectionalTable();
+    const bool narrow = width() < kStackBelowWidth;
+    if (m_geoSplitter && (m_geoSplitter->orientation() == Qt::Vertical) != narrow) {
+        // estreita: desenho cotado ACIMA dos campos; larga: campos a esquerda e desenho a direita
+        QWidget *drawing = m_geoPreview->parentWidget();
+        m_geoSplitter->setOrientation(narrow ? Qt::Vertical : Qt::Horizontal);
+        m_geoSplitter->insertWidget(narrow ? 0 : 1, drawing);
+        m_geoSplitter->setStretchFactor(0, narrow ? 2 : 3);
+        m_geoSplitter->setStretchFactor(1, narrow ? 3 : 2);
+    }
+    if (m_overviewLayout) {
+        m_overviewLayout->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        m_overviewLayout->parentWidget()->setMinimumHeight(narrow ? 460 : 240);
+    }
 }
 
 bool ConnectionSheet::eventFilter(QObject *watched, QEvent *event)
@@ -2532,6 +2614,7 @@ void ConnectionSheet::fitMechanicalChart()
 void ConnectionSheet::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
+    arrangeForWidth();
     if (m_editor && m_editorColumns > 0 && desiredEditorColumns() != m_editorColumns) {
         bool anyFocused = false;
         for (auto it = m_fieldBoxes.constBegin(); it != m_fieldBoxes.constEnd(); ++it) {
@@ -2569,7 +2652,8 @@ void ConnectionSheet::rebuildEditor()
     }
     if (!ConnectionService::steelKeys(c.type).first.isEmpty()) {
         auto *preset = new WheelCombo;
-        preset->addItem(tr("(escolher para preencher fy/fu da chapa/cantoneira)"), QString());
+        preset->addItem(tr("(escolher…)"), QString());
+        preset->setToolTip(tr("Escolher o aço preenche fy/fu da chapa/cantoneira."));
         for (const auto &s : MaterialLibrary::steelGrades()) {
             preset->addItem(QStringLiteral("%1  (fy %2 / fu %3 MPa)").arg(s.name).arg(s.fy).arg(s.fu), s.name);
         }
@@ -2662,9 +2746,10 @@ void ConnectionSheet::rebuildEditor()
             groupGrid->setHorizontalSpacing(10);
             groupGrid->setVerticalSpacing(4);
             for (int cIdx = 0; cIdx < editorCols; ++cIdx) {
-                groupGrid->setColumnStretch(cIdx * 2, 1);
+                groupGrid->setColumnStretch(cIdx * 2, 0);
                 groupGrid->setColumnStretch(cIdx * 2 + 1, 0);
             }
+            groupGrid->setColumnStretch(editorCols * 2, 1);   // a sobra fica depois do valor, nao entre o rotulo e o valor
             const bool collapsed = m_collapsedGroups.contains(title);
             toggle->setChecked(!collapsed);
             toggle->setText(QStringLiteral("%1 %2").arg(collapsed ? QStringLiteral("▸") : QStringLiteral("▾"), title));
@@ -2696,7 +2781,7 @@ void ConnectionSheet::rebuildEditor()
             connect(choice, &QComboBox::currentIndexChanged, this, [this, key](int index) { ensureDraft(); setDraftValue(key, index); });
             auto *choiceLabel = new QLabel(def.label);
             choiceLabel->setWordWrap(true);
-            choiceLabel->setMinimumWidth(100);
+            choiceLabel->setFixedWidth(kFieldLabelWidth);
             choiceLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
             addGroupPair(choiceLabel, choice);
             continue;
@@ -2736,7 +2821,7 @@ void ConnectionSheet::rebuildEditor()
         }
         auto *labelWidget = new QLabel(label);
         labelWidget->setWordWrap(true);
-        labelWidget->setMinimumWidth(100);
+        labelWidget->setFixedWidth(kFieldLabelWidth);
         labelWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);   // a altura acompanha a largura (heightForWidth): nomes de duas linhas nao sao cortados
         if (divergent.contains(def.key)) {
             labelWidget->setStyleSheet(QStringLiteral("QLabel { color:#8a5a00; font-weight:600; }"));

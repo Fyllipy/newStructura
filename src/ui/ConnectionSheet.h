@@ -11,6 +11,8 @@
 #include "app/services/ConnectionService.h"
 #include "app/services/ConnectionStateService.h"
 
+#include <QBoxLayout>
+#include <QSplitter>
 #include <QHash>
 #include <QSet>
 #include <QWidget>
@@ -80,6 +82,7 @@ public:
 
     // ---- leitura (textos das abas; tambem usados nos testes) ----
     [[nodiscard]] QString overviewText() const;
+    [[nodiscard]] QString overviewHtml() const;   ///< X3(j): o resumo exibido (tabela curta)
     [[nodiscard]] QString geometryText() const;
     [[nodiscard]] QString mechanicalText() const;
     [[nodiscard]] QString verificationsText() const;   ///< o memorial (ConnectionService::memorialText)
@@ -182,6 +185,12 @@ private:
     void refresh();                       // recalcula estado e avaliacao e atualiza as abas
     void rebuildEditor();                 // formulario do rascunho
     [[nodiscard]] int desiredEditorColumns() const;
+    void fitDirectionalTable();
+    void arrangeForWidth();   ///< X3(b): desenho acima dos campos e Visao geral empilhada quando a ficha e estreita
+    static constexpr int kStackBelowWidth = 1000;
+    static constexpr int kFieldLabelWidth = 300;
+    QSplitter *m_geoSplitter {nullptr};
+    QBoxLayout *m_overviewLayout {nullptr};
     void pushUndo();
     [[nodiscard]] const NodeConnection &current() const { return m_editing ? m_draft : m_base; }
     [[nodiscard]] Structura::App::Services::StateInputs inputs(const NodeConnection &c) const;

@@ -11,6 +11,7 @@
 #include "ConnectionMarks.h"
 #include "NodeRequirementPanel.h"
 #include "TypologySelectionDialog.h"
+#include "WorkSplitter.h"
 #include "ViewOptionsBar.h"
 #include "ConnectionSheet.h"
 #include "SelectionModel.h"
@@ -692,7 +693,16 @@ void MainWindow::onConnectionManager()
         // X3(a): sem viga selecionada no modelo, "Aplicar tipologia" fica desabilitado (a escolha nao se perde num aviso depois do clique)
         const auto selected = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
         const QString reason = selected.isEmpty() ? tr("Selecione no modelo a viga que se liga ao apoio para poder aplicar; enquanto isso você pode navegar pelas tipologias.") : QString();
-        const int type = Structura::UI::TypologySelectionDialog::pickConnectionType(this, reason);
+        QString context;
+        if (selected.size() == 1) {
+            for (const auto &bar : m_sceneController->bars()) {
+                if (selected.contains(bar.id)) {
+                    context = tr("barra %1 selecionada no modelo (o nó é escolhido a seguir)").arg(bar.externalId);
+                }
+            }
+        }
+        static int lastChoice = -1;   // X3(a): a escolha nao se perde quando o dialogo e fechado para selecionar a viga
+        const int type = Structura::UI::TypologySelectionDialog::pickConnectionType(this, reason, context, &lastChoice);
         return type < 0 ? 0 : createAndAddConnection(type);
     };
     cb.openNodeScreen = [this, pickTypeFn](int nodeId) -> bool {
@@ -813,6 +823,7 @@ void MainWindow::onConnectionManager()
                 tp.supportMemberId = p.second;
                 tp.beam = connectionModelMember(p.first);
                 tp.support = p.second > 0 ? connectionModelMember(p.second) : std::nullopt;
+                tp.requiresRigid = panel && panel->pairRequiresRigid(p.first, p.second);
                 targets.append(tp);
             }
             // barras do par: numero, papel, perfil, comprimento e grupo (do projeto); a miniatura do no traz os numeros
@@ -992,35 +1003,21 @@ void MainWindow::showWorkPage(int page)
     m_workStack->setCurrentIndex(std::min(page, static_cast<int>(m_workStack->count()) - 1));
     m_workTitle->setText(page == 0 ? tr("Gerenciador de ligações") : tr("Ficha da ligação"));
     const int total = std::max(400, m_workSplitter->height());
-    // altura do topo: a LEMBRADA do usuario para esta pagina; senao a que o conteudo pede (gerenciador 35-60%; ficha 80%)
-    const QString key = page == 0 ? QStringLiteral("workSplitter/topFraction/manager") : QStringLiteral("workSplitter/topFraction/sheet");
-    const double remembered = QSettings().value(key, 0.0).toDouble();
-    int top = 0;
-    if (remembered >= 0.2 && remembered <= 0.8) {
-        top = static_cast<int>(total * remembered);
-    } else if (page == 0 && m_connectionManagerPanel) {
-        top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, m_connectionManagerPanel->preferredHeight(), 0.35, 0.60);
-    } else {
-        top = Structura::UI::ConnectionSheet::preferredTopHeight(total);
+    // empilhado: altura que o conteudo pede (gerenciador 35-60%; ficha 80%); lado a lado: ficha ~55 %. A fracao escolhida pelo usuario e lembrada por pagina.
+    int top = Structura::UI::ConnectionSheet::preferredTopHeight(total);
+    if (page == 0 && m_connectionManagerPanel) {
+        // X3(f): vazio ocupa menos altura
+        const bool empty = m_connectionManagerPanel->isEmptyList();
+        top = Structura::UI::ConnectionManagerPanel::topHeightFor(total, m_connectionManagerPanel->preferredHeight(), empty ? 0.22 : 0.35, empty ? 0.30 : 0.60);
     }
-    if (!m_workTop->isVisible()) {
-        m_workTop->show();
-    }
-    m_workSplitter->setSizes({top, total - top});
+    m_workTop->show();
+    const QWidget *current = m_workStack->currentWidget();
+    static_cast<Structura::UI::WorkSplitter *>(m_workSplitter)->setPage(page == 0 ? QStringLiteral("manager") : QStringLiteral("sheet"),
+                                                                       current ? current->minimumSizeHint().width() : 0, static_cast<double>(top) / total);
     m_workPage = page;
     if (m_connectionManagerPanel) {
         const int draftId = (page == 0 && m_connectionSheet && m_connectionSheet->hasUnsavedDraft()) ? m_connectionSheet->currentConnectionId() : 0;
         m_connectionManagerPanel->setActiveDraftConnectionId(draftId);
-    }
-    if (!m_workSplitterConnected) {
-        m_workSplitterConnected = true;
-        connect(m_workSplitter, &QSplitter::splitterMoved, this, [this]() {   // a divisao fica lembrada, por pagina
-            const int all = m_workSplitter->height();
-            if (all > 0 && m_workTop->isVisible()) {
-                const QString k = m_workPage == 0 ? QStringLiteral("workSplitter/topFraction/manager") : QStringLiteral("workSplitter/topFraction/sheet");
-                QSettings().setValue(k, static_cast<double>(m_workSplitter->sizes().value(0)) / all);
-            }
-        });
     }
 }
 
@@ -1028,6 +1025,7 @@ void MainWindow::hideWorkTop()
 {
     if (m_workTop) {
         m_workTop->hide();
+        static_cast<Structura::UI::WorkSplitter *>(m_workSplitter)->applyModelVisibility();
     }
 }
 
