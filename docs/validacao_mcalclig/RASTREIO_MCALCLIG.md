@@ -37,3 +37,6 @@ Nenhum ponto novo foi apoiado no material do mCalcLIG. As fontes da rodada (Oliv
 ## Rodada L/M (06/12/2026)
 
 Nenhum ponto novo foi apoiado no material do mCalcLIG. Fontes da rodada: Manual Gerdau PBE (L3), CBFEM book (L4), teses Tristão, Bessa, Yılmaz, artigos de Duarte, Yan, Ajwad, Garifullin, Nardino e dissertação Silva (M). O `RELATORIO.md` continua dizendo "nenhum caso validado contra o mCalcLIG executado".
+
+## Rodada R
+Nenhum caso novo foi validado contra o mCalcLIG executado. Itens baseados no material do mCalcLIG: inalterados. Novas evidências são de fontes publicadas (CBFEM book 5.1, 7.1, 8.2, 10.3; CIDECT DG1) registradas em REFERENCIAS_PUBLICADAS.md.

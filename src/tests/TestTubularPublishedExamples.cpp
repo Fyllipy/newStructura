@@ -7,6 +7,7 @@
 #include <QTextStream>
 #include <QtTest/QtTest>
 
+#include <array>
 #include <cmath>
 
 namespace TE = Structura::Design::TubularEn;
@@ -108,6 +109,81 @@ private slots:
         QVERIFY(program < cidect && program < fem);                       // EN abaixo do CIDECT e do MEF (lado conservador)
     }
 
+    // R1: CBFEM book cap. 7.1 (Tabelas 7.1.3 a 7.1.8, PDF p. 128-137): FMM da prEN 1993-1-8:2020 (eq. 7.1.1 a 7.1.5), 6 T/Y, 17 X com resultado impresso (o exemplo 16 da
+    // Tabela 7.1.5 nao tem linha na Tabela 7.1.6: as linhas 16 e 17 impressas sao os exemplos 17 e 18) e 10 K gap. Colunas: FMM do livro e CBFEM.
+    void cbfem71_fmm2020_implementationAndMethod()
+    {
+        struct R { int kind; double t0, d1, t1, th, g, fmm, cbfem; };
+        const int T = TE::ChsJointInput::TY, X = TE::ChsJointInput::X, K = TE::ChsJointInput::KGap;
+        const R cases[] = {
+            {T, 5.0, 48.3, 5.0, 90, 0, 56.9, 60.2}, {T, 5.0, 114.3, 6.3, 90, 0, 122.0, 117.2}, {T, 6.3, 114.3, 6.3, 90, 0, 185.0, 193.8},
+            {T, 10.0, 60.3, 5.0, 90, 0, 225.8, 240.8}, {T, 18.0, 159.0, 14.0, 90, 0, 1842.8, 1618.0}, {T, 8.0, 48.3, 5.0, 90, 0, 132.7, 142.0},
+            {X, 6.3, 60.3, 5.0, 90, 0, 88.8, 88.7}, {X, 8.0, 76.1, 5.0, 90, 0, 155.7, 152.0}, {X, 10.0, 139.7, 10.0, 90, 0, 390.9, 395.0},
+            {X, 12.5, 114.3, 6.3, 90, 0, 478.7, 461.0}, {X, 10.0, 76.1, 5.0, 90, 0, 235.3, 219.0}, {X, 8.0, 114.3, 6.3, 90, 0, 209.7, 219.0},
+            {X, 6.3, 48.3, 5.0, 60, 0, 93.7, 85.2}, {X, 6.3, 114.3, 6.3, 60, 0, 155.6, 164.0}, {X, 8.0, 60.3, 5.0, 60, 0, 159.5, 148.5},
+            {X, 10.0, 114.3, 6.3, 60, 0, 365.8, 383.0}, {X, 12.5, 139.7, 10.0, 60, 0, 682.1, 703.0}, {X, 8.0, 139.7, 10.0, 60, 0, 298.7, 336.0},
+            {X, 6.3, 48.3, 5.0, 30, 0, 162.3, 181.5}, {X, 6.3, 193.7, 16.0, 30, 0, 555.8, 582.0}, {X, 6.3, 219.1, 20.0, 30, 0, 749.7, 727.0},
+            {X, 8.0, 168.3, 12.5, 30, 0, 669.1, 766.0}, {X, 12.5, 168.3, 12.5, 30, 0, 1527.7, 1578.0},
+            {K, 4.5, 139.7, 10.0, 60, 20.1, 213.3, 229.6}, {K, 4.5, 219.1, 20.0, 60, 39.9, 367.5, 344.0}, {K, 5.0, 88.9, 5.0, 60, 9.9, 165.4, 170.0},
+            {K, 5.0, 219.1, 20.0, 60, 39.9, 443.6, 398.0}, {K, 6.3, 48.3, 5.0, 60, 9.9, 149.2, 150.5}, {K, 6.3, 60.3, 5.0, 60, 9.9, 175.7, 177.5},
+            {K, 8.0, 114.3, 6.3, 60, 12.5, 501.1, 469.0}, {K, 8.0, 139.7, 10.0, 60, 20.1, 605.6, 551.0}, {K, 6.3, 114.3, 6.3, 60, 12.5, 324.4, 332.0},
+            {K, 6.3, 139.7, 10.0, 60, 20.1, 392.4, 363.0},
+        };
+        QStringList csv;
+        csv << "tipo;caso;t0;d1;t1;theta;g;FMM_livro_kN;CBFEM_kN;FMM2020_produto_kN;impl_pct;EN2005_produto_kN;metodo_FMM_vs_CBFEM_pct;lado;fora_Tabela_7.1.2";
+        double worstImpl = 0.0, worstMethod = 0.0;
+        int idx[3] = {0, 0, 0}, within[3] = {0, 0, 0}, against[3] = {0, 0, 0}, outside[3] = {0, 0, 0}, total[3] = {0, 0, 0};
+        const char *names[] = {"T/Y", "X", "K"};
+        for (const R &c : cases) {
+            const int k = c.kind == T ? 0 : c.kind == X ? 1 : 2;
+            ++idx[k]; ++total[k];
+            TE::Fmm2020Input in;
+            in.kind = c.kind; in.d0 = 219.1; in.t0 = c.t0; in.fy0 = 355.0; in.d1 = c.d1; in.t1 = c.t1; in.theta1 = c.th; in.fy1 = 355.0;
+            in.d2 = c.d1; in.t2 = c.t1; in.theta2 = c.th; in.fy2 = 355.0; in.gap = c.g; in.bypassRange = true;
+            const auto r = TE::chsFmm2020(in);
+            QVERIFY(r.valid);
+            const double impl = 100.0 * (r.nRd / 1e3 - c.fmm) / c.fmm;
+            const double method = 100.0 * (c.fmm - c.cbfem) / c.cbfem;   // FMM contra CBFEM: > 0 = FMM acima do MEF = contra a seguranca
+            worstImpl = std::max(worstImpl, std::abs(impl));
+            worstMethod = std::max(worstMethod, std::abs(method));
+            if (std::abs(method) <= 20.0) ++within[k];
+            if (method > 0.0) ++against[k];
+            if (!r.limit.empty()) ++outside[k];
+            TE::ChsJointInput old;
+            old.kind = c.kind; old.d0 = 219.1; old.t0 = c.t0; old.fy0 = 355.0; old.d1 = c.d1; old.t1 = c.t1; old.theta1 = c.th;
+            old.d2 = c.d1; old.t2 = c.t1; old.theta2 = c.th; old.gap = c.g; old.gammaM5 = 1.0; old.bypassRange = true;
+            const auto o = TE::chsJoint(old);
+            csv << QString("%1;%2;%3;%4;%5;%6;%7;%8;%9;%10;%11;%12;%13;%14;%15").arg(names[k]).arg(idx[k]).arg(c.t0).arg(c.d1).arg(c.t1).arg(c.th).arg(c.g)
+                       .arg(c.fmm, 0, 'f', 1).arg(c.cbfem, 0, 'f', 1).arg(r.nRd / 1e3, 0, 'f', 1).arg(impl, 0, 'f', 2).arg(o.n1Rd / 1e3, 0, 'f', 1).arg(method, 0, 'f', 1)
+                       .arg(method > 0.0 ? "contra a seguranca" : "conservador").arg(r.limit.empty() ? "dentro" : "fora");
+        }
+        QVERIFY2(worstImpl < 0.5, "implementacao x FMM impresso: pior desvio acima de 0,5 %");
+        QVERIFY(worstMethod < 14.0);   // o livro diz < 14 % (FMM x CBFEM)
+        for (int k = 0; k < 3; ++k) {
+            qInfo().noquote() << QString("FMM2020 %1: %2 casos; |FMM-CBFEM| <= 20 %%: %3; FMM acima do CBFEM (contra a seguranca): %4; fora da Tabela 7.1.2: %5")
+                                     .arg(names[k]).arg(total[k]).arg(within[k]).arg(against[k]).arg(outside[k]);
+        }
+        qInfo().noquote() << QString("pior implementacao %1 %; pior metodo %2 %").arg(worstImpl, 0, 'f', 2).arg(worstMethod, 0, 'f', 1);
+        const QByteArray out = qgetenv("STRUCTURA_FMM_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+    }
+
+    void fmmRangeGateRejectsTiGreaterThanT0()
+    {
+        TE::Fmm2020Input in;
+        in.kind = TE::ChsJointInput::X;
+        in.d0 = 219.1; in.t0 = 6.3; in.fy0 = 355; in.d1 = 193.7; in.t1 = 16.0; in.theta1 = 30; in.fy1 = 355;
+        const auto r = TE::chsFmm2020(in);
+        QVERIFY(!r.valid);
+        QVERIFY(r.limit.find("t_i > t0") != std::string::npos);
+        in.bypassRange = true;
+        QVERIFY(TE::chsFmm2020(in).valid);
+    }
+
     void goldenOfDisabledModels()
     {
         QStringList lines;
@@ -123,6 +199,13 @@ private slots:
             k3.gap = 0.33 * k3.d0; k3.gammaM5 = 1.0;
             const auto r = TE::chsJoint(k3);
             lines << QString("CHS K-gap Silva K3: N1,Rd %1 N; N2,Rd %2 N; punch1 %3 N; kg %4; kp %5").arg(r.n1Rd, 0, 'f', 0).arg(r.n2Rd, 0, 'f', 0).arg(r.punching1, 0, 'f', 0).arg(r.kg, 0, 'f', 4).arg(r.kp, 0, 'f', 4);
+        }
+        for (const auto &c : {std::array<double, 6>{0, 5.0, 48.3, 5.0, 90, 0}, std::array<double, 6>{1, 6.3, 60.3, 5.0, 90, 0}, std::array<double, 6>{2, 4.5, 139.7, 10.0, 60, 20.1}}) {
+            TE::Fmm2020Input f;
+            f.kind = c[0] == 0 ? TE::ChsJointInput::TY : c[0] == 1 ? TE::ChsJointInput::X : TE::ChsJointInput::KGap;
+            f.d0 = 219.1; f.t0 = c[1]; f.fy0 = 355.0; f.d1 = c[2]; f.t1 = c[3]; f.theta1 = c[4]; f.fy1 = 355.0; f.d2 = c[2]; f.t2 = c[3]; f.theta2 = c[4]; f.fy2 = 355.0; f.gap = c[5]; f.bypassRange = true;
+            const auto r = TE::chsFmm2020(f);
+            lines << QString("CHS FMM2020 kind %1 t0 %2 d1 %3: plastificacao %4 N; puncionamento %5 N; NRd %6 N").arg(int(c[0])).arg(c[1]).arg(c[2]).arg(r.plastification, 0, 'f', 0).arg(r.punching, 0, 'f', 0).arg(r.nRd, 0, 'f', 0);
         }
         const QString text = lines.join("\r\n") + "\r\n";
         QFile golden(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/modelos_desligados.txt"));

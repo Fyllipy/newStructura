@@ -20,6 +20,7 @@ struct ChsJointInput {
     double gap {0.0};                            ///< g (mm), so K
     double sigmaP {0.0};                         ///< sigma_p,Ed no banzo (MPa), COMPRESSAO POSITIVA (7.4: np = sigma_p,Ed / fy0)
     double gammaM5 {1.0};
+    bool bypassRange {false};                    ///< SO COMPARACAO ENTRE METODOS: calcula fora da Tabela 7.1 e registra o motivo em `limit` (nunca usar no produto)
 };
 
 struct ChsJointResult {
@@ -36,5 +37,26 @@ struct ChsJointResult {
 inline bool releasedToUser = false;
 
 [[nodiscard]] ChsJointResult chsJoint(const ChsJointInput &in);
+
+/// prEN 1993-1-8:2020, cap. 9 (Failure Mode Method) como o CBFEM book 7.1.1 o transcreve (eq. 7.1.1 a 7.1.5 e Tabela 7.1.2). DESLIGADO do usuario (releasedToUser).
+/// Cf (fator de material), Qf (fator de tensao no banzo) e gammaM5 NAO sao definidos no livro; os defaults 1,0 sao os unicos valores consistentes com os 33 resultados
+/// impressos (banzo sem carga, S355) e valem so para esse dominio. Nao ha N2,Rd de K impresso: so N1,Rd (diagonais iguais).
+struct Fmm2020Input {
+    int kind {ChsJointInput::KGap};
+    double d0 {0.0}, t0 {0.0}, fy0 {0.0};
+    double d1 {0.0}, t1 {0.0}, theta1 {90.0}, fy1 {0.0};
+    double d2 {0.0}, t2 {0.0}, theta2 {90.0}, fy2 {0.0};
+    double gap {0.0};
+    double eccentricity {0.0};
+    double cf {1.0}, qf {1.0}, gammaM5 {1.0};
+    bool bypassRange {false};   ///< so comparacao entre metodos
+};
+struct Fmm2020Result {
+    bool valid {false};
+    std::string limit;
+    double plastification {0.0}, punching {0.0}, chordShear {0.0};
+    double nRd {0.0};
+};
+[[nodiscard]] Fmm2020Result chsFmm2020(const Fmm2020Input &in);
 
 } // namespace Structura::Design::TubularEn

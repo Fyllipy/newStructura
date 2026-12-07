@@ -80,3 +80,13 @@ O código (`baseMomentResistanceTensionCompression`, `BaseResistanceService::com
 - **Mistas (161–167):** Anexo O implementado, mas sem reprodução de ensaio; a força axial no painel e a laje *slim-floor* não são cobertas pelo Anexo O. Continua ⊘ ao usuário.
 
 **Causa (N2):** nos 12 pontos contra a segurança o T-stub da EN é governado pelos chumbadores (modo 3); o manual limita a tração por uma flexão da placa não impressa (empiricamente Td ≤ 4 (t²/6)(1,25 fy/1,1), 105 de 105 pontos reproduzidos). Nada no texto da EN ou da NBR 8800:2024 demonstra erro do produto; a liberação segue desligada. Ver `REFERENCIAS_PUBLICADAS.md`, seção N2.
+
+## Rodada R — o que seria preciso (⊘ definitivo até haver fonte nova)
+
+- **Mistas 161–167:** valores de kr impressos (não em figura) e/ou ensaios com axial no painel; cobertura de *slim-floor*.
+- **Emendas com talas (3, 131, 136, 148):** exemplo resolvido de Sj,ini (k11/k12) ou ensaio de emenda sob momento.
+- **Sj,ini do 143:** rigidez do T-stub do fabricante; o CBFEM 5.1 mostra CM 4,13 vezes o CBFEM (484 727 contra 117 240 kN/m).
+- **Rigidez de tubulares:** fórmula de rigidez com exemplo resolvido (EN 1993-1-8:2024 ou CIDECT).
+- **Rigidez de ligações simples:** montagem rotacional não dada pela EN 6.3; ensaios.
+- **Bases com tração:** geometria impressa dos chumbadores em exemplos do CBFEM 8.2/10.3 e texto da EN 1992-4 para o cone de concreto.
+- **Categoria no programa:** tipologias sem modelo mecânico validado mostram só a verificação de resistência (NBR 8800:2024) e a linha "Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação".

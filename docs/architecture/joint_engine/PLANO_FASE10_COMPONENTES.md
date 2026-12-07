@@ -324,3 +324,9 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - **Tubulares CHS K-gap: NÃO liberar** (1 de 4 casos validado, 1 fonte, nenhum T/Y ou X). Mantém desligado. Bases com tração, mistas, emendas com talas e Sj,ini do 143: seguem desligados/⊘.
 - **Prioridade:** reforçar a evidência das tipologias já liberadas (7, 135, 144–147, bases sem tração), depois as famílias do manual Gerdau, depois fechar os tubulares. Nada novo ligado ao usuário; golden existente intocado; nada calibrado.
 - **Q1:** Leissmann/Gonçalves fora do domínio do modelo (fileira interna, α da Figura 6.11); 10.2: produto omite Vwp,add (EN 6.2.6.1(4), conservador, não alterado); CM do livro internamente inconsistente (z 285,5 contra 314,5 mm). Q2: exemplos do Gerdau são consultas de tabela; 1 caso reproduzido (LCPP, indicativo). Q3: implementação EN verificada por script independente (0,000 %) e por Silva K3 (−0,3 %); NBR 16239 ausente. Q4: `docs/validacao_mcalclig/MAPA_LIBERACAO.md`.
+
+## Decisões do dono — rodada R (06/12/2026)
+- Vwp,add não aplicado; golden das tipologias completas intocado.
+- Tubulares CHS: método selecionado = FMM da prEN 1993-1-8:2020 cap. 9 (implementado DESLIGADO em `TubularEn::chsFmm2020`; 33 casos do CBFEM 7.1: implementação ≤ 0,08 %, método ≤ 13,9 % contra o CBFEM). EN 2005 e testes ficam para comparação.
+- ⊘ definitivo até fonte nova: mistas, talas, Sj,ini do 143, rigidez de tubulares e de ligações simples.
+- Tipologias sem modelo mecânico validado vão para categoria própria na interface (`TypologyCapabilityService::mechanicalModelValidated`); resistência inalterada.

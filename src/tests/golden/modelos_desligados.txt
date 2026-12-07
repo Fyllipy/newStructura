@@ -3,3 +3,6 @@ CHS K-gap J3: N1,Rd 271329 N; N2,Rd 271329 N; punch1 1329469 N; kg 1.7354; kp 0.
 CHS K-gap J2mod: N1,Rd 381988 N; N2,Rd 381988 N; punch1 1329469 N; kg 2.2348; kp 0.7186
 CHS K-gap J2modK: N1,Rd 484134 N; N2,Rd 484134 N; punch1 1329469 N; kg 2.2348; kp 0.9107
 CHS K-gap Silva K3: N1,Rd 1470124 N; N2,Rd 1470124 N; punch1 3431275 N; kg 1.7081; kp 1.0000
+CHS FMM2020 kind 0 t0 5 d1 48.3: plastificacao 56937 N; puncionamento 155502 N; NRd 56937 N
+CHS FMM2020 kind 1 t0 6.3 d1 60.3: plastificacao 88807 N; puncionamento 244611 N; NRd 88807 N
+CHS FMM2020 kind 2 t0 4.5 d1 139.7: plastificacao 213368 N; puncionamento 503562 N; NRd 213368 N
