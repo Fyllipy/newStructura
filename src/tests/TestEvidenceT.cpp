@@ -193,6 +193,41 @@ private slots:
         QVERIFY(csv.size() > 2);
     }
 
+    // W1: produto = NBR 8800:2024 calculada de forma independente (docs/validacao_mcalclig/scripts/nbr8800_w1_casos_independentes.py, escrito do texto da norma): contato
+    // do parafuso extremo do JRC 2.1.8 (6.3.3.3-a, 1,2/2,4), cisalhamento e bloco de cisalhamento das talas de alma do P398 D.1 (6.5.5 e 6.5.6, Cts = 1,0). A divergencia
+    // com o valor publicado (EN) e da NORMA, nao do produto. Valores do script: 105,17; 976,71; 1310,22 kN.
+    void w1_productEqualsIndependentNbr()
+    {
+        namespace D = Structura::Design::Connections;
+        auto find = [](const std::vector<D::Check> &cs, const char *name) {
+            for (const auto &c : cs) {
+                if (c.name == name) { return c.resistance; }
+            }
+            return -1.0;
+        };
+        D::GussetInput g;
+        g.grade.name = "6.8"; g.grade.fub = 600.0; g.grade.fyb = 480.0; g.grade.highStrength = false;
+        g.db = 20.0; g.rows = 5; g.lines = 1; g.pitch = 70.0; g.endDistLeg = 40.0; g.edgeDistLeg = 35.0; g.endDistGusset = 40.0; g.edgeDistGusset = 100.0;
+        g.bars = 2; g.barArea = 935.0; g.barLegThickness = 6.0; g.barEccentricity = 21.7; g.bar = {355.0, 510.0};
+        g.gussetThickness = 8.0; g.gusset = {355.0, 510.0}; g.gussetWidth = 400.0; g.freeLength = 100.0; g.tension = 580.0e3;
+        const double contact = find(D::checkGusset(g), "Pressao de contato / rasgamento (chapa)");
+        QVERIFY2(std::abs(contact / 105.17 - 1.0) < 0.005, qPrintable(QString::number(contact)));
+        D::SpliceInput in;
+        in.grade.name = "8.8"; in.grade.fub = 800.0; in.grade.fyb = 640.0; in.grade.highStrength = true;
+        in.db = 20.0; in.beamDepth = 453.4; in.flangeWidth = 189.9; in.flangeThickness = 12.7; in.webThickness = 8.5; in.webHeight = 407.6; in.beamArea = 8550.0; in.beam = {275.0, 410.0};
+        in.flangeRows = 3; in.flangeLines = 2; in.flangePitch = 80.0; in.flangeGauge = 120.0; in.flangeEnd = 60.0; in.flangeEdge = 30.0;
+        in.outerPlateWidth = 180.0; in.outerPlateThickness = 12.0; in.plates = {275.0, 410.0};
+        in.webRows = 3; in.webCols = 2; in.webPitch = 120.0; in.webGauge = 85.0; in.webEdgeH = 50.0; in.webEdgeV = 50.0; in.webPlateThickness = 10.0; in.webPlates = 2;
+        in.gap = 40.0; in.moment = 200.0e6; in.shear = 150.0e3; in.axial = -150.0e3;
+        const auto sp = D::checkSplice(in);
+        const double shear = find(sp, "Talas de alma: cisalhamento");
+        const double block = find(sp, "Talas de alma: cisalhamento de bloco");
+        QVERIFY2(std::abs(shear / 976.71 - 1.0) < 0.005, qPrintable(QString::number(shear)));
+        QVERIFY2(std::abs(block / 1310.22 - 1.0) < 0.005, qPrintable(QString::number(block)));
+        // a EN (P398) publica 850 e 1040: a diferenca e da norma (fator 1,27 sem equivalente na 6.5.5; 0,6/raiz(3); gama; furo +2 mm; caminho do bloco)
+        QVERIFY(shear > 850.0 * 1.14 && block > 1040.0 * 1.25);
+    }
+
     // U4(c): CBFEM 5.1, Tab. 5.1.1 (geometria impressa) e Tab. 5.1.3 (resistencia CM e CBFEM impressas) pelo nucleo TStub (EN 6.2.4). O comprimento efetivo leff NAO e impresso
     // (o livro imprime so o comprimento b do T-stub); aqui leff,cp = min(2 pi m; b) e leff,nc = min(4m + 1,25e; b), por aplicacao da EN: e uma SUPOSICAO. Os 20 casos sao
     // INDICATIVOS e NAO contam para o criterio (regra do dono: nao inferir dado nao impresso). Aco S235 (impresso para a amostra tf20; as demais amostras nao repetem o aco).

@@ -358,3 +358,10 @@ Correção: a NBR 16239, 6.1.2, exige θ ≥ 30°, g ≥ t1+t2, q/p ≥ 0,25, t 
 - JRC 2015, 2.2.6 (p. 207): solda da cantoneira dupla (a = 4 mm; 65,3 e 175,3 mm): não comparada (eletrodo não impresso).
 - SCI P398, exemplo D.1 (folhas 1–12): emenda de viga 457×191×67 UKB S275, M20 8.8: 94,1 (parafuso); 547 (mesa líquida); 582 (flambagem); 850 (alma cisalhamento); 1040 (bloco de alma).
 - CBFEM (Wald), 5.3 (MRd = 31 kNm), 5.5 (FRd = 320 kN) e 5.6 (NRd = 527 kN): ver MAPA_LIBERACAO, Rodada V.
+
+## Rodada W
+
+- Cálculo independente pela NBR 8800:2024 (6.3.3.2, 6.3.3.3-a, 6.5.5, 6.5.6, 5.2.4.1-a, Tabela 3, Tabela 14): `scripts/nbr8800_w1_casos_independentes.py`. Produto = NBR nos três casos (JRC 2.1.8 contato 105,17 kN; P398 D.1 cisalhamento das talas 976,71 kN e bloco 1310,22 kN). Os valores publicados (98,9; 850; 1040 kN) divergem por diferença de norma, não por defeito: **diferença de norma, NBR prevalece**, não validação por exemplo publicado.
+- CBFEM 5.6 (Fig. 5.6.8): 7 parafusos M20 10.9 em grade 3×3 menos 2 (e1 = 45, p1 = 70, p2 = 60), chapa 450×410×8: padrão irregular, não executável no produto; escoamento NBR de Whitmore × γa1 = 529,5 kN contra 527 kN publicados.
+- P398 D.1: fator 1,27 do cisalhamento bruto das talas (folha 10) sem equivalente na NBR 6.5.5.
+- X circular a 350 MPa (VMB 350): ⊘ por falta de evidência.

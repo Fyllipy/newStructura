@@ -139,10 +139,10 @@ Diferenças EN × NBR: γM2 = 1,25 (EN) contra γa2 = 1,35 e γa1 = 1,10 (NBR); 
 | P398 D.1 | tala de mesa, compressão | 582 | 540,0 | −7,2 % | seguro |
 | P398 D.1 | talas de alma, cisalhamento | 850 | 976,7 | +14,9 % | contra a segurança |
 | P398 D.1 | talas de alma, bloco de cisalhamento | 1040 | 1310,2 | +26,0 % | contra a segurança, > 20 % |
-| CBFEM 5.6 | contato (7 M20 10.9, γ = 1) | 527 | 609,3 (×γ 1,35 = 822) | +15,6 % (+56 %) | contra a segurança |
+| CBFEM 5.6 | ~~contato (7 M20 10.9)~~ | 527 | ~~609,3~~ | **RETIRADO na rodada W**: o padrão de 7 parafusos (grade 3×3 menos 2) não é representável no produto; a entrada do V3 (uma linha de 7) era um mapeamento errado | — |
 
 - Emenda de viga (P398 D.1): **critério NÃO atendido** (bloco de alma +26,0 %). Flag mantida desligada. A distribuição de esforços também difere (o produto leva todo o momento nas mesas).
-- Gusset/cantoneira dupla (JRC 2.1.8, CBFEM 5.6): o JRC 2.1.8 está dentro de 20 % sem contra-segurança além de +6,3 %, mas o CBFEM 5.6 não (e só há 2 casos): **critério NÃO atendido**. Flag desligada.
+- Gusset/cantoneira dupla: só o JRC 2.1.8 é executável (1 caso); o CBFEM 5.6 **não** é executável no produto (padrão de parafusos irregular; ver rodada W). **Critério NÃO atendido** (menos de 3 casos). Flag desligada.
 - JRC 2.2.6 (soldas da cantoneira dupla): **não executável sem inferir**. O JRC usa βw e fu do aço-base; o produto usa a resistência do eletrodo (fw), que o JRC não imprime.
 - CBFEM 5.3 (chapa de topo no eixo de menor inércia): sem tipologia equivalente no produto.
 - CBFEM 5.5 (emenda por atrito, M20 8.8): o produto devolve ⊘ NÃO VERIFICÁVEL porque a Tabela 19 só dá a protensão de A325/A490 (não 8.8). Não foi inferida.
@@ -154,3 +154,45 @@ Diferenças EN × NBR: γM2 = 1,25 (EN) contra γa2 = 1,35 e γa1 = 1,10 (NBR); 
 - Consumidores de Sj,ini, classe, curva M–θ e régua de rigidez: `evaluateForUser` (gate por `mechanicalModelValidated`), e os que chamam `JointComponentService::evaluate` direto (`ConnectionMechanicalResponseService`, `ConnectionStateService`, `ConnectionSheet`) não têm modelo para 181–186, então devolvem "indisponível". Teste novo `tubularFamilyNeverGivesStiffnessOnTheMechanicalConsumers` trava isso (guarda estrutural: sem modelo tubular não há mutação que o derrube sem criar um modelo).
 - Descoberto: nenhum ponto de interface mostra rigidez tubular.
 - Sem teste: a lambda do MainWindow que chama `evaluateForUser` precisa da janela; coberta uma camada abaixo (`evaluateForUserNeverReturnsStiffnessForUnvalidatedTypologies`). Ficaram sem cobertura os três pontos de ligação em `MainWindowJoints.cpp`.
+
+## Rodada W
+
+Três categorias, não misturar: **validado por exemplo publicado** (o produto reproduz o valor impresso), **confere com o texto da NBR** (o produto iguala um cálculo independente feito do texto da norma) e **diferença de norma, NBR prevalece** (a NBR dá outro valor que o exemplo publicado em EN, por fórmula ou item).
+
+Observação: o X circular sai ⊘ para fy = 350 MPa (inclusive VMB 350) por falta de evidência nessa faixa (V1); não é limite da norma, é limite da validação.
+
+### W1. Casos contra a segurança do V3 (script: `scripts/nbr8800_w1_casos_independentes.py`, escrito do texto da NBR 8800:2024; teste `w1_productEqualsIndependentNbr`)
+| Caso | Publicado (EN) | NBR independente | Produto | Produto × NBR | Causa da diferença com o publicado | Veredito |
+|---|---|---|---|---|---|---|
+| JRC 2.1.8, contato do parafuso extremo | 98,9 kN | 105,17 kN | 105,17 kN | 0,0 % | EN: 2,5·αb·d·t·fu/γM2 com αb = e1/(3·d0) = 0,606 e γM2 = 1,25. NBR 6.3.3.3-a: 1,2·lf·t·fu/γa2 (≤ 2,4·db·t·fu/γa2) com lf = 40 − 22/2 = 29 mm e γa2 = 1,35. Fórmulas diferentes (linear em e1 da borda do furo, contra αb·k1 pelo centro) | produto = NBR; diferença de norma, NBR prevalece |
+| P398 D.1, cisalhamento das talas de alma | 850 kN | 976,71 kN | 976,71 kN | 0,0 % | ver decomposição abaixo | produto = NBR; diferença de norma |
+| P398 D.1, bloco de cisalhamento das talas de alma | 1040 kN (uma coluna) | 1310,22 kN (duas colunas, caminho do produto); 939,70 kN (uma coluna, caminho do P398) | 1310,22 kN | 0,0 % | EN: fu·Ant/γM2 + fy·Anv/(√3·γM0) com área líquida de cisalhamento; NBR 6.5.6: (0,60·fy·Agv + Cts·fu·Ant)/γa2 com área BRUTA de cisalhamento e γa2 = 1,35. O P398 usa uma coluna (Ant = 390 mm²), o produto o bloco que envolve as duas colunas (Ant = 1980 mm²) | produto = NBR para o caminho que ele verifica; **o produto não verifica o caminho de uma coluna** (decisão em aberto, abaixo) |
+| CBFEM 5.6 | 527 kN | escoamento de Whitmore × γa1: 529,5 kN (+0,5 %) | não executável (padrão irregular) | — | CBFEM usa aço bilinear sem encruamento (fu não entra); coincide com o escoamento NBR da seção de Whitmore | **retirado do V3**; produto não executa o caso |
+
+**Decomposição do cisalhamento das talas de alma (P398 D.1).** Dados mapeados iguais ao exemplo: 2 talas 340×10 mm, fy 275, fu 410, 3 furos de M20 (d0 = 22), uma coluna de 3 parafusos por tala. Produto usa a seção **líquida** (governa): Anv = 2·10·(340 − 3·24) = 5360 mm², 0,60·5360·410/1,35 = 976,71 kN; a bruta daria 0,60·6800·275/1,10 = 1020,0 kN. O publicado 850 kN é a seção **bruta** da EN com um fator 1,27 impresso no P398 (Av·fy/(1,27·√3·γM0)), sem equivalente na 6.5.5 da NBR; razão NBR-bruta/EN-bruta = 1,200. A seção líquida da EN dá 1180 kN e a da NBR 976,71 kN: razão 0,828 = 1,039 (0,60 contra 1/√3) × 0,815 (γa2 1,35 contra γM2 1,1) × 0,978 (furo 24 contra 22, 5.2.4.1-a). Ou seja, a NBR fica ABAIXO da EN em cada modo, mas o modo que governa na EN (bruta com 1,27) não existe na NBR; por isso o produto fica +14,9 % acima do publicado. Nenhum dado de entrada difere do exemplo (mapeamento conferido; na emenda o vão da junta foi 40 mm para a distância de 140 mm entre colunas internas, o que só afeta a excentricidade dos parafusos).
+
+**Decisão em aberto (dono): caminho do bloco de cisalhamento.** A NBR 6.5.6 manda considerar "uma ou mais linhas de falha". O produto verifica só o bloco que envolve todas as colunas de uma tala; o P398 verifica o de uma coluna, que dá 939,70 kN (−28,3 % contra o do produto). O texto não diz qual é o crítico para duas colunas com a força dividida entre elas; não alterei o produto (defeito não provado). Com Cts = 0,5 (Fig. 16-c) o de uma coluna dá 824,30 kN. Cts = 1,0 é fixo no produto.
+
+**Quais tipologias mostram a resistência hoje e em que base.** Cantoneira dupla/gusset (2, 121–125 e família "gusset e trelica") e emendas (3, 131, 132–134, 136, 137, 148): a resistência é mostrada ao usuário hoje; base = **confere com o texto da NBR 8800** (os três itens acima iguais ao cálculo independente) e **não** validação por exemplo publicado. Rigidez não é mostrada (flags mecânicas das famílias falsas).
+
+### W2. Premissas silenciosas (sem alterar o produto), por risco
+Risco = a premissa, se errada, favorece a insegurança. "Na ficha" = aparece na ficha/memorial hoje.
+
+| # | Premissa assumida | Onde | Efeito se o real for diferente | Na ficha |
+|---|---|---|---|---|
+| 1 | Caminho do bloco de cisalhamento: um só (o que envolve todas as colunas) | `TrussConnections.cpp:369`, `ShearConnections.cpp:208,230,422,433` | P398 D.1: o de uma coluna dá −28 % (+39 % de contra-segurança do produto sobre ele) | não |
+| 2 | Cts = 1,0 sempre | `ConnectionHelpers.h:113`, `ShearConnections.cpp:48` | Cts = 0,5 (Fig. 16-c): Ant pesa metade; no P398 D.1 uma coluna, −12,3 % | sim ("Cts = 1,0" na linha do bloco da chapa; não nos blocos do gusset/emenda) |
+| 3 | Furos sempre padrão (Tabela 14), nunca alargados/alongados | `Connections.cpp:232,274,351` | alargado reduz a seção líquida e o contato (6.3.3.3); o produto não pergunta | sim ("dh = ...") |
+| 4 | Distância de borda da alma da viga derivada: lhw = a − folga (borda horizontal) e a vertical = edgeV da chapa; não há campo | `ShearConnections.cpp:193,229` | borda real menor reduz contato e rasgamento da alma (JRC 2.2.8 usa 65 mm; o produto não aceita informar) | sim ("lh = a − folga") |
+| 5 | Aço da alma da viga, da chapa e do apoio com valores iniciais 250/400 MPa quando o campo não é editado | `ConnectionService.cpp:56-80` (`plateFy`, `webFy`, `supFy`...) | aço real mais fraco que o inicial reduz tudo | os campos aparecem; o valor inicial não é marcado como presumido |
+| 6 | Perfil de apoio fictício (d 260, bf 146, tw 7,6, r 10) na emenda viga-viga por chapa de extremidade | `ConnectionCatalogEndPlateSplice.cpp:98-102` | a flexão da "mesa" (outra chapa) usa bf = 146 mm, não a largura real da chapa | não |
+| 7 | Coeficientes γa1 = 1,10, γa2 = 1,35, γw2 = 1,35 (combinação normal) nunca lidos da combinação | `ShearConnections.h:48-50`, `TrussConnections.h:45-47`, `BasePlate.h:70-72`, `EndPlateConnection.h` | combinações especiais têm os mesmos valores (Tabela 3); as excepcionais usam 1,00/1,15 (o produto fica conservador); fogo usa o módulo próprio | não |
+| 8 | Whitmore a 30° fixo; ruptura com Ae ≤ 0,85·Ag | `TrussConnections.cpp:47,115` | ângulo/limite diferentes mudam a largura da seção | sim (linha de Whitmore) |
+| 9 | Ct limitado a 0,9 (o texto da 5.2.5-c não limita) | `TrussConnections.cpp:85` | conservador (JRC 2.1.8: 537,9 contra 551,3 kN sem limite) | sim ("limitado a 0,9") |
+| 10 | Contato: lf mínimo (borda ou passo) aplicado a todos os parafusos e modo 1,2/2,4 sempre | `Connections.cpp:274-283,355-360`, `Connections.h:151` | conservador (JRC 2.1.8: 105,17 contra 131,47 kN no modo 1,5/3,0) | sim (linha "conservador") |
+| 11 | Parafuso sem protensão, planos e pega: pega longa reduz Fv,Rd; comprimento da ligação > 950 mm só na emenda por cobrejunta | `Connections.h:153`, `Connections.cpp:316-321`, `CoverSplice.cpp:47` | conservador para protendido | parcial |
+| 12 | Parafuso de grau desconhecido cai em A325 | `ConnectionService.cpp:41` | fub maior que o real (A307, 4.6...) = contra a segurança | não |
+| 13 | Espaçamento mínimo 3·db e máximo 24·t/300 mm (aço pintado ou sem corrosão) | `Connections.cpp:396-405` | patinável não pintado: 14·t/180 mm (a ficha cita) | sim |
+| 14 | Vão da junta ("gap"), altura livre da alma d − 2·tf (sem os raios), excentricidade da tala de alma pelo gap | `TrussConnections.cpp:257-265`, `SpliceInput::webHeight` (nunca lida) | altura maior que a real superestima a seção da alma | não |
+
+Limite do levantamento: percorri as funções de entrada das tipologias legadas (cisalhamento, cantoneira dupla, gusset, emenda, base, tubular, chapa de extremidade), `checkBolted`, `blockShear` e as atribuições fixas do catálogo (`values["..."] = número`). Não percorri linha a linha as avaliações das famílias de catálogo de momento, mistas e flexíveis; não achei nelas, pela busca por atribuições numéricas fixas, premissas além das listadas, mas isso não prova ausência.
