@@ -93,7 +93,7 @@ void ConnectionMarks::setMarks(const QVector<Mark> &marks)
         badge->visual = visual;
         badge->setText(ConnectionStateService::visualSymbol(visual));
         badge->setStyleSheet(QStringLiteral("QLabel { background:%1; color:white; border:1px solid white; border-radius:11px; font-size:14px; font-weight:700; }").arg(ConnectionStateService::visualColorHex(visual)));
-        QString tip = QStringLiteral("<b>%1</b><br>%2<br>%3").arg(mark.title.toHtmlEscaped(), ConnectionStateService::resistanceText(mark.state).toHtmlEscaped(), ConnectionStateService::requirementText(mark.state).toHtmlEscaped());
+        QString tip = QStringLiteral("<b>%1</b><br>%2<br>%3").arg(mark.title.toHtmlEscaped(), ConnectionStateService::resistanceText(mark.state).toHtmlEscaped(), mark.mechanicalValidated ? ConnectionStateService::requirementText(mark.state).toHtmlEscaped() : tr("Modelo mecânico: não disponível").toHtmlEscaped());
         const QString cause = !mark.state.category.isEmpty() ? ConnectionStateService::unverifiableLabel(mark.state) + (mark.state.cause.isEmpty() ? QString() : QStringLiteral(" — ") + mark.state.cause) : mark.state.cause;
         if (!cause.isEmpty()) {
             tip += QStringLiteral("<br>") + tr("Causa: %1").arg(cause.toHtmlEscaped());

@@ -75,6 +75,10 @@ public:
     /// `youngModulusMPa`: E do aco da viga (modelo). Ligacoes de tipologia sem modelo de componentes devolvem `supported = false`.
     [[nodiscard]] static Result evaluate(const Structura::App::ProjectData::NodeConnection &connection, double youngModulusMPa);
 
+    /// O que a TELA usa (grafico M-theta do no, candidatas): como `evaluate`, mas tipologia SEM modelo mecanico validado (TypologyCapabilityService::mechanicalModelValidated)
+    /// devolve `supported = false` com a mensagem "Modelo mecanico ... nao disponivel para esta ligacao", sem calcular rigidez nem curva.
+    [[nodiscard]] static Result evaluateForUser(const Structura::App::ProjectData::NodeConnection &connection, double youngModulusMPa);
+
     /// INCREMENTO 5: resposta de UM sentido do momento. Positivo = mesa SUPERIOR tracionada (fileiras da extensao da chapa acima da mesa); negativo = mesa INFERIOR
     /// tracionada (fileiras abaixo da mesa inferior, que no sentido positivo sao as da zona comprimida). O sentido negativo NAO e o espelho presumido da curva positiva:
     /// monta-se o modelo fisico com as fileiras realmente existentes naquele lado (e as verificacoes da NBR com as zonas trocadas). `evaluate(c, E)` = sentido positivo, inalterado.

@@ -5,6 +5,7 @@
 #include "ConnectionRequiredKeys.h"
 #include "design/InputValidation.h"
 #include "ConnectionCatalog.h"
+#include "TypologyCapabilityService.h"
 #include "ConnectionCatalogInternal.h"
 
 #include "design/ConnectionHelpers.h"
@@ -2843,8 +2844,18 @@ QString ConnectionService::memorialText(const NodeConnection &c, const std::opti
                                   : requirement == RequirementVerdict::Indeterminate ? QObject::tr("indeterminado") : QObject::tr("não calculado");
     const bool requirementOk = requirement == RequirementVerdict::Meets || requirement == RequirementVerdict::NotApplicable;
     text += QObject::tr("RESISTÊNCIA (NBR 8800:2024): %1\n").arg(evaluation.resistanceLabel());
-    text += QObject::tr("COMPORTAMENTO REQUERIDO (NBR 8800:2024, 6.1.2): %1\n").arg(requirementText);
-    if (evaluation.approved() && requirementOk) {
+    // U2: tipologia sem modelo mecanico validado: sem comportamento requerido (rigidez/classe); a situacao e so a da RESISTENCIA
+    const bool mechanical = TypologyCapabilityService::mechanicalModelValidated(c.type);
+    if (!mechanical) {
+        text += QObject::tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação\n");
+        text += evaluation.approved() ? QObject::tr("SITUAÇÃO DA RESISTÊNCIA: APROVADA\n")
+                                      : QObject::tr("SITUAÇÃO DA RESISTÊNCIA: NÃO APROVADA — a resistência não está aprovada (%1)\n").arg(evaluation.statusText());
+    } else {
+        text += QObject::tr("COMPORTAMENTO REQUERIDO (NBR 8800:2024, 6.1.2): %1\n").arg(requirementText);
+    }
+    if (!mechanical) {
+        // a situacao ja foi escrita acima
+    } else if (evaluation.approved() && requirementOk) {
         text += QObject::tr("SITUAÇÃO GERAL: APROVADA (resistência e comportamento requerido atendem)\n");
     } else {
         QString why;

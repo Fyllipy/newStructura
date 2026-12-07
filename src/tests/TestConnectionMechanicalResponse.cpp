@@ -6,6 +6,7 @@
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/JointComponentService.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "design/JointComponents.h"
 
 #include <QtTest/QtTest>
@@ -79,6 +80,30 @@ class TestConnectionMechanicalResponse : public QObject
 {
     Q_OBJECT
 private slots:
+    // U2: o grafico M-theta do no (MainWindowJoints) usa evaluateForUser: tipologia sem modelo mecanico validado NAO devolve rigidez nem curva, mesmo que o
+    // metodo dos componentes saiba calcula-la; a validada segue igual a evaluate.
+    void evaluateForUserNeverReturnsStiffnessForUnvalidatedTypologies()
+    {
+        int validatedSupported = 0, unvalidatedButComputable = 0;
+        for (const auto &row : AS::TypologyCapabilityService::list()) {
+            NC c = make(row.type);
+            c.type = row.type;
+            const auto direct = AS::JointComponentService::evaluate(c, kE);
+            const auto user = AS::JointComponentService::evaluateForUser(c, kE);
+            if (row.mechanicalValidated) {
+                QCOMPARE(user.supported, direct.supported);
+                validatedSupported += direct.supported ? 1 : 0;
+            } else {
+                QVERIFY2(!user.supported, qPrintable(QStringLiteral("tipologia %1").arg(row.type)));
+                QVERIFY(user.parts.empty() && user.momentResistanceKnm == 0.0 && !user.resistanceOnly);
+                QVERIFY2(user.message.find("não disponível para esta ligação") != std::string::npos, user.message.c_str());
+                unvalidatedButComputable += direct.supported ? 1 : 0;
+            }
+        }
+        QVERIFY2(validatedSupported >= 1, "a tipologia 7 precisa continuar calculando");
+        QVERIFY2(unvalidatedButComputable >= 1, "sem tipologia calculavel e nao validada o teste nao tem dentes");
+    }
+
     void endPlateGivesAFunctionalCurveWithTheDeclaredContent()
     {
         const auto r = AS::ConnectionMechanicalResponseService::evaluate(make(NC::kEndPlate), kE, 40);

@@ -1022,6 +1022,37 @@ private slots:
         QCOMPARE(panel.tableRowCount(), panel.visibleRowCount());
     }
 
+    // U2: colunas 6 (resposta mecanica) e 7 (comportamento requerido) e bloco de resumo: so a tipologia VALIDADA (7) mostra rigidez/classificacao; a chapa de cisalhamento
+    // (sem modelo validado) mostra "—" nas colunas e a linha unica "Modelo mecanico ... nao disponivel" no resumo, sem Resposta mecanica/Classificacao/Ao requerido.
+    void u2_unvalidatedRowsShowNoStiffnessOrClassInColumnsAndSummary()
+    {
+        Harness h;
+        h.connections = {endPlate(1, 10), shearTab(2, 10)};
+        ConnectionManagerPanel panel(h.callbacks());
+        panel.verifyAll();
+        int validatedRow = -1, unvalidatedRow = -1;
+        for (int row = 0; row < panel.tableRowCount(); ++row) {
+            panel.selectRow(row);
+            const QString block = panel.summaryStateBlock();
+            if (block.contains(QStringLiteral("Resposta mecânica:"))) {
+                validatedRow = row;
+            } else if (block.contains(QStringLiteral("não disponível para esta ligação"))) {
+                unvalidatedRow = row;
+            }
+        }
+        QVERIFY2(validatedRow >= 0 && unvalidatedRow >= 0 && validatedRow != unvalidatedRow, "uma linha validada e uma nao validada");
+        QCOMPARE(panel.cellText(unvalidatedRow, 6), QStringLiteral("—"));
+        QCOMPARE(panel.cellText(unvalidatedRow, 7), QStringLiteral("—"));
+        QVERIFY2(panel.cellText(validatedRow, 6) != QStringLiteral("—"), qPrintable(panel.cellText(validatedRow, 6)));
+        QVERIFY2(panel.cellText(validatedRow, 7) != QStringLiteral("—"), qPrintable(panel.cellText(validatedRow, 7)));
+        panel.selectRow(unvalidatedRow);
+        const QString block = panel.summaryStateBlock();
+        QVERIFY(block.contains(QStringLiteral("Resistência:")));
+        for (const QString &label : {QStringLiteral("Resposta mecânica:"), QStringLiteral("Classificação:"), QStringLiteral("Ao requerido:")}) {
+            QVERIFY2(!block.contains(label), qPrintable(block));
+        }
+    }
+
     void a1_summaryPanelFollowsTheSelectionAndShowsTheCause()
     {
         Harness h;

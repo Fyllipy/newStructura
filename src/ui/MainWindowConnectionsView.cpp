@@ -1,4 +1,5 @@
 #include "app/services/ConnectionCatalog.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "MainWindow.h"
 
 #include "AxesPanel.h"
@@ -231,6 +232,7 @@ void MainWindow::updateConnectionMarks()
         const auto &connection = m_extras.connections.at(info.index);
         Structura::UI::ConnectionMarks::Mark mark;
         mark.connectionId = connection.id;
+        mark.mechanicalValidated = Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(connection.type);
         mark.world = QVector3D(static_cast<float>(info.origin[0]), static_cast<float>(info.origin[1]), static_cast<float>(info.origin[2]));
         mark.title = tr("Ligação %1 — %2 (nó %3, viga %4)").arg(connection.id).arg(Structura::App::Services::ConnectionService::typeName(connection.type)).arg(connection.nodeId).arg(connection.memberId);
         const auto it = m_connectionStates.constFind(connection.id);

@@ -15,6 +15,7 @@
 #include "ui/ConnectionSheet.h"
 #include "ui/TypologySelectionDialog.h"
 #include "app/services/TypologyCapabilityService.h"
+#include "design/TubularNbr16239.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -2559,6 +2560,85 @@ private slots:
         auto *noLine = b.findChild<QLabel *>(QStringLiteral("noMechanicalModelLine"));
         QVERIFY(!noLine || noLine->isHidden());
         QVERIFY(!b.findChild<QWidget *>(QStringLiteral("directionalTable"))->isHidden());
+    }
+
+    // U2: aviso de epoca da comparacao de versoes ("O modelo mudou desde vN"): tipologia sem modelo mecanico validado mostra so Resistencia e eta, SEM Sj,ini, Mj,Rd,
+    // Requerido; a validada continua mostrando tudo. A tabela de resultados da comparacao tambem perde Sj,ini, classe e "ao requerido".
+    void u2_eraNoticeAndComparisonTableOfUnvalidatedTypologyHaveNoStiffness()
+    {
+        auto build = [](Model &m, const NodeConnection &c, QString &notice, QStringList &labels) {
+            m.stored = c;
+            QVector<Structura::App::ProjectData::ConnectionVersion> versions;
+            for (int n = 1; n <= 2; ++n) {
+                Structura::App::ProjectData::ConnectionVersion v;
+                v.versionNumber = n;
+                v.snapshot = c;
+                v.snapshot.values["plateT"] = 10.0 + n;
+                v.era.modelFingerprint = QStringLiteral("modelo-antigo");
+                v.era.resistanceVerdict = QStringLiteral("Atende");
+                v.era.requirementVerdict = QStringLiteral("Atende ao requerido");
+                v.era.etaMax = 0.5;
+                v.era.sjIniPos = 12345.0;
+                v.era.mjRdPos = 678.0;
+                versions.append(v);
+            }
+            auto cb = m.callbacks();
+            const auto base = cb.stateInputs;
+            cb.stateInputs = [base](const NodeConnection &x) {
+                StateInputs in = base(x);
+                in.context.analysisFingerprint = QStringLiteral("modelo-atual");
+                return in;
+            };
+            cb.versions = [versions](int) { return versions; };
+            ConnectionSheet sheet(cb);
+            sheet.showConnection(c);
+            sheet.show();
+            QApplication::processEvents();
+            auto *era = sheet.findChild<QLabel *>(QStringLiteral("versionCompareEraNotice"));
+            QVERIFY(era && !era->isHidden());
+            notice = era->text();
+            auto *table = sheet.findChild<QTableWidget *>(QStringLiteral("versionCompareResultsTable"));
+            QVERIFY(table);
+            for (int r = 0; r < table->rowCount(); ++r) {
+                labels << (table->item(r, 0) ? table->item(r, 0)->text() : QString());
+            }
+        };
+        QString noticeU, noticeV;
+        QStringList labelsU, labelsV;
+        Model u;
+        NodeConnection shear = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        shear.id = 7; shear.nodeId = 10; shear.memberId = 14;
+        build(u, shear, noticeU, labelsU);
+        QVERIFY(!QTest::currentTestFailed());
+        Model v;
+        build(v, endPlate(), noticeV, labelsV);
+        QVERIFY(!QTest::currentTestFailed());
+        QVERIFY2(noticeU.contains(QStringLiteral("Resistência")), qPrintable(noticeU));
+        for (const QString &bad : {QStringLiteral("Sj,ini"), QStringLiteral("Mj,Rd"), QStringLiteral("Requerido")}) {
+            QVERIFY2(!noticeU.contains(bad), qPrintable(noticeU));
+        }
+        QVERIFY2(noticeV.contains(QStringLiteral("Sj,ini")) && noticeV.contains(QStringLiteral("Requerido")), qPrintable(noticeV));
+        const auto has = [](const QStringList &l, const QString &what) {
+            for (const QString &s : l) {
+                if (s.contains(what)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        QVERIFY2(!has(labelsU, QStringLiteral("Sj,ini")) && !has(labelsU, QStringLiteral("Classe")) && !has(labelsU, QStringLiteral("requerido")), qPrintable(labelsU.join('|')));
+        QVERIFY2(has(labelsV, QStringLiteral("Sj,ini")), qPrintable(labelsV.join('|')));
+    }
+
+    // U1(b): liberar a RESISTENCIA do T/Y circular (NBR 16239) nao muda a categoria mecanica dos tubulares
+    void u1_releasingTubularTYResistanceDoesNotChangeMechanicalCategory()
+    {
+        const bool saved = Structura::Design::TubularNbr16239::releasedTY;
+        Structura::Design::TubularNbr16239::releasedTY = true;
+        for (int type : {181, 182, 183, 184, 185, 186}) {
+            QVERIFY2(!TypologyCapabilityService::mechanicalModelValidated(type), qPrintable(QString::number(type)));
+        }
+        Structura::Design::TubularNbr16239::releasedTY = saved;
     }
 };
 

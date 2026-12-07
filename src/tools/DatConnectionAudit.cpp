@@ -19,6 +19,7 @@
 #include "app/services/MaterialLibrary.h"
 #include "app/services/NodeBehaviorService.h"
 #include "app/services/SectionPropertiesService.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "design/Connections.h"
 
 #include <QCoreApplication>
@@ -278,6 +279,9 @@ int main(int argc, char **argv)
                 const auto st = ConnectionStateService::compute(c, stIn);
                 const auto mech = youngMPa > 0.0 ? ConnectionMechanicalResponseService::evaluateBoth(c, youngMPa, 40) : ConnectionMechanicalBoth {};
                 const auto comp = ConnectionRequirementService::evaluateBoth(c, assess, mech);
+                if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+                    out << "   [uso interno: nao e o que o usuario ve - tipologia sem modelo mecanico validado; a tela nao mostra rigidez, classe nem curva]\n";
+                }
                 out << "   requerido: " << ConnectionStateService::requirementText(st)
                     << " | classe: (+ " << (st.positiveClass.isEmpty() ? QStringLiteral("—") : st.positiveClass)
                     << " / - " << (st.negativeClass.isEmpty() ? QStringLiteral("—") : st.negativeClass) << ")"

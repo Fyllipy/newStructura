@@ -28,6 +28,7 @@ public:
         QVector3D world;                                   ///< ponto da ligacao no modelo
         QString title;                                     ///< "Ligacao 3 — Chapa de extremidade (no 10, viga 14)"
         Structura::App::Services::ConnectionState state;   ///< estado C0 (simbolo, cor, palavra, causa)
+        bool mechanicalValidated {true};                   ///< falso: a dica nao mostra o comportamento requerido (rigidez/classe) desta ligacao
     };
     using Projector = std::function<std::optional<QPointF>(const QVector3D &world)>;   ///< ponto em coordenadas do widget pai; vazio = fora da tela
 

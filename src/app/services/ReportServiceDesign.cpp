@@ -1,4 +1,5 @@
 #include "ReportService.h"
+#include "app/services/TypologyCapabilityService.h"
 
 #include <functional>
 
@@ -724,7 +725,7 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                                     S(ConnectionService::typeName(c.type)), S(entry.evaluation.description),
                                     entry.hasForces ? S(num(entry.forces.shear / 1000.0, 1)) : "-", entry.hasForces ? S(num(entry.forces.axial / 1000.0, 1)) : "-",
                                     entry.evaluation.summary().failed > 0 ? std::string("REPROVADA") : (entry.evaluation.incomplete() ? std::string("NÃO VERIFICÁVEL") : S(num(entry.evaluation.maxRatio, 2))),
-                                    entry.requirementText.isEmpty() ? std::string("não avaliado") : S(entry.requirementText)});
+                                    !TypologyCapabilityService::mechanicalModelValidated(c.type) ? std::string("—") : (entry.requirementText.isEmpty() ? std::string("não avaliado") : S(entry.requirementText))});
             summary.status.push_back({CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None, CellStatus::None,
                                       entry.evaluation.summary().failed > 0 ? CellStatus::Fail : (entry.evaluation.incomplete() ? CellStatus::NotVerified : statusOf(entry.evaluation.maxRatio)), CellStatus::None});
         }
@@ -740,9 +741,13 @@ void ReportService::appendDesignChapters(ReportDocument &doc, const Input &input
                 const QString verdictText = QStringLiteral("Resistência da ligação: %1 (%2 verificação(ões) executada(s), %3 reprovada(s), %4 não verificável(is), %5 não aplicável(is)). A ligação só é aprovada com resistência e comportamento requerido atendidos.")
                                                 .arg(entry.evaluation.resistanceLabel()).arg(summaryOfChecks.executed).arg(summaryOfChecks.failed).arg(summaryOfChecks.unverifiable).arg(summaryOfChecks.notApplicable);
                 doc.blocks.push_back(paragraphOf(S(verdictText), summaryOfChecks.failed > 0 ? ParagraphStyle::Fail : (incomplete ? ParagraphStyle::Warn : ParagraphStyle::Ok), true));
-                doc.paragraph(S(QStringLiteral("Comportamento requerido do nó (NBR 8800:2024, 6.1.2): %1%2.")
-                                    .arg(entry.requirementText.isEmpty() ? QStringLiteral("não avaliado") : entry.requirementText,
-                                         entry.requirementCause.isEmpty() ? QString() : QStringLiteral(" — ") + entry.requirementCause)));
+                if (!TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+                    doc.paragraph("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação.");   // U2: sem comportamento requerido nem rigidez
+                } else {
+                    doc.paragraph(S(QStringLiteral("Comportamento requerido do nó (NBR 8800:2024, 6.1.2): %1%2.")
+                                        .arg(entry.requirementText.isEmpty() ? QStringLiteral("não avaliado") : entry.requirementText,
+                                             entry.requirementCause.isEmpty() ? QString() : QStringLiteral(" — ") + entry.requirementCause)));
+                }
                 if (incomplete) {
                     doc.paragraph("A ligação NÃO pode ser apresentada como aprovada: há verificação obrigatória que não pôde ser realizada por dados insuficientes ou inválidos. Corrija os dados abaixo e reverifique.");
                     for (const QString &problem : entry.evaluation.problems()) {

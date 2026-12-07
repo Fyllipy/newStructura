@@ -511,6 +511,22 @@ private slots:
         QVERIFY2(failed.contains(QStringLiteral("NÃO APROVADA")) && !failed.contains(QStringLiteral("SITUAÇÃO GERAL: APROVADA")), qPrintable(failed));
     }
 
+    // U2: memorial de tipologia sem modelo mecanico validado: so resistencia; sem "COMPORTAMENTO REQUERIDO"; a situacao e a da RESISTENCIA (nunca "NAO APROVADA" so por faltar o requerido)
+    void memorialOfUnvalidatedTypologyIsResistanceOnly()
+    {
+        NodeConnection c = make(NodeConnection::kShearTab);
+        ConnectionService::Forces f = smallForces();
+        const auto eval = ConnectionService::evaluate(c, f, ConnectionService::withoutModel());
+        QVERIFY(eval.approved());
+        const QString text = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(f), eval);
+        QVERIFY2(!text.contains(QStringLiteral("COMPORTAMENTO REQUERIDO")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("SITUAÇÃO DA RESISTÊNCIA: APROVADA")) && !text.contains(QStringLiteral("NÃO APROVADA")), qPrintable(text));
+        const auto failing = ConnectionService::evaluate(c, hugeForces(), ConnectionService::withoutModel());
+        const QString failed = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(hugeForces()), failing);
+        QVERIFY2(failed.contains(QStringLiteral("SITUAÇÃO DA RESISTÊNCIA: NÃO APROVADA")), qPrintable(failed));
+    }
+
     // Item 5: UM simbolo, UMA cor e UMA palavra por estado, iguais na lista, no gerenciador, no 3D e na legenda.
     void oneSymbolOneColorOneWordPerVisualState()
     {

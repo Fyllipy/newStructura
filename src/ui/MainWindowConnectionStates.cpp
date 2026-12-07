@@ -577,8 +577,7 @@ void MainWindow::onConnectionManager()
         const QString header = QStringLiteral("L-%1 · v%2\n").arg(c.id, 3, 10, QLatin1Char('0')).arg(curVer);
         // R7: tipologia sem modelo mecanico validado: o memorial traz so a resistencia (NBR 8800:2024) e uma linha dizendo que nao ha modelo mecanico
         if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(c.type)) {
-            return header + ConnectionService::memorialText(c, forces, evaluation, ConnectionService::RequirementVerdict::NotCalculated)
-                   + QStringLiteral("\n%1\n").arg(tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação"));
+            return header + ConnectionService::memorialText(c, forces, evaluation, ConnectionService::RequirementVerdict::NotCalculated);   // so resistencia + a linha do modelo mecanico (memorialText)
         }
         const QString method = Structura::App::Services::ConnectionStateService::stiffnessMethodNote(state);
         return header + ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state))

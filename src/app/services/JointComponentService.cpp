@@ -3,6 +3,7 @@
 
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "design/EndPlateConnection.h"
 #include "design/MomentConnection.h"
 
@@ -157,6 +158,17 @@ std::string JointComponentService::fingerprint(const NodeConnection &c, double y
     }
     data += "E=" + QByteArray::number(youngModulusMPa, 'g', 10);
     return QCryptographicHash::hash(data, QCryptographicHash::Sha1).toHex().left(12).toStdString();
+}
+
+JointComponentService::Result JointComponentService::evaluateForUser(const NodeConnection &c, double youngModulusMPa)
+{
+    if (!TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+        Result none;
+        none.supported = false;
+        none.message = "Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação";
+        return none;
+    }
+    return evaluate(c, youngModulusMPa);
 }
 
 JointComponentService::Result JointComponentService::evaluate(const NodeConnection &c, double youngModulusMPa)

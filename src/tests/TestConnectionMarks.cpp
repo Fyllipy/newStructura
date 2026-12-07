@@ -44,6 +44,22 @@ class TestConnectionMarks : public QObject
     Q_OBJECT
 
 private slots:
+    // U2: a dica do selo de tipologia sem modelo mecanico validado nao traz o "requerido" (rigidez/classe)
+    void tooltipOfUnvalidatedTypologyHasNoRequirement()
+    {
+        QWidget host;
+        host.resize(400, 300);
+        ConnectionMarks marks(&host);
+        auto list = sampleMarks();
+        list[3].mechanicalValidated = false;   // ligacao 4: requerido "nao atende"
+        marks.setMarks(list);
+        const QString requirement = ConnectionStateService::requirementText(list[3].state);
+        QVERIFY(!requirement.isEmpty());
+        QVERIFY2(!marks.tooltipOf(4).contains(requirement.toHtmlEscaped()), qPrintable(marks.tooltipOf(4)));
+        QVERIFY2(marks.tooltipOf(4).contains(QStringLiteral("não disponível")), qPrintable(marks.tooltipOf(4)));
+        QVERIFY2(marks.tooltipOf(2).contains(ConnectionStateService::requirementText(list[1].state).toHtmlEscaped()), "a validada continua com o requerido");
+    }
+
     void eachConnectionHasASymbolAndTheStateColor()
     {
         QWidget host;

@@ -447,6 +447,27 @@ private slots:
         QVERIFY2(!chapter.contains(QStringLiteral("não avaliado neste relatório")), "o requerido avaliado nao e declarado como nao avaliado");
     }
 
+    // U2: no relatorio de projeto, tipologia sem modelo mecanico validado nao mostra o "Requerido" (rigidez/classe) nem a sua causa: coluna "—" e a linha do modelo mecanico
+    void u2_reportOfUnvalidatedTypologyHasNoRequirementOrStiffness()
+    {
+        ReportService::Input in;
+        in.projectName = QStringLiteral("Sem modelo");
+        ReportService::Input::ConnectionEntry entry;
+        entry.connection = connection(1, 400.0, NodeConnection::kShearTab);
+        entry.forces = forces(1.0, 1.0);
+        entry.hasForces = true;
+        entry.evaluation = ConnectionService::evaluate(entry.connection, entry.forces, ConnectionService::withoutModel());
+        entry.requirementText = QStringLiteral("✖ NAO-DEVE-APARECER-REQUERIDO");
+        entry.requirementCause = QStringLiteral("CAUSA-DE-RIGIDEZ-NAO-DEVE-APARECER");
+        in.connections.push_back(entry);
+        ReportService::Options opt;
+        Structura::Report::ReportDocument doc;
+        ReportService::appendDesignChapters(doc, in, opt, [](const QString &) {});
+        const QString html = Structura::Report::toHtml(doc).html;
+        QVERIFY2(!html.contains(QStringLiteral("NAO-DEVE-APARECER")), "o requerido de tipologia sem modelo validado nao entra no relatorio");
+        QVERIFY2(html.contains(QStringLiteral("não disponível para esta ligação")), "a linha do modelo mecanico aparece");
+    }
+
     // BL-2: base que atende as verificacoes calculadas sai no relatorio como nao verificavel (ancoragem), nunca como "atende"
     void bl2_reportShowsTheBaseAnchorageAsUnverifiable()
     {
