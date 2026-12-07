@@ -6,6 +6,6 @@ CHS K-gap Silva K3: N1,Rd 1470124 N; N2,Rd 1470124 N; punch1 3431275 N; kg 1.708
 CHS FMM2020 kind 0 t0 5 d1 48.3: plastificacao 56937 N; puncionamento 155502 N; NRd 56937 N
 CHS FMM2020 kind 1 t0 6.3 d1 60.3: plastificacao 88807 N; puncionamento 244611 N; NRd 88807 N
 CHS FMM2020 kind 2 t0 4.5 d1 139.7: plastificacao 213368 N; puncionamento 503562 N; NRd 213368 N
-CHS NBR16239 kind 0 t0 5 d1 114.3: modo A 109664 N; modo D 382425 N; N1,Rd 109664 N
-CHS NBR16239 kind 1 t0 6.3 d1 60.3: modo A 94287 N; modo D 254207 N; N1,Rd 94287 N
-CHS NBR16239 kind 2 t0 4.5 d1 139.7: modo A 172157 N; modo D 523317 N; N1,Rd 172157 N
+CHS NBR16239 kind 0 t0 5 d1 114.3: modo A 99695 N; modo D 347659 N; N1,Rd 99695 N
+CHS NBR16239 kind 1 t0 6.3 d1 60.3: modo A 85715 N; modo D 231097 N; N1,Rd 85715 N
+CHS NBR16239 kind 2 t0 4.5 d1 139.7: modo A 156506 N; modo D 475743 N; N1,Rd 156506 N

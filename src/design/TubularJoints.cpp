@@ -85,10 +85,15 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
         Check c = beta < 0.2 ? rangeMin("Diagonal: 0,2 <= d/d0 <= 1,0" + tag, "CIDECT 4.1 (validade)", beta, 0.2) : rangeMax("Diagonal: 0,2 <= d/d0 <= 1,0" + tag, "CIDECT 4.1 (validade)", beta, 1.0);
         c.lines.push_back(fmtn("beta = d%d/d0 = %.3f", b.index, beta));
         checks.push_back(c);
-        if (!nbrTY) {
-            Check th = rangeMin("Diagonal: angulo >= 30 graus" + tag, "CIDECT 4.1 (validade)", b.theta, 30.0, "graus");
+        {
+            Check th = rangeMin("Diagonal: angulo >= 30 graus" + tag, nbrTY ? "NBR 16239, 6.1.2 a)" : "CIDECT 4.1 (validade)", b.theta, 30.0, "graus");
             th.lines.push_back(fmtn("theta = %.1f graus", b.theta));
             checks.push_back(th);
+        }
+        if (nbrTY) {
+            Check tm = rangeMin("Espessura minima da parede: t >= 2,5 mm" + tag, "NBR 16239, 6.1.2 h)", std::min(b.t, in.t0), 2.5, "mm");
+            tm.lines.push_back(fmtn("t0 = %.2f mm; t%d = %.2f mm", in.t0, b.index, b.t));
+            checks.push_back(tm);
         }
         if (nbrTY) {
             Check s = rangeMax("Diagonal: esbeltez d/t" + tag, "NBR 16239, 6.2.1 d)", b.d / b.t, 50.0);
@@ -167,7 +172,7 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
             namespace NB = Structura::Design::TubularNbr16239;
             NB::Input ni;
             ni.kind = NB::Input::TY;
-            ni.d0 = in.d0; ni.t0 = in.t0; ni.fy0 = in.fy0; ni.d1 = b.d; ni.t1 = b.t; ni.theta1 = b.theta;
+            ni.d0 = in.d0; ni.t0 = in.t0; ni.fy0 = in.fy0; ni.d1 = b.d; ni.t1 = b.t; ni.theta1 = b.theta; ni.fy1 = b.fy;
             const double wel = kPi / 32.0 * (std::pow(in.d0, 4) - std::pow(in.d0 - 2.0 * in.t0, 4)) / in.d0;
             ni.sigma0pSd = in.chordAxial / a0 - std::abs(in.chordMoment) / wel;   // compressao negativa, lado mais desfavoravel
             const auto r = NB::chsJoint(ni);
@@ -176,6 +181,9 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
                 c.lines.push_back(fmtn("beta = %.3f; gamma = d0/(2 t0) = %.2f; theta = %.1f graus", beta, gamma, b.theta));
                 c.lines.push_back(fmtn("kp = %.4f (np = sigma0p,Sd/fy0 = %.3f)", r.kp, ni.sigma0pSd / in.fy0));
                 c.lines.push_back(fmtn("N1,Rd = gamma^0,2 kp fy0 t0^2 / sen(theta) (3,08 + 15,62 beta^2) / gamma_a1 = %.2f kN (gamma_a1 = 1,10, NBR 8800:2024, Tabela 3)", r.modeA1 / 1000.0));
+                if (r.gammaNApplied > 1.0) {
+                    c.lines.push_back(fmtn("fy > 350 MPa: resistencia dividida ainda por gamma_n = %.2f (NBR 16239, 6.1.2 g))", r.gammaNApplied));
+                }
                 checks.push_back(c);
                 if (r.modeD1 > 0.0) {
                     Check p = ratioN("Puncao da parede do banzo (modo D)" + tag, "NBR 16239, Tabela 2 (modo D)", b.n, r.modeD1);

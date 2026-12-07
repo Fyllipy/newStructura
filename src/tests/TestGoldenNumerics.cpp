@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include "design/TubularNbr16239.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/BaseStiffnessService.h"
 #include "app/services/BaseResistanceService.h"
@@ -363,6 +364,13 @@ private slots:
             }
         }
         QCOMPARE(expected.size(), 6);
+        // U1: este golden e o do caminho CIDECT/legado dos tubulares; o T/Y circular passou a usar a NBR 16239 (flag ligada), o que muda as linhas do tipo 186.
+        // Como este golden NAO esta entre os autorizados a mudar, o teste roda com a flag desligada (o T/Y pela NBR esta no numerics.txt e em TestDesign).
+        struct NbrOff {
+            bool saved {Structura::Design::TubularNbr16239::releasedTY};
+            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; }
+            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; }
+        } nbrOff;
         for (const int id : {181, 182, 183, 184, 185, 186}) {
             NC::NodeConnection c;
             c.type = id;

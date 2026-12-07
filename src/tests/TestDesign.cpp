@@ -689,7 +689,7 @@ private slots:
         C::TubularJointInput t;
         t.kind = C::TubularJointInput::TY;
         t.d0 = 168.3; t.t0 = 6.0; t.fy0 = 355; t.fu0 = 510;
-        t.d1 = 88.9; t.t1 = 4.0; t.fy1 = 355; t.theta1 = 25.0; t.n1 = 50000.0;   // theta = 25 graus: o CIDECT rejeita (>= 30), a NBR 6.2.1 nao
+        t.d1 = 88.9; t.t1 = 4.0; t.fy1 = 355; t.theta1 = 35.0; t.n1 = 50000.0;   // theta = 35 graus: atende 6.1.2 a)
         NB::releasedTY = false;
         const auto off = C::checkTubularJoint(t);
         bool offHasNbr = false;
@@ -700,10 +700,10 @@ private slots:
         NB::releasedTY = true;
         const auto on = C::checkTubularJoint(t);
         NB::Input ni;
-        ni.kind = NB::Input::TY; ni.d0 = 168.3; ni.t0 = 6.0; ni.fy0 = 355; ni.d1 = 88.9; ni.t1 = 4.0; ni.theta1 = 25.0;
+        ni.kind = NB::Input::TY; ni.d0 = 168.3; ni.t0 = 6.0; ni.fy0 = 355; ni.d1 = 88.9; ni.t1 = 4.0; ni.theta1 = 35.0; ni.fy1 = 355.0;
         const auto nb = NB::chsJoint(ni);
         QVERIFY(nb.valid);
-        bool foundA = false, foundD = false, angleCheck = false;
+        bool foundA = false, foundD = false, angleCheck = false, nbrAngleClause = false;
         for (const auto &c : on) {
             if (c.clause == "NBR 16239, Tabela 2 (modo A, T/Y)") {
                 foundA = true;
@@ -713,10 +713,35 @@ private slots:
                 foundD = true;
                 QVERIFY(std::abs(c.resistance - nb.modeD1 / 1000.0) < 1e-6);
             }
-            angleCheck = angleCheck || c.name.find("angulo") != std::string::npos;
+            if (c.name.find("angulo") != std::string::npos) {
+                angleCheck = true;
+                nbrAngleClause = c.clause == "NBR 16239, 6.1.2 a)";
+                QVERIFY(c.ok());
+            }
         }
         QVERIFY(foundA && foundD);
-        QVERIFY2(!angleCheck, "a NBR 16239 nao exige theta >= 30 graus");
+        QVERIFY2(angleCheck && nbrAngleClause, "a NBR 16239, 6.1.2 a), exige theta >= 30 graus");
+        // theta = 25 graus: reprovado pela 6.1.2 a)
+        t.theta1 = 25.0;
+        bool angleFails = false;
+        for (const auto &c : C::checkTubularJoint(t)) {
+            if (c.name.find("angulo") != std::string::npos && !c.ok()) {
+                angleFails = true;
+            }
+        }
+        QVERIFY2(angleFails, "theta = 25 graus deve reprovar");
+        t.theta1 = 35.0;
+        // fy > 350 MPa: resistencia dividida ainda por gamma_n = 1,1 (6.1.2 g)
+        double faceHigh = 0.0, faceLow = 0.0;
+        for (const auto &c : C::checkTubularJoint(t)) {
+            if (c.clause == "NBR 16239, Tabela 2 (modo A, T/Y)") { faceHigh = c.resistance; }
+        }
+        t.fy0 = 345; t.fy1 = 345;
+        for (const auto &c : C::checkTubularJoint(t)) {
+            if (c.clause == "NBR 16239, Tabela 2 (modo A, T/Y)") { faceLow = c.resistance; }
+        }
+        QVERIFY(faceHigh > 0.0 && faceLow > 0.0);
+        QVERIFY2(std::abs(faceHigh / faceLow - (355.0 / 345.0) / 1.10) < 1e-6, "fy 355: razao com fy 345 = (355/345)/1,1"); 
     }
 
     void tubularJointsCidect()
