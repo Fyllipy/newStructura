@@ -2,6 +2,8 @@
 // AM = modelo analitico da EN 1993-1-8 (gamma_M2 = 1,25), CBFEM tambem com a EN. Criterio do dono: tolerancia 20 %, mesmo gamma dos dois lados (nominal = projeto x gamma).
 // Suposicao NAO impressa: furos em UMA linha no eixo da chapa (e2 = largura/2). Bloco "Splice thickness" (3xM16, 2x200/t) NAO reproduzido: a espessura da chapa ligada nao e impressa.
 #include "design/CoverSplice.h"
+#include "design/TStub.h"
+#include "design/ShearConnections.h"
 
 #include <QtTest/QtTest>
 
@@ -67,6 +69,87 @@ Out productResistance(const Case &c)
 class TestEvidenceT : public QObject {
     Q_OBJECT
 private slots:
+    // U4(b): JRC 2015, 2.2.8 (chapa de cisalhamento IPE200/HEB200, 2xM20 5.6, P10 x 140, S235, V = 30 kN) pelo fluxo do produto (checkShearTab, NBR 8800:2024) e pelo calculo a mao
+    // com os coeficientes da NBR. Impresso: e1 = 40, p = 60, e2 = 40, e = 0,05 m (excentricidade), solda a = 4 mm (garganta) dos dois lados, folga 10. Nao impresso: o eletrodo
+    // (fw): o JRC usa fu e beta_w da EN; por isso a SOLDA nao e comparada. Parafuso, contato na chapa e contato na alma sao comparados.
+    void jrc228_finPlateBoltsAndBearing()
+    {
+        namespace D = Structura::Design::Connections;
+        D::ShearTabInput in;
+        in.grade.name = "5.6"; in.grade.fub = 500.0; in.grade.fyb = 300.0; in.grade.highStrength = false;
+        in.db = 20.0; in.threadInShearPlane = true;
+        in.rows = 2; in.pitch = 60.0; in.edgeV = 40.0; in.edgeH = 40.0; in.boltLineToWeld = 50.0; in.beamSetback = 10.0;
+        in.plate = {235.0, 360.0}; in.plateThickness = 10.0; in.web = {235.0, 360.0}; in.webThickness = 5.6; in.beamDepth = 200.0;
+        in.weldLeg = 4.0 * std::sqrt(2.0);
+        in.support = {235.0, 360.0}; in.supportThickness = 12.0;
+        in.shear = 30.0e3;
+        const auto checks = D::checkShearTab(in);
+        QStringList csv;
+        csv << "verificacao;clausula;resistencia_produto;unidade";
+        for (const auto &c : checks) {
+            csv << QString("%1;%2;%3;%4").arg(QString::fromStdString(c.name), QString::fromStdString(c.clause)).arg(c.resistance, 0, 'f', 2).arg(QString::fromStdString(c.unit));
+        }
+        qInfo().noquote() << "JRC 2.2.8 pelo produto:\n" + csv.join('\n');
+        const QByteArray out = qgetenv("STRUCTURA_T4B_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+        QVERIFY(!checks.empty());
+    }
+
+    // U4(c): CBFEM 5.1, Tab. 5.1.1 (geometria impressa) e Tab. 5.1.3 (resistencia CM e CBFEM impressas) pelo nucleo TStub (EN 6.2.4). O comprimento efetivo leff NAO e impresso
+    // (o livro imprime so o comprimento b do T-stub); aqui leff,cp = min(2 pi m; b) e leff,nc = min(4m + 1,25e; b), por aplicacao da EN: e uma SUPOSICAO. Os 20 casos sao
+    // INDICATIVOS e NAO contam para o criterio (regra do dono: nao inferir dado nao impresso). Aco S235 (impresso para a amostra tf20; as demais amostras nao repetem o aco).
+    void cbfem51_tStubSamplesIndicative()
+    {
+        namespace TS = Structura::Design::TStub;
+        struct S { const char *name; double tf, aw, b, m, e, n; int d; double fub; double cm, cbfem; };
+        const double fubDefault = 800.0;
+        const S samples[] = {
+            {"tf10", 10, 10, 100, 61.19, 67.5, 67.5, 24, fubDefault, 44, 55}, {"tf12", 12, 10, 100, 61.19, 67.5, 67.5, 24, fubDefault, 63, 74},
+            {"tf15", 15, 10, 100, 61.19, 67.5, 67.5, 24, fubDefault, 98, 108}, {"tf20", 20, 10, 100, 61.19, 67.5, 67.5, 24, fubDefault, 174, 174},
+            {"tf25", 25, 10, 100, 61.19, 67.5, 67.5, 24, fubDefault, 279, 250}, {"tf30", 30, 13.5, 100, 57.23, 67.5, 67.5, 24, fubDefault, 305, 289},
+            {"tf35", 35, 13.5, 100, 57.23, 67.5, 67.5, 24, fubDefault, 335, 320}, {"tf40", 40, 13.5, 100, 57.23, 67.5, 67.5, 24, fubDefault, 371, 359},
+            {"tf45", 45, 13.5, 100, 57.23, 67.5, 67.5, 24, fubDefault, 407, 387}, {"tf50", 50, 13.5, 100, 57.23, 67.5, 67.5, 24, fubDefault, 407, 406},
+            {"M16 8.8", 25, 10, 100, 61.19, 67.5, 67.5, 16, 800, 152, 149}, {"M20 8.8", 25, 10, 100, 61.19, 67.5, 67.5, 20, 800, 205, 199},
+            {"M24 8.8", 25, 10, 100, 61.19, 67.5, 67.5, 24, 800, 270, 252}, {"M27 8.8", 25, 10, 100, 61.19, 67.5, 67.5, 27, 800, 278, 262},
+            {"M24 4.8", 25, 10, 100, 61.19, 67.5, 67.5, 24, 400, 164, 160}, {"M24 5.8", 25, 10, 100, 61.19, 67.5, 67.5, 24, 500, 190, 186},
+            {"M24 6.8", 25, 10, 100, 61.19, 67.5, 67.5, 24, 600, 217, 211}, {"M24 10.9", 25, 10, 100, 61.19, 67.5, 67.5, 24, 1000, 273, 264},
+            {"w110", 20, 7, 100, 37.08, 95, 46.35, 24, 800, 282, 282}, {"w150", 20, 7, 100, 57.08, 75, 71.35, 24, 800, 188, 194},
+            {"w200", 20, 7, 100, 82.08, 50, 50, 24, 800, 129, 135}, {"w240", 20, 7, 100, 102.1, 30, 30, 24, 800, 107, 108},
+        };
+        auto asOf = [](int d) { return d == 16 ? 157.0 : d == 20 ? 245.0 : d == 24 ? 353.0 : 459.0; };
+        QStringList csv;
+        csv << "amostra;leff_cp;leff_nc;FT_Rd_produto_kN;modo;CM_kN;CBFEM_kN;desvio_vs_CBFEM_pct;lado";
+        int within20 = 0, unsafeOver20 = 0, n = 0;
+        for (const S &sm : samples) {
+            TS::Geometry g; g.m = sm.m; g.e = sm.e; g.emin = sm.e;
+            TS::Material steel; steel.fy = 235.0;
+            TS::Bolts bolts; bolts.count = 2; bolts.ftRd = 0.9 * sm.fub * asOf(sm.d) / 1.25;
+            TS::EnCoefficients c; c.gammaM0 = 1.0;
+            TS::EffectiveLength leff; leff.circular = std::min(2.0 * 3.14159265358979 * sm.m, sm.b); leff.nonCircular = std::min(4.0 * sm.m + 1.25 * sm.e, sm.b);
+            leff.source = "leff = min(EN; b)";
+            const auto r = TS::resistance(g, leff, sm.tf, steel, bolts, c, TS::Method::One, sm.name);
+            QVERIFY2(r.valid, sm.name);
+            const double kN = r.resistance / 1e3;
+            const double dev = 100.0 * (kN - sm.cbfem) / sm.cbfem;
+            ++n;
+            within20 += std::abs(dev) <= 20.0 ? 1 : 0;
+            unsafeOver20 += dev > 20.0 ? 1 : 0;
+            csv << QString("%1;%2;%3;%4;%5;%6;%7;%8;%9").arg(sm.name).arg(leff.circular, 0, 'f', 1).arg(leff.nonCircular, 0, 'f', 1).arg(kN, 0, 'f', 1).arg(r.governing).arg(sm.cm).arg(sm.cbfem)
+                       .arg(dev, 0, 'f', 1).arg(dev > 0.0 ? "contra a seguranca" : "conservador");
+        }
+        qInfo().noquote() << QString("CBFEM 5.1 T-stub (INDICATIVO, leff suposto): %1 amostras; dentro de 20 %%: %2; contra a seguranca acima de 20 %%: %3").arg(n).arg(within20).arg(unsafeOver20);
+        const QByteArray out = qgetenv("STRUCTURA_T4C_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+    }
+
     void cbfem52_spliceInShear()
     {
         const Case cases[] = {

@@ -1,0 +1,23 @@
+amostra;leff_cp;leff_nc;FT_Rd_produto_kN;modo;CM_kN;CBFEM_kN;desvio_vs_CBFEM_pct;lado
+tf10;100.0;100.0;38.4;1;44;55;-30.2;conservador
+tf12;100.0;100.0;55.3;1;63;74;-25.3;conservador
+tf15;100.0;100.0;86.4;1;98;108;-20.0;conservador
+tf20;100.0;100.0;153.6;1;174;174;-11.7;conservador
+tf25;100.0;100.0;240.0;1;279;250;-4.0;conservador
+tf30;100.0;100.0;304.9;2;305;289;5.5;contra a seguranca
+tf35;100.0;100.0;335.5;2;335;320;4.8;contra a seguranca
+tf40;100.0;100.0;370.8;2;371;359;3.3;contra a seguranca
+tf45;100.0;100.0;406.7;3;407;387;5.1;contra a seguranca
+tf50;100.0;100.0;406.7;3;407;406;0.2;contra a seguranca
+M16 8.8;100.0;100.0;151.9;2;152;149;2.0;contra a seguranca
+M20 8.8;100.0;100.0;205.1;2;205;199;3.1;contra a seguranca
+M24 8.8;100.0;100.0;240.0;1;270;252;-4.7;conservador
+M27 8.8;100.0;100.0;240.0;1;278;262;-8.4;conservador
+M24 4.8;100.0;100.0;163.7;2;164;160;2.3;contra a seguranca
+M24 5.8;100.0;100.0;190.4;2;190;186;2.4;contra a seguranca
+M24 6.8;100.0;100.0;217.0;2;217;211;2.9;contra a seguranca
+M24 10.9;100.0;100.0;240.0;1;273;264;-9.1;conservador
+w110;100.0;100.0;253.5;1;282;282;-10.1;conservador
+w150;100.0;100.0;164.7;1;188;194;-15.1;conservador
+w200;100.0;100.0;114.5;1;129;135;-15.2;conservador
+w240;100.0;100.0;92.1;1;107;108;-14.8;conservador

@@ -347,3 +347,6 @@ Casos: 6 T/Y, 17 X (o pedido citava 18; as tabelas de resultado do livro que li 
 
 ## Rodada T
 Ver a seção "Rodada T" de MAPA_LIBERACAO.md (NBR 16239, Tabela 2: 33 casos CBFEM, CIDECT 11.1, Silva K3/T; CBFEM 5.2: 13 casos). A regra geral é: **onde a NBR e a EN divergirem, prevalece a NBR.**
+
+## Rodada U
+Correção: a NBR 16239, 6.1.2, exige θ ≥ 30°, g ≥ t1+t2, q/p ≥ 0,25, t ≥ 2,5 mm e γn = 1,1 para fy > 350 MPa (a rodada T havia usado só a 6.2.1). Resultados, tabela por tipo e mapa tipologia × NBR 16239: seção "Rodada U" de MAPA_LIBERACAO.md. JRC 2.2.8 (chapa de cisalhamento) pelo produto: `dados/jrc228_chapa_cisalhamento_produto.csv`; T-stub CBFEM 5.1 (indicativo): `dados/cbfem51_tstub_indicativo.csv`.

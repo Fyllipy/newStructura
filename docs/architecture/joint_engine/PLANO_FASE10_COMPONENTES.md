@@ -336,3 +336,9 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - Tubulares: método de resistência = NBR 16239:2013 (Tabela 2 implementada, `TubularNbr16239`); prEN 2020 só comparação. Critério de liberação pelo CBFEM (≥ 3 casos no domínio da NBR, cada um ≤ 20 % com mesmo γ, nenhum contra a segurança > 20 %): T/Y atendeu; X e K gap não. A flag do T/Y está desligada à espera de aprovação da mudança de `numerics.txt`.
 - R2 bloqueado (cotas dos chumbadores não impressas). R4: T-stub 153,6 contra 174 kN. R5: DG29, baixa prioridade.
 - Emendas com cobrejuntas contra o CBFEM 5.2: critério não atendido (7 de 13 acima de +20 % no nominal).
+
+## Decisões do dono — rodada U
+- Resistência de CHS T/Y liberada pela NBR 16239 (`TubularNbr16239::releasedTY`): tipos 5 e 186 mudam de caminho (CIDECT → NBR); rigidez, Sj,ini, classe e curva M–θ seguem não liberadas.
+- Correção: a 6.1.2 (θ ≥ 30°, g ≥ t1+t2, q/p, t ≥ 2,5 mm, γn = 1,1 para fy > 350 MPa) faz parte do domínio. Com ela: T/Y atende o critério (4 casos); X atende pelos números (15 casos, pior +18,2 %) e **fica desligado por decisão do dono, aguardando nova decisão**; K gap não atende (3 casos no domínio; um com −25,0 %).
+- 5.2 (emendas): 13 casos indicativos (suposição da posição dos furos), fora do critério; a NBR é menos restritiva que a EN no esmagamento do furo. 143: leff não impresso; 2 amostras fora de 20 %; desligada.
+- Pendências de R3: JRC 2.2.7, 2.1.8, 2.2.6, P398 D.1, CBFEM 4.3, 5.3, 5.5, 5.6.
