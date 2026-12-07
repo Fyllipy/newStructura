@@ -1,3 +1,4 @@
+#include "app/services/TypologyCapabilityService.h"
 #include "ConnectionManagerModel.h"
 
 #include "app/services/ConnectionService.h"
@@ -100,8 +101,9 @@ QString ConnectionManagerModel::cell(const Row &row, int column) const
     case 3: return row.proposal ? QObject::tr("— proposta (sem ligação)") : ConnectionService::typeName(row.type);
     case 4: return row.proposal || s.requiredKind.isEmpty() ? QStringLiteral("—") : s.requiredKind;
     case 5: return row.proposal ? QStringLiteral("—") : ConnectionStateService::resistanceChip(s);
-    case 6: return row.proposal ? QStringLiteral("—") : ConnectionStateService::mechanicalText(s);
-    case 7: return row.proposal ? QStringLiteral("—") : ConnectionStateService::requirementText(s);
+    // R7/T1: resposta mecanica e comportamento requerido (classificacao) so existem para tipologia com modelo mecanico validado
+    case 6: return row.proposal || !Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(row.type) ? QStringLiteral("—") : ConnectionStateService::mechanicalText(s);
+    case 7: return row.proposal || !Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(row.type) ? QStringLiteral("—") : ConnectionStateService::requirementText(s);
     case 8: {
         if (row.proposal) {
             return QString();
@@ -325,6 +327,11 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
                             : QObject::tr("positivo: %1 · negativo: %2").arg(st.positiveClass.isEmpty() ? QStringLiteral("—") : st.positiveClass, st.negativeClass.isEmpty() ? QStringLiteral("—") : st.negativeClass);
     s.stateLines = {QObject::tr("Resistência: %1").arg(ConnectionStateService::resistanceText(st)), QObject::tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(st)),
                     QObject::tr("Classificação: %1").arg(classes), QObject::tr("Ao requerido: %1").arg(ConnectionStateService::requirementText(st))};
+    if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(row.type)) {
+        // R7/T1: tipologia sem modelo mecanico validado: so resistencia e a linha unica
+        s.stateLines = {QObject::tr("Resistência: %1").arg(ConnectionStateService::resistanceText(st)),
+                        QObject::tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação")};
+    }
     s.canOpenSheet = true;
     return s;
 }

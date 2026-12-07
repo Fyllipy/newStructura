@@ -2085,6 +2085,13 @@ void ConnectionSheet::refreshVersionComparison()
     QStringList eraNotices;
     auto checkEra = [&](const Structura::App::ProjectData::ConnectionVersion &v) {
         if (!v.era.modelFingerprint.isEmpty() && !currentModelFp.isEmpty() && v.era.modelFingerprint != currentModelFp) {
+            if (!TypologyCapabilityService::mechanicalModelValidated(current().type)) {
+                eraNotices << tr("O modelo mudou desde v%1 — resumo registrado na época: Resistência %2 | η = %3")
+                                  .arg(v.versionNumber)
+                                  .arg(v.era.resistanceVerdict.isEmpty() ? tr("— sem registro") : v.era.resistanceVerdict)
+                                  .arg(QString::number(v.era.etaMax, 'f', 2));
+                return;
+            }
             eraNotices << tr("O modelo mudou desde v%1 — resumo registrado na época: Resistência %2 | Requerido %3 | η = %4 | Sj,ini (+/−) = %5 / %6 kN·m/rad | Mj,Rd (+/−) = %7 / %8 kN·m")
                               .arg(v.versionNumber)
                               .arg(v.era.resistanceVerdict.isEmpty() ? tr("— sem registro") : v.era.resistanceVerdict)
@@ -2141,7 +2148,7 @@ void ConnectionSheet::refreshVersionComparison()
                                              n > 0.0 ? QString::number(n, 'f', 1) : QStringLiteral("—"));
     };
 
-    const QList<QPair<QString, std::function<QString(const EvalPair &)>>> rows {
+    QList<QPair<QString, std::function<QString(const EvalPair &)>>> rows {
         {tr("Resistência"), [](const EvalPair &ep) { return ConnectionStateService::resistanceText(ep.st); }},
         {tr("η máx"), [](const EvalPair &ep) { return ep.st.resistance == ResistanceStatus::Unverifiable ? QStringLiteral("—") : QString::number(ep.st.eta, 'f', 2); }},
         {tr("Verificação governante"), [](const EvalPair &ep) { return ep.ev.governing.isEmpty() ? QStringLiteral("—") : ep.ev.governing; }},
@@ -2158,6 +2165,11 @@ void ConnectionSheet::refreshVersionComparison()
         {tr("Ao requerido"), [](const EvalPair &ep) { return ConnectionStateService::requirementText(ep.st); }},
     };
 
+    if (!TypologyCapabilityService::mechanicalModelValidated(current().type)) {
+        // R7/T1: sem modelo mecanico validado nao ha rigidez, classe nem comparacao com o requerido nas versoes
+        const QStringList hidden {tr("Sj,ini (+ / −) (kN·m/rad)"), tr("Classe (+ / −)"), tr("Ao requerido")};
+        rows.erase(std::remove_if(rows.begin(), rows.end(), [&hidden](const auto &row) { return hidden.contains(row.first); }), rows.end());
+    }
     m_compareResultsTable->setHorizontalHeaderLabels({tr("Indicador (modelo atual)"), tr("v%1").arg(verA), tr("v%1").arg(verB)});
     m_compareResultsTable->setRowCount(rows.size());
     for (int r = 0; r < rows.size(); ++r) {

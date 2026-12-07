@@ -410,6 +410,7 @@ private slots:
         context.mechanical.push_back(entry);
         AS::DefinedConnection defined;
         defined.id = 1;
+        defined.type = 7;   // chapa de extremidade (tipologia com modelo mecanico validado); o default 0 e cisalhamento (R7: sem rigidez nem classe)
         defined.memberId = 5;
         defined.typeName = entry.typeName;
         context.defined.push_back(defined);
@@ -428,6 +429,57 @@ private slots:
         for (const char *part : {"JUSTIFICATIVAS", "RESSALVAS", "HIPÓTESES DA CLASSIFICAÇÃO", "HIPÓTESES DA RESPOSTA MECÂNICA"}) {
             QVERIFY2(notes.contains(QString::fromUtf8(part)), part);
         }
+    }
+
+    // R7/T1: a MESMA ligacao, declarada com tipologia sem modelo mecanico validado (101), nao mostra rigidez, classe, comparacao nem grafico: so a resistencia
+    void unvalidatedTypologyShowsNoStiffnessClassOrComparison()
+    {
+        JE::RequiredBehaviorAssessment assessment;
+        assessment.nodeId = 4;
+        assessment.status = JE::ValidityStatus::ValidWithCaveats;
+        assessment.items = {itemOf(RequiredKind::Pinned)};
+        const auto response = responseWith(5000.0);
+        auto build = [&](int type) {
+            Structura::UI::NodeBehaviorDialog::Context context;
+            Structura::UI::NodeBehaviorDialog::MechanicalEntry entry;
+            entry.connectionId = 1;
+            entry.memberId = 5;
+            entry.typeName = QStringLiteral("Ligacao");
+            entry.result.available = true;
+            entry.result.status = JE::ValidityStatus::Valid;
+            entry.result.response = response;
+            entry.result.initialStiffnessKnm = 5000.0;
+            entry.result.resistanceKnm = kMj;
+            entry.comparison = JE::compareRealWithRequired(assessment.items.front(), &response, {});
+            context.mechanical.push_back(entry);
+            AS::DefinedConnection defined;
+            defined.id = 1;
+            defined.type = type;
+            defined.memberId = 5;
+            defined.typeName = entry.typeName;
+            defined.momentRotation = true;
+            context.defined.push_back(defined);
+            return context;
+        };
+        const auto valid = build(7);
+        const auto invalid = build(101);
+        Structura::UI::NodeBehaviorDialog ok(assessment, valid);
+        QVERIFY(ok.definedCell(0, 7).contains(QStringLiteral("NÃO ATENDE")));
+        QVERIFY(ok.alertText().contains(QStringLiteral("ATENÇÃO")));
+        QCOMPARE(ok.definedCell(0, 5), QStringLiteral("Sim"));
+        QVERIFY(ok.directionCell(0, 2) != QStringLiteral("—"));
+
+        Structura::UI::NodeBehaviorDialog dlg(assessment, invalid);
+        QCOMPARE(dlg.definedCell(0, 7), QStringLiteral("—"));            // sem comparacao com o requerido
+        QVERIFY(!dlg.alertText().contains(QStringLiteral("ATENÇÃO")));   // nenhum "nao atende" derivado de classe
+        QVERIFY(!dlg.definedCell(0, 5).contains(QStringLiteral("Sim")));   // sem curva M-theta
+        QCOMPARE(dlg.directionCell(0, 2), QStringLiteral("—"));          // sem Sj,ini
+        QCOMPARE(dlg.directionCell(0, 6), QStringLiteral("—"));          // sem classe
+        QCOMPARE(dlg.directionCell(0, 7), QStringLiteral("—"));          // sem comparacao
+        QVERIFY(dlg.directionCell(0, 3) != QStringLiteral("—"));         // a resistencia Mj,Rd permanece
+        QVERIFY(dlg.mechanicalItemText(0).contains(QStringLiteral("só resistência")));
+        QVERIFY(dlg.mechanicalSummary(0).contains(QStringLiteral("não disponível para esta ligação")));
+        QVERIFY(!dlg.comparisonText().contains(QStringLiteral("Rigidez inicial")));
     }
 
     // F5 (auditoria de UI/UX): o seletor da aba Resposta mecanica rotulava como "requerido:" o RESULTADO da comparacao ("requerido: NAO ATENDE").

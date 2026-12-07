@@ -75,6 +75,22 @@ QString html(const std::string &s)
     return QString::fromStdString(s).toHtmlEscaped();
 }
 
+/// R7/T1: so as tipologias com modelo mecanico validado mostram rigidez, classe e comparacao com o requerido (o resto: so resistencia)
+bool entryValidated(const std::vector<Structura::App::Services::DefinedConnection> &defined, int connectionId)
+{
+    for (const auto &d : defined) {
+        if (d.id == connectionId) {
+            return Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(d.type);
+        }
+    }
+    return true;   // sem ligacao correspondente: nada a ocultar
+}
+
+QString kNoMechanicalLine()
+{
+    return QObject::tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação");
+}
+
 QString entryOutcomeText(const NodeBehaviorDialog::MechanicalEntry &e)
 {
     QString text = outcomeText(entryOutcome(e));
@@ -163,8 +179,11 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
         QColor definedColor;
         for (const MechanicalEntry &e : context.mechanical) {
             if (e.comparison.beamId == i.beamId && e.comparison.otherId == i.otherId) {
-                definedText = entryOutcomeText(e);
-                if (!e.hasNegative && e.comparison.real.available) {
+                const bool shown = entryValidated(context.defined, e.connectionId);
+                definedText = shown ? entryOutcomeText(e) : tr("—");
+                if (!shown) {
+                    // tipologia sem modelo mecanico validado: nenhuma classe nem comparacao
+                } else if (!e.hasNegative && e.comparison.real.available) {
                     definedText += tr(" (classe real: %1)").arg(txt(e.comparison.real.classLabel));
                 } else if (e.hasNegative && (e.comparison.real.available || e.comparisonNegative.real.available)) {
                     definedText += tr(" [classes: +%1 / −%2]").arg(e.comparison.real.available ? txt(e.comparison.real.classLabel) : tr("—"), e.comparisonNegative.real.available ? txt(e.comparisonNegative.real.classLabel) : tr("—"));
@@ -229,7 +248,7 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
         m_typologies->setItem(r, 2, new QTableWidgetItem(yesNo(t.configurable)));
         m_typologies->setItem(r, 3, new QTableWidgetItem(yesNo(t.normativeDesign)));
         m_typologies->setItem(r, 4, new QTableWidgetItem(mechanicalText(t.mechanical, t.mechanicalModelId)));
-        m_typologies->setItem(r, 5, new QTableWidgetItem(yesNo(t.momentRotation)));
+        m_typologies->setItem(r, 5, new QTableWidgetItem(yesNo(t.momentRotation && t.mechanicalValidated)));
         m_typologies->setItem(r, 6, new QTableWidgetItem(txt(t.justification)));
     }
     m_typologies->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
@@ -257,14 +276,16 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
         m_defined->setItem(r, 2, new QTableWidgetItem(txt(d.topologyStatus)));
         m_defined->setItem(r, 3, new QTableWidgetItem(QString::number(d.topologyGaps)));
         m_defined->setItem(r, 4, new QTableWidgetItem(mechanicalText(d.mechanical, d.mechanicalModelId)));
-        m_defined->setItem(r, 5, new QTableWidgetItem(yesNo(d.momentRotation)));
+        m_defined->setItem(r, 5, new QTableWidgetItem(yesNo(d.momentRotation && Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(d.type))));
         m_defined->setItem(r, 6, new QTableWidgetItem(txt(d.fingerprint)));
         QString atende = tr("—");
         QColor atendeColor;
         for (const MechanicalEntry &e : context.mechanical) {
             if (e.connectionId == d.id) {
-                atende = entryOutcomeText(e);
-                atendeColor = QColor(outcomeColor(entryOutcome(e)));
+                if (entryValidated(context.defined, e.connectionId)) {
+                    atende = entryOutcomeText(e);
+                    atendeColor = QColor(outcomeColor(entryOutcome(e)));
+                }
             }
         }
         auto *atendeItem = new QTableWidgetItem(atende);
@@ -290,6 +311,10 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
     l3->addWidget(note3);
     m_mechCombo = new QComboBox(third);
     for (const MechanicalEntry &e : context.mechanical) {
+        if (!entryValidated(context.defined, e.connectionId)) {
+            m_mechCombo->addItem(tr("%1 — viga %2 — só resistência (modelo mecânico não disponível)").arg(e.typeName).arg(e.memberId));
+            continue;
+        }
         const bool both = e.hasNegative;
         auto dirState = [](const AS::ConnectionMechanicalResult &x) { return x.available ? QObject::tr("calculado") : (x.resistanceOnly ? QObject::tr("só resistência") : QObject::tr("indisponível")); };
         const QString state = both ? tr("+ %1 / − %2").arg(dirState(e.result), dirState(e.negative))
@@ -366,6 +391,9 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
     QStringList lines;
     bool anyFail = false, anyIndet = false;
     for (const MechanicalEntry &e : context.mechanical) {
+        if (!entryValidated(context.defined, e.connectionId)) {
+            continue;   // sem classificacao nem comparacao para tipologia sem modelo mecanico validado
+        }
         const JE::ComparisonOutcome o = entryOutcome(e);
         if (o == JE::ComparisonOutcome::DoesNotMeet) {
             anyFail = true;
@@ -380,7 +408,7 @@ NodeBehaviorDialog::NodeBehaviorDialog(const JE::RequiredBehaviorAssessment &ass
     } else if (!context.mechanical.empty()) {
         QStringList parts;
         for (const MechanicalEntry &e : context.mechanical) {
-            parts << tr("viga %1: %2").arg(e.memberId).arg(entryOutcomeText(e));
+            parts << tr("viga %1: %2").arg(e.memberId).arg(entryValidated(context.defined, e.connectionId) ? entryOutcomeText(e) : tr("só resistência"));
         }
         m_alert->setText(tr("Ligações definidas e comparação com o requerido — ") + parts.join(QStringLiteral("; ")) + (anyIndet ? tr(". Há resultado indeterminado: veja as lacunas na aba \"Resposta mecânica\".") : QStringLiteral(".")));
         m_alert->setStyleSheet(QStringLiteral("QLabel { background: rgba(120,120,120,0.12); border: 1px solid palette(mid); border-radius: 4px; padding: 6px; }"));
@@ -408,10 +436,11 @@ void NodeBehaviorDialog::fillDirections(int index)
             const AS::ConnectionMechanicalResult &r = k == 0 ? e.result : e.negative;
             const JE::ConnectionRequirementComparison &c = k == 0 ? e.comparison : e.comparisonNegative;
             const QString state = r.available ? tr("Calculada (%1)").arg(txt(JE::statusLabelPt(r.status))) : (r.resistanceOnly ? tr("Parcial: SÓ resistência (NBR, nível C)") : (r.partial ? tr("Parcial: só rigidez") : tr("INDISPONÍVEL")));
+            const bool shownMech = entryValidated(m_context.defined, e.connectionId);
             const QStringList cells = {k == 0 ? tr("Positivo (mesa superior tracionada)") : tr("Negativo (mesa inferior tracionada)"), state,
-                                       r.available || r.partial ? number(r.initialStiffnessKnm, 6) : tr("—"), r.available || r.resistanceOnly ? number(r.resistanceKnm, 5) : tr("—"),
+                                       shownMech && (r.available || r.partial) ? number(r.initialStiffnessKnm, 6) : tr("—"), r.available || r.resistanceOnly ? number(r.resistanceKnm, 5) : tr("—"),
                                        r.available || r.resistanceOnly ? txt(r.response.governingMechanism) : tr("—"), r.available || r.partial || r.resistanceOnly ? txt(r.participants) : tr("—"),
-                                       c.real.available ? txt(c.real.classLabel) : tr("—"), outcomeText(c.outcome)};
+                                       shownMech && c.real.available ? txt(c.real.classLabel) : tr("—"), shownMech ? outcomeText(c.outcome) : tr("—")};
             for (int col = 0; col < cells.size(); ++col) {
                 auto *item = new QTableWidgetItem(cells[col]);
                 if (col == 7) {
@@ -447,6 +476,18 @@ void NodeBehaviorDialog::showMechanical(int index)
         return;
     }
     const MechanicalEntry &entry = m_context.mechanical[static_cast<std::size_t>(index)];
+    if (!entryValidated(m_context.defined, entry.connectionId)) {
+        // R7/T1: tipologia sem modelo mecanico validado: so a resistencia; nenhuma rigidez, curva, classe nem comparacao
+        const AS::ConnectionMechanicalResult &rr = entry.result;
+        m_mechSummary->setText(kNoMechanicalLine());
+        m_mechNumbers->setText(rr.available || rr.resistanceOnly ? tr("Resistência Mj,Rd = %1 kN·m").arg(number(rr.resistanceKnm, 5)) : kNoMechanicalLine());
+        m_cmpLabel->setText(kNoMechanicalLine());
+        m_directional->setText(QString());
+        m_directional->hide();
+        m_mechNotes->clear();
+        curve->setData({}, 0.0, 0.0, kNoMechanicalLine());
+        return;
+    }
     const bool negativeShown = entry.hasNegative && m_direction == 1;
     const AS::ConnectionMechanicalResult &r = negativeShown ? entry.negative : entry.result;
     const JE::ConnectionRequirementComparison &cmp = negativeShown ? entry.comparisonNegative : entry.comparison;

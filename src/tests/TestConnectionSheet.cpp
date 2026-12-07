@@ -35,6 +35,7 @@
 #include <QUndoStack>
 #include <QRegularExpression>
 #include <QTextEdit>
+#include <QDir>
 #include <QtTest/QtTest>
 
 using namespace Structura::App::Services;
@@ -710,7 +711,7 @@ private slots:
             }
             report << QStringLiteral("%1: %2").arg(type).arg(differences.isEmpty() || !differences.last().startsWith(QStringLiteral("tipo %1:").arg(type)) ? QStringLiteral("paridade") : QStringLiteral("DIFERENTE"));
         }
-        QFile out(QStringLiteral("parity_report.txt"));
+        QFile out(QDir::temp().filePath(QStringLiteral("structura_test_parity_report.txt")));   // saida gerada: diretorio temporario, nunca a raiz do repositorio
         if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QTextStream(&out) << report.join(QStringLiteral("\n")) << "\n" << differences.join(QStringLiteral("\n")) << "\n";
         }
@@ -2474,13 +2475,25 @@ private slots:
         for (const int id : {143, 0, 1, 101, 116, 152, 3, 131, 136, 148, 132, 133, 134, 137, 161, 167, 181, 186, 2, 5, 6, 121, 125, 191, 192}) {
             QVERIFY2(!TypologyCapabilityService::mechanicalModelValidated(id), qPrintable(QString::number(id)));
         }
-        // liberar uma familia (decisao do dono) a move de categoria sem outra mudanca de codigo
+    }
+
+    // T2: registro derivado. Ligar a flag mecanica de uma familia move TODAS as suas tipologias para a categoria validada, sem outra mudanca de codigo; desligar volta.
+    void r7_familyFlagMovesTypologiesBetweenCategories()
+    {
+        auto &flags = TypologyCapabilityService::mechanicalFamilyFlags();
+        QCOMPARE(TypologyCapabilityService::familyOf(101), std::string("cisalhamento"));
+        QCOMPARE(TypologyCapabilityService::familyOf(152), std::string("cisalhamento"));
         QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(101));
-        TypologyCapabilityService::releasedMechanicalTypes().insert(101);
+        flags["cisalhamento"] = true;
         QVERIFY(TypologyCapabilityService::mechanicalModelValidated(101));
+        QVERIFY(TypologyCapabilityService::mechanicalModelValidated(116));
         QVERIFY(TypologyCapabilityService::row(101).mechanicalValidated);
-        TypologyCapabilityService::releasedMechanicalTypes().erase(101);
+        QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(143));   // outra familia: nao muda
+        flags["cisalhamento"] = false;
         QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(101));
+        // liberar so a RESISTENCIA dos tubulares nao muda a categoria mecanica; bases com tracao tambem nao alteram as bases
+        QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(181));
+        QVERIFY(TypologyCapabilityService::mechanicalModelValidated(4));
     }
 
     void r7_selectorPutsUnvalidatedInTheirOwnGroup()

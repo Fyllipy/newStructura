@@ -143,6 +143,11 @@ void MainWindow::onJointMomentRotation()
         std::stable_sort(candidates.begin(), candidates.end(), [beamId](const NodeConnection &x, const NodeConnection &y) { return (x.memberId == beamId) > (y.memberId == beamId); });
         QStringList reasons;
         for (const auto &c : candidates) {
+            if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+                // R7/T1: tipologia sem modelo mecanico validado nao alimenta o grafico M-theta nem a rigidez do no
+                reasons << tr("Ligação \"%1\" (barra %2): modelo mecânico (rigidez e curva M–θ) não disponível para esta ligação.").arg(typeLabel(c)).arg(c.memberId);
+                continue;
+            }
             auto r = JointComponentService::evaluate(c, youngMPa);
             if (r.supported) {
                 return r;
@@ -187,6 +192,11 @@ void MainWindow::onJointMomentRotation()
         const auto list = atNode();
         if (index < 0 || index >= static_cast<int>(list.size())) {
             return {};
+        }
+        if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(list[static_cast<std::size_t>(index)].type)) {
+            ComponentResult none;
+            none.message = "Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação";
+            return none;
         }
         auto r = JointComponentService::evaluate(list[static_cast<std::size_t>(index)], youngMPa);
         if (!r.supported && r.message.empty()) {

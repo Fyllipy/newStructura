@@ -6,6 +6,8 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
+
 namespace Structura::App::Services {
 
 namespace JE = Structura::Design::JointEngine;
@@ -51,15 +53,53 @@ TypologyRow build(int type, const QString &name, const QString &group, bool norm
 
 } // namespace
 
-std::set<int> &TypologyCapabilityService::releasedMechanicalTypes()
+std::string TypologyCapabilityService::familyOf(int type)
 {
-    static std::set<int> released {7, 135, 144, 145, 146, 147, 4, 172, 173};
-    return released;
+    auto in = [type](std::initializer_list<int> ids) { return std::find(ids.begin(), ids.end(), type) != ids.end(); };
+    if (in({7, 135, 144, 145, 146, 147})) {
+        return "viga-pilar completa";
+    }
+    if (in({4, 172, 173})) {
+        return "bases sem tracao";
+    }
+    if (type == 143) {
+        return "perfis T";
+    }
+    if (in({0, 1, 152}) || (type >= 101 && type <= 116)) {
+        return "cisalhamento";
+    }
+    if (in({3, 131, 132, 133, 134, 136, 137, 148})) {
+        return "emendas";
+    }
+    if (type >= 161 && type <= 167) {
+        return "mistas";
+    }
+    if (type == 5 || (type >= 181 && type <= 186)) {
+        return "tubulares";
+    }
+    if (type == 2 || (type >= 121 && type <= 125)) {
+        return "gusset e trelica";
+    }
+    if (type == 6) {
+        return "formados a frio";
+    }
+    return "outras";
+}
+
+std::map<std::string, bool> &TypologyCapabilityService::mechanicalFamilyFlags()
+{
+    // pontos de controle EXPLICITOS: so as duas familias com modelo mecanico validado sao verdadeiras (decisao do dono, rodada R)
+    static std::map<std::string, bool> flags {
+        {"viga-pilar completa", true}, {"bases sem tracao", true}, {"perfis T", false}, {"cisalhamento", false}, {"emendas", false},
+        {"mistas", false}, {"tubulares", false}, {"gusset e trelica", false}, {"formados a frio", false}, {"outras", false}};
+    return flags;
 }
 
 bool TypologyCapabilityService::mechanicalModelValidated(int type)
 {
-    return releasedMechanicalTypes().count(type) > 0;
+    const auto &flags = mechanicalFamilyFlags();
+    const auto it = flags.find(familyOf(type));
+    return it != flags.end() && it->second;
 }
 
 std::vector<TypologyRow> TypologyCapabilityService::list()

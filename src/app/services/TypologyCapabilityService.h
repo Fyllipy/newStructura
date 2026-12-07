@@ -14,6 +14,7 @@
 #include <QString>
 #include <QVector>
 
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -57,9 +58,14 @@ public:
     [[nodiscard]] static TypologyRow row(int type);
     /// Modelo mecânico completo (Sj,ini, curva M–θ, classificação) validado contra fonte independente e liberado ao usuário. Conjunto = decisão do dono (rodada R7):
     /// 7, 135, 144, 145, 146, 147 e as bases 4, 172, 173 (domínio sem tração, já delimitado pelo serviço de bases). Falso para todas as demais: elas só verificam resistência.
-    /// Uma família passa a validada quando o dono a libera: inserir o id em `releasedMechanicalTypes()` (nenhuma outra mudança de código).
+    /// Registro DERIVADO de flags por família (nao ha lista de ids para editar): cada tipologia pertence a uma familia (`familyOf`) e a categoria vem da flag mecanica da familia.
+    /// As flags mecanicas das familias completas e das bases sem tracao sao verdadeiras; todas as demais, falsas. A categoria e SO mecanica (rigidez, curva, classe): liberar a
+    /// RESISTENCIA de uma familia (TubularEn::releasedToUser, flags de resistencia) nao a move; BaseResistanceService::releasedToUser (bases com tracao) tambem nao altera a
+    /// categoria das bases, que continuam validadas pelo Sj,ini do dominio sem tracao.
     [[nodiscard]] static bool mechanicalModelValidated(int type);
-    [[nodiscard]] static std::set<int> &releasedMechanicalTypes();
+    [[nodiscard]] static std::string familyOf(int type);
+    /// Flags mecanicas por familia (nome -> liberada). Mutavel para testes e para a decisao do dono.
+    [[nodiscard]] static std::map<std::string, bool> &mechanicalFamilyFlags();
     /// Descreve as ligações cadastradas no nó pelo JME (topologia derivada, capacidade, fingerprint). `memberIdsAtNode` = barras que chegam ao nó.
     [[nodiscard]] static std::vector<DefinedConnection> describeAtNode(const QVector<Structura::App::ProjectData::NodeConnection> &connections, int nodeId,
                                                                        const std::vector<int> &memberIdsAtNode, double beamYoungModulusMPa);

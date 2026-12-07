@@ -24,6 +24,7 @@
 #include "ui/ConnectionPreview.h"
 #include "app/ISelectionHighlighter.h"
 #include "ui/TypologySelectionDialog.h"
+#include "app/services/TypologyCapabilityService.h"
 
 #include <limits>
 #include <memory>
@@ -52,6 +53,7 @@
 #include <QTabWidget>
 #include <QTextStream>
 #include <QTimer>
+#include <QDir>
 #include <QtTest/QtTest>
 
 #include <deque>
@@ -864,7 +866,7 @@ private slots:
         lines << QStringLiteral("Requerido + resposta mecanica (%1 selecionadas, %2 por ligacao): %3 ms; extrapolado para 1.000: %4 ms").arg(full.total).arg(full.total > 0 ? static_cast<double>(full.ms) / full.total : 0.0, 0, 'f', 1).arg(full.ms).arg(full.total > 0 ? full.ms * 1000 / full.total : 0);
         Q_UNUSED(selected)
         qInfo().noquote() << lines.join(QStringLiteral(" | "));
-        QFile out(QStringLiteral("connection_batch_timings.txt"));
+        QFile out(QDir::temp().filePath(QStringLiteral("structura_test_connection_batch_timings.txt")));   // saida gerada: diretorio temporario, nunca a raiz do repositorio
         if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QTextStream(&out) << lines.join(QChar(10)) << QChar(10);
         }
@@ -1032,8 +1034,17 @@ private slots:
         QVERIFY(!panel.summaryState().isEmpty());
         // ajuste 3: bloco "Estado" como no mockup 01
         const QString block = panel.summaryStateBlock();
-        for (const QString &label : {QStringLiteral("Resistência:"), QStringLiteral("Resposta mecânica:"), QStringLiteral("Classificação:"), QStringLiteral("Ao requerido:")}) {
-            QVERIFY2(block.contains(label), qPrintable(block));
+        // R7/T1: o bloco completo (resposta mecanica, classificacao, ao requerido) so existe para tipologia com modelo mecanico validado; as demais mostram a resistencia e a linha unica
+        if (Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(h.connections.first().type)) {
+            for (const QString &label : {QStringLiteral("Resistência:"), QStringLiteral("Resposta mecânica:"), QStringLiteral("Classificação:"), QStringLiteral("Ao requerido:")}) {
+                QVERIFY2(block.contains(label), qPrintable(block));
+            }
+        } else {
+            QVERIFY2(block.contains(QStringLiteral("Resistência:")), qPrintable(block));
+            QVERIFY2(block.contains(QStringLiteral("Modelo mecânico (rigidez e curva M–θ):")) && block.contains(QStringLiteral("não disponível para esta ligação")), qPrintable(block));
+            for (const QString &label : {QStringLiteral("Resposta mecânica:"), QStringLiteral("Classificação:"), QStringLiteral("Ao requerido:")}) {
+                QVERIFY2(!block.contains(label), qPrintable(block));
+            }
         }
         QVERIFY(!panel.summaryCause().isEmpty());
         // ajuste 0.5: hierarquia Estado / Causa principal, sem repetir a linha de estado geral
@@ -1444,6 +1455,23 @@ private slots:
         // R7: todas as tipologias sem modelo mecanico validado migraram para o grupo proprio; os grupos antigos "Somente resistencia" e "Sem modelo" so existiriam
         // para tipologia validada com essa capacidade (hoje nenhuma). O grupo novo e o que carrega a categoria.
         QVERIFY2(!foundResOnlyGroup, "Nenhuma tipologia validada tem so Mj,Rd: o grupo antigo nao deve aparecer");
+        // o grupo antigo "Sem modelo mecanico" continua a existir, mas SO com tipologias validadas (as bases sem tracao); as nao validadas estao no grupo novo
+        {
+            bool inOldGroup = false;
+            for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+                const auto *it = dlg.table()->item(r, 0);
+                if (!it) {
+                    continue;
+                }
+                if (!(it->flags() & Qt::ItemIsSelectable)) {
+                    inOldGroup = it->text().contains(QStringLiteral("Sem modelo mecânico — verifica"));
+                    continue;
+                }
+                if (inOldGroup) {
+                    QVERIFY2(Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(it->data(Qt::UserRole).toInt()), "tipologia nao validada no grupo antigo");
+                }
+            }
+        }
         bool foundNotValidated = false;
         for (int r = 0; r < dlg.table()->rowCount(); ++r) {
             const auto *it = dlg.table()->item(r, 0);
@@ -3611,7 +3639,7 @@ private slots:
             lines << QStringLiteral("decomposicao (200 ligacoes): resistencia %1 ms, resposta mecanica %2 ms, impressao digital %3 ms").arg(evaluateMs).arg(mechanicalMs).arg(fingerprintMs);
             qInfo().noquote() << lines.last();
         }
-        QFile out(QStringLiteral("connection_manager_timings.txt"));
+        QFile out(QDir::temp().filePath(QStringLiteral("structura_test_connection_manager_timings.txt")));   // saida gerada: diretorio temporario, nunca a raiz do repositorio
         if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QTextStream(&out) << lines.join(QStringLiteral("\n")) << "\n";
         }
