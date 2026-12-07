@@ -2,6 +2,7 @@
 // Fonte do caso: CIDECT Design Guide 1 (2a ed., 2008), cap. 11.1 (truss uniplanar), Tabela 11.5 e texto das juntas 2 e 3 (PDF p. 91-93).
 // Nada e calibrado: o teste registra publicado, produto, erro e lado. A EN usa kp (Tabela 7.2) onde o CIDECT usa Qf = (1-|n|)^C1: a diferenca e documentada.
 #include "design/TubularEn.h"
+#include "design/TubularNbr16239.h"
 
 #include <QFile>
 #include <QTextStream>
@@ -206,6 +207,14 @@ private slots:
             f.d0 = 219.1; f.t0 = c[1]; f.fy0 = 355.0; f.d1 = c[2]; f.t1 = c[3]; f.theta1 = c[4]; f.fy1 = 355.0; f.d2 = c[2]; f.t2 = c[3]; f.theta2 = c[4]; f.fy2 = 355.0; f.gap = c[5]; f.bypassRange = true;
             const auto r = TE::chsFmm2020(f);
             lines << QString("CHS FMM2020 kind %1 t0 %2 d1 %3: plastificacao %4 N; puncionamento %5 N; NRd %6 N").arg(int(c[0])).arg(c[1]).arg(c[2]).arg(r.plastification, 0, 'f', 0).arg(r.punching, 0, 'f', 0).arg(r.nRd, 0, 'f', 0);
+        }
+        for (const auto &c : {std::array<double, 6>{0, 5.0, 114.3, 6.3, 90, 0}, std::array<double, 6>{1, 6.3, 60.3, 5.0, 90, 0}, std::array<double, 6>{2, 4.5, 139.7, 10.0, 60, 20.1}}) {
+            namespace NB = Structura::Design::TubularNbr16239;
+            NB::Input f;
+            f.kind = c[0] == 0 ? NB::Input::TY : c[0] == 1 ? NB::Input::X : NB::Input::K;
+            f.d0 = 219.1; f.t0 = c[1]; f.fy0 = 355.0; f.d1 = c[2]; f.t1 = c[3]; f.theta1 = c[4]; f.d2 = c[2]; f.t2 = c[3]; f.theta2 = c[4]; f.gap = c[5];
+            const auto r = NB::chsJoint(f);
+            lines << QString("CHS NBR16239 kind %1 t0 %2 d1 %3: modo A %4 N; modo D %5 N; N1,Rd %6 N").arg(int(c[0])).arg(c[1]).arg(c[2]).arg(r.modeA1, 0, 'f', 0).arg(r.modeD1, 0, 'f', 0).arg(r.n1Rd, 0, 'f', 0);
         }
         const QString text = lines.join("\r\n") + "\r\n";
         QFile golden(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/modelos_desligados.txt"));

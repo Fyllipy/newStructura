@@ -1,6 +1,7 @@
 #include "app/services/NodeEquilibrium.h"
 #include "app/services/SectionPropertiesService.h"
 #include "app/SolverBridge.h"
+#include "design/TubularNbr16239.h"
 #include "design/BeamExtras.h"
 #include "design/CompositeColumn.h"
 #include "design/TaperedMember.h"
@@ -676,6 +677,48 @@ private slots:
         QVERIFY(!C::partsBasePlate(proposal.input).empty());
         QVERIFY(C::anchorFor(26.0).db >= 26.0);
     }
+    // T5: com a flag do T/Y ligada, a plastificacao da face do banzo e o puncionamento vem da NBR 16239 (Tabela 2) e o dominio e o de 6.2.1; desligada, segue o CIDECT
+    void tubularTYUsesNbr16239OnlyWhenReleased()
+    {
+        namespace C = Structura::Design::Connections;
+        namespace NB = Structura::Design::TubularNbr16239;
+        struct Restore {
+            bool saved {NB::releasedTY};
+            ~Restore() { NB::releasedTY = saved; }
+        } restore;
+        C::TubularJointInput t;
+        t.kind = C::TubularJointInput::TY;
+        t.d0 = 168.3; t.t0 = 6.0; t.fy0 = 355; t.fu0 = 510;
+        t.d1 = 88.9; t.t1 = 4.0; t.fy1 = 355; t.theta1 = 25.0; t.n1 = 50000.0;   // theta = 25 graus: o CIDECT rejeita (>= 30), a NBR 6.2.1 nao
+        NB::releasedTY = false;
+        const auto off = C::checkTubularJoint(t);
+        bool offHasNbr = false;
+        for (const auto &c : off) {
+            offHasNbr = offHasNbr || c.clause.find("NBR 16239") != std::string::npos;
+        }
+        QVERIFY(!offHasNbr);
+        NB::releasedTY = true;
+        const auto on = C::checkTubularJoint(t);
+        NB::Input ni;
+        ni.kind = NB::Input::TY; ni.d0 = 168.3; ni.t0 = 6.0; ni.fy0 = 355; ni.d1 = 88.9; ni.t1 = 4.0; ni.theta1 = 25.0;
+        const auto nb = NB::chsJoint(ni);
+        QVERIFY(nb.valid);
+        bool foundA = false, foundD = false, angleCheck = false;
+        for (const auto &c : on) {
+            if (c.clause == "NBR 16239, Tabela 2 (modo A, T/Y)") {
+                foundA = true;
+                QVERIFY(std::abs(c.resistance - nb.modeA1 / 1000.0) < 1e-6);
+            }
+            if (c.clause == "NBR 16239, Tabela 2 (modo D)") {
+                foundD = true;
+                QVERIFY(std::abs(c.resistance - nb.modeD1 / 1000.0) < 1e-6);
+            }
+            angleCheck = angleCheck || c.name.find("angulo") != std::string::npos;
+        }
+        QVERIFY(foundA && foundD);
+        QVERIFY2(!angleCheck, "a NBR 16239 nao exige theta >= 30 graus");
+    }
+
     void tubularJointsCidect()
     {
         namespace C = Structura::Design::Connections;
@@ -687,7 +730,12 @@ private slots:
             }
             return C::Check {};
         };
-        // junta T: eq. 4.5 e Qf
+        // junta T: eq. 4.5 e Qf (caminho CIDECT; a NBR 16239 so assume o T/Y circular quando TubularNbr16239::releasedTY, aqui desligado de proposito)
+        struct NbrOff {
+            bool saved {Structura::Design::TubularNbr16239::releasedTY};
+            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; }
+            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; }
+        } nbrOff;
         C::TubularJointInput t;
         t.kind = C::TubularJointInput::TY;
         t.d0 = 168.3; t.t0 = 6.0; t.fy0 = 355; t.fu0 = 510;
