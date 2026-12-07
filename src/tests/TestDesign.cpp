@@ -744,6 +744,58 @@ private slots:
         QVERIFY2(std::abs(faceHigh / faceLow - (355.0 / 345.0) / 1.10) < 1e-6, "fy 355: razao com fy 345 = (355/345)/1,1"); 
     }
 
+    // V1: X circular pela NBR 16239 so com a flag ligada e so para fy > 350 MPa; fy <= 350 = LIMITE DO METODO (sem validacao); flag desligada volta ao CIDECT
+    void tubularXUsesNbr16239OnlyWhenReleasedAndAbove350()
+    {
+        namespace C = Structura::Design::Connections;
+        namespace NB = Structura::Design::TubularNbr16239;
+        struct Restore {
+            bool x {NB::releasedX};
+            ~Restore() { NB::releasedX = x; }
+        } restore;
+        auto make = [](double fy) {
+            C::TubularJointInput t;
+            t.kind = C::TubularJointInput::X;
+            t.d0 = 219.1; t.t0 = 10.0; t.fy0 = fy; t.fu0 = 510; t.d1 = 76.1; t.t1 = 5.0; t.fy1 = fy; t.theta1 = 90.0; t.n1 = 50000.0;
+            return t;
+        };
+        auto clauses = [](const std::vector<C::Check> &cs) {
+            std::string all;
+            for (const auto &c : cs) { all += c.clause + "|"; }
+            return all;
+        };
+        NB::releasedX = false;
+        QVERIFY(clauses(C::checkTubularJoint(make(355))).find("NBR 16239, Tabela 2") == std::string::npos);
+        QVERIFY(clauses(C::checkTubularJoint(make(355))).find("CIDECT eq. 4.1") != std::string::npos);
+        NB::releasedX = true;
+        const auto high = C::checkTubularJoint(make(355));
+        double face = 0.0;
+        for (const auto &c : high) {
+            if (c.clause == "NBR 16239, Tabela 2 (modo A, X)") { face = c.resistance; QVERIFY(c.status == C::CheckStatus::Evaluated); }
+        }
+        NB::Input ni; ni.kind = NB::Input::X; ni.d0 = 219.1; ni.t0 = 10.0; ni.fy0 = 355; ni.fy1 = 355; ni.d1 = 76.1; ni.t1 = 5.0; ni.theta1 = 90.0;
+        const auto nb = NB::chsJoint(ni);
+        QVERIFY(nb.valid && nb.gammaNApplied == 1.10);
+        QVERIFY(std::abs(face - nb.modeA1 / 1000.0) < 1e-6);
+        // fronteira: 351 calcula (com gamma_n); 350 e LIMITE DO METODO (sem gamma_n)
+        const auto at351 = C::checkTubularJoint(make(351));
+        const auto at350 = C::checkTubularJoint(make(350));
+        bool calc351 = false, unver350 = false, calc350 = false;
+        for (const auto &c : at351) { calc351 = calc351 || (c.clause == "NBR 16239, Tabela 2 (modo A, X)" && c.status == C::CheckStatus::Evaluated); }
+        for (const auto &c : at350) {
+            if (c.clause == "NBR 16239, Tabela 2 (modo A, X)") {
+                calc350 = calc350 || c.status == C::CheckStatus::Evaluated;
+                unver350 = unver350 || (c.status == C::CheckStatus::Unverifiable && c.unverifiableKind == "LIMITE DO MÉTODO" && c.reason.find("sem validação para fy ≤ 350 MPa") != std::string::npos);
+            }
+        }
+        QVERIFY2(calc351, "fy = 351 calcula pela NBR");
+        QVERIFY2(unver350 && !calc350, "fy = 350 e LIMITE DO METODO (sem validacao)");
+        // fy = 300: idem
+        bool unver300 = false;
+        for (const auto &c : C::checkTubularJoint(make(300))) { unver300 = unver300 || (c.clause == "NBR 16239, Tabela 2 (modo A, X)" && c.status == C::CheckStatus::Unverifiable); }
+        QVERIFY(unver300);
+    }
+
     void tubularJointsCidect()
     {
         namespace C = Structura::Design::Connections;
@@ -758,8 +810,9 @@ private slots:
         // junta T: eq. 4.5 e Qf (caminho CIDECT; a NBR 16239 so assume o T/Y circular quando TubularNbr16239::releasedTY, aqui desligado de proposito)
         struct NbrOff {
             bool saved {Structura::Design::TubularNbr16239::releasedTY};
-            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; }
-            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; }
+            bool savedX {Structura::Design::TubularNbr16239::releasedX};
+            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; Structura::Design::TubularNbr16239::releasedX = false; }
+            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; Structura::Design::TubularNbr16239::releasedX = savedX; }
         } nbrOff;
         C::TubularJointInput t;
         t.kind = C::TubularJointInput::TY;

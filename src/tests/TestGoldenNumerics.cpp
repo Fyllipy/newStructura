@@ -368,8 +368,9 @@ private slots:
         // Como este golden NAO esta entre os autorizados a mudar, o teste roda com a flag desligada (o T/Y pela NBR esta no numerics.txt e em TestDesign).
         struct NbrOff {
             bool saved {Structura::Design::TubularNbr16239::releasedTY};
-            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; }
-            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; }
+            bool savedX {Structura::Design::TubularNbr16239::releasedX};
+            NbrOff() { Structura::Design::TubularNbr16239::releasedTY = false; Structura::Design::TubularNbr16239::releasedX = false; }
+            ~NbrOff() { Structura::Design::TubularNbr16239::releasedTY = saved; Structura::Design::TubularNbr16239::releasedX = savedX; }
         } nbrOff;
         for (const int id : {181, 182, 183, 184, 185, 186}) {
             NC::NodeConnection c;
@@ -398,6 +399,50 @@ private slots:
             }
             QCOMPARE(actual.size(), want.size());
         }
+    }
+
+    // V2: o MESMO conjunto explicito (181-186) pelo caminho NBR 16239 (flags de T/Y e X ligadas): golden/tubular_catalog_explicit_checks_nbr16239.txt. O teste acima
+    // (caminho legado, flags desligadas) protege o caminho anterior e continua existindo. Regravar: STRUCTURA_GOLDEN_TUBNBR_OUT=<caminho>.
+    void explicitCatalogTubularsNbr16239Path()
+    {
+        namespace NC = Structura::App::ProjectData;
+        struct On {
+            bool ty {Structura::Design::TubularNbr16239::releasedTY};
+            bool x {Structura::Design::TubularNbr16239::releasedX};
+            On() { Structura::Design::TubularNbr16239::releasedTY = true; Structura::Design::TubularNbr16239::releasedX = true; }
+            ~On() { Structura::Design::TubularNbr16239::releasedTY = ty; Structura::Design::TubularNbr16239::releasedX = x; }
+        } on;
+        QString text;
+        QMap<int, QStringList> got;
+        for (const int id : {181, 182, 183, 184, 185, 186}) {
+            NC::NodeConnection c;
+            c.type = id;
+            c.values = {{"kindT", 0.0}, {"braceKind", 0.0}, {"d0", 310.0}, {"t0", 6.0}, {"fy0", 345.0}, {"fu0", 450.0}, {"d1", 60.3}, {"t1", 4.0}, {"fy1", 355.0}, {"th1", 90.0},
+                        {"d2", 60.3}, {"t2", 4.0}, {"fy2", 355.0}, {"th2", 90.0}, {"gap", 20.0}, {"overlap", 50.0}, {"hidden", 0.0}, {"ecc", 0.0}};
+            for (auto it = ConnectionCatalog::find(id)->preset.constBegin(); it != ConnectionCatalog::find(id)->preset.constEnd(); ++it) {
+                c.values[it.key()] = it.value();
+            }
+            const auto e = ConnectionService::evaluate(c, forces(), ConnectionService::withoutModel());
+            text += QStringLiteral("### %1\n").arg(id);
+            for (const auto &chk : e.checks) {
+                text += (QStringLiteral("chk ") + QString::fromStdString(chk.name) + QStringLiteral(" | ") + QString::fromStdString(chk.clause) + QStringLiteral(" | ") + num(chk.demand)
+                         + QLatin1Char(' ') + num(chk.resistance) + QLatin1Char(' ') + QString::fromStdString(chk.unit) + QLatin1Char(' ') + num(chk.ratio()) + QLatin1Char(' ')
+                         + QString::number(chk.minimumRule) + QString::number(chk.rangeRule) + QString::number(chk.rangeLower)).trimmed() + QLatin1Char('\n');
+                for (const auto &line : chk.lines) {
+                    text += QString::fromStdString(line).trimmed() + QLatin1Char('\n');
+                }
+            }
+        }
+        const QByteArray out = qgetenv("STRUCTURA_GOLDEN_TUBNBR_OUT");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            f.write(text.toUtf8());
+        }
+        QFile golden(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/tubular_catalog_explicit_checks_nbr16239.txt"));
+        QVERIFY2(golden.open(QIODevice::ReadOnly | QIODevice::Text), "golden do caminho NBR 16239 ausente");
+        const QString want = QString::fromUtf8(golden.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+        QCOMPARE(text, want);
     }
 
     void dumpAll()

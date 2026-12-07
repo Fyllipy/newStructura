@@ -4,6 +4,7 @@
 #include "design/CoverSplice.h"
 #include "design/TStub.h"
 #include "design/ShearConnections.h"
+#include "design/TrussConnections.h"
 
 #include <QtTest/QtTest>
 
@@ -97,6 +98,99 @@ private slots:
             QTextStream(&f) << csv.join('\n') << '\n';
         }
         QVERIFY(!checks.empty());
+    }
+
+    // V3: JRC 2015, 2.1.8 (tracao em duas cantoneiras L80x6 S355, 5 parafusos M20 6.8 rosca no plano, chapa de 8 mm) pelo produto (checkGusset, NBR 8800:2024).
+    // Impresso: e1 = 40, p1 = 70, e2 = 35, ec = 21,7 mm (do 2.2.6, mesma cantoneira), A = 935 mm2, fu = 510 (barra e chapa no calculo do contato). NAO impresso: largura da chapa,
+    // distancia de borda lateral da chapa, comprimento livre: so afetam as verificacoes da chapa (Whitmore, flambagem) que o JRC nao faz e NAO sao comparadas; o contato na
+    // chapa usa e1 = 40 mm, como o proprio JRC.
+    void jrc218_doubleAngleTensionBolted()
+    {
+        namespace D = Structura::Design::Connections;
+        D::GussetInput in;
+        in.grade.name = "6.8"; in.grade.fub = 600.0; in.grade.fyb = 480.0; in.grade.highStrength = false;
+        in.db = 20.0; in.threadInShearPlane = true;
+        in.rows = 5; in.lines = 1; in.pitch = 70.0; in.endDistLeg = 40.0; in.edgeDistLeg = 35.0; in.endDistGusset = 40.0; in.edgeDistGusset = 100.0;
+        in.bars = 2; in.barArea = 935.0; in.barLegThickness = 6.0; in.barEccentricity = 21.7; in.bar = {355.0, 510.0};
+        in.gussetThickness = 8.0; in.gusset = {355.0, 510.0}; in.gussetWidth = 400.0; in.freeLength = 100.0;
+        in.weldLeg = 6.0; in.support = {355.0, 510.0}; in.supportThickness = 20.0;
+        in.tension = 580.0e3;
+        const auto checks = D::checkGusset(in);
+        QStringList csv;
+        csv << "verificacao;clausula;demanda;resistencia_produto;unidade";
+        for (const auto &c : checks) {
+            csv << QString("%1;%2;%3;%4;%5").arg(QString::fromStdString(c.name), QString::fromStdString(c.clause)).arg(c.demand, 0, 'f', 2).arg(c.resistance, 0, 'f', 2).arg(QString::fromStdString(c.unit));
+        }
+        qInfo().noquote() << "JRC 2.1.8 pelo produto:\n" + csv.join('\n');
+        const QByteArray out = qgetenv("STRUCTURA_V3A_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+        QVERIFY(!checks.empty());
+    }
+
+    // V3: SCI P398, exemplo D.1 (emenda de viga 457x191x67 UKB S275, tala de mesa 180x12, talas de alma 340x10, M20 8.8, V = 150 kN, N = 150 kN compressao, M = 200 kNm)
+    // pelo produto (checkSplice, NBR 8800:2024). Tudo impresso (Folhas 2, 5 e 6): geometria da viga e das talas, parafusos, esforcos. O P398 usa parafusos pre-tensionados
+    // (categoria B, escorregamento no ELS): o produto verifica a emenda como ligacao por contato, entao a comparacao e so de ELU.
+    void p398d1_beamSplice()
+    {
+        namespace D = Structura::Design::Connections;
+        D::SpliceInput in;
+        in.grade.name = "8.8"; in.grade.fub = 800.0; in.grade.fyb = 640.0; in.grade.highStrength = true;
+        in.db = 20.0; in.threadInShearPlane = true;
+        in.beamDepth = 453.4; in.flangeWidth = 189.9; in.flangeThickness = 12.7; in.webThickness = 8.5; in.webHeight = 407.6; in.beamArea = 8550.0; in.beam = {275.0, 410.0};
+        in.gap = 10.0;
+        in.flangeRows = 3; in.flangeLines = 2; in.flangePitch = 80.0; in.flangeGauge = 120.0; in.flangeEnd = 60.0; in.flangeEdge = 30.0;
+        in.outerPlateWidth = 180.0; in.outerPlateThickness = 12.0; in.innerPlateThickness = 0.0; in.plates = {275.0, 410.0};
+        in.webRows = 3; in.webCols = 2; in.webPitch = 120.0; in.webGauge = 85.0; in.webEdgeH = 50.0; in.webEdgeV = 50.0; in.webPlateThickness = 10.0; in.webPlates = 2;
+        in.moment = 200.0e6; in.shear = 150.0e3; in.axial = -150.0e3;
+        const auto checks = D::checkSplice(in);
+        QStringList csv;
+        csv << "verificacao;clausula;demanda;resistencia_produto;unidade";
+        for (const auto &c : checks) {
+            csv << QString("%1;%2;%3;%4;%5").arg(QString::fromStdString(c.name), QString::fromStdString(c.clause)).arg(c.demand, 0, 'f', 2).arg(c.resistance, 0, 'f', 2).arg(QString::fromStdString(c.unit));
+        }
+        qInfo().noquote() << "P398 D.1 pelo produto:\n" + csv.join('\n');
+        const QByteArray out = qgetenv("STRUCTURA_V3B_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+        QVERIFY(!checks.empty());
+    }
+
+    // V3: CBFEM 5.5 (emenda dupla por atrito, 3 M20 8.8, S235, classe B mu = 0,5, 2 planos; publicado F_Rd = 320 kN, modo: escorregamento) e CBFEM 5.6 (bloco de
+    // cisalhamento, 7 M20 10.9, e1 = 45, p1 = 70, p2 = 60, chapa 450x410x8 S235, 2 UPE 200; publicado N_Rd = 527 kN, critico: deformacao plastica da chapa) pelo produto.
+    // Todos os gamma do CBFEM = 1,0; o produto aplica os da NBR 8800:2024 (gamma_a1 = 1,10; gamma_a2 = 1,35): comparacao pelo valor de projeto x gamma (mesma convencao da rodada U).
+    void cbfem55_56_slipAndBlockShear()
+    {
+        namespace D = Structura::Design::Connections;
+        QStringList csv;
+        csv << "caso;verificacao;clausula;demanda;resistencia_produto;unidade";
+        D::SlipInput sl;
+        sl.grade.name = "8.8"; sl.grade.fub = 800.0; sl.grade.fyb = 640.0; sl.grade.highStrength = true;
+        sl.db = 20.0; sl.bolts = 3; sl.planes = 2; sl.shear = 100.0e3; sl.surfaceClass = 1;
+        for (const auto &c : D::checkSlip(sl)) {
+            csv << QString("5.5;%1;%2;%3;%4;%5").arg(QString::fromStdString(c.name), QString::fromStdString(c.clause)).arg(c.demand, 0, 'f', 2).arg(c.resistance, 0, 'f', 2).arg(QString::fromStdString(c.unit));
+        }
+        D::GussetInput g;
+        g.grade.name = "10.9"; g.grade.fub = 1000.0; g.grade.fyb = 900.0; g.grade.highStrength = true;
+        g.db = 20.0; g.threadInShearPlane = true; g.rows = 7; g.lines = 1; g.pitch = 70.0; g.endDistLeg = 45.0; g.endDistGusset = 45.0; g.edgeDistGusset = 205.0;
+        g.bars = 2; g.bar = {235.0, 360.0}; g.gusset = {235.0, 360.0}; g.gussetThickness = 8.0; g.gussetWidth = 410.0; g.freeLength = 100.0;
+        g.tension = 527.0e3;
+        for (const auto &c : D::checkGusset(g)) {
+            csv << QString("5.6;%1;%2;%3;%4;%5").arg(QString::fromStdString(c.name), QString::fromStdString(c.clause)).arg(c.demand, 0, 'f', 2).arg(c.resistance, 0, 'f', 2).arg(QString::fromStdString(c.unit));
+        }
+        const QByteArray out = qgetenv("STRUCTURA_V3C_EVIDENCE");
+        if (!out.isEmpty()) {
+            QFile f(QString::fromLocal8Bit(out));
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream(&f) << csv.join('\n') << '\n';
+        }
+        QVERIFY(csv.size() > 2);
     }
 
     // U4(c): CBFEM 5.1, Tab. 5.1.1 (geometria impressa) e Tab. 5.1.3 (resistencia CM e CBFEM impressas) pelo nucleo TStub (EN 6.2.4). O comprimento efetivo leff NAO e impresso

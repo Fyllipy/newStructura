@@ -47,8 +47,37 @@ private slots:
     void releasedFlagsAreTYOnlyAndNoStiffness()
     {
         QVERIFY(NB::releasedTY);
-        QVERIFY(!NB::releasedX);
+        QVERIFY(NB::releasedX);   // so para fy > 350 MPa (ver xBoundaryAt350)
         QVERIFY(!NB::releasedK);
+    }
+
+    // X: fronteira fy = 350 / 351 (gamma_n so acima de 350; X so validado acima de 350)
+    void xBoundaryAt350()
+    {
+        NB::Input in = nbrInput(kCases[6]);   // X
+        in.fy0 = 350.0; in.fy1 = 350.0; in.fy2 = 350.0;
+        auto r = NB::chsJoint(in);
+        QVERIFY(!r.valid);
+        QVERIFY2(r.limit.find("sem validação para fy ≤ 350 MPa") != std::string::npos, r.limit.c_str());
+        in.fy0 = 351.0; in.fy1 = 351.0; in.fy2 = 351.0;
+        r = NB::chsJoint(in);
+        QVERIFY(r.valid);
+        QCOMPARE(r.gammaNApplied, 1.10);
+        // diagonal nao informada (fy1 = 0): vale o banzo; 350 reprova, 351 calcula (pega >= no portao)
+        in.fy1 = 0.0; in.fy2 = 0.0; in.fy0 = 350.0;
+        QVERIFY(!NB::chsJoint(in).valid);
+        in.fy0 = 351.0;
+        QVERIFY(NB::chsJoint(in).valid);
+        in.fy1 = 351.0; in.fy2 = 351.0;
+        // banzo acima e diagonal abaixo (misto): nao validado
+        in.fy1 = 300.0;
+        QVERIFY(!NB::chsJoint(in).valid);
+        // T/Y nao tem essa restricao: a 350 calcula SEM gamma_n
+        NB::Input ty = nbrInput(kCases[1]);
+        ty.fy0 = 350.0; ty.fy1 = 350.0; ty.fy2 = 350.0;
+        const auto t = NB::chsJoint(ty);
+        QVERIFY(t.valid);
+        QCOMPARE(t.gammaNApplied, 1.0);
     }
 
     // banzo sobrecarregado (np < -1): kp = 0, nunca resistencia negativa (que aprovaria a ligacao)

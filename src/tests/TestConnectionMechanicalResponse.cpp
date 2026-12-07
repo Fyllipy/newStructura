@@ -104,6 +104,23 @@ private slots:
         QVERIFY2(unvalidatedButComputable >= 1, "sem tipologia calculavel e nao validada o teste nao tem dentes");
     }
 
+    // V4: a familia tubular (181-186) tem RESISTENCIA liberada (NBR 16239) mas NAO rigidez: os consumidores que chamam JointComponentService::evaluate sem o
+    // filtro (ConnectionMechanicalResponseService::evaluate/evaluateBoth -> ConnectionStateService e ConnectionSheet) nao podem devolver curva, rigidez nem classe.
+    void tubularFamilyNeverGivesStiffnessOnTheMechanicalConsumers()
+    {
+        for (int type = 181; type <= 186; ++type) {
+            NC c = make(type);
+            c.type = type;
+            const auto one = AS::ConnectionMechanicalResponseService::evaluate(c, kE, 40);
+            QVERIFY2(!one.available, qPrintable(QStringLiteral("tipologia %1: curva").arg(type)));
+            QVERIFY2(one.initialStiffnessKnm == 0.0, qPrintable(QStringLiteral("tipologia %1: Sj,ini").arg(type)));
+            const auto both = AS::ConnectionMechanicalResponseService::evaluateBoth(c, kE, 40);
+            for (const auto *r : {&both.positive, &both.negative}) {
+                QVERIFY2(!r->available && r->initialStiffnessKnm == 0.0 && r->response.curves.empty(), qPrintable(QStringLiteral("tipologia %1").arg(type)));
+            }
+        }
+    }
+
     void endPlateGivesAFunctionalCurveWithTheDeclaredContent()
     {
         const auto r = AS::ConnectionMechanicalResponseService::evaluate(make(NC::kEndPlate), kE, 40);

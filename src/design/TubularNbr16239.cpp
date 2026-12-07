@@ -71,6 +71,11 @@ Result chsJoint(const Input &in)
         r.limit = "LIMITE DO MÉTODO: " + out.front();
         return r;
     }
+    if (in.kind == Input::X && !(in.fy0 > 350.0 && (in.fy1 <= 0.0 || in.fy1 > 350.0))) {
+        // a evidencia do CBFEM para X (15 casos) e toda S355 com gamma_n; sem gamma_n (fy <= 350) 2 casos passam de +20 %: nao ha validacao
+        r.limit = "LIMITE DO MÉTODO: X sem validação para fy ≤ 350 MPa";
+        return r;
+    }
     r.valid = true;
     const double fyMax = std::max({in.fy0, in.fy1, in.fy2});
     r.gammaNApplied = fyMax > 350.0 ? in.gammaN : 1.0;   // 6.1.2 g)

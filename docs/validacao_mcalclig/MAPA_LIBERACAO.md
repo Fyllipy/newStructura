@@ -108,3 +108,49 @@ Leitura alternativa sem γn (informativa): T/Y 4 de 4 (pior +15,3 %); X 13 de 15
 | 6.5, Tabelas 21 e 22 | chapas em tubos (transversal, longitudinal, passante, simples, T de extremidade) | braceKind = chapa transversal (CIDECT 7.2, 7.3, 7.4 no produto) | **CIDECT, não a NBR**; a NBR prevalece | trocar pelo método da Tabela 21/22 | nenhuma |
 | 7.2 | flanges circulares (escoamento da placa, tração dos parafusos, n ≥ 5) | 134 (emenda de tubos com chapas de extremidade) | produto usa NBR 8800:2024 6.3.5 (alavanca), **não** os critérios da NBR 16239 7.2 | comparar e adotar a 7.2 | nenhuma |
 | 7.3 | flanges retangulares | nenhuma | não | tudo | nenhuma |
+
+## Rodada V
+
+**Registro.** A 6.1.2 da NBR 16239 só foi lida depois de uma rodada, por orientação incompleta do enunciado; as leituras anteriores estão superadas pelas da rodada U.
+
+### V1. Tubular circular X (NBR 16239, Tabela 2)
+- Flag `releasedX` ligada, **só para fy > 350 MPa** (banzo e diagonais). Para fy ≤ 350 (inclusive 350): ⊘ LIMITE DO MÉTODO "X sem validação para fy ≤ 350 MPa", sem calcular. Fronteira: fy = 350 não aplica γn e cai em ⊘; fy = 351 aplica γn (1,10) e calcula.
+- Tipologia: X = `kindT = 1`. Só o id 185 já vem como X no catálogo; os ids 181, 182, 184 (K com folga), 183 (K com sobreposição) e 186 (T/Y) não mudam. K/N seguem desligados (`releasedK = false`).
+- Golden `numerics.txt`: só as linhas do X (tipo 185): 17 linhas trocadas (CIDECT 4.1/4.2 → NBR 16239, 6.2.1/6.1.2/Tabela 2; plastificação da face 80 kN demanda: resistência 0,00 kN antes e depois, por banzo sobrecarregado kp = 0; punção 450,69 → 423,84 kN, −5,96 %).
+- T/Y sem γn (leitura alternativa, fy ≤ 350, mesmas 4 casos): 4/4 dentro de 20 %, pior +15,3 %: T/Y continua atendendo. Premissa: o CBFEM escala linearmente com fy neste modo.
+- K com folga (segue desligado): 3 casos dentro do domínio (K1 −25,0 %, K8 −14,1 %, K10 −13,0 %) têm a mesma geometria de barras (d0 219,1, d1 139,7, t1 10, θ 60°, g 20,1) e só diferem em t0: não são 3 geometrias independentes e K1 está fora de 20 %. Falta um terceiro caso independente dentro de 20 %. g impresso não foi corrigido.
+
+### V2. Goldens
+- `tubular_catalog_explicit_checks.txt` (caminho legado, flags desligadas) **não mudou**; o teste `explicitCatalogTubularsReproduceTheLegacyNumbers` continua, agora desligando T/Y e X.
+- Novo `tubular_catalog_explicit_checks_nbr16239.txt` (caminho NBR, flags ligadas; ids 181–186) e teste `explicitCatalogTubularsNbr16239Path`. No conjunto legado (fy0 = 345), o id 185 (X) cai em ⊘ por fy ≤ 350 e o 186 fica fora do domínio de d0/t0 (51,67 > 50).
+- `base_resistance.txt`, `modelos_desligados.txt` e `tubular_catalog_explicit_checks.txt`: sem diferença (`git diff` vazio).
+
+### V3. Ligações aparafusadas e soldadas (só resistência; NBR 8800:2024 contra valores de projeto impressos)
+Diferenças EN × NBR: γM2 = 1,25 (EN) contra γa2 = 1,35 e γa1 = 1,10 (NBR); cisalhamento do parafuso αv = 0,6 contra 0,4/0,5 da NBR; contato 2,5·αb·k1 contra 1,5·lf·t·fu (NBR 6.3.3.3); eixo do produto inclui excentricidade da cantoneira (Ct).
+
+| Caso | Verificação | Publicado | Produto | Erro | Lado |
+|---|---|---|---|---|---|
+| JRC 2.1.8 | cisalhamento do parafuso (2 planos) | 141,1 | 125,7 | −10,9 % | seguro |
+| JRC 2.1.8 | contato (parafuso extremo) | 98,9 | 105,2 | +6,3 % | contra a segurança |
+| JRC 2.1.8 | tração da diagonal | 589,7 | 537,9 | −8,8 % | seguro |
+| JRC 2.1.8 | ligação (5 parafusos) | 595,0 | 525,9 | −11,6 % | seguro |
+| P398 D.1 | cisalhamento do parafuso | 94,1 | 83,8 | −11,0 % | seguro |
+| P398 D.1 | tala de mesa, seção líquida | 547 | 481,1 | −12,1 % | seguro |
+| P398 D.1 | tala de mesa, compressão | 582 | 540,0 | −7,2 % | seguro |
+| P398 D.1 | talas de alma, cisalhamento | 850 | 976,7 | +14,9 % | contra a segurança |
+| P398 D.1 | talas de alma, bloco de cisalhamento | 1040 | 1310,2 | +26,0 % | contra a segurança, > 20 % |
+| CBFEM 5.6 | contato (7 M20 10.9, γ = 1) | 527 | 609,3 (×γ 1,35 = 822) | +15,6 % (+56 %) | contra a segurança |
+
+- Emenda de viga (P398 D.1): **critério NÃO atendido** (bloco de alma +26,0 %). Flag mantida desligada. A distribuição de esforços também difere (o produto leva todo o momento nas mesas).
+- Gusset/cantoneira dupla (JRC 2.1.8, CBFEM 5.6): o JRC 2.1.8 está dentro de 20 % sem contra-segurança além de +6,3 %, mas o CBFEM 5.6 não (e só há 2 casos): **critério NÃO atendido**. Flag desligada.
+- JRC 2.2.6 (soldas da cantoneira dupla): **não executável sem inferir**. O JRC usa βw e fu do aço-base; o produto usa a resistência do eletrodo (fw), que o JRC não imprime.
+- CBFEM 5.3 (chapa de topo no eixo de menor inércia): sem tipologia equivalente no produto.
+- CBFEM 5.5 (emenda por atrito, M20 8.8): o produto devolve ⊘ NÃO VERIFICÁVEL porque a Tabela 19 só dá a protensão de A325/A490 (não 8.8). Não foi inferida.
+- Excluídos: JRC 2.2.7 (sem tipologia equivalente) e CBFEM 4.3 (eletrodo não impresso).
+- JRC 2.2.8, apoio da alma com borda de 65 mm: o produto **não** aceita informar a distância de borda da alma da viga (`ShearTabInput` só tem distâncias da chapa); não refeito.
+- Nenhuma flag nova foi ligada nesta etapa além do X para fy > 350.
+
+### V4. Tubulares: resistência sim, rigidez não
+- Consumidores de Sj,ini, classe, curva M–θ e régua de rigidez: `evaluateForUser` (gate por `mechanicalModelValidated`), e os que chamam `JointComponentService::evaluate` direto (`ConnectionMechanicalResponseService`, `ConnectionStateService`, `ConnectionSheet`) não têm modelo para 181–186, então devolvem "indisponível". Teste novo `tubularFamilyNeverGivesStiffnessOnTheMechanicalConsumers` trava isso (guarda estrutural: sem modelo tubular não há mutação que o derrube sem criar um modelo).
+- Descoberto: nenhum ponto de interface mostra rigidez tubular.
+- Sem teste: a lambda do MainWindow que chama `evaluateForUser` precisa da janela; coberta uma camada abaixo (`evaluateForUserNeverReturnsStiffnessForUnvalidatedTypologies`). Ficaram sem cobertura os três pontos de ligação em `MainWindowJoints.cpp`.

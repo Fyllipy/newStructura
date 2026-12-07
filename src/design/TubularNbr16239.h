@@ -44,9 +44,9 @@ struct Result {
 };
 
 /// Flags de liberacao da RESISTENCIA por tipo (criterio do dono: >= 3 casos CBFEM no dominio da NBR, cada um <= 20 %, nenhum contra a seguranca > 20 %).
-/// T/Y: LIGADA (aprovada pelo dono; TubularJoints.cpp usa a NBR 16239 no T/Y circular). X e K gap: DESLIGADAS (criterio nao atendido). Rigidez nunca.
+/// T/Y: LIGADA. X: LIGADA so para fy > 350 MPa (abaixo disso LIMITE DO METODO, sem validacao). K/N: DESLIGADA (criterio nao atendido). Rigidez nunca.
 inline bool releasedTY = true;
-inline bool releasedX = false;
+inline bool releasedX = true;
 inline bool releasedK = false;
 
 [[nodiscard]] Result chsJoint(const Input &in);

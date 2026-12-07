@@ -350,3 +350,11 @@ Ver a seção "Rodada T" de MAPA_LIBERACAO.md (NBR 16239, Tabela 2: 33 casos CBF
 
 ## Rodada U
 Correção: a NBR 16239, 6.1.2, exige θ ≥ 30°, g ≥ t1+t2, q/p ≥ 0,25, t ≥ 2,5 mm e γn = 1,1 para fy > 350 MPa (a rodada T havia usado só a 6.2.1). Resultados, tabela por tipo e mapa tipologia × NBR 16239: seção "Rodada U" de MAPA_LIBERACAO.md. JRC 2.2.8 (chapa de cisalhamento) pelo produto: `dados/jrc228_chapa_cisalhamento_produto.csv`; T-stub CBFEM 5.1 (indicativo): `dados/cbfem51_tstub_indicativo.csv`.
+
+## Rodada V
+
+- NBR 16239:2013, Tabela 2 (modo A e D, CHS X) e 6.1.2 g): X liberado só para fy > 350 MPa; fy ≤ 350 = LIMITE DO MÉTODO.
+- JRC 2015, 2.1.8 (p. 195–200): cantoneira dupla L80×6, 5 M20 6.8, N = 580 kN: Fv,Rd = 141,1; Fb,Rd = 98,9 / 132,4; Nu,Rd = 589,7; ligação 595,0 kN.
+- JRC 2015, 2.2.6 (p. 207): solda da cantoneira dupla (a = 4 mm; 65,3 e 175,3 mm): não comparada (eletrodo não impresso).
+- SCI P398, exemplo D.1 (folhas 1–12): emenda de viga 457×191×67 UKB S275, M20 8.8: 94,1 (parafuso); 547 (mesa líquida); 582 (flambagem); 850 (alma cisalhamento); 1040 (bloco de alma).
+- CBFEM (Wald), 5.3 (MRd = 31 kNm), 5.5 (FRd = 320 kN) e 5.6 (NRd = 527 kN): ver MAPA_LIBERACAO, Rodada V.

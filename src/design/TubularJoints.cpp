@@ -44,7 +44,8 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
     const bool isK = kind == TubularJointInput::KGap || kind == TubularJointInput::KOverlap;
     const int braces = isK ? 2 : 1;
     // T/Y circular: resistencia pela ABNT NBR 16239:2013, Tabela 2 (a NBR prevalece sobre o CIDECT); dominio = 6.2.1, sem as condicoes do CIDECT/prEN que a NBR nao exige
-    const bool nbrTY = Structura::Design::TubularNbr16239::releasedTY && kind == TubularJointInput::TY && !plate;
+    const bool nbrCircular = ((Structura::Design::TubularNbr16239::releasedTY && kind == TubularJointInput::TY) || (Structura::Design::TubularNbr16239::releasedX && kind == TubularJointInput::X)) && !plate;
+    const bool nbrIsX = kind == TubularJointInput::X;
 
     // propriedades do banzo e fatores gerais
     const double fy0 = std::min(in.fy0, 0.8 * in.fu0);
@@ -69,11 +70,11 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
         const double classLimit = class2Limit(in.fy0);
         const double chordLimit = kind == TubularJointInput::X ? 40.0 : 50.0;
         const bool compression = in.chordAxial < 0.0;
-        const double limit = nbrTY ? chordLimit : (compression ? std::min(chordLimit, classLimit) : chordLimit);
-        Check c = rangeMax("Banzo: esbeltez d0/t0", nbrTY ? "NBR 16239, 6.2.1 b)" : "CIDECT 4.1 (validade)", in.d0 / in.t0, limit);
+        const double limit = nbrCircular ? chordLimit : (compression ? std::min(chordLimit, classLimit) : chordLimit);
+        Check c = rangeMax("Banzo: esbeltez d0/t0", nbrCircular ? "NBR 16239, 6.2.1 b)" : "CIDECT 4.1 (validade)", in.d0 / in.t0, limit);
         c.lines.push_back(fmtn("2 gamma = d0/t0 = %.1f <= %.0f%s", in.d0 / in.t0, limit, compression ? " (compressao: classe 1 ou 2 e limite de 2 gamma)" : ""));
         checks.push_back(c);
-        if (!nbrTY) {   // limite do CIDECT; a NBR 16239 (6.2.1) nao o exige
+        if (!nbrCircular) {   // limite do CIDECT; a NBR 16239 (6.2.1) nao o exige
             Check s = rangeMax("Aco: fy <= 460 MPa e fy <= 0,8 fu", "CIDECT 1.2.1", in.fy0, std::min(460.0, 0.8 * in.fu0), "MPa");
             s.lines.push_back(fmtn("fy0 = %.0f MPa; fu0 = %.0f MPa%s", in.fy0, in.fu0, in.fy0 > 355.0 ? "; fy0 > 355 MPa: resistencias multiplicadas por 0,9" : ""));
             checks.push_back(s);
@@ -86,16 +87,16 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
         c.lines.push_back(fmtn("beta = d%d/d0 = %.3f", b.index, beta));
         checks.push_back(c);
         {
-            Check th = rangeMin("Diagonal: angulo >= 30 graus" + tag, nbrTY ? "NBR 16239, 6.1.2 a)" : "CIDECT 4.1 (validade)", b.theta, 30.0, "graus");
+            Check th = rangeMin("Diagonal: angulo >= 30 graus" + tag, nbrCircular ? "NBR 16239, 6.1.2 a)" : "CIDECT 4.1 (validade)", b.theta, 30.0, "graus");
             th.lines.push_back(fmtn("theta = %.1f graus", b.theta));
             checks.push_back(th);
         }
-        if (nbrTY) {
+        if (nbrCircular) {
             Check tm = rangeMin("Espessura minima da parede: t >= 2,5 mm" + tag, "NBR 16239, 6.1.2 h)", std::min(b.t, in.t0), 2.5, "mm");
             tm.lines.push_back(fmtn("t0 = %.2f mm; t%d = %.2f mm", in.t0, b.index, b.t));
             checks.push_back(tm);
         }
-        if (nbrTY) {
+        if (nbrCircular) {
             Check s = rangeMax("Diagonal: esbeltez d/t" + tag, "NBR 16239, 6.2.1 d)", b.d / b.t, 50.0);
             s.lines.push_back(fmtn("d/t = %.1f; 10 <= d/t <= 50", b.d / b.t));
             checks.push_back(s);
@@ -121,7 +122,7 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
         c.lines.push_back(fmtn("g = %.1f mm >= t1 + t2 = %.1f mm", in.gap, minGap));
         checks.push_back(c);
     }
-    if (!nbrTY) {
+    if (!nbrCircular) {
         Check c = rangeMax("Excentricidade e/d0 <= 0,25", "CIDECT 4.1 (validade)", std::abs(in.eccentricity), 0.25 * in.d0, "mm");
         c.lines.push_back(fmtn("|e| = %.1f mm <= 0,25 d0 = %.1f mm", std::abs(in.eccentricity), 0.25 * in.d0));
         checks.push_back(c);
@@ -168,19 +169,27 @@ std::vector<Check> checkTubularJoint(const TubularJointInput &in)
             qu = 1.65 * (1.0 + 8.0 * std::pow(beta, 1.6)) * std::pow(gamma, 0.3) * (1.0 + 1.0 / (1.2 + std::pow(g, 0.8)));
             quText = "Qu = 1,65 (1 + 8 beta^1,6) gamma^0,3 [1 + 1/(1,2 + (g/t0)^0,8)] (eq. 4.6)";
         }
-        if (nbrTY) {
+        if (nbrCircular) {
             namespace NB = Structura::Design::TubularNbr16239;
             NB::Input ni;
-            ni.kind = NB::Input::TY;
+            ni.kind = nbrIsX ? NB::Input::X : NB::Input::TY;
             ni.d0 = in.d0; ni.t0 = in.t0; ni.fy0 = in.fy0; ni.d1 = b.d; ni.t1 = b.t; ni.theta1 = b.theta; ni.fy1 = b.fy;
             const double wel = kPi / 32.0 * (std::pow(in.d0, 4) - std::pow(in.d0 - 2.0 * in.t0, 4)) / in.d0;
             ni.sigma0pSd = in.chordAxial / a0 - std::abs(in.chordMoment) / wel;   // compressao negativa, lado mais desfavoravel
             const auto r = NB::chsJoint(ni);
+            if (!r.valid && nbrIsX && r.limit.find("sem validação") != std::string::npos) {
+                // X: o CBFEM so cobre aco com fy > 350 MPa (com gamma_n); abaixo disso nao ha validacao: LIMITE DO METODO, nao aprovacao nem reprovacao
+                Check u = unverifiableCheck("Plastificacao da face do banzo (modo A)" + tag, "NBR 16239, Tabela 2 (modo A, X)", r.limit);
+                u.unverifiableKind = "LIMITE DO MÉTODO";
+                checks.push_back(u);
+                continue;
+            }
             if (r.valid) {
-                Check c = ratioN("Plastificacao da face do banzo (modo A)" + tag, "NBR 16239, Tabela 2 (modo A, T/Y)", b.n, r.modeA1);
+                Check c = ratioN("Plastificacao da face do banzo (modo A)" + tag, nbrIsX ? "NBR 16239, Tabela 2 (modo A, X)" : "NBR 16239, Tabela 2 (modo A, T/Y)", b.n, r.modeA1);
                 c.lines.push_back(fmtn("beta = %.3f; gamma = d0/(2 t0) = %.2f; theta = %.1f graus", beta, gamma, b.theta));
                 c.lines.push_back(fmtn("kp = %.4f (np = sigma0p,Sd/fy0 = %.3f)", r.kp, ni.sigma0pSd / in.fy0));
-                c.lines.push_back(fmtn("N1,Rd = gamma^0,2 kp fy0 t0^2 / sen(theta) (3,08 + 15,62 beta^2) / gamma_a1 = %.2f kN (gamma_a1 = 1,10, NBR 8800:2024, Tabela 3)", r.modeA1 / 1000.0));
+                c.lines.push_back(nbrIsX ? fmtn("N1,Rd = kp fy0 t0^2 / sen(theta) 5,72 / (1 - 0,81 beta) / gamma_a1 = %.2f kN (gamma_a1 = 1,10, NBR 8800:2024, Tabela 3)", r.modeA1 / 1000.0)
+                                         : fmtn("N1,Rd = gamma^0,2 kp fy0 t0^2 / sen(theta) (3,08 + 15,62 beta^2) / gamma_a1 = %.2f kN (gamma_a1 = 1,10, NBR 8800:2024, Tabela 3)", r.modeA1 / 1000.0));
                 if (r.gammaNApplied > 1.0) {
                     c.lines.push_back(fmtn("fy > 350 MPa: resistencia dividida ainda por gamma_n = %.2f (NBR 16239, 6.1.2 g))", r.gammaNApplied));
                 }

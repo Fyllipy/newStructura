@@ -342,3 +342,9 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - Correção: a 6.1.2 (θ ≥ 30°, g ≥ t1+t2, q/p, t ≥ 2,5 mm, γn = 1,1 para fy > 350 MPa) faz parte do domínio. Com ela: T/Y atende o critério (4 casos); X atende pelos números (15 casos, pior +18,2 %) e **fica desligado por decisão do dono, aguardando nova decisão**; K gap não atende (3 casos no domínio; um com −25,0 %).
 - 5.2 (emendas): 13 casos indicativos (suposição da posição dos furos), fora do critério; a NBR é menos restritiva que a EN no esmagamento do furo. 143: leff não impresso; 2 amostras fora de 20 %; desligada.
 - Pendências de R3: JRC 2.2.7, 2.1.8, 2.2.6, P398 D.1, CBFEM 4.3, 5.3, 5.5, 5.6.
+
+## Rodada V (resistência tubular X, ligações aparafusadas)
+- X circular liberado pela NBR 16239 só para fy > 350 MPa; K/N desligados; K com folga: 3 casos de mesma geometria (t0 varia), falta um terceiro independente dentro de 20 %.
+- T/Y sem γn continua dentro de 20 % (pior +15,3 %).
+- Goldens: `numerics.txt` (linhas do X 185) e novo `tubular_catalog_explicit_checks_nbr16239.txt`; os demais sem diferença.
+- Emenda de viga (P398 D.1) e gusset (JRC 2.1.8 + CBFEM 5.6) NÃO atendem o critério; flags desligadas. A 6.1.2 foi lida só depois de uma rodada (orientação incompleta do enunciado); leituras anteriores superadas.
