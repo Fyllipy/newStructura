@@ -85,6 +85,29 @@ private slots:
         qInfo().noquote() << lines.join('\n');
     }
 
+
+    // Q3: Silva (UERJ, 2012), cap. 4, K3 (Van der Vegte): CHS-K 406,4x16 / 195,1x16, theta = 45, g/d0 = 0,33, e = 0, fy0 = 355 (Tabela 9, PDF p. 90-93).
+    // O trabalho imprime N1,Rd pela EN 1993-1-8 = 1474,55 kN (eq. 41) e pelo CIDECT 2a ed. = 1749,51 kN; MEF: 2030 kN (3 % d0) e pico 2137,6 kN.
+    void silva2012_k3_enCalculation()
+    {
+        TE::ChsJointInput in;
+        in.kind = TE::ChsJointInput::KGap;
+        in.d0 = 406.4; in.t0 = 16.0; in.fy0 = 355.0;
+        in.d1 = 195.1; in.t1 = 16.0; in.theta1 = 45.0;
+        in.d2 = 195.1; in.t2 = 16.0; in.theta2 = 45.0;
+        in.gap = 0.33 * in.d0;
+        in.gammaM5 = 1.0;
+        const auto r = TE::chsJoint(in);
+        QVERIFY(r.valid);
+        const double enPublished = 1474.55, cidect = 1749.51, fem = 2030.0;
+        const double program = r.n1Rd / 1e3;
+        qInfo().noquote() << QString("Silva K3: EN publicado %1 kN; produto %2 kN (%3 %); CIDECT publicado %4 kN (produto %5 %); MEF 3%d0 %6 kN (produto %7 %)")
+                                 .arg(enPublished).arg(program, 0, 'f', 1).arg(100.0 * (program - enPublished) / enPublished, 0, 'f', 1)
+                                 .arg(cidect).arg(100.0 * (program - cidect) / cidect, 0, 'f', 1).arg(fem).arg(100.0 * (program - fem) / fem, 0, 'f', 1);
+        QVERIFY(std::abs(program - enPublished) / enPublished < 0.01);   // implementacao contra a EN impressa: < 1 %
+        QVERIFY(program < cidect && program < fem);                       // EN abaixo do CIDECT e do MEF (lado conservador)
+    }
+
     void goldenOfDisabledModels()
     {
         QStringList lines;
@@ -92,6 +115,14 @@ private slots:
             const auto r = run(c.n, c.gapOverT0);
             lines << QString("CHS K-gap %1: N1,Rd %2 N; N2,Rd %3 N; punch1 %4 N; kg %5; kp %6")
                          .arg(c.name).arg(r.n1Rd, 0, 'f', 0).arg(r.n2Rd, 0, 'f', 0).arg(r.punching1, 0, 'f', 0).arg(r.kg, 0, 'f', 4).arg(r.kp, 0, 'f', 4);
+        }
+        {
+            TE::ChsJointInput k3;
+            k3.kind = TE::ChsJointInput::KGap;
+            k3.d0 = 406.4; k3.t0 = 16.0; k3.fy0 = 355.0; k3.d1 = 195.1; k3.t1 = 16.0; k3.theta1 = 45.0; k3.d2 = 195.1; k3.t2 = 16.0; k3.theta2 = 45.0;
+            k3.gap = 0.33 * k3.d0; k3.gammaM5 = 1.0;
+            const auto r = TE::chsJoint(k3);
+            lines << QString("CHS K-gap Silva K3: N1,Rd %1 N; N2,Rd %2 N; punch1 %3 N; kg %4; kp %5").arg(r.n1Rd, 0, 'f', 0).arg(r.n2Rd, 0, 'f', 0).arg(r.punching1, 0, 'f', 0).arg(r.kg, 0, 'f', 4).arg(r.kp, 0, 'f', 4);
         }
         const QString text = lines.join("\r\n") + "\r\n";
         QFile golden(QStringLiteral(STRUCTURA_SOURCE_DIR "/src/tests/golden/modelos_desligados.txt"));
