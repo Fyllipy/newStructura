@@ -534,6 +534,10 @@ private slots:
             in.elongationLength = 8.0 * pr.anchorD + 50.0 + pr.t + pr.anchorD;
             const auto parts = BaseResistanceService::components(in);
             const double plateCap = pr.t * pr.t / 6.0 * 1.25 * kFyPlate / 1.1;
+            // P1(c): H3 como modo 1 do T-stub (EN Tabela 6.2): FT,1,Rd = 4 Mpl,Rd/m = leff t2 fy/(gammaM0 m); o manual implica leff/m = 4 (1,25/6)/... = 5/6; o produto usa leff e m abaixo
+            lines << QStringLiteral("P1c %1: produto leff = %2 mm, m = %3 mm (leff/m = %4); FT,1 (EN, gamma 1,10) = %5 kN; manual Td = %6 kN; leff/m implicado pelo manual = 0,833 (m do produto => leff = %7 mm)")
+                         .arg(QString::fromLatin1(pr.name)).arg(parts.leff, 0, 'f', 0).arg(in.m, 0, 'f', 1).arg(parts.leff / in.m, 0, 'f', 2)
+                         .arg(parts.leff * pr.t * pr.t * kFyPlate / (1.10 * in.m) / 1e3, 0, 'f', 0).arg(4.0 * pr.t * pr.t / 6.0 * 1.25 * kFyPlate / 1.1 / 1e3, 0, 'f', 0).arg(0.8333 * in.m, 0, 'f', 0);
             const double capH1 = 2.0 * in.anchorFtRd, capH2 = plateCap * pr.bf / (pr.arm - pr.d / 2.0), capH3 = 4.0 * plateCap;
             auto in4 = in; in4.fjd = BP::basePlateBearingStrength(kFck, 1.4, 1.0);
             const auto parts4 = BaseResistanceService::components(in4);

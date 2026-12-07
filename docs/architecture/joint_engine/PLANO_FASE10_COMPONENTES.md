@@ -300,3 +300,9 @@ Tristão 2006, cap. 4 (PDF p. 116–121): viga IPE 300, pilar HEA 200, cantoneir
 - Os ensaios com força axial (CJSMF30-1, CJUMF30-1, CJUMF50-1) estão **fora** do Anexo O (⊘ LIMITE DO MÉTODO; o EC3 da tese também o ignora: 1,55×).
 - Bessa (pavimento tipo) depende do modelo global de pórtico; Duarte (slim-floor com chapa de extremidade) não traz a geometria (tese [1] fora da pasta).
 **Reproduzível, em tese:** só CJUMF0-1 e CJSMF0-1 (sem axial), e só se o kr do conector cantoneira for lido da Fig. 5.3 (decisão do dono: leitura de curva em figura como entrada). Esforço: 3 a 4 dias. Nenhum código novo, nada ligado ao usuário.
+
+## Decisões do dono (rodada P, 06/12/2026)
+- **Bases com tração:** liberação segue DESLIGADA. A **H2** (flexão da placa na face da mesa, largura bf) fica **candidata à religação**, sem aplicar ao produto, a decidir quando houver pelo menos 3 casos independentes do manual Gerdau dentro do domínio (hoje 0).
+- **Mistas (161–167): sem caminho curto de liberação:** 2 ensaios sem axial de uma só fonte (Tristão); kr do conector cantoneira só em figura (não usar leitura de curva como entrada); o Anexo O não cobre força axial no painel da alma nem laje *slim-floor*. **Destravaria:** valores do kr impressos (ou outra fonte de ensaios sem axial). Esforço: 3 a 4 dias após o dado; fonte adicional independente: +3 a 5.
+- **Ordem da Frente O:** O4 → O2 → O1 → O5. Modelos novos desligados do usuário (flag por família, padrão desligado), golden existente intocado (resultados em `src/tests/golden/modelos_desligados.txt`), nada calibrado.
+- **Pendentes:** O3, O5, L6 (Leissmann/Gonçalves e 10.2 do K5).
