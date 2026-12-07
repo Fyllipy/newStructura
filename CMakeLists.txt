@@ -550,6 +550,8 @@ set(STRUCTURA_DESIGN_SOURCES
     src/design/CompositeConnection.cpp
     src/design/TubularJoints.h
     src/design/TubularJoints.cpp
+    src/design/TubularEn.h
+    src/design/TubularEn.cpp
     src/design/CompositeFloor.h
     src/design/CompositeFloor.cpp
     src/design/SupportChecks.h
