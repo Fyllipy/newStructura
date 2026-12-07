@@ -13,6 +13,8 @@
 #include "ui/ConnectionPreview.h"
 #include "ui/MechanicalCurveWidget.h"
 #include "ui/ConnectionSheet.h"
+#include "ui/TypologySelectionDialog.h"
+#include "app/services/TypologyCapabilityService.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -2457,6 +2459,93 @@ private slots:
         QTest::mouseClick(oneRowBtn, Qt::LeftButton);
         QApplication::processEvents();
         QCOMPARE(sheet.draft().values.value(QStringLiteral("tRows")), 1.0);
+    }
+
+    // R7: categoria "sem modelo mecanico validado". Funcao derivada: verdadeira so para 7, 135, 144-147 e as bases 4, 172, 173; falsa para todas as demais.
+    void r7_validatedFunctionClassifiesEveryTypology()
+    {
+        const std::set<int> validated {7, 135, 144, 145, 146, 147, 4, 172, 173};
+        const auto rows = TypologyCapabilityService::list();
+        QVERIFY(rows.size() > 20);
+        for (const auto &r : rows) {
+            QCOMPARE(TypologyCapabilityService::mechanicalModelValidated(r.type), validated.count(r.type) > 0);
+            QCOMPARE(r.mechanicalValidated, validated.count(r.type) > 0);
+        }
+        for (const int id : {143, 0, 1, 101, 116, 152, 3, 131, 136, 148, 132, 133, 134, 137, 161, 167, 181, 186, 2, 5, 6, 121, 125, 191, 192}) {
+            QVERIFY2(!TypologyCapabilityService::mechanicalModelValidated(id), qPrintable(QString::number(id)));
+        }
+        // liberar uma familia (decisao do dono) a move de categoria sem outra mudanca de codigo
+        QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(101));
+        TypologyCapabilityService::releasedMechanicalTypes().insert(101);
+        QVERIFY(TypologyCapabilityService::mechanicalModelValidated(101));
+        QVERIFY(TypologyCapabilityService::row(101).mechanicalValidated);
+        TypologyCapabilityService::releasedMechanicalTypes().erase(101);
+        QVERIFY(!TypologyCapabilityService::mechanicalModelValidated(101));
+    }
+
+    void r7_selectorPutsUnvalidatedInTheirOwnGroup()
+    {
+        using Structura::UI::TypologySelectionDialog;
+        TypologySelectionDialog dlg;
+        const QString title = QStringLiteral("Verificação de resistência — sem modelo mecânico validado");
+        int header = -1;
+        QStringList before, after;   // nomes antes e depois do cabecalho do novo grupo
+        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+            const auto *it = dlg.table()->item(r, 0);
+            QVERIFY(it);
+            if (!(it->flags() & Qt::ItemIsSelectable)) {
+                if (it->text() == title) {
+                    header = r;
+                }
+                continue;
+            }
+            const int type = it->data(Qt::UserRole).toInt();
+            const bool validated = TypologyCapabilityService::mechanicalModelValidated(type);
+            QCOMPARE(header >= 0, !validated);   // o cabecalho do novo grupo vem antes de todas as nao validadas e depois de todas as validadas
+        }
+        QVERIFY(header >= 0);
+        // todas continuam selecionaveis (nenhuma removida)
+        int selectable = 0;
+        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+            selectable += (dlg.table()->item(r, 0)->flags() & Qt::ItemIsSelectable) ? 1 : 0;
+        }
+        QCOMPARE(selectable, static_cast<int>(TypologyCapabilityService::list().size()));
+    }
+
+    void r7_sheetOfUnvalidatedTypologyShowsNoMechanicalElements()
+    {
+        auto tabVisible = [](ConnectionSheet &sheet, const QString &name) {
+            auto *tabs = sheet.findChild<QTabWidget *>();
+            for (int i = 0; tabs && i < tabs->count(); ++i) {
+                if (tabs->tabText(i) == name) {
+                    return tabs->isTabVisible(i);
+                }
+            }
+            return false;
+        };
+        Model unvalidated;
+        unvalidated.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+        unvalidated.stored.id = 7; unvalidated.stored.nodeId = 10; unvalidated.stored.memberId = 14;
+        ConnectionSheet a(unvalidated.callbacks());
+        a.showConnection(unvalidated.stored);
+        QVERIFY(!tabVisible(a, QStringLiteral("Resposta mecânica")));
+        QVERIFY(!tabVisible(a, QStringLiteral("Classificação")));
+        auto *line = a.findChild<QLabel *>(QStringLiteral("noMechanicalModelLine"));
+        QVERIFY(line && !line->isHidden());
+        QVERIFY(line->text().contains(QStringLiteral("não disponível para esta ligação")));
+        QVERIFY(a.findChild<QWidget *>(QStringLiteral("directionalTable"))->isHidden());
+        QVERIFY(a.findChild<QWidget *>(QStringLiteral("verdictCardRequirement"))->isHidden());
+        QVERIFY(a.findChild<QWidget *>(QStringLiteral("verdictCardResistance")) && !a.findChild<QWidget *>(QStringLiteral("verdictCardResistance"))->isHidden());
+
+        Model validated;
+        validated.stored = endPlate();
+        ConnectionSheet b(validated.callbacks());
+        b.showConnection(validated.stored);
+        QVERIFY(tabVisible(b, QStringLiteral("Resposta mecânica")));
+        QVERIFY(tabVisible(b, QStringLiteral("Classificação")));
+        auto *noLine = b.findChild<QLabel *>(QStringLiteral("noMechanicalModelLine"));
+        QVERIFY(!noLine || noLine->isHidden());
+        QVERIFY(!b.findChild<QWidget *>(QStringLiteral("directionalTable"))->isHidden());
     }
 };
 

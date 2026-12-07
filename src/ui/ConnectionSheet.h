@@ -178,6 +178,7 @@ protected:
 
 private:
     void buildUi();
+    void applyMechanicalVisibility(bool validated);   // R7: esconde M-theta, rigidez e classificacao das tipologias sem modelo mecanico validado
     void refresh();                       // recalcula estado e avaliacao e atualiza as abas
     void rebuildEditor();                 // formulario do rascunho
     [[nodiscard]] int desiredEditorColumns() const;
@@ -211,6 +212,7 @@ private:
     QLabel *m_subtitle {nullptr};
     QLabel *m_chipResistance {nullptr};
     QLabel *m_chipRequirement {nullptr};
+    QLabel *m_noMechanicalLine {nullptr};
     QPushButton *m_backButton {nullptr};
     QLabel *m_methodNote {nullptr};   ///< metodo usado na rigidez
     QPushButton *m_prevButton {nullptr};

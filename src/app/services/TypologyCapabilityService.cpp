@@ -45,10 +45,22 @@ TypologyRow build(int type, const QString &name, const QString &group, bool norm
     r.justification = cap.justification;
     r.missingFoundations = cap.missingFoundations;
     r.momentRotation = cap.status == JE::ValidityStatus::ValidWithCaveats && cap.modelId == "EnComponentMethod";
+    r.mechanicalValidated = TypologyCapabilityService::mechanicalModelValidated(type);
     return r;
 }
 
 } // namespace
+
+std::set<int> &TypologyCapabilityService::releasedMechanicalTypes()
+{
+    static std::set<int> released {7, 135, 144, 145, 146, 147, 4, 172, 173};
+    return released;
+}
+
+bool TypologyCapabilityService::mechanicalModelValidated(int type)
+{
+    return releasedMechanicalTypes().count(type) > 0;
+}
 
 std::vector<TypologyRow> TypologyCapabilityService::list()
 {

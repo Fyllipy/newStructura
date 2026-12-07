@@ -14,6 +14,7 @@
 #include <QString>
 #include <QVector>
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,7 @@ struct TypologyRow {
     Structura::Design::JointEngine::ValidityStatus mechanical {Structura::Design::JointEngine::ValidityStatus::NotYetAvailable};
     std::string mechanicalModelId;   ///< vazio se não há modelo mecânico
     bool momentRotation {false};     ///< curva M–θ disponível (só com modelo mecânico que a produz)
+    bool mechanicalValidated {false};///< modelo mecânico (rigidez e curva M–θ) validado e liberado ao usuário: ver TypologyCapabilityService::mechanicalModelValidated
     std::string justification;
     std::vector<std::string> missingFoundations;
 };
@@ -53,6 +55,11 @@ public:
     [[nodiscard]] static std::vector<TypologyRow> list();
     /// Capacidades de uma tipologia (tipo legado ou id do catálogo).
     [[nodiscard]] static TypologyRow row(int type);
+    /// Modelo mecânico completo (Sj,ini, curva M–θ, classificação) validado contra fonte independente e liberado ao usuário. Conjunto = decisão do dono (rodada R7):
+    /// 7, 135, 144, 145, 146, 147 e as bases 4, 172, 173 (domínio sem tração, já delimitado pelo serviço de bases). Falso para todas as demais: elas só verificam resistência.
+    /// Uma família passa a validada quando o dono a libera: inserir o id em `releasedMechanicalTypes()` (nenhuma outra mudança de código).
+    [[nodiscard]] static bool mechanicalModelValidated(int type);
+    [[nodiscard]] static std::set<int> &releasedMechanicalTypes();
     /// Descreve as ligações cadastradas no nó pelo JME (topologia derivada, capacidade, fingerprint). `memberIdsAtNode` = barras que chegam ao nó.
     [[nodiscard]] static std::vector<DefinedConnection> describeAtNode(const QVector<Structura::App::ProjectData::NodeConnection> &connections, int nodeId,
                                                                        const std::vector<int> &memberIdsAtNode, double beamYoungModulusMPa);

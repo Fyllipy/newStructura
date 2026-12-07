@@ -4,6 +4,7 @@
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionHistoryService.h"
 #include "app/services/MaterialLibrary.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "ConnectionPreview.h"
 #include "ConnectionStyle.h"
 #include "MechanicalCurveWidget.h"
@@ -1365,6 +1366,42 @@ void ConnectionSheet::refresh()
         refreshHistoryTab();
         refreshVersionComparison();
     }
+    applyMechanicalVisibility(TypologyCapabilityService::mechanicalModelValidated(c.type));
+}
+
+// R7: tipologia sem modelo mecanico validado mostra so resistencia. Nada do calculo muda: apenas o que e exibido (abas, regua de rigidez, tabela direcional, grafico M-theta, classificacao).
+void ConnectionSheet::applyMechanicalVisibility(bool validated)
+{
+    if (!m_noMechanicalLine && m_verdictResBadge && m_verdictResBadge->parentWidget() && m_verdictResBadge->parentWidget()->parentWidget()) {
+        m_noMechanicalLine = new QLabel(tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação"), m_verdictResBadge->parentWidget()->parentWidget());
+        m_noMechanicalLine->setObjectName(QStringLiteral("noMechanicalModelLine"));
+        m_noMechanicalLine->setWordWrap(true);
+        m_noMechanicalLine->setStyleSheet(QStringLiteral("QLabel { color:#404a58; background:#eef2f7; border-left:4px solid #5f7d8c; padding:6px 10px; }"));
+        if (auto *lay = qobject_cast<QVBoxLayout *>(m_verdictResBadge->parentWidget()->parentWidget()->layout())) {
+            lay->insertWidget(1, m_noMechanicalLine);
+        }
+    }
+    const bool show = validated;
+    for (QWidget *w : std::initializer_list<QWidget *> {m_stiffnessRuler, m_directionalTable, m_chipRequirement, m_compareChart}) {
+        if (w) {
+            w->setVisible(show);
+        }
+    }
+    if (m_verdictReqBadge && m_verdictReqBadge->parentWidget()) {
+        m_verdictReqBadge->parentWidget()->setVisible(show);   // cartao "Comportamento requerido do no" (classificacao)
+    }
+    if (m_whyNotMeeting && !show) {
+        m_whyNotMeeting->hide();
+    }
+    if (m_noMechanicalLine) {
+        m_noMechanicalLine->setVisible(!show);
+    }
+    for (int i = 0; i < m_tabs->count(); ++i) {
+        const QString t = m_tabs->tabText(i);
+        if (t == tr("Resposta mecânica") || t == tr("Classificação")) {
+            m_tabs->setTabVisible(i, show);
+        }
+    }
 }
 
 QString ConnectionSheet::overviewText() const
@@ -1380,8 +1417,12 @@ QString ConnectionSheet::overviewText() const
     }
     lines << decimalComma(ConnectionService::partsText(m_evaluation));
     lines << tr("Resistência: %1").arg(ConnectionStateService::resistanceText(m_state));
-    lines << tr("Requerido: %1").arg(ConnectionStateService::requirementText(m_state));
-    lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));
+    if (TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+        lines << tr("Requerido: %1").arg(ConnectionStateService::requirementText(m_state));
+        lines << tr("Resposta mecânica: %1").arg(ConnectionStateService::mechanicalText(m_state));
+    } else {
+        lines << tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação");
+    }
     lines << tr("Situação geral: %1").arg(ConnectionStateService::overallText(m_state));
     if (!m_state.cause.isEmpty()) {
         lines << tr("Causa: %1").arg(m_state.cause);

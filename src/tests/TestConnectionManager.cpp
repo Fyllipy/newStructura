@@ -1441,8 +1441,15 @@ private slots:
             }
         }
         QVERIFY2(foundFullGroup, "Deve exibir o grupo 'Com resposta mecanica completa'");
-        QVERIFY2(foundResOnlyGroup, "Deve exibir o grupo 'Somente resistencia — sem rigidez, nao permite classificar'");
-        QVERIFY2(foundNoModelGroup, "Deve exibir o grupo 'Sem modelo mecanico — verifica resistencia, comparacao ficara indeterminada'");
+        // R7: todas as tipologias sem modelo mecanico validado migraram para o grupo proprio; os grupos antigos "Somente resistencia" e "Sem modelo" so existiriam
+        // para tipologia validada com essa capacidade (hoje nenhuma). O grupo novo e o que carrega a categoria.
+        QVERIFY2(!foundResOnlyGroup, "Nenhuma tipologia validada tem so Mj,Rd: o grupo antigo nao deve aparecer");
+        bool foundNotValidated = false;
+        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
+            const auto *it = dlg.table()->item(r, 0);
+            foundNotValidated = foundNotValidated || (it && !(it->flags() & Qt::ItemIsSelectable) && it->text().contains(QStringLiteral("sem modelo mecânico validado")));
+        }
+        QVERIFY2(foundNotValidated, "Deve exibir o grupo 'Verificação de resistência — sem modelo mecânico validado'");
 
         // Seleciona chapa de extremidade (kEndPlate): par 1 (W) compativel, par 2 (U) incompativel pela regra F6
         QVERIFY(dlg.selectTypology(NodeConnection::kEndPlate));

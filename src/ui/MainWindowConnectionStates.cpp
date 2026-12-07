@@ -15,6 +15,7 @@
 #include "ConnectionSheet.h"
 #include "SelectionModel.h"
 #include "DesignRunData.h"
+#include "app/services/TypologyCapabilityService.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionDuplicateService.h"
@@ -574,6 +575,11 @@ void MainWindow::onConnectionManager()
         const auto vers = Structura::App::Services::ConnectionHistoryService::versionsOf(m_extras, c);
         const int curVer = vers.isEmpty() ? 1 : vers.last().versionNumber;
         const QString header = QStringLiteral("L-%1 · v%2\n").arg(c.id, 3, 10, QLatin1Char('0')).arg(curVer);
+        // R7: tipologia sem modelo mecanico validado: o memorial traz so a resistencia (NBR 8800:2024) e uma linha dizendo que nao ha modelo mecanico
+        if (!Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(c.type)) {
+            return header + ConnectionService::memorialText(c, forces, evaluation, ConnectionService::RequirementVerdict::NotCalculated)
+                   + QStringLiteral("\n%1\n").arg(tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação"));
+        }
         const QString method = Structura::App::Services::ConnectionStateService::stiffnessMethodNote(state);
         return header + ConnectionService::memorialText(c, forces, evaluation, Structura::App::Services::ConnectionStateService::requirementVerdict(state))
                + (method.isEmpty() ? QString() : QStringLiteral("\n%1\n").arg(method));

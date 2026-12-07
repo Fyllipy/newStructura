@@ -440,11 +440,15 @@ private:
     enum class GroupKind {
         FullMechanical = 0,
         ResistanceOnly = 1,
-        NoMechanicalModel = 2
+        NoMechanicalModel = 2,
+        NotValidated = 3   ///< sem modelo mecanico validado: so verificacao de resistencia (decisao do dono, rodada R7)
     };
 
     [[nodiscard]] static GroupKind classifyGroup(const TypologyRow &row)
     {
+        if (!row.mechanicalValidated) {
+            return GroupKind::NotValidated;
+        }
         if (row.momentRotation || row.mechanicalModelId == "EnComponentMethod") {
             return GroupKind::FullMechanical;
         }
@@ -463,6 +467,8 @@ private:
             return QObject::tr("Somente resistência — sem rigidez, não permite classificar");
         case GroupKind::NoMechanicalModel:
             return QObject::tr("Sem modelo mecânico — verifica resistência, comparação ficará indeterminada");
+        case GroupKind::NotValidated:
+            return QObject::tr("Verificação de resistência — sem modelo mecânico validado");
         }
         return {};
     }
@@ -594,7 +600,7 @@ private:
         m_table->setRowCount(0);
         int firstSelectableRow = -1;
 
-        for (const GroupKind group : {GroupKind::FullMechanical, GroupKind::ResistanceOnly, GroupKind::NoMechanicalModel}) {
+        for (const GroupKind group : {GroupKind::FullMechanical, GroupKind::ResistanceOnly, GroupKind::NoMechanicalModel, GroupKind::NotValidated}) {
             std::vector<const TypologyRow *> groupRows;
             for (const auto &row : m_rows) {
                 if (classifyGroup(row) != group) {
@@ -668,6 +674,10 @@ private:
                     mechText = QObject::tr("● completa");
                     mechTip = QObject::tr("Resistência · Sj,ini · Mj,Rd · curva M–θ · classificação");
                     chipColor = QColor(0x2e, 0x7d, 0x32);
+                } else if (group == GroupKind::NotValidated) {
+                    mechText = QObject::tr("○ só resistência");
+                    mechTip = QObject::tr("Verificação de resistência NBR 8800:2024; modelo mecânico (rigidez e curva M–θ) não validado");
+                    chipColor = QColor(0x5f, 0x7d, 0x8c);
                 } else if (group == GroupKind::ResistanceOnly) {
                     mechText = QObject::tr("◐ só Mj,Rd");
                     mechTip = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
