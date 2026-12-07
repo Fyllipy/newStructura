@@ -563,7 +563,7 @@ void MainWindow::createRibbon()
                                     tr("Desenha uma barra entre dois pontos. Clique no início e no fim; nós são criados automaticamente onde não existirem."));
         insertBar.variants = {{m_insertBarAction, tr("Inserir barra")}, {nullptr, QString(), true}, {m_templateAction, tr("Modelo pronto…")}};
         home->addGroup(tr("Modelagem"), {insertBar, item(m_insertNodeAction, tr("Inserir nó"), true), item(m_applyRestraintsAction, tr("Restrições nodais"), true),
-                                         item(m_connectivityAction, tr("Vínculos e ligações"), true), item(m_memberEndsAction, tr("Extremidades e rótulas"), true),
+                                         item(m_connectivityAction, tr("Diafragmas e vínculos entre nós"), true), item(m_memberEndsAction, tr("Extremidades e rótulas"), true),
                                          item(m_splitBarsAction, tr("Dividir barras"), false), item(m_measureAction, tr("Medir"), false)});
         home->addGroup(tr("Propriedades"), {item(m_profileManagerAction, tr("Gerenciador de perfis"), true), item(m_assignPropertiesAction, tr("Atribuir a barras"), true),
                                             item(m_createMaterialAction, tr("Novo material"), false), item(m_createSectionAction, tr("Nova seção"), false)});

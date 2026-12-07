@@ -98,11 +98,16 @@ rd1h, _ = block(2 * t, fy, fu, shear_len, n - 0.5, 50.0, 0.5, dh, cts=0.5)
 print(f"      com Cts = 0,5: {kn(rd1h):.2f} kN")
 # (ii) bloco das duas colunas: cisalhamento na coluna interna, tracao 85 + 50 = 135 mm com 1,5 furo
 rd2, d2 = block(2 * t, fy, fu, shear_len, n - 0.5, 85.0 + 50.0, 1.5, dh)
+rd2h, d2h = block(2 * t, fy, fu, shear_len, n - 0.5, 85.0 + 50.0, 1.5, dh, cts=0.5)   # X1: o plano de tracao cruza duas linhas: Cts = 0,5 (Figura 16-c)
+print(f"  (ii) duas colunas com Cts = 0,5 (6.5.6, Fig. 16-c, adotado pelo produto): Rr,d = {kn(rd2h):.2f} kN")
+print(f"  X1: Rd adotado = min(i, ii) = {kn(min(rd1, rd2h)):.2f} kN")
 print(f"  (ii) duas colunas (envolvente): Agv={d2[0]:.0f} Anv={d2[1]:.0f} Ant={d2[2]:.0f}; (0,6 fu Anv+fu Ant)/ga2={kn(d2[3]):.2f}; (0,6 fy Agv+fu Ant)/ga2={kn(d2[4]):.2f}; Rr,d={kn(rd2):.2f} kN (Cts=1)")
 en_block = kn(2 * (fu * (t * (50.0 - dh / 2)) / 1.1 + fy * (t * (h - 50.0 - (n - 0.5) * dh)) / (3 ** 0.5 * 1.0)))
 print(f"  EN (P398, uma coluna): {en_block:.1f} kN  | NBR (i) / EN = {kn(rd1) / en_block:.3f}")
 rows.append(("P398 D.1 bloco das talas de alma (uma coluna)", 1040.0, kn(rd1)))
-rows.append(("P398 D.1 bloco das talas de alma (duas colunas)", 1040.0, kn(rd2)))
+rows.append(("P398 D.1 bloco das talas de alma (duas colunas, Cts = 1,0 - antigo)", 1040.0, kn(rd2)))
+rows.append(("P398 D.1 bloco das talas de alma (duas colunas, Cts = 0,5)", 1040.0, kn(rd2h)))
+rows.append(("P398 D.1 bloco adotado = menor dos caminhos (X1)", 1040.0, kn(min(rd1, rd2h))))
 
 # ---------------------------------------------------------------------------------------------------------------------------------
 # Caso 3: CBFEM 5.6, exemplo de referencia (publicado N_Rd = 527 kN, todos os gama = 1, critico = deformacao plastica da chapa de no)

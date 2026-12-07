@@ -348,3 +348,8 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - T/Y sem γn continua dentro de 20 % (pior +15,3 %).
 - Goldens: `numerics.txt` (linhas do X 185) e novo `tubular_catalog_explicit_checks_nbr16239.txt`; os demais sem diferença.
 - Emenda de viga (P398 D.1) e gusset (JRC 2.1.8 + CBFEM 5.6) NÃO atendem o critério; flags desligadas. A 6.1.2 foi lida só depois de uma rodada (orientação incompleta do enunciado); leituras anteriores superadas.
+
+## Rodada X
+- X1: rasgamento por todos os caminhos (menor adotado), Cts pela 6.5.6; T-stub (alma) passa de atende para reprova; só `numerics.txt` muda.
+- X2: bloco "Premissas adotadas"; grau de parafuso desconhecido vira ⊘; perfil fictício da emenda é só preview; limitações registradas no MAPA.
+- X3: feitos (a), (d), (l); restantes pendentes (ver MAPA_LIBERACAO.md).

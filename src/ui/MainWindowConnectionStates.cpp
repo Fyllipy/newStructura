@@ -688,8 +688,11 @@ void MainWindow::onConnectionManager()
     cb.confirm = [this](const QString &text) { return QMessageBox::question(this, tr("Ligações"), text) == QMessageBox::Yes; };
     cb.copyConnections = [this]() { onCopyConnections(); };
     cb.calculator = [this]() { onOpenConnectionCalculator(); };
-    cb.createConnection = [this, pickTypeFn]() -> int {
-        const int type = pickTypeFn();
+    cb.createConnection = [this]() -> int {
+        // X3(a): sem viga selecionada no modelo, "Aplicar tipologia" fica desabilitado (a escolha nao se perde num aviso depois do clique)
+        const auto selected = m_selectionModel ? m_selectionModel->selectedBars() : QSet<QUuid>();
+        const QString reason = selected.isEmpty() ? tr("Selecione no modelo a viga que se liga ao apoio para poder aplicar; enquanto isso você pode navegar pelas tipologias.") : QString();
+        const int type = Structura::UI::TypologySelectionDialog::pickConnectionType(this, reason);
         return type < 0 ? 0 : createAndAddConnection(type);
     };
     cb.openNodeScreen = [this, pickTypeFn](int nodeId) -> bool {

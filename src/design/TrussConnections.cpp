@@ -98,10 +98,11 @@ std::vector<Check> checkGusset(const GussetInput &in)
     if (in.tension > 0.0) {
         const double shearLength = (rows - 1) * in.pitch + in.endDistLeg;
         const double tensionLength = in.edgeDistLeg + (lines - 1) * in.gauge;
-        const BlockShearResult bs = blockShearRd(bars * in.barLegThickness, in.bar.fy, in.bar.fu, shearLength, rows - 0.5, tensionLength, lines - 0.5, hole, g2);
+        const BlockShearResult bs = blockShearColumns(bars * in.barLegThickness, in.bar.fy, in.bar.fu, shearLength, rows - 0.5, in.edgeDistLeg, in.gauge, lines, hole, g2);
         Check c = ratioN("Diagonal: cisalhamento de bloco", "6.5.6", in.tension, bs.rd);
         c.lines.push_back(fmtn("Agv = %.0f, Anv = %.0f, Ant = %.0f mm2 (cisalhamento %.1f mm; tracao %.1f mm)", bs.agv, bs.anv, bs.ant, shearLength, tensionLength));
         c.lines.push_back(fmtn("Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)]/ga2 = %.2f kN", bs.rd / 1000.0));
+        describeBlockShear(c.lines, bs);
         checks.push_back(c);
     }
 
@@ -136,11 +137,12 @@ std::vector<Check> checkGusset(const GussetInput &in)
     if (in.tension > 0.0) {
         const double shearLength = (rows - 1) * in.pitch + in.endDistGusset;
         const double tensionLength = (lines - 1) * in.gauge;
-        const BlockShearResult bs = blockShearRd(in.gussetThickness, in.gusset.fy, in.gusset.fu, 2.0 * shearLength, 2.0 * (rows - 0.5), tensionLength,
-                                                 std::max(0, lines - 1) * 1.0, hole, g2);
+        const BlockShearResult bs = blockShearTwoSided(in.gussetThickness, in.gusset.fy, in.gusset.fu, shearLength, rows - 0.5, tensionLength, std::max(0, lines - 1) * 1.0,
+                                                       hole, g2);
         Check c = ratioN("Chapa: cisalhamento de bloco", "6.5.6", in.tension, bs.rd);
         c.lines.push_back(fmtn("2 planos de cisalhamento de %.1f mm; tracao %.1f mm: Agv = %.0f, Anv = %.0f, Ant = %.0f mm2", shearLength, tensionLength, bs.agv, bs.anv, bs.ant));
         c.lines.push_back(fmtn("Rd = %.2f kN", bs.rd / 1000.0));
+        describeBlockShear(c.lines, bs);
         checks.push_back(c);
     }
 
@@ -332,10 +334,11 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         checks.push_back(c);
         const double shearLength = (fRows - 1) * in.flangePitch + in.flangeEnd;
         const double edge = (in.flangeWidth - (fLines - 1) * in.flangeGauge) / 2.0;
-        const BlockShearResult bs = blockShearRd(in.flangeThickness, in.beam.fy, in.beam.fu, 2.0 * shearLength, 2.0 * (fRows - 0.5), (fLines - 1) * in.flangeGauge,
-                                                 std::max(0, fLines - 1), hole, g2);
+        const BlockShearResult bs = blockShearTwoSided(in.flangeThickness, in.beam.fy, in.beam.fu, shearLength, fRows - 0.5, (fLines - 1) * in.flangeGauge,
+                                                       std::max(0, fLines - 1), hole, g2);
         Check b = ratioN("Mesa da viga: cisalhamento de bloco", "6.5.6", std::max(0.0, fTension), bs.rd);
-        b.lines.push_back(fmtn("2 planos de %.1f mm e tracao de %.1f mm (borda = %.1f mm): Rd = %.2f kN", shearLength, (fLines - 1) * in.flangeGauge, edge, bs.rd / 1000.0));
+        b.lines.push_back(fmtn("Plano de cisalhamento de %.1f mm; tracao entre linhas de %.1f mm; borda = %.1f mm: Rd = %.2f kN", shearLength, (fLines - 1) * in.flangeGauge, edge, bs.rd / 1000.0));
+        describeBlockShear(b.lines, bs);
         checks.push_back(b);
     }
 
@@ -366,10 +369,11 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         Check c = ratioN("Talas de alma: cisalhamento", "5.4.3 / 6.5.5", std::abs(in.shear), rd);
         c.lines.push_back(fmtn("talas %.1f x %.0f mm: Agv = %.0f, Anv = %.0f mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = %.2f kN", in.webPlateThickness, h, agv, anv, rd / 1000.0));
         checks.push_back(c);
-        const BlockShearResult bs = blockShearRd(nPlates * in.webPlateThickness, in.plates.fy, in.plates.fu, (wRows - 1) * in.webPitch + in.webEdgeV, wRows - 0.5,
-                                                 in.webEdgeH + (wCols - 1) * in.webGauge, wCols - 0.5, hole, g2);
+        const BlockShearResult bs = blockShearColumns(nPlates * in.webPlateThickness, in.plates.fy, in.plates.fu, (wRows - 1) * in.webPitch + in.webEdgeV, wRows - 0.5,
+                                                      in.webEdgeH, in.webGauge, wCols, hole, g2);
         Check bsC = ratioN("Talas de alma: cisalhamento de bloco", "6.5.6", std::abs(in.shear), bs.rd);
         bsC.lines.push_back(fmtn("Rd = %.2f kN", bs.rd / 1000.0));
+        describeBlockShear(bsC.lines, bs);
         checks.push_back(bsC);
         const double z = nPlates * in.webPlateThickness * h * h / 4.0;
         Check m = ratioNmm("Talas de alma: flexao pela excentricidade", "5.4.2", std::abs(in.shear) * eccentricity, z * in.plates.fy / g1);

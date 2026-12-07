@@ -139,7 +139,7 @@ std::vector<Check> checkEndPlate(const EndPlateInput &in)
         const int shearRows = std::max(1, in.shearRows);
         const double lv = in.edgeVertical + (shearRows - 1) * in.pitch;
         const double lt = (in.plateWidth - in.gauge) / 2.0;
-        const auto block = detail::blockShearRd(in.plateThickness, in.plate.fy, in.plate.fu, lv, shearRows - 0.5, lt, 0.5, hole, in.gammaA2);
+        const auto block = detail::blockShearRd(in.plateThickness, in.plate.fy, in.plate.fu, lv, shearRows - 0.5, lt, 0.5, hole, in.gammaA2, 1.0);
         Check b = ratioN("Chapa de extremidade - rasgamento", "NBR 8800:2024, 6.5.6", V, 2.0 * block.rd);
         b.lines.push_back(fmtn("Por coluna: lv = %.1f mm, lt = %.1f mm; Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Cts = 1,0; duas colunas: Rr,Rd = %.1f kN", lv, lt, block.agv, block.anv, block.ant, 2.0 * block.rd / 1e3));
         out.push_back(std::move(b));

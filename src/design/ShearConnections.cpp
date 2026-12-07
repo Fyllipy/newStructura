@@ -39,6 +39,8 @@ Check ratioMoment(const std::string &name, const std::string &clause, double dem
     return c;
 }
 
+const char *const kCtsSingleLine = "Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)";
+
 struct BlockShear {
     double rd {0.0};
     double agv {0.0}, anv {0.0}, ant {0.0};
@@ -208,6 +210,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         const BlockShear bs = blockShear(in.plateThickness, in.plate, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, 0.5, hole, in.gammaA2);
         Check b = ratio("Chapa - rasgamento (cisalhamento de bloco)", "6.5.6", V, bs.rd);
         b.lines.push_back(fmt("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2 (Cts = 1,0)", bs.agv, bs.anv, bs.ant));
+        b.lines.push_back(kCtsSingleLine);
         b.lines.push_back(fmt("Rr,Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)] / ga2 = %.2f kN", bs.rd / 1000.0));
         checks.push_back(b);
         const double mrd = in.plateThickness * H * H * in.plate.fy / (4.0 * in.gammaA1);
@@ -230,6 +233,7 @@ std::vector<Check> checkShearTab(const ShearTabInput &in)
         const BlockShear bs = blockShear(in.webThickness, in.web, (n - 1) * in.pitch + in.edgeV, n - 0.5, lhw, 0.5, hole, in.gammaA2);
         Check b = ratio("Alma da viga - rasgamento", "6.5.6", V, bs.rd);
         b.lines.push_back(fmt("lh = a - folga = %.1f mm; Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", lhw, bs.agv, bs.anv, bs.ant, bs.rd / 1000.0));
+        b.lines.push_back(kCtsSingleLine);
         checks.push_back(b);
     }
 
@@ -422,6 +426,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         const BlockShear bs = blockShear(in.angleThickness, in.angle, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.gaugeWeb, 0.5, hole, in.gammaA2);
         Check b = ratio("Cantoneira - rasgamento (aba da alma)", "6.5.6", Vc, bs.rd);
         b.lines.push_back(fmt("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", bs.agv, bs.anv, bs.ant, bs.rd / 1000.0));
+        b.lines.push_back(kCtsSingleLine);
         checks.push_back(b);
         const double mrd = in.angleThickness * L * L * in.angle.fy / (4.0 * in.gammaA1);
         Check m = ratioMoment("Cantoneira - flexao (excentricidade)", "5.4 / 6.5", Vc * a, mrd);
@@ -433,6 +438,7 @@ std::vector<Check> checkDoubleAngle(const DoubleAngleInput &in)
         const BlockShear bs = blockShear(in.webThickness, in.web, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.webEndDistance, 0.5, hole, in.gammaA2);
         Check b = ratio("Alma da viga - rasgamento", "6.5.6", V, bs.rd);
         b.lines.push_back(fmt("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", bs.agv, bs.anv, bs.ant, bs.rd / 1000.0));
+        b.lines.push_back(kCtsSingleLine);
         checks.push_back(b);
     }
     if (in.beamDepth > 0.0) {

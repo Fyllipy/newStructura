@@ -365,3 +365,4 @@ Correção: a NBR 16239, 6.1.2, exige θ ≥ 30°, g ≥ t1+t2, q/p ≥ 0,25, t 
 - CBFEM 5.6 (Fig. 5.6.8): 7 parafusos M20 10.9 em grade 3×3 menos 2 (e1 = 45, p1 = 70, p2 = 60), chapa 450×410×8: padrão irregular, não executável no produto; escoamento NBR de Whitmore × γa1 = 529,5 kN contra 527 kN publicados.
 - P398 D.1: fator 1,27 do cisalhamento bruto das talas (folha 10) sem equivalente na NBR 6.5.5.
 - X circular a 350 MPa (VMB 350): ⊘ por falta de evidência.
+- Rodada X1: P398 D.1 bloco de cisalhamento por uma coluna = 939,70 kN com Cts = 1,0 (dentro de 0,5 %); duas colunas com Cts = 0,5 = 1009,56 kN (NBR 8800:2024, 6.5.6, Figura 16).

@@ -185,6 +185,88 @@ private slots:
         QVERIFY(ConnectionStateService::freshnessText(Freshness::Stale).contains(QStringLiteral("desatualizada")));
     }
 
+    // X1: a versao do calculo passou a 2 (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6): o estado salvo com a versao 1 fica DESATUALIZADO (a ficha e o
+    // gerenciador sinalizam que o resultado mudou por mudanca de metodo); com a versao 2 continua atual.
+    void stateSavedWithTheOldMethodVersionIsStale()
+    {
+        NodeConnection n;
+        n.id = 1; n.type = NodeConnection::kShearTab;
+        StateContext ctx;
+        QCOMPARE(ctx.engineVersion, QStringLiteral("2"));
+        ConnectionState saved;
+        saved.fingerprint = ConnectionStateService::fingerprint(n, ctx);
+        QVERIFY(ConnectionStateService::freshness(saved, n, ctx) == Freshness::Current);
+        StateContext old = ctx;
+        old.engineVersion = QStringLiteral("1");
+        saved.fingerprint = ConnectionStateService::fingerprint(n, old);
+        QVERIFY(ConnectionStateService::freshness(saved, n, ctx) == Freshness::Stale);
+    }
+
+    // X2(b): grau de parafuso ausente ou desconhecido NAO cai mais em A325: a ligacao fica NAO VERIFICAVEL (FALTA INFORMAR / DADO INVALIDO) e nenhuma verificacao
+    // numerica e executada; com grau valido o calculo e o de sempre. Vale para as tipologias que usam o grau (cisalhamento, cantoneira dupla, gusset, emenda, chapa de topo).
+    void unknownBoltGradeIsNotAssumedA325()
+    {
+        for (const int type : {NodeConnection::kShearTab, NodeConnection::kDoubleAngle, NodeConnection::kGusset, NodeConnection::kSplice, NodeConnection::kEndPlate}) {
+            NodeConnection c = make(type);
+            const auto good = ConnectionService::evaluate(c, smallForces(), ConnectionService::withoutModel());
+            QVERIFY2(!good.checks.empty() && good.checks[0].name != "Grau do parafuso", qPrintable(QStringLiteral("tipologia %1").arg(type)));
+            for (const QString &bad : {QString(), QStringLiteral("ASTM A325"), QStringLiteral("grau xyz")}) {
+                c.grade = bad;
+                const auto e = ConnectionService::evaluate(c, smallForces(), ConnectionService::withoutModel());
+                const Structura::Design::Connections::Check *grade = nullptr;
+                for (const auto &chk : e.checks) {
+                    QVERIFY2(chk.name == "Grau do parafuso" || chk.status != Structura::Design::Connections::CheckStatus::Evaluated || chk.name.find("Forca minima") == 0
+                                 || chk.name.find("Geometria") == 0,
+                             qPrintable(QStringLiteral("tipologia %1: %2 foi calculada sem grau").arg(type).arg(QString::fromStdString(chk.name))));
+                    if (chk.name == "Grau do parafuso") { grade = &chk; }
+                }
+                if (!grade && !e.checks.empty() && e.checks.front().name.find("Geometria") == 0) { continue; }   // o dominio da geometria padrao vem antes
+                QVERIFY2(grade, qPrintable(QStringLiteral("tipologia %1").arg(type)));
+                QVERIFY(grade->status == Structura::Design::Connections::CheckStatus::Unverifiable);
+                QVERIFY2(grade->reason.find(bad.isEmpty() ? "FALTA INFORMAR" : "DADO INVÁLIDO") != std::string::npos, grade->reason.c_str());
+                QVERIFY(!e.approved());
+            }
+        }
+    }
+
+    // X2(a): "Premissas adotadas" (ficha e memorial): o que o usuario nao informou. Aco 250/400 MPa so aparece enquanto o valor padrao nao foi alterado; a borda da alma
+    // derivada traz o valor (a - folga); o memorial repete o bloco.
+    void assumedPremisesListWhatTheUserDidNotInform()
+    {
+        NodeConnection c = make(NodeConnection::kShearTab);
+        c.values["a"] = 60.0;
+        c.values["setback"] = 12.0;
+        c.values["plateFy"] = 250.0; c.values["plateFu"] = 400.0;
+        c.values["webFy"] = 355.0; c.values["webFu"] = 510.0;
+        const QStringList list = ConnectionService::assumedPremises(c);
+        const QString all = list.join(QLatin1Char('\n'));
+        QVERIFY2(all.contains(QStringLiteral("Furos padrão")), qPrintable(all));
+        QVERIFY2(all.contains(QStringLiteral("Cts = 1,0")) && all.contains(QStringLiteral("0,5")), qPrintable(all));
+        QVERIFY2(all.contains(QStringLiteral("a − folga = 48.0 mm")), qPrintable(all));
+        QVERIFY2(all.contains(QStringLiteral("250/400")) && all.contains(QStringLiteral("plateFy")), qPrintable(all));
+        QVERIFY2(!all.contains(QStringLiteral("webFy")), "aco da alma foi informado: nao e premissa");
+        c.values["plateFy"] = 355.0; c.values["plateFu"] = 490.0;
+        QVERIFY(!ConnectionService::assumedPremises(c).join(QLatin1Char(' ')).contains(QStringLiteral("plateFy")));
+        const auto eval = ConnectionService::evaluate(c, smallForces(), ConnectionService::withoutModel());
+        const QString memorial = ConnectionService::memorialText(c, std::optional<ConnectionService::Forces>(smallForces()), eval, ConnectionService::RequirementVerdict::NotCalculated);
+        QVERIFY2(memorial.contains(QStringLiteral("PREMISSAS ADOTADAS")) && memorial.contains(QStringLiteral("Furos padrão")), qPrintable(memorial.left(600)));
+    }
+
+    // X3(d): aproveitamento separado em resistencia (esforcos) e detalhamento (regras geometricas): um espacamento minimo violado NAO vira "aproveitamento da resistencia".
+    void utilizationSeparatesResistanceFromDetailing()
+    {
+        ConnectionService::Evaluation e;
+        Structura::Design::Connections::Check res, det;
+        res.name = "Cisalhamento do parafuso"; res.demand = 50.0; res.resistance = 100.0;
+        det.name = "Espacamento minimo entre furos"; det.minimumRule = true; det.demand = 60.0; det.resistance = 70.0;   // adotado 60 < minimo 70: razao 1,167
+        e.checks = {res, det};
+        const auto split = ConnectionService::splitUtilization(e);
+        QCOMPARE(split.resistanceGoverning, QStringLiteral("Cisalhamento do parafuso"));
+        QVERIFY(std::abs(split.resistanceEta - 0.5) < 1e-9);
+        QCOMPARE(split.detailingGoverning, QStringLiteral("Espacamento minimo entre furos"));
+        QVERIFY(split.detailingEta > 1.16 && split.detailingEta < 1.17);
+    }
+
     void methodLimitIsNotCalledMissingData()
     {
         NodeConnection c = make(NodeConnection::kEndPlate);
@@ -377,7 +459,7 @@ private slots:
             {"aco padrao declarado", [](NodeConnection &, StateContext &x) { x.defaultSteelDeclared = false; }},
             {"esforcos da analise", [](NodeConnection &, StateContext &x) { x.analysisFingerprint = QStringLiteral("BBB"); }},
             {"norma", [](NodeConnection &, StateContext &x) { x.standardEdition = QStringLiteral("NBR 8800:2008"); }},
-            {"versao do motor", [](NodeConnection &, StateContext &x) { x.engineVersion = QStringLiteral("2"); }},
+            {"versao do motor", [](NodeConnection &, StateContext &x) { x.engineVersion = QStringLiteral("3"); }},
             {"divergencia com o modelo", [](NodeConnection &, StateContext &x) {
                  x.lookup = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo()) : std::nullopt; };
              }},

@@ -1633,6 +1633,34 @@ private slots:
     }
 
     // IM-15: tela do no com miniatura; seletor de tipologia com as 3 colunas do mockup, nomes inteiros e desenho cotado; resumo do gerenciador com desenho
+    // X3(a): seletor aberto sem par/viga: "Aplicar tipologia" fica desabilitado com a explicacao ao lado (nao fecha o dialogo nem perde a escolha); sem o motivo, habilita.
+    void typologySelectorWithoutTargetDisablesApplyWithAReason()
+    {
+        Structura::UI::TypologySelectionDialog dlg;
+        int row = -1;
+        for (int r = 0; r < dlg.table()->rowCount() && row < 0; ++r) {
+            if (dlg.table()->item(r, 0) && dlg.table()->item(r, 0)->data(Qt::UserRole).isValid()) { row = r; }
+        }
+        QVERIFY(row >= 0);
+        dlg.setApplyBlockedReason(QStringLiteral("Selecione no modelo a viga"));
+        int selections = 0;
+        for (int r = 0; r < dlg.table()->rowCount() && selections < 3; ++r) {   // varias escolhas seguidas: o botao nao pode reabilitar
+            if (dlg.table()->item(r, 0) && dlg.table()->item(r, 0)->data(Qt::UserRole).isValid()) {
+                dlg.table()->setCurrentCell(r, 0);
+                ++selections;
+                QVERIFY(!dlg.applyButton()->isEnabled());
+            }
+        }
+        QVERIFY(selections >= 2);
+        QVERIFY(dlg.selectedType() >= 0);
+        QVERIFY(!dlg.applyButton()->isEnabled());
+        QVERIFY(!dlg.applyReasonLabel()->isHidden() && dlg.applyReasonLabel()->text().contains(QStringLiteral("Selecione no modelo")));
+        QVERIFY(dlg.windowTitle().contains(QStringLiteral("nenhuma viga selecionada")));
+        dlg.setApplyBlockedReason(QString());
+        QVERIFY(dlg.applyButton()->isEnabled());
+        QVERIFY(dlg.applyReasonLabel()->isHidden());
+    }
+
     void im15_nodeMiniatureTypologyColumnsAndSummaryDrawing()
     {
         using Structura::UI::NodeRequirementPanel;
@@ -1652,7 +1680,7 @@ private slots:
         QVERIFY2(miniature->rect().contains(mark) && !mark.isNull(), "no destacado dentro da miniatura");
         QVERIFY(miniature->property("caption").toString().contains(QStringLiteral("3 barras")));
 
-        TypologySelectionDialog dlg;
+        Structura::UI::TypologySelectionDialog dlg;
         auto *table = dlg.table();
         QCOMPARE(table->columnCount(), 3);
         QCOMPARE(table->horizontalHeaderItem(0)->text(), QStringLiteral("Tipologia"));

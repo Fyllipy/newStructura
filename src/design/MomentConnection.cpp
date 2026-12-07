@@ -86,18 +86,23 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             Check stem = ratioN("T: alma tracionada (escoamento da seção bruta e ruptura da seção líquida)", "NBR 8800:2024, 5.2.2", F, detail::netAreaRd(an, std::min(ag * in.stub.fy / in.gammaA1, an * in.stub.fu / in.gammaA2)));
             stem.lines.push_back(fmtn("Ag = %.0f mm2; An = (b - 2 df) t = %.0f mm2 (Ct = 1,0: a força passa por todos os elementos da seção); Rd = min(Ag fy/ga1 ; An fu/ga2)", ag, an));
             checks.push_back(stem);
-            const double shearLen = 2.0 * (in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch);
-            const detail::BlockShearResult bs = detail::blockShearRd(in.stubStemThickness, in.stub.fy, in.stub.fu, shearLen, 2.0 * (rowsBeam - 0.5), in.stubBeamGauge, 1.0, hole, in.gammaA2);
+            const double shearLen = in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch;
+            const detail::BlockShearResult bs = detail::blockShearTwoSided(in.stubStemThickness, in.stub.fy, in.stub.fu, shearLen, rowsBeam - 0.5, in.stubBeamGauge, 1.0,
+                                                                           hole, in.gammaA2);
             Check b = ratioN("T: rasgamento da alma (bloco de cisalhamento)", "NBR 8800:2024, 6.5.6", F, bs.rd);
-            b.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2", bs.agv, bs.anv, bs.ant));
+            b.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rd = min(0,6 fu Anv + Cts fu Ant ; 0,6 fy Agv + Cts fu Ant)/ga2", bs.agv, bs.anv, bs.ant));
+            detail::describeBlockShear(b.lines, bs);
             checks.push_back(b);
             const double flAn = (in.beamBf - 2.0 * hole) * in.beamTf;
             Check fl = ratioN("Mesa da viga: ruptura da seção líquida nos furos do T", "NBR 8800:2024, 5.2.2", F, detail::netAreaRd(flAn, std::min(in.beamBf * in.beamTf * in.beam.fy / in.gammaA1, flAn * in.beam.fu / in.gammaA2)));
             fl.lines.push_back(fmtn("An = (bf - 2 df) tf = %.0f mm2", flAn));
             checks.push_back(fl);
-            const double flShear = 2.0 * (in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch);
-            const detail::BlockShearResult bf = detail::blockShearRd(in.beamTf, in.beam.fy, in.beam.fu, flShear, 2.0 * (rowsBeam - 0.5), in.stubBeamGauge, 1.0, hole, in.gammaA2);
-            checks.push_back(ratioN("Mesa da viga: rasgamento nos parafusos do T", "NBR 8800:2024, 6.5.6", F, bf.rd));
+            const double flShear = in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch;
+            const detail::BlockShearResult bf = detail::blockShearTwoSided(in.beamTf, in.beam.fy, in.beam.fu, flShear, rowsBeam - 0.5, in.stubBeamGauge, 1.0,
+                                                                           hole, in.gammaA2);
+            Check fb = ratioN("Mesa da viga: rasgamento nos parafusos do T", "NBR 8800:2024, 6.5.6", F, bf.rd);
+            detail::describeBlockShear(fb.lines, bf);
+            checks.push_back(fb);
         }
         // parafusos do T na mesa da viga (corte simples + pressao de contato)
         BoltedInput b;

@@ -1060,9 +1060,13 @@ void ConnectionSheet::refresh()
         m_verdictResBadge->setStyleSheet(ConnectionStyle::chipStyleSheet(resVis));
         QString resDetail;
         if (m_state.resistance == ResistanceStatus::Passes || m_state.resistance == ResistanceStatus::Fails) {
-            resDetail = tr("Aproveitamento máximo: %1% · Governante: %2")
-                            .arg(m_state.eta * 100.0, 0, 'f', 1)
-                            .arg(m_evaluation.governing.isEmpty() ? QStringLiteral("—") : m_evaluation.governing);
+            const auto split = ConnectionService::splitUtilization(m_evaluation);
+            resDetail = tr("Resistência (esforços): %1% · Governante: %2")
+                            .arg(split.resistanceEta * 100.0, 0, 'f', 1)
+                            .arg(split.resistanceGoverning.isEmpty() ? QStringLiteral("—") : split.resistanceGoverning);
+            resDetail += tr("\nDetalhamento (regras geométricas): %1% · Governante: %2")
+                             .arg(split.detailingEta * 100.0, 0, 'f', 1)
+                             .arg(split.detailingGoverning.isEmpty() ? QStringLiteral("—") : split.detailingGoverning);
         } else if (!m_state.cause.isEmpty()) {
             resDetail = m_state.cause;
         } else {
@@ -1426,6 +1430,14 @@ QString ConnectionSheet::overviewText() const
     lines << tr("Situação geral: %1").arg(ConnectionStateService::overallText(m_state));
     if (!m_state.cause.isEmpty()) {
         lines << tr("Causa: %1").arg(m_state.cause);
+    }
+    if (const QStringList premises = ConnectionService::assumedPremises(c); !premises.isEmpty()) {
+        lines << QString();
+        lines << tr("Premissas adotadas (não informadas por você):");
+        for (const QString &p : premises) {
+            lines << QStringLiteral("• ") + p;
+        }
+        lines << tr("• Método de cálculo versão 2: resultados salvos antes mudaram por mudança de método (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6).");
     }
     return lines.join(QLatin1Char('\n'));
 }
@@ -1941,7 +1953,6 @@ void ConnectionSheet::refreshHistoryTab()
         m_compareVerBCombo->setCurrentIndex(idxB >= 0 ? idxB : 0);
         m_updatingCompareCombos = false;
     }
-
     updateHistoryButtons();
 }
 

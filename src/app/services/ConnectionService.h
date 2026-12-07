@@ -329,6 +329,17 @@ public:
 
     /// Resumo em uma linha ("Chapa 9,5 mm, 3 parafusos d20 A325, solda 6 mm").
     static QString describe(const Structura::App::ProjectData::NodeConnection &connection);
+    /// X2(a): premissas que o programa adota e que o usuario NAO informou (furo padrao, Cts, borda da alma derivada, aco inicial 250/400 MPa, gamma, etc.), uma frase por item,
+    /// para a ficha (Visao geral) e para o memorial. Vazia so quando nada e presumido.
+    /// X3(d): aproveitamento SEPARADO entre resistencia (verificacoes com esforco: razao demanda/resistencia) e detalhamento (regras geometricas: minimos, maximos, faixas de validade).
+    struct SplitUtilization {
+        double resistanceEta {0.0};
+        QString resistanceGoverning;
+        double detailingEta {0.0};
+        QString detailingGoverning;
+    };
+    static SplitUtilization splitUtilization(const Evaluation &evaluation);
+    static QStringList assumedPremises(const Structura::App::ProjectData::NodeConnection &connection);
 };
 
 } // namespace Structura::App::Services

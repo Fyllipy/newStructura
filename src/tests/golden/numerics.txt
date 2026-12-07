@@ -26,6 +26,7 @@ chk Chapa - ruptura ao cisalhamento | 6.5.5-b | 80 233.066666667 kN 0.3432494279
    Anv = t (H - n (dh + 2)) = 1311 mm2; VRd = 0,6 Anv fu / ga2 = 233.07 kN
 chk Chapa - rasgamento (cisalhamento de bloco) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2 (Cts = 1,0)
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
    Rr,Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)] / ga2 = 249.46 kN
 chk Chapa - flexao (excentricidade) | 5.4 / 6.5 | 4.8 23.8039772727 kN*m 0.201646974579 000
    M = V a = 80.00 kN x 60.0 mm = 4.80 kN.m
@@ -34,6 +35,7 @@ chk Chapa - tracao axial | 6.5.3 / 6.5.4 | 60 388.444444444 kN 0.154462242563 00
    Ag fy / ga1 = 453.41 kN; Ae fu / ga2 = 388.44 kN (Ae = An <= 0,85 Ag)
 chk Alma da viga - rasgamento | 6.5.6 | 80 203 kN 0.394088669951 000
    lh = a - folga = 48.0 mm; Agv = 1015; Anv = 667; Ant = 209 mm2; Rr,Rd = 203.00 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Solda de filete (metodo elastico) | 6.2.5 | 506.562971187 914.386666667 N/mm 0.553992079777 000
    2 filetes de 6.0 mm (te = 4.24 mm) x 210 mm; fv = V/(2H) = 190.48 N/mm; fn = N/(2H) + M/(H^2/3) = 469.39 N/mm
    fr = 506.56 N/mm <= 0,6 te fw / gw2 = 914.39 N/mm
@@ -114,10 +116,12 @@ chk Cantoneira - ruptura ao cisalhamento | 6.5.5-b | 40 233.066666667 kN 0.17162
    Anv = 1311 mm2; VRd = 0,6 Anv fu / ga2 = 233.07 kN
 chk Cantoneira - rasgamento (aba da alma) | 6.5.6 | 40 291.685185185 kN 0.137134150213 000
    Agv = 1662; Anv = 1092; Ant = 361 mm2; Rr,Rd = 291.69 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cantoneira - flexao (excentricidade) | 5.4 / 6.5 | 2 23.8039772727 kN*m 0.0840195727414 000
    M = (V/2) a = 2.00 kN.m; MRd = t L^2 fy / (4 ga1) = 23.80 kN.m
 chk Alma da viga - rasgamento | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Comprimento da cantoneira x altura da viga | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
@@ -168,6 +172,9 @@ chk Diagonal: tracao (escoamento e ruptura da secao liquida efetiva) | 5.2.2 / 5
 chk Diagonal: cisalhamento de bloco | 6.5.6 | 60 281.3 kN 0.213295414149 000
    Agv = 1697, Anv = 1116, Ant = 175 mm2 (cisalhamento 175.0 mm; tracao 30.0 mm)
    Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)]/ga2 = 281.30 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 281.30 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: tracao na secao de Whitmore | 5.2.2 / 6.5.2 | 60 349.034480919 kN 0.171902786917 000
    lw = (linhas - 1) g + 2 L tan30 = 161.7 mm (limitada a 200.0 mm); Agw = 1536 mm2; Anw = 1308 mm2
    Escoamento: Agw fy/ga1 = 349.03 kN; ruptura: min(Anw ; 0,85 Agw) fu/ga2 = 386.78 kN
@@ -177,6 +184,9 @@ chk Chapa: compressao na secao de Whitmore | 5.3.3 | 40 342.445245755 kN 0.11680
 chk Chapa: cisalhamento de bloco | 6.5.6 | 60 369.444444444 kN 0.162406015038 000
    2 planos de cisalhamento de 175.0 mm; tracao 0.0 mm: Agv = 3325, Anv = 2185, Ant = 0 mm2
    Rd = 369.44 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 1.0, Rr,Rd = 369.44 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Metal da solda (filete) (solda chapa-apoio) | 6.2.5 | 60 548.632 kN 0.10936292451 000
    Aw = 0,707 a L = 0,707 x 6.0 x 400.0 = 1697 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1697 x 485 x 1.500 / 1,35 = 548.63 kN
@@ -233,8 +243,11 @@ chk Talas de mesa: esbeltez do trecho livre | 5.3 | 80 162.5 mm 0 010
    Trecho entre parafusos mais proximos da emenda = 80 mm <= 13 t = 162 mm
 chk Mesa da viga: tracao na secao liquida | 5.2.2 | 419.198358784 378.3 kN 1.10811091405 000
    An = 1135 mm2; Nt,Rd = min(501.97 ; 378.30) kN
-chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 654.75 kN 0.64024186145 000
-   2 planos de 180.0 mm e tracao de 82.5 mm (borda = 41.2 mm): Rd = 654.75 kN
+chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 560.175 kN 0.748334643253 000
+   Plano de cisalhamento de 180.0 mm; tracao entre linhas de 82.5 mm; borda = 41.2 mm: Rd = 560.17 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 560.17 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Cisalhamento do parafuso (alma) | 6.3.3.2 | 18.5225241322 86.9173967493 kN 0.213104911386 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -260,6 +273,9 @@ chk Talas de alma: cisalhamento | 5.4.3 / 6.5.5 | 80 309.12 kN 0.258799171843 00
    talas 6.3 x 210 mm: Agv = 2646, Anv = 1739 mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = 309.12 kN
 chk Talas de alma: cisalhamento de bloco | 6.5.6 | 80 349.533333333 kN 0.228876597368 000
    Rd = 349.53 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 349.53 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Talas de alma: flexao pela excentricidade | 5.4.2 | 3.6 31.5715909091 kN*m 0.114026563006 000
    Z = 2 t h^2/4 = 138915 mm3; Md = Z fy/ga1 = 31.57 kN.m
 peca Tala de mesa externa 12.5 x 165 x 370 mm 2 5.99053125 0
@@ -563,8 +579,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -627,8 +645,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -691,8 +711,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -847,8 +869,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - rasgamento | 6.5.6 | 40 210.074074074 kN 0.190409026798 000
    Agv = 1400; Anv = 920; Ant = 184 mm2; Rr,Rd = 210.07 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 229.090909091 kN 0.174603174603 000
    Ag = t H = 8.0 x 210.0 = 1680 mm2; VRd = 0,6 Ag fy / ga1 = 229.09 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 196.266666667 kN 0.203804347826 000
@@ -956,8 +980,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - rasgamento | 6.5.6 | 40 210.074074074 kN 0.190409026798 000
    Agv = 1400; Anv = 920; Ant = 184 mm2; Rr,Rd = 210.07 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 229.090909091 kN 0.174603174603 000
    Ag = t H = 8.0 x 210.0 = 1680 mm2; VRd = 0,6 Ag fy / ga1 = 229.09 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 196.266666667 kN 0.203804347826 000
@@ -1021,8 +1047,10 @@ chk Pressao de contato / rasgamento - alma da viga | 6.3.3.3 | 60.4818145116 85.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - rasgamento | 6.5.6 | 40 210.074074074 kN 0.190409026798 000
    Agv = 1400; Anv = 920; Ant = 184 mm2; Rr,Rd = 210.07 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - escoamento ao cisalhamento | 6.5.5-a | 40 229.090909091 kN 0.174603174603 000
    Ag = t H = 8.0 x 210.0 = 1680 mm2; VRd = 0,6 Ag fy / ga1 = 229.09 kN
 chk Tala (cada) - ruptura ao cisalhamento | 6.5.5-b | 40 196.266666667 kN 0.203804347826 000
@@ -1187,6 +1215,7 @@ chk Chapa: ruptura por cisalhamento na linha de furos (cada metade, V/2) | NBR 8
    Anv = (hp - n dh) t = (210 - 3 x 22.0) x 9.5 = 1368 mm2; Rd = 0,6 fu Anv/ga2 = 243.2 kN
 chk Chapa: rasgamento (bloco de cisalhamento) em cada coluna de parafusos | NBR 8800:2024, 6.5.6 | 40 252.277777778 kN 0.158555384277 000
    Agv = 1662; Anv = 1140; Ant = 228 mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2 = 252.3 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafusos) | NBR 8800:2024, 5.4.2 | 0.561 0.246136363636 kN*m 2.27922437673 000
    M = (N/n) a = 10.0 kN x 56 mm por parafuso; largura efetiva = p - dh = 48 mm; Mrd = Z fy/ga1 com Z = b t2/4
 chk Metal da solda (filete) - chapa / alma | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
@@ -1260,6 +1289,7 @@ chk Chapa: ruptura por cisalhamento na linha de furos (cada metade, V/2) | NBR 8
    Anv = (hp - n dh) t = (210 - 3 x 22.0) x 9.5 = 1368 mm2; Rd = 0,6 fu Anv/ga2 = 243.2 kN
 chk Chapa: rasgamento (bloco de cisalhamento) em cada coluna de parafusos | NBR 8800:2024, 6.5.6 | 40 252.277777778 kN 0.158555384277 000
    Agv = 1662; Anv = 1140; Ant = 228 mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2 = 252.3 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafusos) | NBR 8800:2024, 5.4.2 | 0.561 0.246136363636 kN*m 2.27922437673 000
    M = (N/n) a = 10.0 kN x 56 mm por parafuso; largura efetiva = p - dh = 48 mm; Mrd = Z fy/ga1 com Z = b t2/4
 chk Metal da solda (filete) - chapa / alma | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
@@ -1332,6 +1362,7 @@ chk Chapa: ruptura por cisalhamento na linha de furos (cada metade, V/2) [alma, 
    Anv = (hp - n dh) t = (210 - 3 x 22.0) x 9.5 = 1368 mm2; Rd = 0,6 fu Anv/ga2 = 243.2 kN
 chk Chapa: rasgamento (bloco de cisalhamento) em cada coluna de parafusos [alma, só cortante] | NBR 8800:2024, 6.5.6 | 40 252.277777778 kN 0.158555384277 000
    Agv = 1662; Anv = 1140; Ant = 228 mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2 = 252.3 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: flexao pela tracao axial (balanco entre a alma e a coluna de parafusos) [alma, só cortante] | NBR 8800:2024, 5.4.2 | 0.561 0.246136363636 kN*m 2.27922437673 000
    M = (N/n) a = 10.0 kN x 56 mm por parafuso; largura efetiva = p - dh = 48 mm; Mrd = Z fy/ga1 com Z = b t2/4
 chk Metal da solda (filete) - chapa / alma [alma, só cortante] | 6.2.5 | 100 473.285789166 kN 0.21128882863 000
@@ -1476,10 +1507,12 @@ chk Cantoneira - ruptura ao cisalhamento [alma, só cortante] | 6.5.5-b | 40 233
    Anv = 1311 mm2; VRd = 0,6 Anv fu / ga2 = 233.07 kN
 chk Cantoneira - rasgamento (aba da alma) [alma, só cortante] | 6.5.6 | 40 291.685185185 kN 0.137134150213 000
    Agv = 1662; Anv = 1092; Ant = 361 mm2; Rr,Rd = 291.69 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cantoneira - flexao (excentricidade) [alma, só cortante] | 5.4 / 6.5 | 2 23.8039772727 kN*m 0.0840195727414 000
    M = (V/2) a = 2.00 kN.m; MRd = t L^2 fy / (4 ga1) = 23.80 kN.m
 chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Comprimento da cantoneira x altura da viga [alma, só cortante] | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -1608,10 +1641,12 @@ chk Cantoneira - ruptura ao cisalhamento [alma, só cortante] | 6.5.5-b | 40 233
    Anv = 1311 mm2; VRd = 0,6 Anv fu / ga2 = 233.07 kN
 chk Cantoneira - rasgamento (aba da alma) [alma, só cortante] | 6.5.6 | 40 291.685185185 kN 0.137134150213 000
    Agv = 1662; Anv = 1092; Ant = 361 mm2; Rr,Rd = 291.69 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cantoneira - flexao (excentricidade) [alma, só cortante] | 5.4 / 6.5 | 2 23.8039772727 kN*m 0.0840195727414 000
    M = (V/2) a = 2.00 kN.m; MRd = t L^2 fy / (4 ga1) = 23.80 kN.m
 chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Comprimento da cantoneira x altura da viga [alma, só cortante] | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Dados de entrada: perfil de apoio (pilar) [alma, só cortante] | NBR 8800:2024, 5.7 (entradas) | 0 0 - 1000000000 000
@@ -1701,8 +1736,10 @@ chk Pressao de contato / rasgamento - alma da viga [alma, só cortante] | 6.3.3.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) [alma, só cortante] | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento [alma, só cortante] | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento [alma, só cortante] | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -1822,8 +1859,10 @@ chk Pressao de contato / rasgamento - alma da viga [alma, só cortante] | 6.3.3.
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento [alma, só cortante] | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) [alma, só cortante] | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento [alma, só cortante] | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento [alma, só cortante] | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -2134,8 +2173,11 @@ chk Talas de mesa: esbeltez do trecho livre | 5.3 | 80 162.5 mm 0 010
    Trecho entre parafusos mais proximos da emenda = 80 mm <= 13 t = 162 mm
 chk Mesa da viga: tracao na secao liquida | 5.2.2 | 419.198358784 378.3 kN 1.10811091405 000
    An = 1135 mm2; Nt,Rd = min(501.97 ; 378.30) kN
-chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 654.75 kN 0.64024186145 000
-   2 planos de 180.0 mm e tracao de 82.5 mm (borda = 41.2 mm): Rd = 654.75 kN
+chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 560.175 kN 0.748334643253 000
+   Plano de cisalhamento de 180.0 mm; tracao entre linhas de 82.5 mm; borda = 41.2 mm: Rd = 560.17 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 560.17 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Cisalhamento do parafuso (alma) | 6.3.3.2 | 18.5225241322 86.9173967493 kN 0.213104911386 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -2161,6 +2203,9 @@ chk Talas de alma: cisalhamento | 5.4.3 / 6.5.5 | 80 309.12 kN 0.258799171843 00
    talas 6.3 x 210 mm: Agv = 2646, Anv = 1739 mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = 309.12 kN
 chk Talas de alma: cisalhamento de bloco | 6.5.6 | 80 349.533333333 kN 0.228876597368 000
    Rd = 349.53 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 349.53 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Talas de alma: flexao pela excentricidade | 5.4.2 | 3.6 31.5715909091 kN*m 0.114026563006 000
    Z = 2 t h^2/4 = 138915 mm3; Md = Z fy/ga1 = 31.57 kN.m
 chk Solda viga-apoio - mesas (penetracao total) | Tabela 9 (penetracao total) | 429.6003996 501.975 kN 0.85582030898 000
@@ -2238,10 +2283,12 @@ chk Cantoneira - ruptura ao cisalhamento | 6.5.5-b | 40 233.066666667 kN 0.17162
    Anv = 1311 mm2; VRd = 0,6 Anv fu / ga2 = 233.07 kN
 chk Cantoneira - rasgamento (aba da alma) | 6.5.6 | 40 291.685185185 kN 0.137134150213 000
    Agv = 1662; Anv = 1092; Ant = 361 mm2; Rr,Rd = 291.69 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cantoneira - flexao (excentricidade) | 5.4 / 6.5 | 2 23.8039772727 kN*m 0.0840195727414 000
    M = (V/2) a = 2.00 kN.m; MRd = t L^2 fy / (4 ga1) = 23.80 kN.m
 chk Alma da viga - rasgamento | 6.5.6 | 80 177.866666667 kN 0.449775112444 000
    Agv = 1015; Anv = 667; Ant = 133 mm2; Rr,Rd = 177.87 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Comprimento da cantoneira x altura da viga | detalhamento | 310 210 mm 0.677419354839 100
    L = 210 mm <= altura da viga = 310 mm
 chk Alma da viga - escoamento ao cisalhamento na linha de furos | 6.5.1 / 6.5.5-a | 80 229.205454545 kN 0.34903183329 000
@@ -2428,11 +2475,17 @@ chk Efeito de alavanca - espessura da placa (flexivel) - aba do T | 6.3.5.4 | 16
    Se a placa fosse rigida (sem alavanca), 6.3.5.3 exigiria t >= 20.73 mm
 chk T: alma tracionada (escoamento da seção bruta e ruptura da seção líquida) | NBR 8800:2024, 5.2.2 | 429.6003996 433.333333333 kN 0.991385537539 000
    Ag = 2062 mm2; An = (b - 2 df) t = 1462 mm2 (Ct = 1,0: a força passa por todos os elementos da seção); Rd = min(Ag fy/ga1 ; An fu/ga2)
-chk T: rasgamento da alma (bloco de cisalhamento) | NBR 8800:2024, 6.5.6 | 429.6003996 438.888888889 kN 0.97883635352 000
-   Agv = 2750; Anv = 1850; Ant = 450 mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2
+chk T: rasgamento da alma (bloco de cisalhamento) | NBR 8800:2024, 6.5.6 | 429.6003996 372.222222222 kN 1.15415032728 000
+   Agv = 2750; Anv = 1850; Ant = 450 mm2; Rd = min(0,6 fu Anv + Cts fu Ant ; 0,6 fy Agv + Cts fu Ant)/ga2
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 372.22 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Mesa da viga: ruptura da seção líquida nos furos do T | NBR 8800:2024, 5.2.2 | 429.6003996 378.3 kN 1.13560771769 000
    An = (bf - 2 df) tf = 1135 mm2
-chk Mesa da viga: rasgamento nos parafusos do T | NBR 8800:2024, 6.5.6 | 429.6003996 403.52 kN 1.06463223533 000
+chk Mesa da viga: rasgamento nos parafusos do T | NBR 8800:2024, 6.5.6 | 429.6003996 345.32 kN 1.24406463454 000
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 345.32 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Cisalhamento do parafuso - T na mesa da viga | 6.3.3.2 | 107.4000999 86.9173967493 kN 1.23565711718 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -2472,8 +2525,10 @@ chk Pressao de contato / rasgamento - alma da viga (alma) | 6.3.3.3 | 43.4352542
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento (alma) | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) (alma) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento (alma) | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento (alma) | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -2587,8 +2642,10 @@ chk Pressao de contato / rasgamento - alma da viga (alma) | 6.3.3.3 | 43.4352542
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento (alma) | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - rasgamento (cisalhamento de bloco) (alma) | 6.5.6 | 80 249.462962963 kN 0.320688887239 000
    Agv = 1662; Anv = 1092; Ant = 218 mm2; Rr,Rd = 249.46 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala - escoamento ao cisalhamento (alma) | 6.5.5-a | 80 272.045454545 kN 0.294068504595 000
    Ag = t H = 9.5 x 210.0 = 1995 mm2; VRd = 0,6 Ag fy / ga1 = 272.05 kN
 chk Tala - ruptura ao cisalhamento (alma) | 6.5.5-b | 80 233.066666667 kN 0.343249427918 000
@@ -2665,8 +2722,10 @@ chk Pressao de contato / rasgamento - alma da viga (alma) | 6.3.3.3 | 43.4352542
    Fc,Rd = min(1.2 lf t fu ; 2.4 db t fu) / ga2 = 85.84 kN
 chk Alma da viga - rasgamento (alma) | 6.5.6 | 80 238.148 kN 0.335925558896 000
    lh = 48.0 mm; Agv = 1191; Anv = 843; Ant = 209 mm2; Rr,Rd = 238.15 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - rasgamento (alma) | 6.5.6 | 40 210.074074074 kN 0.190409026798 000
    Agv = 1400; Anv = 920; Ant = 184 mm2; Rr,Rd = 210.07 kN
+   Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Tala (cada) - escoamento ao cisalhamento (alma) | 6.5.5-a | 40 229.090909091 kN 0.174603174603 000
    Ag = t H = 8.0 x 210.0 = 1680 mm2; VRd = 0,6 Ag fy / ga1 = 229.09 kN
 chk Tala (cada) - ruptura ao cisalhamento (alma) | 6.5.5-b | 40 196.266666667 kN 0.203804347826 000
@@ -2729,6 +2788,9 @@ chk Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva) | 5.2
    Nt,Rd = min(Ag fy/ga1 = 1536.82 kN ; Ae fu/ga2 = 1555.73 kN)
 chk Barra: rasgamento (cisalhamento de bloco) | 6.5.6 | 60 412.25 kN 0.145542753184 000
    Agv = 1504; Anv = 921; Ant = 684 mm2; Rr,Rd = 412.25 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 412.25 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cobrejuntas: tracao (escoamento e ruptura da secao liquida) | 5.2.2 / 6.5.2 | 60 750 kN 0.08 000
    2 cobrejunta(s) 10.0 x 165 mm: Ag = 3300 mm2; An = 2820 mm2 (<= 0,85 Ag)
 chk Cisalhamento do parafuso - corte duplo [compressão] | 6.3.3.2 | 6.66666666667 86.9173967493 kN 0.0767011773937 000
@@ -2784,6 +2846,9 @@ chk Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva) | 5.2
    Nt,Rd = min(Ag fy/ga1 = 1536.82 kN ; Ae fu/ga2 = 1555.73 kN)
 chk Barra: rasgamento (cisalhamento de bloco) | 6.5.6 | 60 412.25 kN 0.145542753184 000
    Agv = 1504; Anv = 921; Ant = 684 mm2; Rr,Rd = 412.25 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 412.25 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cobrejuntas: tracao (escoamento e ruptura da secao liquida) | 5.2.2 / 6.5.2 | 60 375 kN 0.16 000
    1 cobrejunta(s) 10.0 x 165 mm: Ag = 1650 mm2; An = 1410 mm2 (<= 0,85 Ag)
 chk Flexao secundaria pela excentricidade da cobrejunta simples | 5.4 / informativa | 0.2955 1.217289375 kN*m 0.242752467958 000
@@ -2843,6 +2908,9 @@ chk Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva) | 5.2
    Nt,Rd = min(Ag fy/ga1 = 1536.82 kN ; Ae fu/ga2 = 1105.57 kN)
 chk Barra: rasgamento (cisalhamento de bloco) | 6.5.6 | 60 412.25 kN 0.145542753184 000
    Agv = 1504; Anv = 921; Ant = 684 mm2; Rr,Rd = 412.25 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 412.25 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Cobrejuntas: tracao (escoamento e ruptura da secao liquida) | 5.2.2 / 6.5.2 | 60 375 kN 0.16 000
    1 cobrejunta(s) 10.0 x 165 mm: Ag = 1650 mm2; An = 1410 mm2 (<= 0,85 Ag)
 chk Flexao secundaria pela excentricidade da cobrejunta simples | 5.4 / informativa | 0.2955 1.217289375 kN*m 0.242752467958 000
@@ -3172,12 +3240,18 @@ chk Diagonal: tracao (escoamento e ruptura da secao liquida efetiva) - barra 0 |
 chk Diagonal: cisalhamento de bloco - barra 0 | 6.5.6 | 80 167.451851852 kN 0.477749270105 000
    Agv = 1111, Anv = 730, Ant = 127 mm2 (cisalhamento 175.0 mm; tracao 32.0 mm)
    Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)]/ga2 = 167.45 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 167.45 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: tracao na secao de Whitmore - barra 0 | 5.2.2 / 6.5.2 | 80 349.034480919 kN 0.229203715889 000
    lw = (linhas - 1) g + 2 L tan30 = 161.7 mm (limitada a 220.0 mm); Agw = 1536 mm2; Anw = 1308 mm2
    Escoamento: Agw fy/ga1 = 349.03 kN; ruptura: min(Anw ; 0,85 Agw) fu/ga2 = 386.78 kN
 chk Chapa: cisalhamento de bloco - barra 0 | 6.5.6 | 80 369.444444444 kN 0.216541353383 000
    2 planos de cisalhamento de 175.0 mm; tracao 0.0 mm: Agv = 3325, Anv = 2185, Ant = 0 mm2
    Rd = 369.44 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 1.0, Rr,Rd = 369.44 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 80 603.4952 kN 0.132561120619 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
@@ -3282,12 +3356,18 @@ chk Diagonal: tracao (escoamento e ruptura da secao liquida efetiva) - barra 0 |
 chk Diagonal: cisalhamento de bloco - barra 0 | 6.5.6 | 80 167.451851852 kN 0.477749270105 000
    Agv = 1111, Anv = 730, Ant = 127 mm2 (cisalhamento 175.0 mm; tracao 32.0 mm)
    Rd = min[(0,6 fu Anv + Cts fu Ant) ; (0,6 fy Agv + Cts fu Ant)]/ga2 = 167.45 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 167.45 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Chapa: tracao na secao de Whitmore - barra 0 | 5.2.2 / 6.5.2 | 80 349.034480919 kN 0.229203715889 000
    lw = (linhas - 1) g + 2 L tan30 = 161.7 mm (limitada a 220.0 mm); Agw = 1536 mm2; Anw = 1308 mm2
    Escoamento: Agw fy/ga1 = 349.03 kN; ruptura: min(Anw ; 0,85 Agw) fu/ga2 = 386.78 kN
 chk Chapa: cisalhamento de bloco - barra 0 | 6.5.6 | 80 369.444444444 kN 0.216541353383 000
    2 planos de cisalhamento de 175.0 mm; tracao 0.0 mm: Agv = 3325, Anv = 2185, Ant = 0 mm2
    Rd = 369.44 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 1.0, Rr,Rd = 369.44 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Metal da solda (filete) (solda chapa-apoio) - barra 0 | 6.2.5 | 80 603.4952 kN 0.132561120619 000
    Aw = 0,707 a L = 0,707 x 6.0 x 440.0 = 1866 mm2
    Fw,Rd = 0,6 Aw fw (1 + 0,5 sen^1,5 theta) / gw2 = 0,6 x 1866 x 485 x 1.500 / 1,35 = 603.50 kN
@@ -3599,8 +3679,11 @@ chk Talas de mesa: esbeltez do trecho livre | 5.3 | 80 162.5 mm 0 010
    Trecho entre parafusos mais proximos da emenda = 80 mm <= 13 t = 162 mm
 chk Mesa da viga: tracao na secao liquida | 5.2.2 | 419.198358784 378.3 kN 1.10811091405 000
    An = 1135 mm2; Nt,Rd = min(501.97 ; 378.30) kN
-chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 654.75 kN 0.64024186145 000
-   2 planos de 180.0 mm e tracao de 82.5 mm (borda = 41.2 mm): Rd = 654.75 kN
+chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 560.175 kN 0.748334643253 000
+   Plano de cisalhamento de 180.0 mm; tracao entre linhas de 82.5 mm; borda = 41.2 mm: Rd = 560.17 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 560.17 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Cisalhamento do parafuso (alma) | 6.3.3.2 | 37.0450482643 86.9173967493 kN 0.426209822772 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -3626,6 +3709,9 @@ chk Talas de alma: cisalhamento | 5.4.3 / 6.5.5 | 80 154.56 kN 0.517598343685 00
    talas 6.3 x 210 mm: Agv = 1323, Anv = 869 mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = 154.56 kN
 chk Talas de alma: cisalhamento de bloco | 6.5.6 | 80 174.766666667 kN 0.457753194736 000
    Rd = 174.77 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 174.77 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Talas de alma: flexao pela excentricidade | 5.4.2 | 3.6 15.7857954545 kN*m 0.228053126012 000
    Z = 2 t h^2/4 = 69458 mm3; Md = Z fy/ga1 = 15.79 kN.m
 peca Tala de mesa externa 12.5 x 165 x 370 mm 2 5.99053125 0
@@ -3667,8 +3753,11 @@ chk Talas de mesa: esbeltez do trecho livre | 5.3 | 70 162.5 mm 0 010
    Trecho entre parafusos mais proximos da emenda = 70 mm <= 13 t = 162 mm
 chk Mesa da viga: tracao na secao liquida | 5.2.2 | 419.198358784 378.3 kN 1.10811091405 000
    An = 1135 mm2; Nt,Rd = min(501.97 ; 378.30) kN
-chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 654.75 kN 0.64024186145 000
-   2 planos de 180.0 mm e tracao de 82.5 mm (borda = 41.2 mm): Rd = 654.75 kN
+chk Mesa da viga: cisalhamento de bloco | 6.5.6 | 419.198358784 560.175 kN 0.748334643253 000
+   Plano de cisalhamento de 180.0 mm; tracao entre linhas de 82.5 mm; borda = 41.2 mm: Rd = 560.17 kN
+   Caminho que governa: duas faces (cisalhamento nas duas linhas externas, tracao entre elas)
+     caminho verificado - duas faces (cisalhamento nas duas linhas externas, tracao entre elas): Cts = 0.5, Rr,Rd = 560.17 kN
+   Cts adotado = 0.5 (o plano de tracao cruza mais de uma linha de parafusos: tensao nao uniforme, valor conservador, NBR 8800:2024, 6.5.6, Figura 16-c)
 chk Cisalhamento do parafuso (alma) | 6.3.3.2 | 17.5610370615 86.9173967493 kN 0.202042832831 000
    Ab = 0,25 pi db^2 = 314.2 mm2
    Fv,Rd = 0.45 Ab fub / ga2 = 86.92 kN por plano de corte
@@ -3694,6 +3783,9 @@ chk Talas de alma: cisalhamento | 5.4.3 / 6.5.5 | 80 309.12 kN 0.258799171843 00
    talas 6.3 x 210 mm: Agv = 2646, Anv = 1739 mm2; V,Rd = min(0,6 Agv fy/ga1 ; 0,6 Anv fu/ga2) = 309.12 kN
 chk Talas de alma: cisalhamento de bloco | 6.5.6 | 80 349.533333333 kN 0.228876597368 000
    Rd = 349.53 kN
+   Caminho que governa: uma linha de parafusos (a mais proxima da borda)
+     caminho verificado - uma linha de parafusos (a mais proxima da borda): Cts = 1.0, Rr,Rd = 349.53 kN
+   Cts adotado = 1.0 (o plano de tracao cruza uma unica linha de parafusos: tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)
 chk Talas de alma: flexao pela excentricidade | 5.4.2 | 3.2 31.5715909091 kN*m 0.101356944894 000
    Z = 2 t h^2/4 = 138915 mm3; Md = Z fy/ga1 = 31.57 kN.m
 peca Tala de mesa externa 12.5 x 165 x 360 mm 2 5.828625 0

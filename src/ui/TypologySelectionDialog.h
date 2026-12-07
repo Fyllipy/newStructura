@@ -119,11 +119,26 @@ public:
         QString reason;   ///< "✔ compatível" ou "⊘ <motivo>"
     };
 
-    static int pickConnectionType(QWidget *parent = nullptr)
+    /// `applyBlockedReason` nao vazio: o seletor abre para ESCOLHER/NAVEGAR, mas "Aplicar tipologia" fica desabilitado com a explicacao ao lado (X3a): sem par/viga
+    /// selecionada nao ha a quem aplicar, e fechar o dialogo perderia a escolha.
+    static int pickConnectionType(QWidget *parent = nullptr, const QString &applyBlockedReason = {})
     {
         TypologySelectionDialog picker({}, parent);
+        picker.setApplyBlockedReason(applyBlockedReason);
         return picker.exec() == QDialog::Accepted ? picker.selectedType() : -1;
     }
+
+    void setApplyBlockedReason(const QString &reason)
+    {
+        m_applyBlockedReason = reason;
+        m_applyReasonLabel->setText(reason);
+        m_applyReasonLabel->setVisible(!reason.isEmpty());
+        m_applyBtn->setEnabled(reason.isEmpty() && m_selectedType >= 0);
+        if (!reason.isEmpty()) {
+            setWindowTitle(QObject::tr("Escolher tipologia da ligação — nenhuma viga selecionada no modelo"));
+        }
+    }
+    [[nodiscard]] QLabel *applyReasonLabel() const { return m_applyReasonLabel; }
 
     explicit TypologySelectionDialog(const QVector<TargetPair> &pairs = {}, QWidget *parent = nullptr, bool enableAllTypes = true)
         : QDialog(parent)
@@ -282,6 +297,12 @@ public:
                 accept();
             }
         });
+        m_applyReasonLabel = new QLabel(detailCard);
+        m_applyReasonLabel->setObjectName(QStringLiteral("applyBlockedReason"));
+        m_applyReasonLabel->setWordWrap(true);
+        m_applyReasonLabel->setStyleSheet(QStringLiteral("color:#8a4b00; font-size:9pt;"));
+        m_applyReasonLabel->setVisible(false);
+        detailLayout->addWidget(m_applyReasonLabel);
         detailLayout->addWidget(m_applyBtn);
 
         bodyLayout->addWidget(detailCard, 1);
@@ -751,7 +772,7 @@ private:
         m_detailTitle->setText(ConnectionService::typeName(m_selectedType));
         m_detailSummary->setText(ConnectionService::typeSummary(m_selectedType));
         showPreview();
-        m_applyBtn->setEnabled(true);
+        m_applyBtn->setEnabled(m_applyBlockedReason.isEmpty());
 
         m_pairCompatTable->setRowCount(static_cast<int>(m_pairs.size()));
         for (int i = 0; i < m_pairCompatTable->rowCount(); ++i) {
@@ -783,6 +804,8 @@ private:
     ConnectionPreview *m_previewDrawing {nullptr};
     QTableWidget *m_pairCompatTable {nullptr};
     QPushButton *m_applyBtn {nullptr};
+    QLabel *m_applyReasonLabel {nullptr};
+    QString m_applyBlockedReason;
 };
 
 } // namespace Structura::UI

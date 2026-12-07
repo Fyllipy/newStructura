@@ -2308,8 +2308,41 @@ static void appendFatigue(ConnectionService::Evaluation &e, const NodeConnection
     }
 }
 
+namespace {
+/// X2(b): tipologia cuja resistencia depende do grau do parafuso. Grau ausente ou desconhecido NUNCA vira A325: a ligacao fica NAO VERIFICAVEL (FALTA INFORMAR / DADO INVALIDO).
+bool usesBoltGrade(const NodeConnection &c)
+{
+    if (ConnectionCatalog::isCatalog(c.type)) {
+        const auto *entry = ConnectionCatalog::find(c.type);
+        return entry && entry->usesBolts && entry->family != ConnectionCatalog::Family::Pin;
+    }
+    return c.type == NodeConnection::kShearTab || c.type == NodeConnection::kDoubleAngle || c.type == NodeConnection::kGusset || c.type == NodeConnection::kSplice
+           || c.type == NodeConnection::kEndPlate;
+}
+
+bool boltGradeKnown(const QString &name)
+{
+    for (const auto &g : D::boltGrades()) {
+        if (QString::fromStdString(g.name) == name) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 ConnectionService::Evaluation ConnectionService::evaluateExact(const NodeConnection &c, const Forces &f)
 {
+    if (usesBoltGrade(c) && !boltGradeKnown(c.grade)) {
+        Evaluation bad;
+        D::Check g = D::unverifiableCheck("Grau do parafuso", "NBR 8800:2024, 6.3.3",
+                                          c.grade.isEmpty() ? "FALTA INFORMAR: o grau do parafuso não foi informado; o programa não assume um grau (nem A325)."
+                                                            : ("DADO INVÁLIDO: grau do parafuso '" + c.grade.toStdString() + "' desconhecido; o programa não assume A325. Escolha um grau da lista."));
+        bad.checks.push_back(g);
+        bad.maxRatio = 1e9;
+        bad.governing = QStringLiteral("Grau do parafuso");
+        return bad;
+    }
     Evaluation e = evaluateExactBeamFrame(c, f);
     const double skew = value(c, "skew", 0.0);
     const int base = ConnectionCatalog::baseType(c.type);
@@ -2829,6 +2862,80 @@ QString ConnectionService::partsText(const Evaluation &e)
     return QObject::tr("Peças: %1. Massa aproximada: %2 kg.").arg(parts.join(QStringLiteral("; ")), QString::number(mass, 'f', 1));
 }
 
+ConnectionService::SplitUtilization ConnectionService::splitUtilization(const Evaluation &evaluation)
+{
+    SplitUtilization out;
+    for (const auto &check : evaluation.checks) {
+        if (check.status != D::CheckStatus::Evaluated) {
+            continue;
+        }
+        const double r = check.ratio();
+        if (check.minimumRule || check.rangeRule) {
+            if (r > out.detailingEta) {
+                out.detailingEta = r;
+                out.detailingGoverning = QString::fromStdString(check.name);
+            }
+        } else if (r > out.resistanceEta) {
+            out.resistanceEta = r;
+            out.resistanceGoverning = QString::fromStdString(check.name);
+        }
+    }
+    return out;
+}
+
+QStringList ConnectionService::assumedPremises(const NodeConnection &c)
+{
+    QStringList list;
+    const int base = ConnectionCatalog::baseType(c.type);
+    const bool bolts = usesBolts(c.type) && usesBoltGrade(c);
+    const bool blockShear = bolts || base == NodeConnection::kGusset || base == NodeConnection::kSplice || base == NodeConnection::kShearTab
+                            || base == NodeConnection::kDoubleAngle || base == NodeConnection::kEndPlate;
+    if (bolts) {
+        list << QObject::tr("Furos padrão (Tabela 14, NBR 8800:2024): o programa nunca considera furo alargado ou alongado; a opção não existe.");
+        list << QObject::tr("Pressão de contato com a deformação do furo em serviço como limite (6.3.3.3-a: 1,2·lf·t·fu e 2,4·db·t·fu), com o menor lf aplicado a todos os parafusos.");
+        list << QObject::tr("Parafusos sem protensão inicial no cisalhamento (6.3.7: pega longa reduz Fv,Rd).");
+    }
+    if (blockShear) {
+        list << QObject::tr("Colapso por rasgamento (6.5.6): todos os caminhos de falha da geometria são verificados e o menor é adotado; Cts = 1,0 quando o plano de tração cruza uma única linha de parafusos (Figura 16-b) e 0,5 quando cruza mais de uma (Figura 16-c, valor conservador: a distribuição das tensões não é modelada).");
+    }
+    if (base == NodeConnection::kShearTab && c.values.contains(QStringLiteral("a"))) {
+        const double a = c.values.value(QStringLiteral("a")), setback = c.values.value(QStringLiteral("setback"), 12.0), edgeV = c.values.value(QStringLiteral("edgeV"), 35.0);
+        list << QObject::tr("Borda da alma da viga: não é informada; derivada de a − folga = %1 mm (horizontal) e igual à da chapa na vertical (%2 mm).").arg(std::max(1.0, a - setback), 0, 'f', 1).arg(edgeV, 0, 'f', 1);
+    }
+    // aco inicial 250/400 MPa: pares xxxFy/xxxFu iguais ao valor inicial do programa
+    const auto defs = fields(c.type);
+    for (auto it = c.values.constBegin(); it != c.values.constEnd(); ++it) {
+        if (!it.key().endsWith(QLatin1String("Fy")) || it.value() != 250.0) {
+            continue;
+        }
+        const QString prefix = it.key().left(it.key().size() - 2);
+        if (c.values.value(prefix + QStringLiteral("Fu")) != 400.0) {
+            continue;
+        }
+        QString label = prefix;
+        for (const auto &def : defs) {
+            if (def.key == it.key()) {
+                label = def.label;
+            }
+        }
+        list << QObject::tr("Aço (%1): 250/400 MPa é o valor padrão do programa e não foi alterado; confirme com o aço real (campo %2).").arg(label, it.key());
+    }
+    if (bolts || base == NodeConnection::kBasePlate || base == NodeConnection::kGusset || base == NodeConnection::kSplice) {
+        list << QObject::tr("Coeficientes γa1 = 1,10, γa2 = 1,35 e γw2 = 1,35 (combinações normais, Tabela 3 da NBR 8800:2024): não são lidos do tipo da combinação.");
+    }
+    if (base == NodeConnection::kGusset) {
+        list << QObject::tr("Chapa de nó: largura de Whitmore a 30° e Ct limitado a 0,9 (o texto da 5.2.5-c não limita; é conservador).");
+    }
+    if (base == NodeConnection::kSplice && c.values.value(QStringLiteral("beamArea"), 0.0) <= 0.0) {
+        list << QObject::tr("Emenda: área bruta da viga não informada; usada 2·bf·tf + (d − 2·tf)·tw, sem os raios de concordância.");
+    }
+    const auto *entry = ConnectionCatalog::find(c.type);
+    if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice) {
+        list << QObject::tr("Emenda por chapas de extremidade: a outra chapa tem a mesma espessura e o mesmo aço da informada.");
+    }
+    return list;
+}
+
 QString ConnectionService::memorialText(const NodeConnection &c, const std::optional<Forces> &forces, const Evaluation &evaluation, RequirementVerdict requirement)
 {
     QString text = QObject::tr("LIGAÇÃO – %1\nNó %2, viga %3 (%4)\n%5\n").arg(ConnectionService::typeName(c.type)).arg(c.nodeId).arg(c.memberId)
@@ -2874,6 +2981,14 @@ QString ConnectionService::memorialText(const NodeConnection &c, const std::opti
         text += QStringLiteral("  ! %1\n").arg(problem);
     }
     text += QLatin1Char('\n');
+    if (const QStringList premises = assumedPremises(c); !premises.isEmpty()) {
+        text += QObject::tr("PREMISSAS ADOTADAS (não informadas pelo usuário):\n");
+        for (const QString &p : premises) {
+            text += QStringLiteral("  - %1\n").arg(p);
+        }
+        text += QObject::tr("  - Método de cálculo versão 2: resultados salvos antes (versão 1) mudaram por mudança de método (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6).\n");
+        text += QLatin1Char('\n');
+    }
     for (const auto &check : evaluation.checks) {
         if (check.status != D::CheckStatus::Evaluated) {
             text += QStringLiteral("%1 [%2]  %3\n").arg(QString::fromStdString(check.name), QString::fromStdString(check.clause), QString::fromStdString(check.statusLabel()));

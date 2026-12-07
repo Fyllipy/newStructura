@@ -1,6 +1,7 @@
 // T4: resistencia de emendas parafusadas com cobrejuntas pelo fluxo do produto (checkCoverSplice, NBR 8800:2024) contra o CBFEM book 5.2 (Tab. 5.2.1, PDF p. 87):
 // AM = modelo analitico da EN 1993-1-8 (gamma_M2 = 1,25), CBFEM tambem com a EN. Criterio do dono: tolerancia 20 %, mesmo gamma dos dois lados (nominal = projeto x gamma).
 // Suposicao NAO impressa: furos em UMA linha no eixo da chapa (e2 = largura/2). Bloco "Splice thickness" (3xM16, 2x200/t) NAO reproduzido: a espessura da chapa ligada nao e impressa.
+#include "design/ConnectionHelpers.h"
 #include "design/CoverSplice.h"
 #include "design/TStub.h"
 #include "design/ShearConnections.h"
@@ -223,9 +224,17 @@ private slots:
         const double shear = find(sp, "Talas de alma: cisalhamento");
         const double block = find(sp, "Talas de alma: cisalhamento de bloco");
         QVERIFY2(std::abs(shear / 976.71 - 1.0) < 0.005, qPrintable(QString::number(shear)));
-        QVERIFY2(std::abs(block / 1310.22 - 1.0) < 0.005, qPrintable(QString::number(block)));
-        // a EN (P398) publica 850 e 1040: a diferenca e da norma (fator 1,27 sem equivalente na 6.5.5; 0,6/raiz(3); gama; furo +2 mm; caminho do bloco)
-        QVERIFY(shear > 850.0 * 1.14 && block > 1040.0 * 1.25);
+        // X1: todos os caminhos (uma coluna Cts = 1,0 = 939,70; duas colunas Cts = 0,5 = 1009,56), adotado o MENOR; script: 939,70 / 1009,56
+        QVERIFY2(std::abs(block / 939.70 - 1.0) < 0.005, qPrintable(QString::number(block)));
+        const auto two = D::detail::blockShearColumns(20.0, 275.0, 410.0, 290.0, 2.5, 50.0, 85.0, 2, 24.0, 1.35);
+        QVERIFY2(std::abs(two.rd / 1000.0 / 939.70 - 1.0) < 0.005, qPrintable(QString::number(two.rd)));
+        QCOMPARE(two.cts, 1.0);
+        QVERIFY(two.pathLines.size() == 2);
+        QVERIFY2(two.pathLines[1].find("Cts = 0.5, Rr,Rd = 1009.56 kN") != std::string::npos, two.pathLines[1].c_str());
+        const auto onlyTwo = D::detail::blockShearRd(20.0, 275.0, 410.0, 290.0, 2.5, 135.0, 1.5, 24.0, 1.35, 0.5);
+        QVERIFY(std::abs(onlyTwo.rd / 1000.0 / 1009.56 - 1.0) < 0.005);
+        // a EN (P398) publica 850 e 1040: a diferenca e da norma (fator 1,27 sem equivalente na 6.5.5; 0,6/raiz(3); gama; furo +2 mm; area bruta de cisalhamento)
+        QVERIFY(shear > 850.0 * 1.14 && block < 1040.0);
     }
 
     // U4(c): CBFEM 5.1, Tab. 5.1.1 (geometria impressa) e Tab. 5.1.3 (resistencia CM e CBFEM impressas) pelo nucleo TStub (EN 6.2.4). O comprimento efetivo leff NAO e impresso

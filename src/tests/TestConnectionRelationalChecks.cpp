@@ -443,17 +443,17 @@ private slots:
     {
         using Structura::Design::Connections::detail::blockShearRd;
         // comprimento liquido de cisalhamento: 30 - 2 x 24 < 0
-        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 30.0, 2.0, 0.0, 0.0, 24.0, 1.35).rd < 0.0);
+        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 30.0, 2.0, 0.0, 0.0, 24.0, 1.35, 1.0).rd < 0.0);
         // comprimento liquido de tracao: 20 - 1 x 24 < 0 (com furos na tracao)
-        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 200.0, 2.0, 20.0, 1.0, 24.0, 1.35).rd < 0.0);
+        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 200.0, 2.0, 20.0, 1.0, 24.0, 1.35, 1.0).rd < 0.0);
         // validos: sem furos na tracao e comprimento 0 e legitimo; geometria normal
-        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 200.0, 2.0, 0.0, 0.0, 24.0, 1.35).rd > 0.0);
-        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 150.0, 2.5, 40.0, 0.5, 24.0, 1.35).rd > 0.0);
+        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 200.0, 2.0, 0.0, 0.0, 24.0, 1.35, 1.0).rd > 0.0);
+        QVERIFY(blockShearRd(10.0, 250.0, 400.0, 150.0, 2.5, 40.0, 0.5, 24.0, 1.35, 1.0).rd > 0.0);
         // e o resultado vira NAO VERIFICAVEL em uma verificacao real
         D::Check c;
         c.name = "rasgamento";
         c.demand = 10.0;
-        c.resistance = blockShearRd(10.0, 250.0, 400.0, 30.0, 2.0, 0.0, 0.0, 24.0, 1.35).rd / 1000.0;
+        c.resistance = blockShearRd(10.0, 250.0, 400.0, 30.0, 2.0, 0.0, 0.0, 24.0, 1.35, 1.0).rd / 1000.0;
         c.unit = "kN";
         std::vector<D::Check> checks {c};
         QCOMPARE(D::normalizeInvalidResistances(checks), 1);

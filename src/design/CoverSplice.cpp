@@ -69,9 +69,10 @@ std::vector<Check> checkCoverSplice(const CoverSpliceInput &in)
         t.lines.push_back(fmtn("Ag = %.0f mm2; An = Ag - %d dh t = %.0f mm2; Ct = %.2f; Ae = Ct An = %.0f mm2", ag, lines, an, ct, ae));
         t.lines.push_back(fmtn("Nt,Rd = min(Ag fy/ga1 = %.2f kN ; Ae fu/ga2 = %.2f kN)", yield / 1000.0, rupture / 1000.0));
         checks.push_back(t);
-        const detail::BlockShearResult bs = blockShearRd(in.thickness, in.bar.fy, in.bar.fu, lc + in.endDistance, rows - 0.5, (lines - 1) * in.gauge + in.edgeDistance, lines - 0.5 > 0.0 ? lines - 0.5 : 0.5, hole, in.gammaA2);
+        const detail::BlockShearResult bs = detail::blockShearColumns(in.thickness, in.bar.fy, in.bar.fu, lc + in.endDistance, rows - 0.5, in.edgeDistance, in.gauge, lines, hole, in.gammaA2);
         Check s = ratioN("Barra: rasgamento (cisalhamento de bloco)", "6.5.6", N, bs.rd);
         s.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", bs.agv, bs.anv, bs.ant, bs.rd / 1000.0));
+        detail::describeBlockShear(s.lines, bs);
         checks.push_back(s);
     } else {
         checks.push_back(ratioN("Barra: compressao (escoamento da secao bruta, trecho curto da junta)", "5.3", N, ag * in.bar.fy / in.gammaA1));

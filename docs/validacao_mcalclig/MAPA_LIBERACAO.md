@@ -196,3 +196,21 @@ Risco = a premissa, se errada, favorece a insegurança. "Na ficha" = aparece na 
 | 14 | Vão da junta ("gap"), altura livre da alma d − 2·tf (sem os raios), excentricidade da tala de alma pelo gap | `TrussConnections.cpp:257-265`, `SpliceInput::webHeight` (nunca lida) | altura maior que a real superestima a seção da alma | não |
 
 Limite do levantamento: percorri as funções de entrada das tipologias legadas (cisalhamento, cantoneira dupla, gusset, emenda, base, tubular, chapa de extremidade), `checkBolted`, `blockShear` e as atribuições fixas do catálogo (`values["..."] = número`). Não percorri linha a linha as avaliações das famílias de catálogo de momento, mistas e flexíveis; não achei nelas, pela busca por atribuições numéricas fixas, premissas além das listadas, mas isso não prova ausência.
+
+## Rodada X (rasgamento, premissas, UI)
+
+**X1 – colapso por rasgamento (NBR 8800:2024, 6.5.6).** Todos os caminhos geometricamente plausíveis são verificados e o menor é adotado; a ficha mostra "Caminho que governa", cada caminho verificado e "Cts adotado = … (motivo)". Cts = 1,0 quando o plano de tração cruza uma linha de parafusos (Figura 16-b) e 0,5 quando cruza mais de uma (Figura 16-c, conservador: a distribuição das tensões não é modelada).
+
+| Caso | Antes | Depois | Veredito |
+|---|---|---|---|
+| P398 D.1, uma coluna (Cts 1,0) | – | 939,70 kN (dentro de 0,5 % do publicado) | – |
+| P398 D.1, duas colunas (Cts 0,5) | – | 1009,56 kN | – |
+| T-stub, rasgamento da alma | 0,979 | 1,154 | **atende → reprova** |
+| T-stub, rasgamento da mesa | 1,065 | 1,244 | já reprovava |
+| Emenda, mesa (rasgamento) | 0,64 | 0,75 | continua atendendo |
+
+Golden alterado: apenas `numerics.txt` (linhas do rasgamento); `base_resistance.txt` e o golden de seis completas sem diferença. Projetos salvos antes recebem o aviso de método versão 2 (fingerprint/épocas). Decisão em aberto: caminho de uma face (força total x metade dos parafusos) não adotado por inverter vereditos; a regra de Cts pelo número de linhas é interpretação da Figura 16.
+
+**X2.** (a) Bloco "Premissas adotadas" na Visão geral e no memorial (furo padrão, contato, Cts, borda da alma = a − folga, aço 250/400 "padrão, não informado", γ, Whitmore/Ct 0,9, método versão 2); o aço inicial só é detectável por igualdade com 250/400. (b) Grau de parafuso desconhecido não cai mais em A325: ⊘ "Grau do parafuso". (c) Perfil fictício do apoio da emenda viga–viga (ConnectionCatalogEndPlateSplice.cpp:98-102) provado, por mutação, que não entra na resistência: só preview. (d) `webHeight` nunca lida: conservador/código morto, sem correção. (e) Famílias de momento, mistas e flexíveis: só as buscas por padrões fixos de `val(c, "x", n)` foram feitas; não li linha a linha as avaliações, então a ausência de outras premissas não está provada. (f) Limitações de modelagem: só grade uniforme de parafusos linhas×colunas (CBFEM 5.6 é 3×3 menos 2); sem opção de furo alargado/alongado; sem campo de borda da alma da viga.
+
+**X3 (UI).** Feito: (a) seletor sem viga com "Aplicar tipologia" desabilitado e motivo; (d) resistência e detalhamento separados no cabeçalho; (l) rótulo "Diafragmas e vínculos entre nós". (i) já existia aviso "só há uma versão" (mantido). Não feitos nesta rodada: (b) divisor vertical/orientação adaptativa da ficha, (c), (e), (f), (g), (h), (j), (k), (m)–(o).
