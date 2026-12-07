@@ -330,3 +330,9 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - Tubulares CHS: método selecionado = FMM da prEN 1993-1-8:2020 cap. 9 (implementado DESLIGADO em `TubularEn::chsFmm2020`; 33 casos do CBFEM 7.1: implementação ≤ 0,08 %, método ≤ 13,9 % contra o CBFEM). EN 2005 e testes ficam para comparação.
 - ⊘ definitivo até fonte nova: mistas, talas, Sj,ini do 143, rigidez de tubulares e de ligações simples.
 - Tipologias sem modelo mecânico validado vão para categoria própria na interface (`TypologyCapabilityService::mechanicalModelValidated`); resistência inalterada.
+
+## Decisões do dono — rodada T (06/12/2026)
+- **Regra geral:** onde a NBR e a EN divergirem, prevalece a NBR; a EN é método complementar e de comparação.
+- Tubulares: método de resistência = NBR 16239:2013 (Tabela 2 implementada, `TubularNbr16239`); prEN 2020 só comparação. Critério de liberação pelo CBFEM (≥ 3 casos no domínio da NBR, cada um ≤ 20 % com mesmo γ, nenhum contra a segurança > 20 %): T/Y atendeu; X e K gap não. A flag do T/Y está desligada à espera de aprovação da mudança de `numerics.txt`.
+- R2 bloqueado (cotas dos chumbadores não impressas). R4: T-stub 153,6 contra 174 kN. R5: DG29, baixa prioridade.
+- Emendas com cobrejuntas contra o CBFEM 5.2: critério não atendido (7 de 13 acima de +20 % no nominal).

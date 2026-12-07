@@ -1,0 +1,14 @@
+caso;AM_EN_kN;CBFEM_kN;componente_AM;produto_NBR_kN;governante_produto;produto_x_gammaA2_kN;CBFEM_x_1,25_kN;desvio_projeto_vs_CBFEM_pct;desvio_nominal_pct;lado
+4.8;157;152;Bolt in shear;167.6;Cisalhamento do parafuso - corte duplo;226.2;190.0;10.2;19.0;contra a seguranca
+5.8;196;188;Bolt in shear;209.4;Cisalhamento do parafuso - corte duplo;282.7;235.0;11.4;20.3;contra a seguranca
+6.8;218;214;Bearing;249.6;Pressao de contato / rasgamento - barra;337.0;267.5;16.6;26.0;contra a seguranca
+8.8;218;218;Bearing;249.6;Pressao de contato / rasgamento - barra;337.0;272.5;14.5;23.7;contra a seguranca
+10.9;218;218;Bearing;249.6;Pressao de contato / rasgamento - barra;337.0;272.5;14.5;23.7;contra a seguranca
+M16 8.8;171;170;Bearing;198.4;Pressao de contato / rasgamento - barra;267.8;212.5;16.7;26.0;contra a seguranca
+M20 8.8;218;219;Bearing;249.6;Pressao de contato / rasgamento - barra;337.0;273.8;14.0;23.1;contra a seguranca
+M24 8.8;244;241;Splice in tension;242.7;Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva);327.6;301.3;0.7;8.7;contra a seguranca
+M27 8.8;233;236;Splice in tension;234.7;Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva);316.8;295.0;-0.6;7.4;contra a seguranca
+M30 8.8;226;231;Splice in tension;226.7;Barra: tracao (escoamento da secao bruta e ruptura da liquida efetiva);306.0;288.8;-1.9;6.0;contra a seguranca
+p40 e25;98;98;Bearing;92.2;Pressao de contato / rasgamento - barra [disposicao construtiva reprovada: Espacamento minimo entre furos] [disposicao construtiva reprovada: Distancia maxima furo-borda] ;124.4;122.5;-6.0;1.6;contra a seguranca
+p55 e40;156;155;Bearing;178.6;Pressao de contato / rasgamento - barra [disposicao construtiva reprovada: Distancia maxima furo-borda] ;241.1;193.8;15.2;24.4;contra a seguranca
+p70 e55;207;206;Bearing;184.3;Pressao de contato / rasgamento - barra [disposicao construtiva reprovada: Distancia maxima furo-borda] ;248.8;257.5;-10.5;-3.4;conservador
