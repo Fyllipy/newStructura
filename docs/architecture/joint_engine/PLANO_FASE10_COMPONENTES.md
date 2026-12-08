@@ -353,3 +353,8 @@ Páginas renderizadas e lidas. **Fórmulas impressas (p. 160):** F_R,nf = (δ M_
 - X1: rasgamento por todos os caminhos (menor adotado), Cts pela 6.5.6; T-stub (alma) passa de atende para reprova; só `numerics.txt` muda.
 - X2: bloco "Premissas adotadas"; grau de parafuso desconhecido vira ⊘; perfil fictício da emenda é só preview; limitações registradas no MAPA.
 - X3: (a)–(o) feitos, salvo mini-mapa e contraste da seleção (registrados); falta a conferência visual na tela real.
+
+## Rodada Y
+- Y1: caminhos de rasgamento que faltavam; furo + 2 mm na chapa de extremidade flexível; método versão 3. Em aberto (dono): Cts do bloco central de duas linhas (Figura 16-b x 16-c) e blocos de k < n colunas.
+- Y2: nenhuma ligação vira ⊘ por grau de parafuso; pilar ilustrativo rotulado; premissas de momento, mistas e flexíveis lidas (o mais grave: pilar fictício nas rígidas 143–146 sem apoio informado). Correções NÃO feitas.
+- Y3: teste da janela principal (`TestMainWindowUi`), Ctrl+Z após excluir carga confirmado, contraste da linha selecionada, queda ao fechar a janela corrigida.

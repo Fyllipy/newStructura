@@ -222,3 +222,71 @@ Golden alterado: apenas `numerics.txt` (linhas do rasgamento); `base_resistance.
 - (m) bases: "◐ só Sj,ini" em grupo próprio (antes "sem modelo"); tipo 145 renomeado para "tala simples de alma" (só o cabeçalho no `numerics.txt`). (n) "incompatível com o par selecionado" em cinza, ao fim do grupo. (o) combo do aço "(escolher…)" com dica; no resumo do gerenciador o desenho vem depois de "Estado" e "Causa principal"; botão "viga X → pilar Y".
 - Registrado sem fazer: mini-mapa do nó ilegível e não clicável; contraste "escuro sobre azul" não localizado (as janelas de ligação usam seleção clara).
 - Mapeamento de teste: `b1_2_…UseTwoColumnsWhenWide` virou `b1_2_…InOneColumn` (a regra de duas colunas foi trocada a pedido). Não conferido a olho na tela real: as medidas dos testes usam o modo sem tela.
+
+## Rodada Y (rasgamento, premissas, UI)
+
+### Y1(a). Cts e a Figura 16 (NBR 8800:2024, 6.5.6; página impressa 96): NÃO confere por inteiro — decisão do dono
+A regra do produto é Cts = 1,0 quando o plano de tração cruza uma linha de parafusos e 0,5 quando cruza mais de uma. A Figura 16-c (0,5) é uma viga recortada sob cisalhamento com duas linhas verticais, e a regra confere com ela. A Figura 16-b (1,0), porém, inclui à direita uma chapa de nó com DUAS linhas de parafusos, tração uniforme entre elas. Para o bloco central simétrico tracionado (alma e mesa do T, mesa da emenda, gusset de duas linhas) a regra do produto dá 0,5 onde a 16-b admite 1,0. Não foi relaxado: continua 0,5 (a favor da segurança) e a ficha desses blocos ainda cita "Figura 16-c". Com a leitura 16-b: alma do T 438,89 kN (0,979), mesa 403,52 kN (1,065), mesa da emenda 654,75 kN (0,640) — exatamente os valores anteriores à rodada X.
+
+### Y1(b). Prova independente (`scripts/nbr8800_y1_rasgamento.py`, escrito a partir do texto; tolerância 0,5 %)
+Antes do conserto, 2 de 17 não batiam: gusset com 1 linha (produto 369,44 kN, independente 263,54; razão 1,40) e chapa de extremidade flexível (252,28 contra 249,46; furo sem os +2 mm de 5.2.4.1-a). Depois: 17 de 17.
+
+| Caso | Independente = produto (kN) |
+|---|---|
+| T: alma / mesa da viga | 372,22 / 345,32 |
+| Emenda: mesa / talas de alma (2) / uma tala de alma de perfil U | 560,17 / 349,53 / 174,77 |
+| Chapa simples: chapa / alma | 249,46 / 203,00 |
+| Cantoneira dupla: aba / alma | 291,69 / 177,87 |
+| Gusset: diagonal / chapa com 1 linha | 281,30 / 263,54 |
+| Tala 103 / dupla tala: alma / cada tala | 249,46 / 238,15 / 210,07 |
+| Chapa de extremidade flexível / emenda por chapa de extremidade / cobrejunta | 249,46 / 585,72 / 412,25 |
+
+### Y1(c). Força total contra parte dos parafusos, por tipologia
+| Tipologia | Decisão | Motivo |
+|---|---|---|
+| Duas linhas simétricas com bordas livres (alma do T, mesa sob o T, mesa da emenda, gusset de 2 linhas) | exigido e implementado: as DUAS faixas de borda rasgando juntas contra a força total (Fig. 16-a) | envolve todos os parafusos; uma faixa só contra a força total não é caminho (a outra linha continua presa) |
+| Uma linha (gusset, mesa da emenda) | exigido e implementado: bloco da linha até a borda mais próxima | idem; muda o golden do gusset |
+| Alma e tala com 2 colunas (família de talas, alma das ligações rígidas) | exigido e implementado: bloco que envolve as duas colunas (Fig. 16-c) | faltava |
+| Chapa simples e cantoneira dupla (1 coluna) | já coberto | |
+| Chapa de extremidade flexível ou de topo | não se aplica o bloco central | a alma está soldada no meio; cada faixa já recebe V/2 |
+| Diagonal, cobrejunta, talas de alma da emenda (uma borda livre ou excentricidade) | **dúvida para o dono, não alterado** | o bloco de k < n colunas é comparado com a força total (muito conservador; P398 D.1: 939,70 kN); comparar com k/n exige distribuir a excentricidade |
+| Mais de 2 linhas | faixas de borda não verificadas | limitação |
+
+Pendências vistas e não alteradas: `FlexEndPlate.cpp:82` (ruptura ao cisalhamento 6.5.5 com furo sem +2 mm, contra a segurança), `FlexEndPlate.cpp:97` (largura p − dh na flexão), `ShearConnections.cpp:405` (alavanca com furo sem +2 mm); não há rasgamento das talas de mesa da emenda nem das cobrejuntas; barra chata de cobrejunta com 2 ou mais linhas sem o caminho central; gusset de 2 linhas supõe a mesma borda dos dois lados.
+
+### Y1(d). Vereditos
+Rodada X: só o tipo 143, "T: rasgamento da alma", 0,979 → 1,154 (atende → reprova); mesa 143 1,065 → 1,244 (já reprovava); mesa da emenda (legado 3, 131, 136, 148) 0,640 → 0,748. Rodada Y: nenhum veredito muda; gusset legado 2 0,162 → 0,228; 124/125 0,217 → 0,297; 107/108/161 0,159 → 0,160. Os exemplos de `Examples/` não têm ligações; dos 11 `.dat` versionados com ligações, só `inc6_t143_projeto.dat` é de família afetada e já reprovava (η gravado 3,92; julgado pelo tipo, não recalculado). Método de cálculo: versão 3.
+
+### Y2(a)-(c)
+(a) Nenhuma ligação passa a ⊘ por grau desconhecido: as 13 linhas de ligação dos `.dat` versionados usam "ASTM A325 / F1852", os goldens não têm a linha "Grau do parafuso" e `Examples/` não tem ligações. (b) Só o tipo 147 desenha perfil de dimensões fixas (pilar 240×160×12×8): rotulado "ilustrativo" na pré-visualização e no desenho; o 135 não desenha perfil (o relato anterior de "só preview" estava errado). Não rotulado: `addSupportContext` (`ConnectionDrawing.cpp`) desenha apoio 240×170×12×8 quando as dimensões não foram informadas. (c) Não existe marcador de origem por valor; criá-lo mudaria a persistência. **Limitação:** aço 250/400 informado pelo usuário é indistinguível do padrão; o texto da premissa diz isso.
+
+### Y2(d). Premissas nas avaliações de momento, mistas e flexíveis (só relatório; produto inalterado)
+
+| # | Premissa assumida | Onde | Efeito | Na ficha |
+|---|---|---|---|---|
+| 1 | **Pilar fictício 260×146×12,7×7,6 nas rígidas 143–146** quando nenhum apoio é vinculado nem informado (`supD` = 0) | `ConnectionCatalogMoment.cpp:85-88` | efeitos locais e painel de alma calculados e aprovados contra um pilar que não existe; a chapa de extremidade (tipo 7) recusa isso (⊘) | não |
+| 2 | Rígidas 143–146 nascem com `supEnd` = 0 (ligação NÃO está na extremidade do pilar) | `ConnectionCatalogMoment.cpp:201` | contra a segurança em 5.7 se for extremidade; sem aviso, porque a chave existe | só o campo |
+| 3 | Mista: par de enrijecedores existe e tem área 1,1·bf·tf | `ConnectionCatalogComposite.cpp:259` | a verificação O.2.5.2.1 passa sozinha | não |
+| 4 | Mista: solda da mesa inferior de penetração total; furos alongados; parafusos pré-tensionados | `ConnectionCatalogComposite.cpp:262` | três exigências de O.2.5 atendidas por padrão | campos; não como premissa |
+| 5 | Mista: fck 30, laje maciça 120 mm, 8 φ12,5, pinos φ19, vãos 8000, espaçamento de vigas 3000, y = 85, β = 0,95, não escorada | `ConnectionCatalogComposite.cpp:255-263` | decidem M⁻Rd, largura efetiva e rotação; os vãos não vêm do modelo | campos; não como premissa |
+| 6 | Mista: ha = bc = 260 mm (pilar), fixos | `ConnectionCatalogComposite.cpp:259` | rigidez ks e limite 2,5·bc | não |
+| 7 | Mista: fy da viga cortado em 350 MPa | `ConnectionCatalogComposite.cpp:254` | resistência a favor; limites b/t de O.3.2-c ficam MENOS exigentes se o aço real for mais forte (contra) | não |
+| 8 | Mista: força axial só informada, nunca reprova | `CompositeConnection.cpp` ("Forca axial na viga apoiada desprezivel") | N grande passa | só o valor de N |
+| 9 | Mista: alma na linha de furos retirada | `ConnectionCatalogComposite.cpp:286` | verificação não feita | não |
+| 10 | Mista: L = 200 mm na deformação da armadura; Δui = 3 mm; dm = 16 mm; L1 = 0,15·L | `CompositeConnection.cpp:228,304,338,247` | constantes do método; não conferidas contra o texto nesta rodada | L e Δui sim; L1 sim |
+| 11 | Rígidas: N inteiro nas mesas; alma só cortante; colN = colV = 0 sem equilíbrio do nó; sem dobrador nem enrijecedor | `MomentConnection.cpp:150`, `ConnectionCatalogMoment.cpp:96-98,201` | colN = 0 favorece o painel se o pilar estiver muito comprimido | binário sim; resto campos |
+| 12 | Rígidas: comprimento da carga no pilar = 0,8·bf; largura tributária do T = max(largura/parafusos ; 3·db) | `MomentConnection.cpp:170,71` | o piso 3·db pode superar a largura disponível (contra) | não |
+| 13 | Apoio de 12 mm quando não vinculado (talas e chapa de extremidade flexível; mistas) | `ConnectionCatalogWebShear.cpp:156`, `ConnectionCatalogFlexEndPlate.cpp:115`, `ConnectionService.cpp:1058,1125` | contato e metal-base com espessura não informada | não |
+| 14 | Chapa soldada sem altura informada: 0,8 da alma reta, ou 150 mm | `WebShearConnection.cpp:68` | altura maior que a executada superestima | dimensão aparece |
+| 15 | Talas: borda vertical da alma = (alma reta − (n−1)p)/2; sem dados da viga, a borda da chapa. Chapa simples e cantoneira: borda vertical da alma = a da peça | `WebShearConnection.cpp:150`, `ShearConnections.cpp:232,438` | borda real menor (viga recortada) reduz rasgamento e contato | parcial |
+| 16 | Efeito local no apoio: comprimento 0,5·H; par de forças 1,5·V·e/(n·H) | `ConnectionCatalogWebShear.cpp:164-171`, `ConnectionCatalogFlexEndPlate.cpp:126` | hipótese de distribuição sem item citado | não |
+| 17 | Cantoneira dupla: excentricidade = gabarito do apoio | `ShearConnections.cpp:342` | aproximação | comentário no código; não |
+
+**Lido:** montagem das entradas e as funções de avaliação (`toInput`/`evaluate`) dos catálogos de momento, mistas, chapa flexível e talas; `checkMomentConnection`, `checkFlexEndPlate`, os trechos de verificação de `checkWebShear`, chapa simples e cantoneira dupla, e `checkCompositeConnection`. **Não lido:** rotinas compartilhadas que elas chamam (`checkBolted`, `checkSlip`, `checkPrying`, `checkFilletWeld`, `weldGroupIcr`, `checkSupportMember`, `checkColumnPanel`, `Composite::checkBeam`, `studResistance`), a base de `checkCompositeConnection` após o apoio (peças) e o começo de algumas funções de `ShearConnections.cpp` (geometria). Estimativa do restante: uma rodada curta (cerca de 900 linhas). Não há afirmação de que não existam outras premissas.
+
+### Y3. Interface
+- `TestMainWindowUi` constrói a janela principal em modo sem tela: botão "Recolher o modelo 3D" (esconde, volta ao ocultar a área, é lembrado), fração da divisória lembrada e excluir carga + Desfazer (a carga volta; sem confirmação nova). Não coberto: desenho do 3D, arraste real com o mouse, atalho entregue à janela visível.
+- Defeito achado pelo teste: destruir a janela principal com a pilha de desfazer não vazia causava violação de acesso (o `QUndoStack` emite sinais durante a destruição). Corrigido no destrutor. O registro de eventos do Windows mostra quedas do `Structura.exe` por corrupção de heap (c0000374); a ligação com este defeito **não foi demonstrada**.
+- Aviso de conflito com requisito rígido testado na ficha com o requisito calculado; última tipologia volta marcada no seletor.
+- Linha selecionada da tabela de verificações: texto branco sobre `#0b5a85`, contraste mínimo 4,5 testado nos dois temas.
+- Vistos e não alterados: `ConnectionService.cpp:2811` (`"[.;]\s"` sem escape duplo: o corte do item "Falta informar" procura ".s" em vez de ". ") e aviso de escape em `MainWindowErrors.cpp:73`.

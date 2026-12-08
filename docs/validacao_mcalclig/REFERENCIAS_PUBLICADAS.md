@@ -366,3 +366,4 @@ Correção: a NBR 16239, 6.1.2, exige θ ≥ 30°, g ≥ t1+t2, q/p ≥ 0,25, t 
 - P398 D.1: fator 1,27 do cisalhamento bruto das talas (folha 10) sem equivalente na NBR 6.5.5.
 - X circular a 350 MPa (VMB 350): ⊘ por falta de evidência.
 - Rodada X1: P398 D.1 bloco de cisalhamento por uma coluna = 939,70 kN com Cts = 1,0 (dentro de 0,5 %); duas colunas com Cts = 0,5 = 1009,56 kN (NBR 8800:2024, 6.5.6, Figura 16).
+- Rodada Y: `scripts/nbr8800_y1_rasgamento.py` (escrito do texto da 6.5.6, 5.2.4.1-a e Figura 16), 17 casos de rasgamento, produto = independente dentro de 0,5 % depois de dois consertos (gusset com 1 linha; chapa de extremidade flexível). A Figura 16-b admite Cts = 1,0 no bloco central de duas linhas tracionadas; o produto mantém 0,5 até decisão do dono (MAPA_LIBERACAO, rodada Y).
