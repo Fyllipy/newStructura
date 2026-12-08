@@ -95,11 +95,63 @@ std::map<std::string, bool> &TypologyCapabilityService::mechanicalFamilyFlags()
     return flags;
 }
 
+std::map<std::string, bool> &TypologyCapabilityService::numericalFamilyFlags()
+{
+    // reservado: nenhuma familia liberada na analise numerica
+    static std::map<std::string, bool> flags {
+        {"viga-pilar completa", false}, {"bases sem tracao", false}, {"perfis T", false}, {"cisalhamento", false}, {"emendas", false},
+        {"mistas", false}, {"tubulares", false}, {"gusset e trelica", false}, {"formados a frio", false}, {"outras", false}};
+    return flags;
+}
+
 bool TypologyCapabilityService::mechanicalModelValidated(int type)
 {
     const auto &flags = mechanicalFamilyFlags();
     const auto it = flags.find(familyOf(type));
     return it != flags.end() && it->second;
+}
+
+AnalysisMethod TypologyCapabilityService::methodOf(int type)
+{
+    if (mechanicalModelValidated(type)) {
+        return AnalysisMethod::MechanicalModel;
+    }
+    const auto &flags = numericalFamilyFlags();
+    const auto it = flags.find(familyOf(type));
+    return it != flags.end() && it->second ? AnalysisMethod::Numerical : AnalysisMethod::AnalyticalNbr;
+}
+
+QString TypologyCapabilityService::methodTitle(AnalysisMethod method)
+{
+    switch (method) {
+    case AnalysisMethod::MechanicalModel:
+        return QCoreApplication::translate("TypologyCapabilityService", "Modelo mecânico completo (resistência, rigidez e curva M–θ)");
+    case AnalysisMethod::AnalyticalNbr:
+        return QCoreApplication::translate("TypologyCapabilityService", "Formulação analítica da NBR (resistência)");
+    case AnalysisMethod::Numerical:
+        return QCoreApplication::translate("TypologyCapabilityService", "Análise numérica (CBFEM)");
+    }
+    return {};
+}
+
+QString TypologyCapabilityService::deliversText(int type)
+{
+    switch (methodOf(type)) {
+    case AnalysisMethod::MechanicalModel:
+        if (familyOf(type) == "bases sem tracao") {
+            return QCoreApplication::translate("TypologyCapabilityService",
+                "Atenção: rigidez inicial apenas (sem tração). Entrega: verificação de resistência e rigidez inicial Sj,ini sem tração nos chumbadores; sem curva M–θ.");
+        }
+        return QCoreApplication::translate("TypologyCapabilityService", "Entrega: verificação de resistência, rigidez inicial Sj,ini, Mj,Rd, curva M–θ e classificação.");
+    case AnalysisMethod::AnalyticalNbr: {
+        const QString none = QCoreApplication::translate("TypologyCapabilityService", "Não entrega rigidez, curva M–θ nem classificação.");
+        return (row(type).normativeDesign ? QCoreApplication::translate("TypologyCapabilityService", "Entrega: verificação de resistência por formulação analítica.")
+                                          : QCoreApplication::translate("TypologyCapabilityService", "Sem verificação de resistência disponível.")) + QLatin1Char(' ') + none;
+    }
+    case AnalysisMethod::Numerical:
+        return QCoreApplication::translate("TypologyCapabilityService", "Entrega: análise numérica (CBFEM).");
+    }
+    return {};
 }
 
 std::vector<TypologyRow> TypologyCapabilityService::list()

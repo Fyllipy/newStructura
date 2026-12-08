@@ -51,13 +51,14 @@ public:
         QStringList stateLines;   ///< bloco "Estado": Resistencia, Resposta mecanica, Classificacao, Ao requerido
         bool canOpenSheet {false};
         bool canShowInModel {false};
+        QString delivers;         ///< o que a ligacao entrega (vazio em linha "proposta")
     };
 
     void setData(const QVector<Structura::App::ProjectData::NodeConnection> &connections, const QHash<int, Structura::App::Services::ConnectionState> &states, const QVector<Pair> &pairs,
                  const std::function<QString(int nodeId)> &levelOf);
     void setSearch(const QString &text);
     void setFilter(const QString &key);
-    void setGrouping(const QString &key);   ///< "none" | "node" | "type" | "level"
+    void setGrouping(const QString &key);   ///< "method" | "none" | "node" | "type" | "level"
     [[nodiscard]] QString filter() const { return m_filter; }
     [[nodiscard]] QString grouping() const { return m_grouping; }
 

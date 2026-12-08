@@ -105,7 +105,7 @@ public:
     [[nodiscard]] int activeDraftConnectionId() const { return m_activeDraftId; }
     // A1: busca, filtros salvos (com contagens), agrupamento, quadro e painel de resumo
     void setSearch(const QString &text);
-    void setGrouping(const QString &key);      ///< "none" | "node" | "type" | "level"
+    void setGrouping(const QString &key);      ///< "method" (padrao) | "none" | "node" | "type" | "level"
     [[nodiscard]] QVector<ConnectionManagerModel::SavedFilter> savedFilters() const { return m_model.savedFilters(); }
     [[nodiscard]] QString exportTableCsv() const { return m_model.exportCsv(); }
     bool exportTable(const QString &path);     ///< grava o quadro visivel em CSV (UTF-8 com BOM); false se nao conseguiu
@@ -190,7 +190,7 @@ private:
     QVector<int> m_rowProposalIndex;                      ///< por linha da tabela: indice em m_rowProposal (-1 = nao e proposta)
     ConnectionManagerModel m_model;
     QString m_search;
-    QString m_grouping {QStringLiteral("none")};
+    QString m_grouping {QStringLiteral("method")};
     QListWidget *m_filterList {nullptr};
     QLineEdit *m_searchEdit {nullptr};
     QComboBox *m_groupCombo {nullptr};
@@ -199,6 +199,7 @@ private:
     QLabel *m_sumState {nullptr};
     QLabel *m_sumCause {nullptr};
     QLabel *m_sumBlock {nullptr};
+    QLabel *m_sumDelivers {nullptr};
     QPushButton *m_sumOpen {nullptr};
     QPushButton *m_sumShow {nullptr};
     QString m_lastDuplicatePreview;   ///< ultima previa da limpeza de duplicadas (testes)

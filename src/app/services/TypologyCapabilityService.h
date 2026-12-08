@@ -49,6 +49,13 @@ struct DefinedConnection {
     std::string fingerprint;          ///< CFP (12 primeiros caracteres)
 };
 
+/// Metodo pelo qual a ligacao e analisada: agrupa o seletor de tipologias e o gerenciador. A ordem dos valores e a ordem de exibicao.
+enum class AnalysisMethod {
+    MechanicalModel = 0,   ///< modelo mecanico validado (resistencia, rigidez, curva M-theta; bases: so a rigidez inicial sem tracao)
+    AnalyticalNbr = 1,     ///< formulacao analitica: so resistencia
+    Numerical = 2          ///< analise numerica (CBFEM): reservado, sem tipologia liberada
+};
+
 class TypologyCapabilityService
 {
 public:
@@ -66,6 +73,13 @@ public:
     [[nodiscard]] static std::string familyOf(int type);
     /// Flags mecanicas por familia (nome -> liberada). Mutavel para testes e para a decisao do dono.
     [[nodiscard]] static std::map<std::string, bool> &mechanicalFamilyFlags();
+    /// Flags por familia da ANALISE NUMERICA (CBFEM): todas desligadas; so a decisao do dono liga uma.
+    [[nodiscard]] static std::map<std::string, bool> &numericalFamilyFlags();
+    /// Derivado dos registros por familia: o modelo mecanico validado prevalece; depois a analise numerica; senao, formulacao analitica.
+    [[nodiscard]] static AnalysisMethod methodOf(int type);
+    [[nodiscard]] static QString methodTitle(AnalysisMethod method);
+    /// O que a ligacao entrega, em texto para o painel de descricao.
+    [[nodiscard]] static QString deliversText(int type);
     /// Descreve as ligações cadastradas no nó pelo JME (topologia derivada, capacidade, fingerprint). `memberIdsAtNode` = barras que chegam ao nó.
     [[nodiscard]] static std::vector<DefinedConnection> describeAtNode(const QVector<Structura::App::ProjectData::NodeConnection> &connections, int nodeId,
                                                                        const std::vector<int> &memberIdsAtNode, double beamYoungModulusMPa);

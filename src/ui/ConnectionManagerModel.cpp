@@ -76,7 +76,7 @@ QStringList ConnectionManagerModel::columnTitles()
 
 QStringList ConnectionManagerModel::groupings()
 {
-    return {QStringLiteral("none"), QStringLiteral("node"), QStringLiteral("type"), QStringLiteral("level")};
+    return {QStringLiteral("method"), QStringLiteral("none"), QStringLiteral("node"), QStringLiteral("type"), QStringLiteral("level")};
 }
 
 QString ConnectionManagerModel::simplified(const QString &text)
@@ -101,9 +101,16 @@ QString ConnectionManagerModel::cell(const Row &row, int column) const
     case 3: return row.proposal ? QObject::tr("— proposta (sem ligação)") : ConnectionService::typeName(row.type);
     case 4: return row.proposal || s.requiredKind.isEmpty() ? QStringLiteral("—") : s.requiredKind;
     case 5: return row.proposal ? QStringLiteral("—") : ConnectionStateService::resistanceChip(s);
-    // R7/T1: resposta mecanica e comportamento requerido (classificacao) so existem para tipologia com modelo mecanico validado
-    case 6: return row.proposal || !Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(row.type) ? QStringLiteral("—") : ConnectionStateService::mechanicalText(s);
-    case 7: return row.proposal || !Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(row.type) ? QStringLiteral("—") : ConnectionStateService::requirementText(s);
+    // R7/T1: resposta mecanica e comportamento requerido (classificacao) so existem para o grupo do modelo mecanico; nos demais a celula fica oculta (vazia)
+    case 6:
+    case 7:
+        if (row.proposal) {
+            return QStringLiteral("—");
+        }
+        if (TypologyCapabilityService::methodOf(row.type) != AnalysisMethod::MechanicalModel) {
+            return {};
+        }
+        return column == 6 ? ConnectionStateService::mechanicalText(s) : ConnectionStateService::requirementText(s);
     case 8: {
         if (row.proposal) {
             return QString();
@@ -203,7 +210,13 @@ QVector<ConnectionManagerModel::Group> ConnectionManagerModel::groups() const
     QMap<QString, Group> map;
     for (const auto &row : visible) {
         QString key;
-        if (m_grouping == QLatin1String("node")) {
+        QString title;
+        if (m_grouping == QLatin1String("method")) {
+            // a chave numerica ordena os grupos; as propostas (sem metodo) vao por ultimo
+            const int order = row.proposal ? 9 : static_cast<int>(TypologyCapabilityService::methodOf(row.type));
+            key = QString::number(order);
+            title = row.proposal ? QObject::tr("Propostas (sem ligação)") : TypologyCapabilityService::methodTitle(static_cast<AnalysisMethod>(order));
+        } else if (m_grouping == QLatin1String("node")) {
             key = QStringLiteral("%1").arg(row.nodeId, 8, 10, QLatin1Char('0'));   // ordenacao natural pelo numero
         } else if (m_grouping == QLatin1String("type")) {
             key = row.proposal ? QObject::tr("Propostas (sem ligação)") : ConnectionService::typeName(row.type);
@@ -211,7 +224,7 @@ QVector<ConnectionManagerModel::Group> ConnectionManagerModel::groups() const
             key = row.level.isEmpty() ? QObject::tr("Sem nível") : row.level;
         }
         if (!map.contains(key)) {
-            map.insert(key, Group {key, {}});
+            map.insert(key, Group {title.isEmpty() ? key : title, {}});
         }
         map[key].rows.append(row);
     }
@@ -333,6 +346,7 @@ ConnectionManagerModel::Summary ConnectionManagerModel::summary(const Row &row) 
                         QObject::tr("Modelo mecânico (rigidez e curva M–θ): não disponível para esta ligação")};
     }
     s.canOpenSheet = true;
+    s.delivers = TypologyCapabilityService::deliversText(row.type);
     return s;
 }
 
@@ -363,9 +377,11 @@ QString ConnectionManagerModel::exportCsv() const
 int ConnectionManagerModel::neighbourOf(int connectionId, int direction) const
 {
     QVector<int> ids;
-    for (const auto &row : rows()) {
-        if (!row.proposal) {
-            ids.append(row.id);
+    for (const auto &group : groups()) {   // a ordem exibida (agrupada), nao a de cadastro
+        for (const auto &row : group.rows) {
+            if (!row.proposal) {
+                ids.append(row.id);
+            }
         }
     }
     const int index = ids.indexOf(connectionId);
