@@ -50,4 +50,4 @@ Um teste "não executado" no `OFF` não é um teste aprovado.
 
 ## Prova (08/12/2026)
 
-Worktree novo, sem nenhum arquivo ignorado, roteiro acima do começo ao fim: 71/71 no `ctest`. As DLLs carregadas pelos testes têm o mesmo SHA-256 das geradas em `build-dev\_solversin`, e `git diff` dos solvers da raiz ficou vazio.
+Worktree novo, sem nenhum arquivo ignorado, roteiro acima do começo ao fim: 71/71 no `ctest`. As DLLs carregadas pelos testes têm o mesmo SHA-256 das geradas em `build-dev\_solvers\bin`, e `git diff` dos solvers da raiz ficou vazio.
