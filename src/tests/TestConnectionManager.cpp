@@ -3359,6 +3359,9 @@ private slots:
     // entra no Ctrl+Z / Ctrl+Y, grava [DESIGN_SETTINGS] no .dat ao salvar/reabrir e pergunta ao fechar sem salvar.
     void a2_nodeDeclarationsMarkDirtyUndoRedoSaveReopenAndPromptOnClose()
     {
+#if !defined(STRUCTURA_DEV_BUILD)
+        QSKIP("NAO EXECUTADO (requer-build-de-desenvolvimento): a analise precisa do solver, que o build protegido recusa sem licenca");
+#endif
         const QString srcDat = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"));
         QVERIFY(QFile::exists(srcDat));
         QTemporaryDir tmpDir;
@@ -3517,6 +3520,9 @@ private slots:
     // marca a analise global como desatualizada.
     void a2_structuralSystemDoesNotMarkAnalysisStaleWhileSolverParamDoes()
     {
+#if !defined(STRUCTURA_DEV_BUILD)
+        QSKIP("NAO EXECUTADO (requer-build-de-desenvolvimento): a analise precisa do solver, que o build protegido recusa sem licenca");
+#endif
         const QString srcDat = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"));
         QVERIFY2(QFile::exists(srcDat), "ref_perfis_W.dat ausente");
         QTemporaryDir tmpDir;

@@ -3,6 +3,11 @@ enable_testing()
 
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# testes que precisam do solver sem licenca (so o build de desenvolvimento o carrega)
+set(STRUCTURA_DEV_ONLY_TESTS
+    TestProjectIoAndSolver TestDesign TestGoldenNumerics TestShell TestShellCoupling
+    TestShellUi TestShellLoads TestJointClassification TestTowerModel)
+
 function(add_structura_test TARGET_NAME SOURCE_FILE)
     add_executable(${TARGET_NAME}
         ${SOURCE_FILE}
@@ -68,8 +73,15 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
         endif()
     endif()
 
-    add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
-    set_tests_properties(${TARGET_NAME} PROPERTIES ENVIRONMENT "STRUCTURA_TEST_DLL_KEY=689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10;QT_QPA_PLATFORM=offscreen")
+    # Build PROTEGIDO (STRUCTURA_DEV_BUILD=OFF): o solver recusa a chave de teste, entao estes testes nao podem rodar.
+    # Ficam marcados como "nao executados" (Skipped), nunca como passando; no build de desenvolvimento rodam todos.
+    if (NOT STRUCTURA_DEV_BUILD AND TARGET_NAME IN_LIST STRUCTURA_DEV_ONLY_TESTS)
+        add_test(NAME ${TARGET_NAME} COMMAND ${CMAKE_COMMAND} -E echo "NAO EXECUTADO (requer-build-de-desenvolvimento): ${TARGET_NAME}")
+        set_tests_properties(${TARGET_NAME} PROPERTIES SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" LABELS "requer-build-de-desenvolvimento")
+    else()
+        add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+        set_tests_properties(${TARGET_NAME} PROPERTIES ENVIRONMENT "STRUCTURA_TEST_DLL_KEY=689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10;QT_QPA_PLATFORM=offscreen")
+    endif()
 endfunction()
 
 add_structura_test(TestCoreModels TestCoreModels.cpp)
@@ -166,6 +178,9 @@ add_structura_test(TestConnectionRelationalChecks TestConnectionRelationalChecks
 add_structura_test(TestConnectionState TestConnectionState.cpp)
 vtk_module_autoinit(TARGETS TestConnectionState MODULES ${VTK_LIBRARIES})
 add_structura_test(TestConnectionManager TestConnectionManager.cpp)
+if (NOT STRUCTURA_DEV_BUILD)   # duas funcoes que precisam do solver fazem QSKIP; as demais rodam
+    set_property(TEST TestConnectionManager APPEND PROPERTY LABELS "requer-build-de-desenvolvimento-parcial")
+endif()
 add_structura_test(TestConnectionSheet TestConnectionSheet.cpp)
 add_structura_test(TestRequiredKeys TestRequiredKeys.cpp)
 add_structura_test(TestConnectionDuplicates TestConnectionDuplicates.cpp)
@@ -176,6 +191,11 @@ add_structura_test(TestEvidenceR TestEvidenceR.cpp)
 add_structura_test(TestEvidenceT TestEvidenceT.cpp)
 add_structura_test(TestTubularNbr16239 TestTubularNbr16239.cpp)
 add_structura_test(TestConnectionMarks TestConnectionMarks.cpp)
+if (NOT STRUCTURA_DEV_BUILD)
+    add_structura_test(TestProtectedBuildRefusesTestKey TestProtectedBuildRefusesTestKey.cpp)
+    target_include_directories(TestProtectedBuildRefusesTestKey PRIVATE ${CMAKE_SOURCE_DIR}/client ${CMAKE_SOURCE_DIR}/Structuradll/src/core)
+endif()
+
 add_structura_test(TestConnectionMethodGroups TestConnectionMethodGroups.cpp)
 vtk_module_autoinit(TARGETS TestConnectionMethodGroups MODULES ${VTK_LIBRARIES})
 add_structura_test(TestWorkAreaSplitter TestWorkAreaSplitter.cpp)
