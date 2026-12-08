@@ -63,10 +63,10 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
         # Build de desenvolvimento: os solvers em claro (sem servidor/licenca) ao lado dos testes; em release nunca
         if (STRUCTURA_DEV_BUILD)
             foreach (_plain rds.dll mefs.dll)
-                if (EXISTS "${CMAKE_SOURCE_DIR}/${_plain}")
+                if (EXISTS "${STRUCTURA_DEV_SOLVER_DIR}/${_plain}")
                     add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
                         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                                "${CMAKE_SOURCE_DIR}/${_plain}" $<TARGET_FILE_DIR:${TARGET_NAME}>/${_plain}
+                                "${STRUCTURA_DEV_SOLVER_DIR}/${_plain}" $<TARGET_FILE_DIR:${TARGET_NAME}>/${_plain}
                     )
                 endif()
             endforeach()

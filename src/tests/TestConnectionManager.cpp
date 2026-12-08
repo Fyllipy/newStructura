@@ -1,6 +1,7 @@
 // C3 (Proposta C): gerenciador de ligacoes (somente leitura): estados do C0, filtros, "ir para", lote "Usar as dimensoes do modelo" e tempo de "Verificar todas"
 // com 50, 200 e 1.000 ligacoes. Tambem confere o layout nas resolucoes 1600x900 e 1366x768.
 #include "app/ISceneModelGateway.h"
+#include "GridModelFixture.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionPairRules.h"
@@ -2769,7 +2770,7 @@ private slots:
     }
 
     // B2: teste diferencial campo a campo entre o caminho legado (pre-ad87586) e a sessao pre-indexada (StateSession)
-    // em ref_perfis_W.dat, inc6_t143_projeto.dat, inc6_t147_projeto.dat e build-dev/tmp/lote_10_ligacoes.dat.
+    // em ref_perfis_W.dat, inc6_t143_projeto.dat, inc6_t147_projeto.dat e lote_10_ligacoes.dat (gerado pelo teste).
     void b2_stateSessionPreIndexedMatchesLegacyPathFieldByField()
     {
         using namespace Structura::App;
@@ -2779,14 +2780,21 @@ private slots:
             QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"),
             QStringLiteral("docs/architecture/joint_engine/visual/inc6_t143_projeto.dat"),
             QStringLiteral("docs/architecture/joint_engine/visual/inc6_t147_projeto.dat"),
-            QStringLiteral("build-dev/tmp/lote_10_ligacoes.dat")
+            QStringLiteral("lote_10_ligacoes.dat")   // gerado abaixo, em pasta temporaria
         };
+
+        QTemporaryDir generated;
+        QVERIFY(generated.isValid());
+        {
+            QString err;
+            QVERIFY2(GridModelFixture::writeGridModel(generated.filePath(QStringLiteral("lote_10_ligacoes.dat")), 3, 2, 2, 12, &err), qPrintable(err));
+        }
 
         int totalFiles = 0;
         int totalConnections = 0;
 
         for (const QString &rel : relPaths) {
-            const QString path = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(rel);
+            const QString path = rel == QStringLiteral("lote_10_ligacoes.dat") ? generated.filePath(rel) : QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(rel);
             QVERIFY2(QFile::exists(path), qPrintable(QStringLiteral("Fixture ausente: %1").arg(path)));
             ++totalFiles;
 
