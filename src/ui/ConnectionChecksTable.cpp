@@ -35,10 +35,8 @@ public:
         const int textWidth = numberWidth(background);
         painter->save();
         painter->setFont(background.font);
-        painter->setPen(background.palette.color((background.state & QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text));
-        if (background.state & QStyle::State_Selected) {
-            painter->setPen(QColor(0x10, 0x2a, 0x56));   // mesma cor da selecao definida na folha de estilo da tabela
-        }
+        painter->setPen((background.state & QStyle::State_Selected) ? QColor(Qt::white)   // mesma cor da selecao definida na folha de estilo da tabela
+                                                                    : background.palette.color(QPalette::Text));
         painter->drawText(QRect(option.rect.left() + 4, option.rect.top(), textWidth, option.rect.height()), Qt::AlignVCenter | Qt::AlignLeft, number);
         painter->restore();
         const double ratio = index.data(kRatioRole).toDouble();
@@ -102,7 +100,8 @@ ConnectionChecksTable::ConnectionChecksTable(QWidget *parent)
     setWordWrap(true);
     setTextElideMode(Qt::ElideNone);
     setItemDelegateForColumn(kRatio, new RatioBarDelegate(this));
-    setStyleSheet(QStringLiteral("QTreeWidget::item:selected { background:#cfe2ff; color:#102a56; }"));
+    // Y3(c): linha selecionada com texto claro sobre azul escuro (contraste >= 4,5), com e sem foco
+    setStyleSheet(QStringLiteral("QTreeWidget::item:selected { background:#0b5a85; color:#ffffff; } QTreeWidget::item:selected:!active { background:#0b5a85; color:#ffffff; }"));
     auto *h = header();
     h->setStretchLastSection(false);
     h->setSectionResizeMode(QHeaderView::Interactive);

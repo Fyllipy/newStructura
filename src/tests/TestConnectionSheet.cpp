@@ -15,6 +15,7 @@
 #include "ui/ConnectionSheet.h"
 #include "ui/WorkSplitter.h"
 #include "ui/TypologySelectionDialog.h"
+#include "ui/Theme.h"
 #include "app/services/TypologyCapabilityService.h"
 #include "design/TubularNbr16239.h"
 
@@ -1850,6 +1851,154 @@ private slots:
         if (sheet.overviewText().contains(QChar(0x2047))) {
             QVERIFY(html.contains(QStringLiteral("Legenda — indeterminado")));
         }
+    }
+
+    // Y2(b): a pre-visualizacao rotula o pilar de dimensoes fixas da flangeada fora do no, em 3D e na elevacao.
+    void y2b_previewLabelsTheIllustrativeColumn()
+    {
+        Structura::UI::ConnectionPreview p;
+        p.resize(520, 360);
+        const auto outside = ConnectionService::makeDefault(147, ipe300(), 250.0, 400.0);
+        for (const bool flat : {false, true}) {
+            p.setDimensioned2D(flat);
+            p.setConnection(outside);
+            (void)p.grab();
+            QVERIFY(p.property("illustrativeNote").toString().contains(QStringLiteral("ilustrativo")));
+        }
+        p.setConnection(ConnectionService::makeDefault(135, ipe300(), 250.0, 400.0));
+        (void)p.grab();
+        QVERIFY(p.property("illustrativeNote").toString().isEmpty());
+    }
+
+    // Y3(b): o aviso de conflito aparece NA FICHA quando o requisito calculado do no e "Rigida", e so nesse caso.
+    void y3b_sheetWarnsFlexibleTypeAgainstComputedRigidRequirement()
+    {
+        namespace JE = Structura::Design::JointEngine;
+        using Structura::App::Services::ConnectionMechanicalBoth;
+        for (const auto required : {JE::RequiredKind::Rigid, JE::RequiredKind::Pinned}) {
+            Model m;
+            m.stored = ConnectionService::makeDefault(NodeConnection::kShearTab, ipe300(), 250.0, 400.0);
+            m.stored.id = 3;
+            m.stored.nodeId = 10;
+            m.stored.memberId = 14;
+            auto cb = m.callbacks();
+            cb.stateInputs = [orig = cb.stateInputs, required](const NodeConnection &c) {
+                StateInputs in = orig(c);
+                in.youngMPa = 200000.0;
+                in.requirement = [required](const ConnectionMechanicalBoth &) {
+                    JE::DirectionalComparison dc;
+                    dc.positive.required = required;
+                    dc.negative = dc.positive;
+                    return std::optional<JE::DirectionalComparison>(dc);
+                };
+                return in;
+            };
+            ConnectionSheet sheet(cb);
+            sheet.showConnection(m.stored);
+            const QString warning = ConnectionService::flexibleAgainstRigidWarning(NodeConnection::kShearTab);
+            QVERIFY(!warning.isEmpty());
+            QCOMPARE(sheet.overviewText().contains(warning), required == JE::RequiredKind::Rigid);
+        }
+    }
+
+    // Y3(b): o seletor reabre com a ultima tipologia marcada, mesmo que tenha sido fechado sem aplicar.
+    void y3b_selectorReopensWithTheLastTypeSelected()
+    {
+        using Structura::UI::TypologySelectionDialog;
+        int remembered = -1;
+        int seen = -2;
+        const int chosen = NodeConnection::kDoubleAngle;
+        auto answer = [&](bool select) {
+            QTimer::singleShot(0, qApp, [&, select]() {
+                auto *dialog = dynamic_cast<TypologySelectionDialog *>(QApplication::activeModalWidget());
+                if (!dialog) {
+                    return;
+                }
+                seen = dialog->selectedType();
+                if (select) {
+                    dialog->selectType(chosen);
+                }
+                dialog->reject();
+            });
+        };
+        answer(true);
+        QCOMPARE(TypologySelectionDialog::pickConnectionType(nullptr, {}, {}, &remembered), -1);
+        QCOMPARE(remembered, chosen);
+        seen = -2;
+        answer(false);
+        (void)TypologySelectionDialog::pickConnectionType(nullptr, {}, {}, &remembered);
+        QCOMPARE(seen, chosen);
+        QCOMPARE(remembered, chosen);
+    }
+
+    // Y3(c): linha selecionada da tabela de verificacoes: texto claro sobre azul, contraste minimo 4,5 (WCAG AA), em todas as colunas e nos dois temas.
+    void y3c_selectedCheckRowIsLegibleInBothThemes()
+    {
+        namespace D = Structura::Design::Connections;
+        using Structura::UI::ConnectionChecksTable;
+        auto luminance = [](QRgb c) {
+            auto channel = [](int v) {
+                const double x = v / 255.0;
+                return x <= 0.04045 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(qRed(c)) + 0.7152 * channel(qGreen(c)) + 0.0722 * channel(qBlue(c));
+        };
+        D::Check information = D::informationCheck("Premissa da alma na linha de furos", "6.5.1", {"texto"});
+        D::Check failing;
+        failing.name = "Chapa: rasgamento";
+        failing.clause = "6.5.6";
+        failing.demand = 200.0e3;
+        failing.resistance = 100.0e3;
+        failing.unit = "kN";
+        for (const auto mode : {Structura::UI::Theme::Mode::Light, Structura::UI::Theme::Mode::Dark}) {
+            Structura::UI::Theme::apply(mode, false);
+            ConnectionChecksTable table;
+            table.resize(1100, 300);
+            table.setChecks({information, failing});
+            table.show();
+            QTest::qWait(30);
+            for (int row = 0; row < table.topLevelItemCount(); ++row) {
+                auto *item = table.topLevelItem(row);
+                table.setCurrentItem(item);
+                item->setExpanded(true);
+                QTest::qWait(30);
+                const QImage image = table.viewport()->grab().toImage();
+                for (int column = 0; column < table.columnCount(); ++column) {
+                    if (item->text(column).isEmpty()) {
+                        continue;
+                    }
+                    const QRect cell(table.columnViewportPosition(column), table.visualItemRect(item).top(), table.columnWidth(column), table.visualItemRect(item).height());
+                    QRect area = cell.adjusted(3, 3, -3, -3).intersected(image.rect());
+                    if (column == ConnectionChecksTable::kRatio) {
+                        area.setWidth(std::min(area.width(), QFontMetrics(table.font()).horizontalAdvance(QStringLiteral("0,000"))));   // so o numero: a barra fica a direita
+                    }
+                    QHash<QRgb, int> histogram;
+                    for (int y = area.top(); y <= area.bottom(); ++y) {
+                        for (int x = area.left(); x <= area.right(); ++x) {
+                            ++histogram[image.pixel(x, y)];
+                        }
+                    }
+                    QRgb background = 0;
+                    int most = 0;
+                    for (auto it = histogram.constBegin(); it != histogram.constEnd(); ++it) {
+                        if (it.value() > most) {
+                            most = it.value();
+                            background = it.key();
+                        }
+                    }
+                    double lightest = 0.0;
+                    for (auto it = histogram.constBegin(); it != histogram.constEnd(); ++it) {
+                        lightest = std::max(lightest, luminance(it.key()));
+                    }
+                    const double contrast = (lightest + 0.05) / (luminance(background) + 0.05);
+                    const QString where = QStringLiteral("tema %1, linha %2, coluna %3, fundo %4, contraste %5")
+                                              .arg(int(mode)).arg(row).arg(column).arg(QColor(background).name()).arg(contrast, 0, 'f', 2);
+                    QVERIFY2(qBlue(background) > qRed(background) + 40, qPrintable(QStringLiteral("fundo nao e azul: ") + where));
+                    QVERIFY2(contrast >= 4.5, qPrintable(where));
+                }
+            }
+        }
+        Structura::UI::Theme::apply(Structura::UI::Theme::Mode::Light, false);
     }
 
     // X3(b): orientacao do divisor. 1366 px fica empilhado; janela larga fica lado a lado com a ficha nunca abaixo do minimo; recolher o 3D e lembrado.

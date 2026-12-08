@@ -94,6 +94,7 @@ class PostProcessorRenderer;
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
+    friend class TestMainWindowUi;   // Y3(b): teste da janela principal
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);

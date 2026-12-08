@@ -177,7 +177,13 @@ MainWindow::MainWindow(QWidget *parent)
     ensureDefaultMaterial();
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    // O QUndoStack emite indexChanged/cleanChanged ao ser destruido, quando os widgets da janela ja nao existem: desliga antes (o processo caia ao fechar apos qualquer edicao).
+    if (m_undoService && m_undoService->stack()) {
+        m_undoService->stack()->disconnect();
+    }
+}
 
 void MainWindow::setupCentralLayouts()
 {
