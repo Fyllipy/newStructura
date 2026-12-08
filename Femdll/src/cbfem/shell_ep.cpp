@@ -1,0 +1,291 @@
+#include "shell_ep.h"
+
+#include <cmath>
+
+// As matrizes B repetem as de fem_core/shell_q4.cpp (la sao internas ao arquivo). A equivalencia em regime elastico e testada
+// elemento a elemento contra fem::shellStiffness (cbfem_tests), para que uma divergencia entre as duas copias apareca.
+namespace cbfem {
+
+namespace {
+
+constexpr double kGauss = 0.57735026918962576451;
+constexpr double kDrillingFactor = 1.0;
+const double kSignR[4] = {-1.0, 1.0, 1.0, -1.0};
+const double kSignS[4] = {-1.0, -1.0, 1.0, 1.0};
+
+struct Kin {
+    double N[4] {};
+    double dNdr[4] {};
+    double dNds[4] {};
+    double dNdx[4] {};
+    double dNdy[4] {};
+    Eigen::Matrix2d J {Eigen::Matrix2d::Identity()};
+    Eigen::Matrix2d Jinv {Eigen::Matrix2d::Identity()};
+    double detJ {1.0};
+};
+
+Kin kinematics(const fem::ShellFrame &f, double r, double s)
+{
+    Kin k;
+    for (int i = 0; i < 4; ++i) {
+        k.N[i] = 0.25 * (1.0 + kSignR[i] * r) * (1.0 + kSignS[i] * s);
+        k.dNdr[i] = 0.25 * kSignR[i] * (1.0 + kSignS[i] * s);
+        k.dNds[i] = 0.25 * kSignS[i] * (1.0 + kSignR[i] * r);
+    }
+    k.J.setZero();
+    for (int i = 0; i < 4; ++i) {
+        k.J(0, 0) += k.dNdr[i] * f.x[i];
+        k.J(0, 1) += k.dNdr[i] * f.y[i];
+        k.J(1, 0) += k.dNds[i] * f.x[i];
+        k.J(1, 1) += k.dNds[i] * f.y[i];
+    }
+    k.detJ = k.J.determinant();
+    k.Jinv = k.J.inverse();
+    for (int i = 0; i < 4; ++i) {
+        k.dNdx[i] = k.Jinv(0, 0) * k.dNdr[i] + k.Jinv(0, 1) * k.dNds[i];
+        k.dNdy[i] = k.Jinv(1, 0) * k.dNdr[i] + k.Jinv(1, 1) * k.dNds[i];
+    }
+    return k;
+}
+
+using B24 = Eigen::Matrix<double, 3, 24>;
+using Ba = Eigen::Matrix<double, 3, 4>;
+
+B24 membraneB(const Kin &k)
+{
+    B24 b = B24::Zero();
+    for (int i = 0; i < 4; ++i) {
+        b(0, 6 * i) = k.dNdx[i];
+        b(1, 6 * i + 1) = k.dNdy[i];
+        b(2, 6 * i) = k.dNdy[i];
+        b(2, 6 * i + 1) = k.dNdx[i];
+    }
+    return b;
+}
+
+Ba incompatibleB(const Kin &center, const Kin &k, double r, double s)
+{
+    const double scale = center.detJ / k.detJ;
+    const Eigen::Vector2d dP1 = scale * center.Jinv * Eigen::Vector2d(-2.0 * r, 0.0);
+    const Eigen::Vector2d dP2 = scale * center.Jinv * Eigen::Vector2d(0.0, -2.0 * s);
+    Ba b = Ba::Zero();
+    b(0, 0) = dP1(0);
+    b(2, 0) = dP1(1);
+    b(0, 1) = dP2(0);
+    b(2, 1) = dP2(1);
+    b(1, 2) = dP1(1);
+    b(2, 2) = dP1(0);
+    b(1, 3) = dP2(1);
+    b(2, 3) = dP2(0);
+    return b;
+}
+
+B24 bendingB(const Kin &k)
+{
+    B24 b = B24::Zero();
+    for (int i = 0; i < 4; ++i) {
+        b(0, 6 * i + 4) = k.dNdx[i];
+        b(1, 6 * i + 3) = -k.dNdy[i];
+        b(2, 6 * i + 3) = -k.dNdx[i];
+        b(2, 6 * i + 4) = k.dNdy[i];
+    }
+    return b;
+}
+
+Eigen::Matrix<double, 2, 24> shearB(const fem::ShellFrame &f, const Kin &k, double r, double s)
+{
+    auto covariantRow = [&](double tr, double ts, bool alongR) {
+        const Kin t = kinematics(f, tr, ts);
+        Eigen::Matrix<double, 1, 24> row = Eigen::Matrix<double, 1, 24>::Zero();
+        const double xr = t.J(0, 0), yr = t.J(0, 1), xs = t.J(1, 0), ys = t.J(1, 1);
+        for (int i = 0; i < 4; ++i) {
+            row(6 * i + 2) = alongR ? t.dNdr[i] : t.dNds[i];
+            row(6 * i + 3) = -(alongR ? yr : ys) * t.N[i];
+            row(6 * i + 4) = (alongR ? xr : xs) * t.N[i];
+        }
+        return row;
+    };
+    Eigen::Matrix<double, 2, 24> nat;
+    nat.row(0) = 0.5 * (1.0 + s) * covariantRow(0.0, 1.0, true) + 0.5 * (1.0 - s) * covariantRow(0.0, -1.0, true);
+    nat.row(1) = 0.5 * (1.0 + r) * covariantRow(1.0, 0.0, false) + 0.5 * (1.0 - r) * covariantRow(-1.0, 0.0, false);
+    return k.Jinv * nat;
+}
+
+struct GaussData {
+    double w {0.0};
+    B24 bm, bb;
+    Ba ba;
+};
+
+} // namespace
+
+bool lobattoRule(int n, std::vector<double> &points, std::vector<double> &weights)
+{
+    switch (n) {
+    case 3:
+        points = {-1.0, 0.0, 1.0};
+        weights = {1.0 / 3.0, 4.0 / 3.0, 1.0 / 3.0};
+        return true;
+    case 5: {
+        const double a = std::sqrt(3.0 / 7.0);
+        points = {-1.0, -a, 0.0, a, 1.0};
+        weights = {0.1, 49.0 / 90.0, 32.0 / 45.0, 49.0 / 90.0, 0.1};
+        return true;
+    }
+    case 7: {
+        const double a = std::sqrt(5.0 / 11.0 - (2.0 / 11.0) * std::sqrt(5.0 / 3.0));
+        const double b = std::sqrt(5.0 / 11.0 + (2.0 / 11.0) * std::sqrt(5.0 / 3.0));
+        const double wa = (124.0 + 7.0 * std::sqrt(15.0)) / 350.0, wb = (124.0 - 7.0 * std::sqrt(15.0)) / 350.0;
+        points = {-1.0, -b, -a, 0.0, a, b, 1.0};
+        weights = {1.0 / 21.0, wb, wa, 256.0 / 525.0, wa, wb, 1.0 / 21.0};
+        return true;
+    }
+    case 9:
+        points = {-1.0, -0.8997579954114602, -0.6771862795107377, -0.3631174638261782, 0.0, 0.3631174638261782, 0.6771862795107377, 0.8997579954114602, 1.0};
+        weights = {1.0 / 36.0, 0.1654953615608055, 0.2745387125001617, 0.3464285109730463, 0.3715192743764172, 0.3464285109730463, 0.2745387125001617,
+                   0.1654953615608055, 1.0 / 36.0};
+        return true;
+    default:
+        return false;
+    }
+}
+
+ShellEpState shellEpInitialState(const ShellEpSection &section)
+{
+    ShellEpState state;
+    state.points.assign(static_cast<std::size_t>(4 * section.layers), J2State {});
+    return state;
+}
+
+ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u)
+{
+    ShellEpResponse out;
+    out.state = committed;
+    std::vector<double> zeta, weight;
+    if (!lobattoRule(section.layers, zeta, weight) || committed.points.size() != static_cast<std::size_t>(4 * section.layers) || !(section.thickness > 0.0)) {
+        out.converged = false;
+        return out;
+    }
+    const double half = 0.5 * section.thickness;
+    const Kin center = kinematics(f, 0.0, 0.0);
+    const double g = section.material.E / (2.0 * (1.0 + section.material.nu));
+    const double gt = g * section.thickness;
+
+    std::array<GaussData, 4> gauss;
+    fem::Mat24 elastic = fem::Mat24::Zero();   // cisalhamento transversal e rotacao no plano: lineares
+    int index = 0;
+    for (int gr = 0; gr < 2; ++gr) {
+        for (int gs = 0; gs < 2; ++gs) {
+            const double r = (gr == 0 ? -kGauss : kGauss), s = (gs == 0 ? -kGauss : kGauss);
+            const Kin k = kinematics(f, r, s);
+            GaussData &d = gauss[index++];
+            d.w = k.detJ;
+            d.bm = membraneB(k);
+            d.bb = bendingB(k);
+            d.ba = incompatibleB(center, k, r, s);
+            const auto bs = shearB(f, k, r, s);
+            elastic += k.detJ * section.shearCorrection * gt * bs.transpose() * bs;
+            Eigen::Matrix<double, 1, 24> bd = Eigen::Matrix<double, 1, 24>::Zero();
+            for (int i = 0; i < 4; ++i) {
+                bd(6 * i) = 0.5 * k.dNdy[i];
+                bd(6 * i + 1) = -0.5 * k.dNdx[i];
+                bd(6 * i + 5) = k.N[i];
+            }
+            elastic += k.detJ * kDrillingFactor * gt * bd.transpose() * bd;
+        }
+    }
+
+    // Newton local nos modos incompativeis: f_alpha(u, alpha) = 0, sempre a partir do historico convergido.
+    // Durante a iteracao so se monta o que depende de alpha (4x4); os blocos 24x24 sao montados uma vez, no fim.
+    struct Resultants {
+        Eigen::Vector3d n, m;
+        Eigen::Matrix3d dmm, dmb, dbb;
+    };
+    std::array<Resultants, 4> at {};
+    Eigen::Vector4d alpha = committed.alpha;
+    Eigen::Vector4d fa;
+    Eigen::Matrix4d kaa;
+    double reference = 0.0;
+    bool done = false;
+    for (int it = 0; it <= 25 && !done; ++it) {
+        out.localIterations = it;
+        fa.setZero();
+        kaa.setZero();
+        out.plasticPoints = 0;
+        out.maxEquivalentPlasticStrain = 0.0;
+        out.maxPrincipalMembraneStrain = 0.0;
+        bool materialConverged = true;
+        double forceScale = 0.0;
+        for (int p = 0; p < 4; ++p) {
+            const GaussData &d = gauss[p];
+            const Eigen::Vector3d membrane = d.bm * u + d.ba * alpha;
+            const Eigen::Vector3d curvature = d.bb * u;
+            const double mean = 0.5 * (membrane(0) + membrane(1));
+            const double radius = std::hypot(0.5 * (membrane(0) - membrane(1)), 0.5 * membrane(2));
+            out.maxPrincipalMembraneStrain = std::max(out.maxPrincipalMembraneStrain, std::abs(mean) + radius);
+            Resultants &r = at[p];
+            r.n.setZero();
+            r.m.setZero();
+            r.dmm.setZero();
+            r.dmb.setZero();
+            r.dbb.setZero();
+            for (int l = 0; l < section.layers; ++l) {
+                const double z = half * zeta[l], wz = half * weight[l];
+                const std::size_t index = static_cast<std::size_t>(p * section.layers + l);
+                const J2Response response = integrateJ2(section.material, committed.points[index], membrane + z * curvature);
+                materialConverged = materialConverged && response.converged;
+                out.state.points[index] = response.state;
+                out.plasticPoints += response.plastic ? 1 : 0;
+                out.maxEquivalentPlasticStrain = std::max(out.maxEquivalentPlasticStrain, response.state.equivalentPlasticStrain);
+                r.n += wz * response.stress;
+                r.m += wz * z * response.stress;
+                r.dmm += wz * response.tangent;
+                r.dmb += wz * z * response.tangent;
+                r.dbb += wz * z * z * response.tangent;
+            }
+            fa += d.w * (d.ba.transpose() * r.n);
+            forceScale += d.w * (d.ba.cwiseAbs().transpose() * r.n.cwiseAbs()).norm();
+            kaa += d.w * (d.ba.transpose() * r.dmm * d.ba);
+        }
+        reference = std::max(reference, forceScale);
+        // dois criterios: residuo relativo as forcas de membrana; ou, quando elas sao so ruido (flexao pura), correcao
+        // desprezivel frente aos deslocamentos do elemento
+        if (fa.norm() <= 1e-10 * reference) {
+            done = true;
+            out.converged = materialConverged;
+            break;
+        }
+        const Eigen::Vector4d correction = kaa.fullPivLu().solve(fa);
+        if (correction.norm() <= 1e-12 * (u.norm() + alpha.norm())) {
+            done = true;
+            out.converged = materialConverged;
+        } else if (it == 25) {
+            out.converged = false;
+        } else {
+            alpha -= correction;
+        }
+    }
+
+    fem::Vec24 fu = fem::Vec24::Zero();
+    fem::Mat24 kuu = fem::Mat24::Zero();
+    Eigen::Matrix<double, 24, 4> kua = Eigen::Matrix<double, 24, 4>::Zero();
+    for (int p = 0; p < 4; ++p) {
+        const GaussData &d = gauss[p];
+        const Resultants &r = at[p];
+        fu += d.w * (d.bm.transpose() * r.n + d.bb.transpose() * r.m);
+        const Eigen::Matrix<double, 3, 24> membraneRow = r.dmm * d.bm + r.dmb * d.bb;
+        const Eigen::Matrix<double, 3, 24> bendingRow = r.dmb * d.bm + r.dbb * d.bb;
+        kuu.noalias() += d.w * (d.bm.transpose() * membraneRow + d.bb.transpose() * bendingRow);
+        kua.noalias() += d.w * (d.bm.transpose() * (r.dmm * d.ba) + d.bb.transpose() * (r.dmb * d.ba));
+    }
+
+    out.state.alpha = alpha;
+    const auto lu = kaa.fullPivLu();
+    const Eigen::Matrix<double, 4, 24> kau = kua.transpose();
+    // condensacao: o residuo interno que sobrou (dentro da tolerancia) tambem e condensado
+    out.force = fu - kua * lu.solve(fa) + elastic * u;
+    out.tangent = kuu - kua * lu.solve(kau) + elastic;
+    return out;
+}
+
+} // namespace cbfem

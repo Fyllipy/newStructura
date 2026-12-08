@@ -64,3 +64,18 @@ target_include_directories(fem_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
 target_link_libraries(fem_tests PRIVATE fem_core)
 enable_testing()
 add_test(NAME fem_tests COMMAND fem_tests)
+
+# CBFEM (marco G1a): nucleo numerico novo, em biblioteca separada. A mefs.dll ainda NAO o usa.
+add_library(cbfem_core STATIC
+    src/cbfem/plane_stress_j2.h
+    src/cbfem/plane_stress_j2.cpp
+    src/cbfem/shell_ep.h
+    src/cbfem/shell_ep.cpp)
+target_link_libraries(cbfem_core PUBLIC fem_core)
+if (MSVC)
+    target_compile_options(cbfem_core PRIVATE /O2 /bigobj)
+endif()
+
+add_executable(cbfem_tests tests/cbfem_tests.cpp)
+target_link_libraries(cbfem_tests PRIVATE cbfem_core)
+add_test(NAME cbfem_tests COMMAND cbfem_tests)
