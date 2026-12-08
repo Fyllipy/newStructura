@@ -3,6 +3,39 @@ enable_testing()
 
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# --- chave de teste e fixtures cifradas ---
+# A chave e sorteada por este build e fica so na pasta de build: nao tem relacao com chave de release e nao abre nenhum .enc distribuido.
+find_program(STRUCTURA_PYTHON NAMES python python3 REQUIRED)
+set(STRUCTURA_TEST_KEY_FILE "${CMAKE_BINARY_DIR}/test_dll_key.txt")
+if (NOT EXISTS "${STRUCTURA_TEST_KEY_FILE}")
+    execute_process(COMMAND "${STRUCTURA_PYTHON}" -c "import secrets,sys; open(sys.argv[1],'w').write(secrets.token_hex(32))" "${STRUCTURA_TEST_KEY_FILE}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+endif()
+file(READ "${STRUCTURA_TEST_KEY_FILE}" STRUCTURA_TEST_KEY)
+string(STRIP "${STRUCTURA_TEST_KEY}" STRUCTURA_TEST_KEY)
+string(LENGTH "${STRUCTURA_TEST_KEY}" _keyLength)
+if (NOT _keyLength EQUAL 64)
+    message(FATAL_ERROR "Chave de teste invalida em ${STRUCTURA_TEST_KEY_FILE}: apague o arquivo e configure de novo")
+endif()
+
+add_executable(make_test_fixtures make_test_fixtures.cpp)
+target_link_libraries(make_test_fixtures PRIVATE StructuraClient)
+target_include_directories(make_test_fixtures PRIVATE ${CMAKE_SOURCE_DIR}/client)
+set(STRUCTURA_TEST_FIXTURE_DIR "${CMAKE_BINARY_DIR}/test_fixtures")
+set(_fixtures "")
+foreach (_name rds mefs)
+    if (EXISTS "${STRUCTURA_DEV_SOLVER_DIR}/${_name}.dll")
+        set(_out "${STRUCTURA_TEST_FIXTURE_DIR}/${_name}.enc")
+        add_custom_command(OUTPUT "${_out}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${STRUCTURA_TEST_FIXTURE_DIR}"
+            COMMAND make_test_fixtures "${STRUCTURA_TEST_KEY_FILE}" "${STRUCTURA_DEV_SOLVER_DIR}/${_name}.dll" "${_out}"
+            DEPENDS make_test_fixtures "${STRUCTURA_DEV_SOLVER_DIR}/${_name}.dll" "${STRUCTURA_TEST_KEY_FILE}"
+            VERBATIM)
+        list(APPEND _fixtures "${_out}")
+    endif()
+endforeach()
+add_custom_target(test_fixtures ALL DEPENDS ${_fixtures})
+
 # testes que precisam do solver sem licenca (so o build de desenvolvimento o carrega)
 set(STRUCTURA_DEV_ONLY_TESTS
     TestProjectIoAndSolver TestDesign TestGoldenNumerics TestShell TestShellCoupling
@@ -30,7 +63,9 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
             STRUCTURA_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
             # solvers que os testes carregam pelo caminho: a mesma pasta das DLLs de desenvolvimento (padrao: raiz)
             STRUCTURA_TEST_SOLVER_DIR="${STRUCTURA_DEV_SOLVER_DIR}"
+            STRUCTURA_TEST_KEY_FILE="${STRUCTURA_TEST_KEY_FILE}"
     )
+    add_dependencies(${TARGET_NAME} test_fixtures)
 
     if (MSVC)
         add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
@@ -49,19 +84,15 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
                     "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforms/qwindows.dll"
                     $<TARGET_FILE_DIR:${TARGET_NAME}>/platforms/qwindows.dll
         )
-        # Fornece os solvers cifrados para os testes unitarios
-        if (EXISTS "${CMAKE_SOURCE_DIR}/rds.enc")
-            add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        "${CMAKE_SOURCE_DIR}/rds.enc" $<TARGET_FILE_DIR:${TARGET_NAME}>/rds.enc
-            )
-        endif()
-        if (EXISTS "${CMAKE_SOURCE_DIR}/mefs.enc")
-            add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        "${CMAKE_SOURCE_DIR}/mefs.enc" $<TARGET_FILE_DIR:${TARGET_NAME}>/mefs.enc
-            )
-        endif()
+        # solvers cifrados para os testes: fixtures deste build (chave de teste), nunca os .enc da raiz
+        foreach (_name rds mefs)
+            if (EXISTS "${STRUCTURA_DEV_SOLVER_DIR}/${_name}.dll")
+                add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${STRUCTURA_TEST_FIXTURE_DIR}/${_name}.enc" $<TARGET_FILE_DIR:${TARGET_NAME}>/${_name}.enc
+                )
+            endif()
+        endforeach()
         # Build de desenvolvimento: os solvers em claro (sem servidor/licenca) ao lado dos testes; em release nunca
         if (STRUCTURA_DEV_BUILD)
             foreach (_plain rds.dll mefs.dll)
@@ -82,7 +113,7 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
         set_tests_properties(${TARGET_NAME} PROPERTIES SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" LABELS "requer-build-de-desenvolvimento")
     else()
         add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
-        set_tests_properties(${TARGET_NAME} PROPERTIES ENVIRONMENT "STRUCTURA_TEST_DLL_KEY=689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10;QT_QPA_PLATFORM=offscreen")
+        set_tests_properties(${TARGET_NAME} PROPERTIES ENVIRONMENT "STRUCTURA_TEST_DLL_KEY=${STRUCTURA_TEST_KEY};QT_QPA_PLATFORM=offscreen")
     endif()
 endfunction()
 
