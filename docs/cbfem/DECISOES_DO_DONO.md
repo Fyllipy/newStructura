@@ -40,3 +40,18 @@ Como a D7 deixa verificações analíticas da NBR no produto, a tipologia **cont
 - **G1c:** solda e T-stub elementar nos três modos; relatório do M1 com benchmarks, tempo, memória e a D5 com números.
 
 Cada portão para e espera o dono.
+
+## Chave dos solvers (08/12/2026)
+
+Registro por decisão do dono:
+
+- a chave antiga é considerada **exposta a quem tem acesso ao repositório**;
+- a **rotação será no próximo release**;
+- os **instaladores antigos continuam decifráveis**;
+- **apagar do histórico não resolve**.
+
+Nesta fase a separação foi preparada só em código: nada de release, `.enc`, manifestos, instaladores, publicação ou servidor. Procedimento e pendências em `docs/seguranca/CHAVE_DOS_SOLVERS.md`.
+
+## Testes no build protegido (08/12/2026)
+
+Os testes que precisam do solver ficam marcados como não executados no `OFF` (nunca como aprovados); o `ON` com a suíte completa é o portão de todo commit.
