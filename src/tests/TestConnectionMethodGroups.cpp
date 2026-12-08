@@ -19,7 +19,7 @@ using Structura::UI::TypologySelectionDialog;
 namespace {
 
 const QString kMechanicalTitle = QStringLiteral("Modelo mecânico completo (resistência, rigidez e curva M–θ)");
-const QString kAnalyticalTitle = QStringLiteral("Formulação analítica da NBR (resistência)");
+const QString kAnalyticalTitle = QStringLiteral("Verificação analítica (NBR e normas de referência)");
 const QString kNumericalTitle = QStringLiteral("Análise numérica (CBFEM)");
 const QString kBaseNote = QStringLiteral("rigidez inicial apenas (sem tração)");
 
@@ -123,20 +123,23 @@ private slots:
         QVERIFY(g.typesByTitle.value(kAnalyticalTitle).contains(121));   // outra familia: nao muda
     }
 
-    void numericalGroupAppearsOnlyWhenAFamilyIsReleasedInIt()
+    // decisao do dono (G0): a analise numerica e um bloco COMPLEMENTAR da ficha; a tipologia continua no grupo 2.
+    // O grupo 3 fica reservado a ligacoes que so existam numericamente (nenhuma hoje).
+    void releasingTheNumericalBlockNeverMovesATypologyOutOfItsGroup()
     {
         const FlagsGuard guard;
         for (const auto &flag : TypologyCapabilityService::numericalFamilyFlags()) {
             QVERIFY2(!flag.second, flag.first.c_str());   // nenhuma liberada de fabrica
         }
-        TypologyCapabilityService::numericalFamilyFlags()["gusset e trelica"] = true;
-        TypologyCapabilityService::numericalFamilyFlags()["viga-pilar completa"] = true;
+        for (auto &flag : TypologyCapabilityService::numericalFamilyFlags()) {
+            flag.second = true;
+        }
         TypologySelectionDialog dlg;
         const SelectorGroups g = readSelector(dlg);
-        QCOMPARE(g.titles, (QStringList {kMechanicalTitle, kAnalyticalTitle, kNumericalTitle}));
-        QVERIFY(g.typesByTitle.value(kNumericalTitle).contains(121));
-        QVERIFY(g.typesByTitle.value(kMechanicalTitle).contains(7));   // o modelo mecanico validado prevalece
-        QVERIFY(!g.typesByTitle.value(kNumericalTitle).contains(7));
+        QCOMPARE(g.titles, (QStringList {kMechanicalTitle, kAnalyticalTitle}));
+        QVERIFY(g.typesByTitle.value(kAnalyticalTitle).contains(143));
+        QVERIFY(g.typesByTitle.value(kAnalyticalTitle).contains(121));
+        QVERIFY(g.typesByTitle.value(kMechanicalTitle).contains(7));
     }
 
     void descriptionSaysExactlyWhatEachTypologyDelivers()
@@ -151,6 +154,7 @@ private slots:
             const QString text = delivers(base);
             QVERIFY2(text.contains(kBaseNote), qPrintable(QStringLiteral("%1: %2").arg(base).arg(text)));
             QVERIFY2(text.contains(QStringLiteral("sem curva M–θ")), qPrintable(text));
+            QVERIFY2(text.contains(QStringLiteral("A resistência com tração nos chumbadores continua não liberada")), qPrintable(text));
         }
         const QString full = delivers(NodeConnection::kEndPlate);
         QVERIFY2(full.contains(QStringLiteral("curva M–θ")) && full.contains(QStringLiteral("classificação")), qPrintable(full));

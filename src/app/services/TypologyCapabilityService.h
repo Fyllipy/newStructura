@@ -52,8 +52,8 @@ struct DefinedConnection {
 /// Metodo pelo qual a ligacao e analisada: agrupa o seletor de tipologias e o gerenciador. A ordem dos valores e a ordem de exibicao.
 enum class AnalysisMethod {
     MechanicalModel = 0,   ///< modelo mecanico validado (resistencia, rigidez, curva M-theta; bases: so a rigidez inicial sem tracao)
-    AnalyticalNbr = 1,     ///< formulacao analitica: so resistencia
-    Numerical = 2          ///< analise numerica (CBFEM): reservado, sem tipologia liberada
+    AnalyticalNbr = 1,     ///< verificacao analitica (NBR e normas de referencia): so resistencia
+    Numerical = 2          ///< reservado a ligacoes que so existam numericamente (segunda etapa): nenhuma no catalogo
 };
 
 class TypologyCapabilityService
@@ -73,9 +73,9 @@ public:
     [[nodiscard]] static std::string familyOf(int type);
     /// Flags mecanicas por familia (nome -> liberada). Mutavel para testes e para a decisao do dono.
     [[nodiscard]] static std::map<std::string, bool> &mechanicalFamilyFlags();
-    /// Flags por familia da ANALISE NUMERICA (CBFEM): todas desligadas; so a decisao do dono liga uma.
+    /// Flags por familia do bloco COMPLEMENTAR de analise numerica (CBFEM) na ficha: todas desligadas; so a decisao do dono liga uma. Nao muda o grupo.
     [[nodiscard]] static std::map<std::string, bool> &numericalFamilyFlags();
-    /// Derivado dos registros por familia: o modelo mecanico validado prevalece; depois a analise numerica; senao, formulacao analitica.
+    /// Modelo mecanico validado ou verificacao analitica; a analise numerica complementar nao tira a tipologia do grupo.
     [[nodiscard]] static AnalysisMethod methodOf(int type);
     [[nodiscard]] static QString methodTitle(AnalysisMethod method);
     /// O que a ligacao entrega, em texto para o painel de descricao.

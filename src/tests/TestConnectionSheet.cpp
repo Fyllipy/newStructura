@@ -2807,7 +2807,7 @@ private slots:
     {
         using Structura::UI::TypologySelectionDialog;
         TypologySelectionDialog dlg;
-        const QString title = QStringLiteral("Formulação analítica da NBR (resistência)");
+        const QString title = QStringLiteral("Verificação analítica (NBR e normas de referência)");
         int header = -1;
         QStringList before, after;   // nomes antes e depois do cabecalho do novo grupo
         for (int r = 0; r < dlg.table()->rowCount(); ++r) {

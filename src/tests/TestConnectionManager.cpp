@@ -1505,7 +1505,7 @@ private slots:
                 const bool validated = Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(it->data(Qt::UserRole).toInt());
                 QCOMPARE(headers.last().startsWith(QStringLiteral("Modelo mecânico completo")), validated);
             }
-            QCOMPARE(headers, (QStringList {QStringLiteral("Modelo mecânico completo (resistência, rigidez e curva M–θ)"), QStringLiteral("Formulação analítica da NBR (resistência)")}));
+            QCOMPARE(headers, (QStringList {QStringLiteral("Modelo mecânico completo (resistência, rigidez e curva M–θ)"), QStringLiteral("Verificação analítica (NBR e normas de referência)")}));
         }
 
         // Seleciona chapa de extremidade (kEndPlate): par 1 (W) compativel, par 2 (U) incompativel pela regra F6

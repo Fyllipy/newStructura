@@ -113,12 +113,9 @@ bool TypologyCapabilityService::mechanicalModelValidated(int type)
 
 AnalysisMethod TypologyCapabilityService::methodOf(int type)
 {
-    if (mechanicalModelValidated(type)) {
-        return AnalysisMethod::MechanicalModel;
-    }
-    const auto &flags = numericalFamilyFlags();
-    const auto it = flags.find(familyOf(type));
-    return it != flags.end() && it->second ? AnalysisMethod::Numerical : AnalysisMethod::AnalyticalNbr;
+    // a analise numerica de uma tipologia do catalogo e um bloco complementar da ficha (numericalFamilyFlags) e nao muda o grupo;
+    // AnalysisMethod::Numerical fica reservado a ligacoes que so existam numericamente (nenhuma no catalogo)
+    return mechanicalModelValidated(type) ? AnalysisMethod::MechanicalModel : AnalysisMethod::AnalyticalNbr;
 }
 
 QString TypologyCapabilityService::methodTitle(AnalysisMethod method)
@@ -127,7 +124,7 @@ QString TypologyCapabilityService::methodTitle(AnalysisMethod method)
     case AnalysisMethod::MechanicalModel:
         return QCoreApplication::translate("TypologyCapabilityService", "Modelo mecânico completo (resistência, rigidez e curva M–θ)");
     case AnalysisMethod::AnalyticalNbr:
-        return QCoreApplication::translate("TypologyCapabilityService", "Formulação analítica da NBR (resistência)");
+        return QCoreApplication::translate("TypologyCapabilityService", "Verificação analítica (NBR e normas de referência)");
     case AnalysisMethod::Numerical:
         return QCoreApplication::translate("TypologyCapabilityService", "Análise numérica (CBFEM)");
     }
@@ -140,7 +137,7 @@ QString TypologyCapabilityService::deliversText(int type)
     case AnalysisMethod::MechanicalModel:
         if (familyOf(type) == "bases sem tracao") {
             return QCoreApplication::translate("TypologyCapabilityService",
-                "Atenção: rigidez inicial apenas (sem tração). Entrega: verificação de resistência e rigidez inicial Sj,ini sem tração nos chumbadores; sem curva M–θ.");
+                "Atenção: rigidez inicial apenas (sem tração). Entrega: verificação de resistência e rigidez inicial Sj,ini sem tração nos chumbadores; sem curva M–θ. A resistência com tração nos chumbadores continua não liberada.");
         }
         return QCoreApplication::translate("TypologyCapabilityService", "Entrega: verificação de resistência, rigidez inicial Sj,ini, Mj,Rd, curva M–θ e classificação.");
     case AnalysisMethod::AnalyticalNbr: {
