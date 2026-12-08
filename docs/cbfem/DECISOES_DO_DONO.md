@@ -39,7 +39,30 @@ Como a D7 deixa verificações analíticas da NBR no produto, a tipologia **cont
 - **G1b:** motor não linear, contato nó-nó, parafuso (tração, cisalhamento, interação, protensão).
 - **G1c:** solda e T-stub elementar nos três modos; relatório do M1 com benchmarks, tempo, memória e a D5 com números.
 
-Cada portão para e espera o dono.
+~~Cada portão para e espera o dono.~~ Substituído em 08/12/2026 pela regra de ritmo abaixo.
+
+## Regra de ritmo (08/12/2026, vale para as rodadas seguintes)
+
+- Toda rodada combina correção e avanço; nunca uma rodada só de correção.
+- Os portões são pontos de **relatório**, sem parada, até fechar o M1 ou encontrar uma parada obrigatória.
+- Decisão pendente do dono não bloqueia: adota-se a recomendação de forma **provisória**, marcada no código, nos testes e no relatório, e fácil de reverter.
+- Pendência sempre com dono, estimativa ou prazo.
+
+**Paradas obrigatórias:** gerar release, `.enc`, manifesto ou instalador; ler seeds ou `release.key` de produção; persistência no `.dat`; biblioteca fora da lista de licenças; alterar comportamento ou API existentes de `Femdll`, `Structuradll` ou `mefs.dll`; ligar flag de liberação; ação irreversível; benchmark com risco contra a segurança acima de 20 %; conflito com trabalho de outro agente ou comando que possa alterar arquivos que não sejam do módulo.
+
+## G1a aprovado (08/12/2026)
+
+| Tema | Decisão |
+|---|---|
+| Camadas (D1) | medir ponto médio composto e Simpson composto; adotar provisoriamente a melhor, com 5 camadas como meta |
+| Balanço | referência com a seção livre para contrair; o engastado fica como diferença teórica conhecida |
+| Placa com furo | 2,8 % contra 3 % aceito, sem calibrar; a seção líquida é referência aproximada |
+| Iteração local | corrigir em paralelo ao motor, limite de cerca de 5 dias; senão, alternativa provisória menos arriscada |
+| Malha fina do furo | label `lento`, fora do `ctest` padrão, rodada em todo relatório de portão |
+
+## Local de trabalho (adendo 3, 08/12/2026)
+
+O módulo é desenvolvido na pasta principal e na branch do trabalho principal (`fase3-pendencias`); a `cbfem-modulo` e o worktree próprio deixam de ser usados. Convivência: sem `checkout`, `switch`, `stash`, `reset`, `rebase`, `clean` ou `add -A`; só `git add` de arquivos nomeados; `pull --ff-only` antes de cada etapa e de cada push, nunca `force`; um build ou teste por vez; pasta de build própria (`build-cbfem/`); código do módulo só em `Femdll/src/cbfem/`, nos testes do módulo e em `docs/cbfem/`; arquivo compartilhado só com aviso no relatório.
 
 ## Chave dos solvers (08/12/2026)
 

@@ -17,6 +17,19 @@ Regras: a NBR prevalece; o livro e o IDEA StatiCa são réguas de comparação, 
 
 Mais o retorno de tensão contra solução de referência por subincrementos e a tangente consistente contra diferenças finitas.
 
+### Notas do G1a (decisões do dono)
+
+- **Balanço:** a referência é a seção livre para contrair; o caso engastado (+6,5 % sobre Z·fy/L) é diferença teórica conhecida, não erro de malha.
+- **Placa com furo:** a carga limite da seção líquida é referência **aproximada**; +2,8 % foi aceito sem calibração.
+- Nenhuma tolerância foi relaxada.
+
+### Regra de malha — PENDENTE DE DECISÃO DO DONO (parada obrigatória)
+
+- Exigência desde já: todo caso informa o tamanho de elemento e traz teste de convergência com pelo menos três refinamentos.
+- Medido no T-stub (G1c): a resistência **cai** quando a malha é refinada; malha grossa erra contra a segurança. Contra a malha de 2 mm: 3 mm +3,6 %; 4 mm +6,5 a +7,5 %; 6 mm +10 a +11 %; 8 mm +11 a +13 %; 16 mm +15 a +22 %.
+- Não há convergência até 2 mm. Causa provável (não demonstrada): a resistência é definida pelo **pico** de 5 % de deformação plástica, que se concentra à medida que a malha afina. Por isso "refinar até convergir" não serve como regra.
+- Proposta (não adotada): elemento de no máximo 4 mm na mesa do T-stub avaliado (b = 100 mm), declarando o viés medido; antes de generalizar, estudar medida de deformação menos dependente da malha. Dono da pendência: o dono decide a regra; o estudo é meu, 2 a 3 dias.
+
 ## 2. Casos do livro CBFEM
 
 "Reproduzível" = todos os dados que alteram o resultado estão impressos, salvo os listados, que seriam premissas declaradas.
