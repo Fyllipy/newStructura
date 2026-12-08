@@ -54,6 +54,30 @@ private slots:
         }
     }
 
+    // Chave de solver (de teste ou de release) nunca fica escrita no repositorio: a de teste e sorteada pelo build.
+    void noSolverKeyIsWrittenInTheSources()
+    {
+        const QRegularExpression literal(QStringLiteral("(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])"));
+        const QRegularExpression keyContext(QStringLiteral("key|chave|STRUCTURA_TEST_DLL"), QRegularExpression::CaseInsensitiveOption);
+        QStringList offenders;
+        for (const QString &folder : {QStringLiteral("/src"), QStringLiteral("/client")}) {
+            QDirIterator it(QStringLiteral(STRUCTURA_SOURCE_DIR) + folder, {QStringLiteral("*.cpp"), QStringLiteral("*.h"), QStringLiteral("*.txt")}, QDir::Files,
+                            QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QString path = it.next();
+                QFile file(path);
+                QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(path));
+                const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+                for (int i = 0; i < lines.size(); ++i) {
+                    if (lines[i].contains(literal) && lines[i].contains(keyContext)) {
+                        offenders << QStringLiteral("%1:%2").arg(path).arg(i + 1);   // so o lugar: o valor nao vai para o log
+                    }
+                }
+            }
+        }
+        QVERIFY2(offenders.isEmpty(), qPrintable(offenders.join(QLatin1Char('\n'))));
+    }
+
     void editionIsNotQueriedByScatteredIfdefs()
     {
         // a edicao e escolhida no CMake (STRUCTURA_EDITION_*); o codigo do produto usa as constantes de app/Edition.h

@@ -47,14 +47,35 @@ if (MSVC)
     endif()
 endif()
 
-add_custom_command(TARGET fem_dll POST_BUILD
-    COMMAND python "${CMAKE_CURRENT_SOURCE_DIR}/../tools/protect_pe.py" "$<TARGET_FILE:fem_dll>"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:fem_dll>" "${CMAKE_CURRENT_SOURCE_DIR}/../mefs.dll"
-    COMMENT "Hardening mefs.dll and deploying to repository root"
-)
+# D11 (CBFEM): a protecao do binario so pode ser desligada em build de desenvolvimento. Padrao: ligada, como sempre.
+option(STRUCTURA_FEM_PROTECT "Aplica protect_pe.py e copia mefs.dll para a raiz (desligar so em desenvolvimento)" ON)
+if (STRUCTURA_FEM_PROTECT)
+    add_custom_command(TARGET fem_dll POST_BUILD
+        COMMAND python "${CMAKE_CURRENT_SOURCE_DIR}/../tools/protect_pe.py" "$<TARGET_FILE:fem_dll>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:fem_dll>" "${CMAKE_CURRENT_SOURCE_DIR}/../mefs.dll"
+        COMMENT "Hardening mefs.dll and deploying to repository root"
+    )
+elseif (NOT STRUCTURA_DEV_BUILD)
+    message(FATAL_ERROR "STRUCTURA_FEM_PROTECT=OFF so e permitido com STRUCTURA_DEV_BUILD=ON (build de desenvolvimento)")
+endif()
 
 add_executable(fem_tests tests/fem_tests.cpp)
 target_include_directories(fem_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(fem_tests PRIVATE fem_core)
 enable_testing()
 add_test(NAME fem_tests COMMAND fem_tests)
+
+# CBFEM (marco G1a): nucleo numerico novo, em biblioteca separada. A mefs.dll ainda NAO o usa.
+add_library(cbfem_core STATIC
+    src/cbfem/plane_stress_j2.h
+    src/cbfem/plane_stress_j2.cpp
+    src/cbfem/shell_ep.h
+    src/cbfem/shell_ep.cpp)
+target_link_libraries(cbfem_core PUBLIC fem_core)
+if (MSVC)
+    target_compile_options(cbfem_core PRIVATE /O2 /bigobj)
+endif()
+
+add_executable(cbfem_tests tests/cbfem_tests.cpp)
+target_link_libraries(cbfem_tests PRIVATE cbfem_core)
+add_test(NAME cbfem_tests COMMAND cbfem_tests)

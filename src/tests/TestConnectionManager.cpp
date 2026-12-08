@@ -1,6 +1,7 @@
 // C3 (Proposta C): gerenciador de ligacoes (somente leitura): estados do C0, filtros, "ir para", lote "Usar as dimensoes do modelo" e tempo de "Verificar todas"
 // com 50, 200 e 1.000 ligacoes. Tambem confere o layout nas resolucoes 1600x900 e 1366x768.
 #include "app/ISceneModelGateway.h"
+#include "GridModelFixture.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionMechanicalResponseService.h"
 #include "app/services/ConnectionPairRules.h"
@@ -294,6 +295,7 @@ private slots:
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.show();
         QCOMPARE(panel.totalCount(), 8);
         panel.verifyAll();
@@ -306,8 +308,10 @@ private slots:
             fails += resistance.contains(QStringLiteral("✖")) ? 1 : 0;
             unverifiable += resistance.contains(QStringLiteral("⊘")) ? 1 : 0;
             passes += resistance.contains(QStringLiteral("✔")) ? 1 : 0;
-            QVERIFY(!panel.cellText(row, 7).isEmpty());   // coluna "Ao requerido" separada
-            QVERIFY(!panel.cellText(row, 6).isEmpty());   // resposta mecanica
+            // colunas separadas: preenchidas no modelo mecanico, ocultas na formulacao analitica
+            const bool mechanical = panel.cellText(row, 3) == ConnectionService::typeName(NodeConnection::kEndPlate);
+            QCOMPARE(!panel.cellText(row, 7).isEmpty(), mechanical);   // "Ao requerido"
+            QCOMPARE(!panel.cellText(row, 6).isEmpty(), mechanical);   // resposta mecanica
         }
         QStringList seen;
         for (int row = 0; row < 8; ++row) {
@@ -420,6 +424,7 @@ private slots:
         Harness h;
         h.connections = makeSet(40);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         const auto countState = [&](auto pred) {
             int n = 0;
@@ -454,6 +459,7 @@ private slots:
         Harness h;
         h.connections = makeSet(4);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         const auto before = h.connections;
         panel.selectRow(2);
@@ -626,6 +632,7 @@ private slots:
         Harness h;
         h.connections = makeSet(2);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QCOMPARE(panel.visibleRowCount(), 2);
         const int firstId = h.connections.first().id;
@@ -654,6 +661,7 @@ private slots:
         Harness h;
         h.connections = makeSet(6);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         // painel -> modelo: selecionar a linha seleciona a viga no modelo (sem enquadrar)
         panel.selectRow(3);
@@ -694,6 +702,7 @@ private slots:
         Harness h;
         h.connections = makeSet(4);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QVERIFY2(!panel.undoRemoveEnabled(), "A5: sem exclusao a desfazer, o botao fica desabilitado");
         const int id = h.connections.at(1).id;
@@ -987,6 +996,7 @@ private slots:
         Harness h;
         h.connections = makeSet(10);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QCOMPARE(panel.tableRowCount(), 10);
         panel.setGrouping(QStringLiteral("level"));
@@ -1014,6 +1024,7 @@ private slots:
         h.connections = makeSet(4);
         h.pairList = {{9001, 5001, 5002}, {9002, 5003, 0}};
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QCOMPARE(panel.visibleRowCount(), 4);          // ligacoes
         QCOMPARE(panel.tableRowCount(), 6);            // + 2 propostas
@@ -1055,8 +1066,8 @@ private slots:
             }
         }
         QVERIFY2(validatedRow >= 0 && unvalidatedRow >= 0 && validatedRow != unvalidatedRow, "uma linha validada e uma nao validada");
-        QCOMPARE(panel.cellText(unvalidatedRow, 6), QStringLiteral("—"));
-        QCOMPARE(panel.cellText(unvalidatedRow, 7), QStringLiteral("—"));
+        QCOMPARE(panel.cellText(unvalidatedRow, 6), QString());   // fora do modelo mecanico: celulas ocultas
+        QCOMPARE(panel.cellText(unvalidatedRow, 7), QString());
         QVERIFY2(panel.cellText(validatedRow, 6) != QStringLiteral("—"), qPrintable(panel.cellText(validatedRow, 6)));
         QVERIFY2(panel.cellText(validatedRow, 7) != QStringLiteral("—"), qPrintable(panel.cellText(validatedRow, 7)));
         panel.selectRow(unvalidatedRow);
@@ -1072,6 +1083,7 @@ private slots:
         Harness h;
         h.connections = makeSet(8);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QVERIFY(!panel.summaryCanOpenSheet());
         panel.selectRow(0);
@@ -1142,6 +1154,7 @@ private slots:
         h.connections = makeSet(5);
         h.pairList = {{9001, 5001, 5002}};
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         const int first = h.connections.first().id;
         QCOMPARE(panel.neighbourOf(first, -1), 0);
@@ -1477,52 +1490,24 @@ private slots:
         QCOMPARE(dlg.titleLabel()->text(), QStringLiteral("Tipologia para 2 ligações"));
         QCOMPARE(dlg.applyButton()->text(), QStringLiteral("Aplicar aos 2 e abrir L-101"));
 
-        // Verifica os 3 grupos de capacidade mecanica na tabela
-        bool foundFullGroup = false;
-        bool foundResOnlyGroup = false;
-        bool foundNoModelGroup = false;
-        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
-            const auto *it = dlg.table()->item(r, 0);
-            if (!it) {
-                continue;
-            }
-            if (!(it->flags() & Qt::ItemIsSelectable)) {
-                if (it->text().contains(QStringLiteral("Com resposta mecânica completa"))) {
-                    foundFullGroup = true;
-                } else if (it->text().contains(QStringLiteral("Somente resistência"))) {
-                    foundResOnlyGroup = true;
-                } else if (it->text().contains(QStringLiteral("Sem modelo mecânico"))) {
-                    foundNoModelGroup = true;
-                }
-            }
-        }
-        QVERIFY2(foundFullGroup, "Deve exibir o grupo 'Com resposta mecanica completa'");
-        // R7: todas as tipologias sem modelo mecanico validado migraram para o grupo proprio; os grupos antigos "Somente resistencia" e "Sem modelo" so existiriam
-        // para tipologia validada com essa capacidade (hoje nenhuma). O grupo novo e o que carrega a categoria.
-        QVERIFY2(!foundResOnlyGroup, "Nenhuma tipologia validada tem so Mj,Rd: o grupo antigo nao deve aparecer");
-        // o grupo antigo "Sem modelo mecanico" continua a existir, mas SO com tipologias validadas (as bases sem tracao); as nao validadas estao no grupo novo
+        // Grupos por metodo (substituem os antigos grupos de capacidade): validadas no modelo mecanico, as demais na formulacao analitica
         {
-            bool inOldGroup = false;
+            QStringList headers;
             for (int r = 0; r < dlg.table()->rowCount(); ++r) {
                 const auto *it = dlg.table()->item(r, 0);
                 if (!it) {
                     continue;
                 }
                 if (!(it->flags() & Qt::ItemIsSelectable)) {
-                    inOldGroup = it->text().contains(QStringLiteral("Sem modelo mecânico — verifica"));
+                    headers << it->text();
                     continue;
                 }
-                if (inOldGroup) {
-                    QVERIFY2(Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(it->data(Qt::UserRole).toInt()), "tipologia nao validada no grupo antigo");
-                }
+                QVERIFY(!headers.isEmpty());
+                const bool validated = Structura::App::Services::TypologyCapabilityService::mechanicalModelValidated(it->data(Qt::UserRole).toInt());
+                QCOMPARE(headers.last().startsWith(QStringLiteral("Modelo mecânico completo")), validated);
             }
+            QCOMPARE(headers, (QStringList {QStringLiteral("Modelo mecânico completo (resistência, rigidez e curva M–θ)"), QStringLiteral("Verificação analítica (NBR e normas de referência)")}));
         }
-        bool foundNotValidated = false;
-        for (int r = 0; r < dlg.table()->rowCount(); ++r) {
-            const auto *it = dlg.table()->item(r, 0);
-            foundNotValidated = foundNotValidated || (it && !(it->flags() & Qt::ItemIsSelectable) && it->text().contains(QStringLiteral("sem modelo mecânico validado")));
-        }
-        QVERIFY2(foundNotValidated, "Deve exibir o grupo 'Verificação de resistência — sem modelo mecânico validado'");
 
         // Seleciona chapa de extremidade (kEndPlate): par 1 (W) compativel, par 2 (U) incompativel pela regra F6
         QVERIFY(dlg.selectTypology(NodeConnection::kEndPlate));
@@ -1737,21 +1722,19 @@ private slots:
 
         Structura::UI::TypologySelectionDialog dlg;
         auto *table = dlg.table();
-        QCOMPARE(table->columnCount(), 3);
+        QCOMPARE(table->columnCount(), 2);   // a coluna "Rigidez e curva M-theta" saiu: o titulo do grupo informa
         QCOMPARE(table->horizontalHeaderItem(0)->text(), QStringLiteral("Tipologia"));
         QCOMPARE(table->horizontalHeaderItem(1)->text(), QStringLiteral("Resistência"));
-        QCOMPARE(table->horizontalHeaderItem(2)->text(), QStringLiteral("Rigidez e curva M–θ"));
         QVERIFY(dlg.selectTypology(NodeConnection::kEndPlate));
         const int row = table->currentRow();
         QCOMPARE(table->item(row, 0)->text(), ConnectionService::typeName(NodeConnection::kEndPlate));   // nome inteiro, sem o grupo colado
-        QCOMPARE(table->item(row, 2)->text(), QStringLiteral("● completa"));
-        QVERIFY2(table->item(row, 2)->data(Qt::UserRole + 1).isValid(), "curva em chip");
         auto *drawing = dlg.findChild<Structura::UI::ConnectionPreview *>(QStringLiteral("typologyPreview"));
         QVERIFY2(drawing && drawing->isDimensioned2D() && drawing->supportsDimensioned2D(), "desenho cotado da tipologia");
 
         Harness h;
         h.connections = makeSet(2);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.resize(1400, 500);
         panel.show();
         panel.selectRow(0);
@@ -1769,6 +1752,7 @@ private slots:
         Harness h;
         h.connections = makeSet(3);
         ConnectionManagerPanel panel(h.callbacks());
+        panel.setGrouping(QStringLiteral("none"));
         panel.verifyAll();
         QCOMPARE(panel.cellText(0, 0), QStringLiteral("L-001"));
         const QRegularExpression ratio(QStringLiteral("^(✔|✖).*[0-9],[0-9][0-9]$"));
@@ -2786,7 +2770,7 @@ private slots:
     }
 
     // B2: teste diferencial campo a campo entre o caminho legado (pre-ad87586) e a sessao pre-indexada (StateSession)
-    // em ref_perfis_W.dat, inc6_t143_projeto.dat, inc6_t147_projeto.dat e build-dev/tmp/lote_10_ligacoes.dat.
+    // em ref_perfis_W.dat, inc6_t143_projeto.dat, inc6_t147_projeto.dat e lote_10_ligacoes.dat (gerado pelo teste).
     void b2_stateSessionPreIndexedMatchesLegacyPathFieldByField()
     {
         using namespace Structura::App;
@@ -2796,14 +2780,21 @@ private slots:
             QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"),
             QStringLiteral("docs/architecture/joint_engine/visual/inc6_t143_projeto.dat"),
             QStringLiteral("docs/architecture/joint_engine/visual/inc6_t147_projeto.dat"),
-            QStringLiteral("build-dev/tmp/lote_10_ligacoes.dat")
+            QStringLiteral("lote_10_ligacoes.dat")   // gerado abaixo, em pasta temporaria
         };
+
+        QTemporaryDir generated;
+        QVERIFY(generated.isValid());
+        {
+            QString err;
+            QVERIFY2(GridModelFixture::writeGridModel(generated.filePath(QStringLiteral("lote_10_ligacoes.dat")), 3, 2, 2, 12, &err), qPrintable(err));
+        }
 
         int totalFiles = 0;
         int totalConnections = 0;
 
         for (const QString &rel : relPaths) {
-            const QString path = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(rel);
+            const QString path = rel == QStringLiteral("lote_10_ligacoes.dat") ? generated.filePath(rel) : QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(rel);
             QVERIFY2(QFile::exists(path), qPrintable(QStringLiteral("Fixture ausente: %1").arg(path)));
             ++totalFiles;
 
@@ -3376,6 +3367,9 @@ private slots:
     // entra no Ctrl+Z / Ctrl+Y, grava [DESIGN_SETTINGS] no .dat ao salvar/reabrir e pergunta ao fechar sem salvar.
     void a2_nodeDeclarationsMarkDirtyUndoRedoSaveReopenAndPromptOnClose()
     {
+#if !defined(STRUCTURA_DEV_BUILD)
+        QSKIP("NAO EXECUTADO (requer-build-de-desenvolvimento): a analise precisa do solver, que o build protegido recusa sem licenca");
+#endif
         const QString srcDat = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"));
         QVERIFY(QFile::exists(srcDat));
         QTemporaryDir tmpDir;
@@ -3409,7 +3403,7 @@ private slots:
         QApplication::processEvents();
         auto *mgr = w.findChild<ConnectionManagerPanel *>();
         QVERIFY(mgr != nullptr);
-        mgr->selectRow(0);
+        QVERIFY(mgr->selectConnectionId(1));
         QApplication::processEvents();
 
         QPushButton *analyzeBtn = nullptr;
@@ -3478,7 +3472,7 @@ private slots:
                 dlg->accept();
             }
         });
-        mgr->selectRow(0);
+        QVERIFY(mgr->selectConnectionId(1));
         QTest::mouseClick(analyzeBtn, Qt::LeftButton);
         QApplication::processEvents();
         QCOMPARE(sysAfterUndo, 0);
@@ -3509,7 +3503,7 @@ private slots:
         QApplication::processEvents();
         auto *mgr2 = w.findChild<ConnectionManagerPanel *>();
         QVERIFY(mgr2 != nullptr);
-        mgr2->selectRow(0);
+        QVERIFY(mgr2->selectConnectionId(1));
         QPushButton *analyzeBtn2 = nullptr;
         for (auto *b : mgr2->findChildren<QPushButton *>()) {
             if (b->text().contains(QStringLiteral("Analisar nó"))) { analyzeBtn2 = b; break; }
@@ -3534,6 +3528,9 @@ private slots:
     // marca a analise global como desatualizada.
     void a2_structuralSystemDoesNotMarkAnalysisStaleWhileSolverParamDoes()
     {
+#if !defined(STRUCTURA_DEV_BUILD)
+        QSKIP("NAO EXECUTADO (requer-build-de-desenvolvimento): a analise precisa do solver, que o build protegido recusa sem licenca");
+#endif
         const QString srcDat = QDir(QStringLiteral(STRUCTURA_SOURCE_DIR)).filePath(QStringLiteral("docs/architecture/joint_engine/visual/ref_perfis_W.dat"));
         QVERIFY2(QFile::exists(srcDat), "ref_perfis_W.dat ausente");
         QTemporaryDir tmpDir;
@@ -3569,7 +3566,7 @@ private slots:
         auto *mgr = w.findChild<ConnectionManagerPanel *>();
         QVERIFY(mgr != nullptr);
         mgr->verifyAll();
-        mgr->selectRow(0);
+        QVERIFY(mgr->selectConnectionId(1));
         QApplication::processEvents();
         const auto stBefore = mgr->stateOf(1);
         QVERIFY(stBefore.has_value());
@@ -3662,6 +3659,7 @@ private slots:
         h.connections = makeSet(3);
         for (const QSize size : {QSize(1366, 460), QSize(1920, 700)}) {
             ConnectionManagerPanel panel(h.callbacks());
+            panel.setGrouping(QStringLiteral("none"));
             panel.resize(size);
             panel.show();
             panel.verifyAll();
@@ -3702,7 +3700,11 @@ private slots:
                 if (!item || item->text().isEmpty()) {
                     continue;
                 }
-                const int usable = std::max(10, table->columnWidth(col) - 8);
+                int cellWidth = table->columnWidth(col);
+                for (int extra = 1; extra < table->columnSpan(row, col); ++extra) {   // linha de grupo: celula mesclada
+                    cellWidth += table->columnWidth(col + extra);
+                }
+                const int usable = std::max(10, cellWidth - 8);
                 int longest = 0;
                 for (const QString &word : item->text().simplified().split(QLatin1Char(' '))) {
                     longest = std::max(longest, fm.horizontalAdvance(word));

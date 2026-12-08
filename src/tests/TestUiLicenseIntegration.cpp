@@ -9,6 +9,13 @@ using namespace structura_license;
 using namespace Structura::App;
 using namespace Structura::UI;
 
+// chave sorteada por este build (src/tests/CMakeLists.txt): a mesma que cifra as fixtures .enc ao lado do executavel
+static std::string buildTestKey()
+{
+    QFile file(QStringLiteral(STRUCTURA_TEST_KEY_FILE));
+    return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toStdString() : std::string();
+}
+
 class TestUiLicenseIntegration : public QObject
 {
     Q_OBJECT
@@ -35,6 +42,7 @@ private slots:
 
 void TestUiLicenseIntegration::initTestCase()
 {
+    QCOMPARE(buildTestKey().size(), std::size_t(64));
 #ifdef _WIN32
     _putenv("STRUCTURA_TEST_DLL_KEY=");
 #else
@@ -84,7 +92,7 @@ void TestUiLicenseIntegration::testLoginPassesWithActiveSession()
     active.licenseToken = "active_jwt_token_test";
     active.licenseId = 101;
     active.userId = 42;
-    active.dllKey = "689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10";
+    active.dllKey = buildTestKey();
     active.fingerprint = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     SetActiveClientSession(active);
@@ -104,7 +112,7 @@ void TestUiLicenseIntegration::testSessionPersistenceRestoreAndWipe()
     session.licenseToken = "persist_jwt_token_test";
     session.licenseId = 202;
     session.userId = 84;
-    session.dllKey = "689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10";
+    session.dllKey = buildTestKey();
     session.fingerprint = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
 
     // Salva em disco
@@ -199,7 +207,7 @@ void TestUiLicenseIntegration::testKeystoneEnforcedBeforeOfficialCalculation()
 
     // Caso B: Com dllKey de release autenticada, porém sem Keystone K válido do servidor
     ClientSession offlineSession;
-    offlineSession.dllKey = "689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10";
+    offlineSession.dllKey = buildTestKey();
     offlineSession.licenseToken = "unauthenticated_test_token";
     offlineSession.licenseId = 1;
     offlineSession.online = true;

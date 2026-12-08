@@ -348,7 +348,7 @@ private slots:
 
     void distributedMomentCantileverReaction()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -410,7 +410,7 @@ private slots:
 
     void solverSectionRotationChangesBendingStiffness()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -446,7 +446,7 @@ private slots:
 
     void rotatedSectionKeepsGlobalEndForcesAndReportedAxes()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -506,7 +506,7 @@ private slots:
 
     void viewportLocalAxesMatchSolverAxesForAnyOrientationAndRotation()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -559,7 +559,7 @@ private slots:
 
     void momentDiagramsArePlottedOnTheTensionSideForAnySectionRotation()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -638,7 +638,7 @@ private slots:
 
     void sectionRotationDoesNotChangeTheBarLocalAxes()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -685,7 +685,7 @@ private slots:
 
     void verticalColumnBendsAboutLocalZInTheFramePlane()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -784,7 +784,7 @@ private slots:
 
     void nearVerticalColumnKeepsTheSameMomentSignOnBothSides()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -818,7 +818,7 @@ private slots:
 
     void solverRigidOffsetCreatesEccentricMoment()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -850,7 +850,7 @@ private slots:
     }
     void solverSecondOrderColumnMatchesClosedForm()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -892,7 +892,7 @@ private slots:
     // ---- referencias do solver: funcoes de estabilidade, deformacao por cortante, incremento de carga e avisos -------------------------------------------
     void solverStabilityFunctionsAreExactForCompressionAndTension()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -915,7 +915,7 @@ private slots:
     }
     void solverShearDeformationAddsTimoshenkoTerm()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -933,7 +933,7 @@ private slots:
     }
     void solverSecondOrderReportsCriticalLoadFactor()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -956,7 +956,7 @@ private slots:
     }
     void solverSecondOrderIncrementsMatchDirectIteration()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -972,7 +972,7 @@ private slots:
     }
     void solverWarnsAboutDofsWithoutStiffness()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -984,7 +984,7 @@ private slots:
     }
     void solverRigidEndZonesMatchClosedForm()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1017,7 +1017,7 @@ private slots:
     }
     void solverWarpingTorsionMatchesVlasovClosedForm()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1068,7 +1068,7 @@ private slots:
 
     void solverShearCenterOffsetCouplesFlexureAndTorsion()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1104,7 +1104,7 @@ private slots:
 #ifndef STRUCTURA_EDITION_DEMO   // usa recursos exclusivos da edicao Comercial
     void flexuralTorsionalBucklingMatchesClosedForm()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1163,7 +1163,7 @@ private slots:
 
     void solverMatchesTextbookFrameSolutions()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1250,7 +1250,7 @@ private slots:
 
     void solverWarpingIsContinuousBetweenCollinearMembers()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1284,7 +1284,7 @@ private slots:
 
     void solverTaperedMemberMatchesIntegratedDeflection()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -1367,7 +1367,7 @@ private slots:
     }
     void solverTensionOnlyTiesDeactivateWhenShortening()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -2017,7 +2017,7 @@ private slots:
 #ifndef STRUCTURA_EDITION_DEMO   // usa recursos exclusivos da edicao Comercial
     void bucklingMatchesEulerLoad()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -2180,7 +2180,7 @@ private slots:
     void dynamicsMatchesSingleDofReference()
     {
         using Structura::App::Services::DynamicsService;
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -2287,7 +2287,7 @@ private slots:
 #ifndef STRUCTURA_EDITION_DEMO   // usa recursos exclusivos da edicao Comercial
     void modalMatchesCantileverFrequency()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3286,7 +3286,7 @@ private slots:
 #endif
     void solverEndReleaseGivesProppedCantilever()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3320,7 +3320,7 @@ private slots:
     }
     void exampleGalpaoLoadsAndSolves()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         const QString example = QStringLiteral(STRUCTURA_SOURCE_DIR "/Examples/galpao_3_andares.dat");
         if (!QFile::exists(dll) || !QFile::exists(example)) {
             QSKIP("rds.dll ou exemplo nao encontrados.");
@@ -3382,7 +3382,7 @@ private slots:
     }
     void exampleGalpaoWithCoupledSlabBody()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         const QString example = QStringLiteral(STRUCTURA_SOURCE_DIR "/Examples/galpao_3_andares.dat");
         if (!QFile::exists(dll) || !QFile::exists(example)) {
             QSKIP("rds.dll ou exemplo nao encontrados.");
@@ -3480,7 +3480,7 @@ private slots:
 
     void shellOnlyModelSolvesWithoutBars()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada.");
         }
@@ -3523,7 +3523,7 @@ private slots:
 
     void memberEndForcesSatisfyEquilibriumUnderDistributedLoad()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3642,7 +3642,7 @@ private slots:
 
     void memberActionsThroughTheBridge()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3675,7 +3675,7 @@ private slots:
 
     void plasticHingeThroughTheBridge()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3771,7 +3771,7 @@ private slots:
 #ifndef STRUCTURA_EDITION_DEMO   // usa recursos exclusivos da edicao Comercial
     void effectiveLengthsFromBuckling()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada na raiz do repositorio.");
         }
@@ -3835,7 +3835,7 @@ private slots:
 
     void orthotropicShellMaterial()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada.");
         }
@@ -3965,7 +3965,7 @@ private slots:
     void constructionStagesAccumulateAndReduceStiffness()
     {
         using namespace Structura::App::Services;
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada.");
         }
@@ -4093,7 +4093,7 @@ private slots:
 
     void plasticHingeDefinedInProjectYieldsInAnalysis()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada.");
         }
@@ -4133,7 +4133,7 @@ private slots:
 
     void plasticHingesInPortalFrameAndDialog()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
         if (!QFile::exists(dll)) {
             QSKIP("rds.dll nao encontrada.");
         }
@@ -4178,8 +4178,8 @@ private slots:
 
     void solverDllsEnforceExportHidingAndCryptographicAuthentication()
     {
-        const QString rdsPath = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
-        const QString mefsPath = QStringLiteral(STRUCTURA_SOURCE_DIR "/mefs.dll");
+        const QString rdsPath = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
+        const QString mefsPath = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/mefs.dll");
         if (!QFile::exists(rdsPath) || !QFile::exists(mefsPath)) {
             QSKIP("rds.dll ou mefs.dll nao encontradas na raiz do repositorio.");
         }

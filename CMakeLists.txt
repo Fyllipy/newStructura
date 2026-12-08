@@ -813,18 +813,21 @@ if (EXISTS "${CMAKE_SOURCE_DIR}/mefs.enc")
     message(STATUS "Using encrypted FEM shell (mefs.enc) from repository root")
 endif()
 
+# pasta das DLLs em claro do build de desenvolvimento (tools/preparar_worktree.ps1 aponta para uma pasta isolada)
+set(STRUCTURA_DEV_SOLVER_DIR "${CMAKE_SOURCE_DIR}" CACHE PATH "Pasta com rds.dll e mefs.dll de desenvolvimento")
+
 if (STRUCTURA_DEV_BUILD)
-    if (EXISTS "${CMAKE_SOURCE_DIR}/rds.dll")
+    if (EXISTS "${STRUCTURA_DEV_SOLVER_DIR}/rds.dll")
         add_custom_command(TARGET StructuraRibbon3D POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_SOURCE_DIR}/rds.dll" "$<TARGET_FILE_DIR:StructuraRibbon3D>"
+                    "${STRUCTURA_DEV_SOLVER_DIR}/rds.dll" "$<TARGET_FILE_DIR:StructuraRibbon3D>"
             VERBATIM
         )
     endif()
-    if (EXISTS "${CMAKE_SOURCE_DIR}/mefs.dll")
+    if (EXISTS "${STRUCTURA_DEV_SOLVER_DIR}/mefs.dll")
         add_custom_command(TARGET StructuraRibbon3D POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${CMAKE_SOURCE_DIR}/mefs.dll" "$<TARGET_FILE_DIR:StructuraRibbon3D>"
+                    "${STRUCTURA_DEV_SOLVER_DIR}/mefs.dll" "$<TARGET_FILE_DIR:StructuraRibbon3D>"
             VERBATIM
         )
     endif()

@@ -231,7 +231,7 @@ private slots:
     void groupingByNodeTypeAndLevel()
     {
         auto m = makeModel();
-        QCOMPARE(m.groupings(), (QStringList {QStringLiteral("none"), QStringLiteral("node"), QStringLiteral("type"), QStringLiteral("level")}));
+        QCOMPARE(m.groupings(), (QStringList {QStringLiteral("method"), QStringLiteral("none"), QStringLiteral("node"), QStringLiteral("type"), QStringLiteral("level")}));
         m.setGrouping(QStringLiteral("node"));
         auto groups = m.groups();
         QVERIFY2(groups.size() >= 4, qPrintable(QString::number(groups.size())));

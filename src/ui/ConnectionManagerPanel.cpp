@@ -87,7 +87,8 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     m_searchEdit->setClearButtonEnabled(true);
     m_searchEdit->setToolTip(tr("Busca em todas as colunas, sem diferenciar maiúsculas nem acentos."));
     m_groupCombo = new QComboBox;
-    m_groupCombo->setToolTip(tr("Agrupa as linhas por nó, tipologia ou pórtico/nível."));
+    m_groupCombo->setToolTip(tr("Agrupa as linhas por método de análise, nó, tipologia ou pórtico/nível."));
+    m_groupCombo->addItem(tr("Agrupar por: método"), QStringLiteral("method"));
     m_groupCombo->addItem(tr("Agrupar por: nenhum"), QStringLiteral("none"));
     m_groupCombo->addItem(tr("Agrupar por: nó"), QStringLiteral("node"));
     m_groupCombo->addItem(tr("Agrupar por: tipologia"), QStringLiteral("type"));
@@ -241,6 +242,12 @@ ConnectionManagerPanel::ConnectionManagerPanel(Callbacks callbacks, QWidget *par
     actionsRow->addWidget(m_sumGoToField, 1);
     actionsSlot->addLayout(actionsRow);
     m_sumState->hide();   // o estado geral ja aparece no selo e na linha "Resistência/Ao requerido": nao se repete (texto mantido para leitura)
+    m_sumDelivers = new QLabel;
+    m_sumDelivers->setObjectName(QStringLiteral("summaryDelivers"));
+    m_sumDelivers->setWordWrap(true);
+    m_sumDelivers->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+    m_sumDelivers->hide();
+    sideLayout->addWidget(m_sumDelivers);
     auto *stateCaption = new QLabel(tr("Estado"));
     ConnectionStyle::markSectionHeader(stateCaption);
     stateCaption->setStyleSheet(QStringLiteral("font-weight:700; font-size:10pt; color:#0a6a9b; border-bottom:1px solid #cbd4e2;"));
@@ -882,6 +889,8 @@ void ConnectionManagerPanel::rebuildTable()
                 auto *item = new QTableWidgetItem(col == 0 ? QStringLiteral("▾ %1  (%2)").arg(g.title).arg(g.rows.size()) : QString());
                 item->setFlags(Qt::ItemIsEnabled);   // nao selecionavel
                 item->setFont(boldFont);
+                item->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                item->setSizeHint(QSize(1, m_table->fontMetrics().height() + 8));   // celula mesclada: o titulo nao pode alargar a coluna ID
                 item->setBackground(QColor(0xe9, 0xed, 0xf3));
                 item->setForeground(QColor(0x20, 0x28, 0x34));
                 m_table->setItem(row, col, item);
@@ -953,7 +962,7 @@ int ConnectionManagerPanel::preferredHeight() const
     if (m_sumTitle && !m_sumBlock->text().isEmpty()) {
         const int w = 220;
         const int summaryHeight = std::max(28, m_sumTitle->heightForWidth(w - 36)) + m_sumOpen->sizeHint().height()
-                                + m_sumBlock->heightForWidth(w) + m_sumCause->heightForWidth(w) + 64;
+                                + m_sumBlock->heightForWidth(w) + m_sumCause->heightForWidth(w) + (m_sumDelivers->text().isEmpty() ? 0 : m_sumDelivers->heightForWidth(w)) + 64;
         middle = std::max(middle, summaryHeight);
     }
     // controles (busca, filtros, botoes, resumo de contagem) + area central (tabela / resumo)
@@ -1014,6 +1023,8 @@ void ConnectionManagerPanel::updateSummaryPanel()
         m_sumState->clear();
         m_sumBlock->clear();
         m_sumCause->clear();
+        m_sumDelivers->clear();
+        m_sumDelivers->hide();
         m_sumImage->clear();
         m_sumImage->setStyleSheet(QString());
         m_sumDrawing->hide();
@@ -1037,6 +1048,8 @@ void ConnectionManagerPanel::updateSummaryPanel()
     }
     m_sumBlock->setText(html.join(QStringLiteral("<br>")));
     m_sumCause->setText(s.cause);
+    m_sumDelivers->setText(s.delivers);
+    m_sumDelivers->setVisible(!s.delivers.isEmpty());
     const auto visual = rows.isEmpty() || connectionIndexAt(rows.first().row()) < 0 ? ConnectionStateService::VisualState::NotCalculated : ConnectionStateService::visualState(state);
     m_sumImage->setText(ConnectionStateService::visualSymbol(visual));
     m_sumImage->setStyleSheet(QStringLiteral("font-size:15px;font-weight:700;color:white;border-radius:14px;background:%1;").arg(ConnectionStateService::visualColorHex(visual)));

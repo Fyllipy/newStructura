@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <vector>
@@ -423,8 +424,14 @@ void TestRealRepoEncryptedDllsWithDeliveredKey() {
     assert(GetFileAttributesA("mefs.enc") != INVALID_FILE_ATTRIBUTES);
 
     // 2. Chave de release da versao 2 (0.9.0) gerada por server/tools/encrypt_dll.py e entregue no login
-    const std::string validDllKey = "689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10";
-    const std::string oldV1Key = "bf7e76affa7cbad50f5bc33d9a5e9a6c869be411f79289bae1baf202cd1f7c63";
+    // a chave do rds.enc sob teste vem de fora: nenhuma chave fica no repositorio
+    const char* delivered = std::getenv("STRUCTURA_M5_DLL_KEY");
+    if (delivered == nullptr || std::strlen(delivered) != 64) {
+        std::cout << "[NAO EXECUTADO] defina STRUCTURA_M5_DLL_KEY com a chave do rds.enc sob teste" << std::endl;
+        return;
+    }
+    const std::string validDllKey = delivered;
+    const std::string oldV1Key(64, '1');   // qualquer outra chave
     ClientSession validSession;
     validSession.online = true;
     validSession.dllKey = validDllKey;
@@ -466,7 +473,7 @@ void TestRealRepoEncryptedDllsWithDeliveredKey() {
 
     // 5. Teste de chave errada / rotacionada: chave de outra versao DEVE falhar com MAC mismatch
     ClientSession badSession = validSession;
-    badSession.dllKey = "1111111111111111111111111111111111111111111111111111111111111111"; // Chave de versao diferente
+    badSession.dllKey = std::string(64, '2'); // Chave diferente
     ScopedDecryptedDll badModule = LoadEncryptedDll("rds.enc", badSession);
     assert(badModule.ok == false);
     assert(badModule.handle == nullptr);

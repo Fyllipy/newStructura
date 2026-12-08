@@ -52,7 +52,11 @@ inline void fitTableRows(QTableWidget *table)
             if (!item || item->text().isEmpty()) {
                 continue;
             }
-            const int usable = std::max(10, table->columnWidth(col) - 10);
+            int cellWidth = table->columnWidth(col);
+            for (int extra = 1; extra < table->columnSpan(row, col); ++extra) {   // celula mesclada: o texto usa a largura de todas as colunas
+                cellWidth += table->columnWidth(col + extra);
+            }
+            const int usable = std::max(10, cellWidth - 10);
             const QString text = item->text();
             const QString key = fontKey + QLatin1Char('|') + QString::number(usable) + QLatin1Char('|') + text;
             auto found = measured.constFind(key);

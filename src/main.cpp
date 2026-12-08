@@ -22,6 +22,7 @@
 #include <QIcon>
 #include <QPainter>
 #include <QPixmap>
+#include <QRandomGenerator>
 #include <QSplashScreen>
 #include <QSurfaceFormat>
 #include <QTranslator>
@@ -234,10 +235,13 @@ int main(int argc, char *argv[])
     splash.setProgress(88, QObject::tr("Validando licença de uso…"));
 #if defined(STRUCTURA_DEV_BUILD)
     // BUILD DE DESENVOLVIMENTO (e somente ele): sem login nem validacao no servidor de licencas.
-    // O solver carrega a DLL em claro (ou a .enc com a chave de teste) e calcula no modo offline de testes.
+    // O solver carrega a DLL em claro e calcula no modo offline de testes.
     // Os builds de release (STRUCTURA_DEV_BUILD=OFF) nao compilam este trecho e mantem todas as protecoes.
     if (qEnvironmentVariableIsEmpty("STRUCTURA_TEST_DLL_KEY")) {
-        qputenv("STRUCTURA_TEST_DLL_KEY", "689e4efd8e345fb49aeeae4ab42d29689d2eba244eedfcebc3900bdf92066d10");
+        // sorteada a cada execucao: so marca o modo offline de testes e nao abre nenhum arquivo cifrado
+        quint32 random[8] {};
+        QRandomGenerator::system()->fillRange(random);
+        qputenv("STRUCTURA_TEST_DLL_KEY", QByteArray(reinterpret_cast<const char *>(random), sizeof(random)).toHex());
     }
     splash.setProgress(88, QObject::tr("Build de desenvolvimento: licença dispensada."));
 #else

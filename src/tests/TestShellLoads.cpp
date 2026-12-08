@@ -285,7 +285,7 @@ private slots:
     // ---------------------------------------------------------------- solver: reacoes opostas as cargas
     void reactionsBalanceThePointLoadsInTheSolver()
     {
-        const QString dll = QStringLiteral(STRUCTURA_SOURCE_DIR "/mefs.dll");
+        const QString dll = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/mefs.dll");
         if (!QFile::exists(dll)) {
             QSKIP("mefs.dll nao encontrada na raiz do repositorio.");
         }

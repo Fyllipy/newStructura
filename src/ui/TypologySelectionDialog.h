@@ -3,10 +3,8 @@
 // U2 (Fase 3, Bloco 2) — Escolha de tipologia (mockup 03_tipologia.html):
 //   - Cabecalho com as N ligacoes que serao criadas ("Tipologia para N ligacao(oes)") e chips de cada par;
 //   - Busca por texto (sem diferenciar maiusculas/acentos) + filtro "Aplicaveis a todos os pares" / "Todas";
-//   - Tabela agrupada nos 3 grupos de capacidade mecanica:
-//       1. "Com resposta mecânica completa"
-//       2. "Somente resistência — sem rigidez, não permite classificar"
-//       3. "Sem modelo mecânico — verifica resistência, comparação ficará indeterminada"
+//   - Tabela agrupada por METODO de analise (TypologyCapabilityService::methodOf): modelo mecanico completo, formulacao analitica da NBR
+//     e, quando houver tipologia liberada, analise numerica (CBFEM);
 //   - Painel lateral com desenho 2D da tipologia selecionada, tabela "Compatibilidade geométrica por par"
 //     (usando as regras reais de familia F6 e dominio de ConnectionService::evaluate) e botao
 //     "Aplicar aos N e abrir L-xxx".
@@ -27,12 +25,10 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPainter>
 #include <QPushButton>
 #include <QSet>
 #include <QUuid>
 #include <QSplitter>
-#include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QVector>
@@ -44,46 +40,6 @@
 #include <vector>
 
 namespace Structura::UI {
-
-/// Pinta o texto da celula como chip arredondado quando ha cor em Qt::UserRole + 1 (mockup 03_tipologia).
-class ChipDelegate final : public QStyledItemDelegate
-{
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        const QVariant color = index.data(Qt::UserRole + 1);
-        if (!color.isValid()) {
-            QStyledItemDelegate::paint(painter, option, index);
-            return;
-        }
-        QStyleOptionViewItem plain = option;
-        initStyleOption(&plain, index);
-        const QString text = plain.text;
-        plain.text.clear();
-        const QWidget *widget = option.widget;
-        (widget ? widget->style() : QApplication::style())->drawControl(QStyle::CE_ItemViewItem, &plain, painter, widget);
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        const QFontMetrics fm(plain.font);
-        const QRectF chip(option.rect.left() + 6.0, option.rect.center().y() - fm.height() / 2.0 - 2.0, fm.horizontalAdvance(text) + 16.0, fm.height() + 4.0);
-        const QColor ink = color.value<QColor>();
-        painter->setPen(QPen(ink, 1.0));
-        painter->setBrush(QColor(Qt::white));
-        painter->drawRoundedRect(chip, 4.0, 4.0);
-        painter->setFont(plain.font);
-        painter->drawText(chip, Qt::AlignCenter, text);
-        painter->restore();
-    }
-    [[nodiscard]] QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        QSize size = QStyledItemDelegate::sizeHint(option, index);
-        if (index.data(Qt::UserRole + 1).isValid()) {
-            size.rwidth() += 28;
-        }
-        return size;
-    }
-};
 
 class TypologySelectionDialog final : public QDialog
 {
@@ -231,14 +187,13 @@ public:
         filterRow->addWidget(m_filterAllBtn);
         root->addLayout(filterRow);
 
-        // Corpo: tabela agrupada em 3 grupos (esquerda) + detalhe/desenho/compatibilidade por par (direita)
+        // Corpo: tabela agrupada por metodo (esquerda) + detalhe/desenho/compatibilidade por par (direita)
         auto *bodyLayout = new QHBoxLayout;
         bodyLayout->setSpacing(12);
 
-        m_table = new QTableWidget(0, 3, this);
+        m_table = new QTableWidget(0, 2, this);
         m_table->setObjectName(QStringLiteral("typologyTable"));
-        m_table->setHorizontalHeaderLabels({QObject::tr("Tipologia"), QObject::tr("Resistência"), QObject::tr("Rigidez e curva M–θ")});
-        m_table->setItemDelegate(new ChipDelegate(m_table));
+        m_table->setHorizontalHeaderLabels({QObject::tr("Tipologia"), QObject::tr("Resistência")});
         m_table->setWordWrap(true);
         m_table->verticalHeader()->hide();
         m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -246,7 +201,6 @@ public:
         m_table->setSelectionMode(QAbstractItemView::SingleSelection);
         m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
         m_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-        m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
         m_table->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);   // nomes inteiros (quebram a linha se preciso)
         bodyLayout->addWidget(m_table, 3);
 
@@ -270,6 +224,12 @@ public:
         m_detailSummary->setWordWrap(true);
         m_detailSummary->setStyleSheet(QStringLiteral("color:#5b6777; font-size:8.5pt;"));
         detailLayout->addWidget(m_detailSummary);
+
+        m_detailDelivers = new QLabel(detailCard);
+        m_detailDelivers->setObjectName(QStringLiteral("typologyDelivers"));
+        m_detailDelivers->setWordWrap(true);
+        m_detailDelivers->setStyleSheet(QStringLiteral("color:#1b2430; font-size:9pt; font-weight:600;"));
+        detailLayout->addWidget(m_detailDelivers);
 
         // Barras de cada par: miniatura do no com os numeros e lista (numero, papel, perfil, comprimento, nome/grupo)
         m_miniature = new NodeMiniature(detailCard);
@@ -496,42 +456,6 @@ public:
     }
 
 private:
-    enum class GroupKind {
-        FullMechanical = 0,
-        ResistanceOnly = 1,
-        NoMechanicalModel = 2,
-        NotValidated = 3   ///< sem modelo mecanico validado: so verificacao de resistencia (decisao do dono, rodada R7)
-    };
-
-    [[nodiscard]] static GroupKind classifyGroup(const TypologyRow &row)
-    {
-        if (!row.mechanicalValidated) {
-            return GroupKind::NotValidated;
-        }
-        if (row.momentRotation || row.mechanicalModelId == "EnComponentMethod") {
-            return GroupKind::FullMechanical;
-        }
-        if (row.mechanicalModelId == "NbrResistanceOnly") {
-            return GroupKind::ResistanceOnly;
-        }
-        return GroupKind::NoMechanicalModel;
-    }
-
-    [[nodiscard]] static QString groupTitle(GroupKind kind)
-    {
-        switch (kind) {
-        case GroupKind::FullMechanical:
-            return QObject::tr("Com resposta mecânica completa");
-        case GroupKind::ResistanceOnly:
-            return QObject::tr("Somente resistência — sem rigidez, não permite classificar");
-        case GroupKind::NoMechanicalModel:
-            return QObject::tr("Bases de pilar — só rigidez inicial Sj,ini (sem tração nos chumbadores), sem curva M–θ");
-        case GroupKind::NotValidated:
-            return QObject::tr("Verificação de resistência — sem modelo mecânico validado");
-        }
-        return {};
-    }
-
     [[nodiscard]] static QString foldSearch(const QString &s)
     {
         const QString d = s.normalized(QString::NormalizationForm_D).toLower();
@@ -659,10 +583,12 @@ private:
         m_table->setRowCount(0);
         int firstSelectableRow = -1;
 
-        for (const GroupKind group : {GroupKind::FullMechanical, GroupKind::ResistanceOnly, GroupKind::NoMechanicalModel, GroupKind::NotValidated}) {
+        using Structura::App::Services::AnalysisMethod;
+        using Structura::App::Services::TypologyCapabilityService;
+        for (const AnalysisMethod group : {AnalysisMethod::MechanicalModel, AnalysisMethod::AnalyticalNbr, AnalysisMethod::Numerical}) {
             std::vector<const TypologyRow *> groupRows;
             for (const auto &row : m_rows) {
-                if (classifyGroup(row) != group) {
+                if (TypologyCapabilityService::methodOf(row.type) != group) {
                     continue;
                 }
                 if (!query.isEmpty()) {
@@ -696,8 +622,8 @@ private:
             // Linha de cabecalho do grupo (nao selecionavel)
             const int headerRow = m_table->rowCount();
             m_table->insertRow(headerRow);
-            m_table->setSpan(headerRow, 0, 1, 3);
-            auto *hdr = new QTableWidgetItem(groupTitle(group));
+            m_table->setSpan(headerRow, 0, 1, 2);
+            auto *hdr = new QTableWidgetItem(TypologyCapabilityService::methodTitle(group));
             hdr->setFlags(Qt::NoItemFlags);
             QFont f = hdr->font();
             f.setBold(true);
@@ -735,31 +661,6 @@ private:
 
                 auto *resistanceItem = new QTableWidgetItem(row->normativeDesign ? QObject::tr("● NBR") : QStringLiteral("—"));
                 m_table->setItem(r, 1, resistanceItem);
-
-                QString mechText;
-                QString mechTip;
-                QColor chipColor;
-                if (group == GroupKind::FullMechanical) {
-                    mechText = QObject::tr("● completa");
-                    mechTip = QObject::tr("Resistência · Sj,ini · Mj,Rd · curva M–θ · classificação");
-                    chipColor = QColor(0x2e, 0x7d, 0x32);
-                } else if (group == GroupKind::NotValidated) {
-                    mechText = QObject::tr("○ só resistência");
-                    mechTip = QObject::tr("Verificação de resistência NBR 8800:2024; modelo mecânico (rigidez e curva M–θ) não validado");
-                    chipColor = QColor(0x5f, 0x7d, 0x8c);
-                } else if (group == GroupKind::ResistanceOnly) {
-                    mechText = QObject::tr("◐ só Mj,Rd");
-                    mechTip = QObject::tr("Resistência · Mj,Rd · sem Sj,ini");
-                    chipColor = QColor(0xb2, 0x6a, 0x00);
-                } else {
-                    mechText = QObject::tr("◐ só Sj,ini");
-                    mechTip = QObject::tr("Resistência NBR e rigidez inicial Sj,ini (sem tração nos chumbadores); sem curva M–θ");
-                    chipColor = QColor(0x5f, 0x7d, 0x8c);
-                }
-                auto *mechItem = new QTableWidgetItem(mechText);
-                mechItem->setToolTip(mechTip);
-                mechItem->setData(Qt::UserRole + 1, chipColor);
-                m_table->setItem(r, 2, mechItem);
             }
         }
 
@@ -770,6 +671,7 @@ private:
             m_selectedType = -1;
             m_detailTitle->setText(QObject::tr("Nenhuma tipologia encontrada"));
             m_detailSummary->clear();
+            m_detailDelivers->clear();
             m_previewDrawing->clear();
             m_pairCompatTable->setRowCount(0);
             m_applyBtn->setEnabled(false);
@@ -819,6 +721,7 @@ private:
         m_selectedType = item->data(Qt::UserRole).toInt();
         m_detailTitle->setText(ConnectionService::typeName(m_selectedType));
         m_detailSummary->setText(ConnectionService::typeSummary(m_selectedType));
+        m_detailDelivers->setText(Structura::App::Services::TypologyCapabilityService::deliversText(m_selectedType));
         showPreview();
         m_applyBtn->setEnabled(m_applyBlockedReason.isEmpty());
         const bool rigidPair = std::any_of(m_pairs.cbegin(), m_pairs.cend(), [](const TargetPair &p) { return p.requiresRigid; });
@@ -853,6 +756,7 @@ private:
     QTableWidget *m_table {nullptr};
     QLabel *m_detailTitle {nullptr};
     QLabel *m_detailSummary {nullptr};
+    QLabel *m_detailDelivers {nullptr};
     ConnectionPreview *m_previewDrawing {nullptr};
     QTableWidget *m_pairCompatTable {nullptr};
     QPushButton *m_applyBtn {nullptr};
