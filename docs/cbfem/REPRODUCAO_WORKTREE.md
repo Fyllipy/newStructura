@@ -50,4 +50,6 @@ Um teste "não executado" no `OFF` não é um teste aprovado.
 
 ## Prova (08/12/2026)
 
-Worktree novo, sem nenhum arquivo ignorado, roteiro acima do começo ao fim: 71/71 no `ctest`. As DLLs carregadas pelos testes têm o mesmo SHA-256 das geradas em `build-dev\_solvers\bin`, e `git diff` dos solvers da raiz ficou vazio.
+Worktree novo, sem arquivo ignorado e **com os `rds.*`/`mefs.*` da raiz apagados**, roteiro acima do começo ao fim: 71/71 no `ctest`. Nos nove testes que usam solver, os únicos saltos são alheios a ele (catálogo embutido no executável, dumps de desenvolvimento, limite da Demo, capturas de tela).
+
+Os testes que carregam o solver pelo caminho usam `STRUCTURA_TEST_SOLVER_DIR`, a mesma pasta de `STRUCTURA_DEV_SOLVER_DIR`. Antes apontavam para a raiz e, com ela presente, carregavam a DLL de release versionada. No `ctest`, um salto conta como aprovado: ao mexer nisso, conferir os saltos rodando o executável com `-o saida.txt,txt`.

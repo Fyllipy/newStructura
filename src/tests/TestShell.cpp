@@ -23,7 +23,7 @@ constexpr double kPi = 3.14159265358979323846;
 
 QString femLibrary()
 {
-    return QStringLiteral(STRUCTURA_SOURCE_DIR "/mefs.dll");
+    return QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/mefs.dll");
 }
 
 int freeEdgeCount(const Mesh &mesh)

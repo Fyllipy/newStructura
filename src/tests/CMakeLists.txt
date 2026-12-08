@@ -28,6 +28,8 @@ function(add_structura_test TARGET_NAME SOURCE_FILE)
     target_compile_definitions(${TARGET_NAME}
         PRIVATE
             STRUCTURA_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+            # solvers que os testes carregam pelo caminho: a mesma pasta das DLLs de desenvolvimento (padrao: raiz)
+            STRUCTURA_TEST_SOLVER_DIR="${STRUCTURA_DEV_SOLVER_DIR}"
     )
 
     if (MSVC)

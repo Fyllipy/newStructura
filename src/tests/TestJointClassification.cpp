@@ -26,8 +26,8 @@ namespace {
 
 QString solverLibrary()
 {
-    const QString enc = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.enc");
-    return QFile::exists(enc) ? enc : QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+    const QString enc = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.enc");
+    return QFile::exists(enc) ? enc : QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
 }
 
 constexpr double kE = 2.0e8;       // kN/m2 (200 GPa)

@@ -20,11 +20,11 @@ namespace {
 
 QString solverLibrary()
 {
-    const QString enc = QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.enc");
+    const QString enc = QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.enc");
     if (QFile::exists(enc)) {
         return enc;
     }
-    return QStringLiteral(STRUCTURA_SOURCE_DIR "/rds.dll");
+    return QStringLiteral(STRUCTURA_TEST_SOLVER_DIR "/rds.dll");
 }
 
 constexpr double kE = 2.0e11;   // Pa (modelo em N e m)
