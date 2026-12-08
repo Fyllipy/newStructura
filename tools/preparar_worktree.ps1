@@ -44,10 +44,12 @@ foreach ($pasta in "Structuradll", "Femdll", "cmake", "tools") {
     if ($LASTEXITCODE -ge 8) { throw "falha ao copiar $pasta" }
 }
 
-foreach ($solver in @(@{pasta = "Structuradll"; alvo = "solver_dll"; dll = "rds.dll" }, @{pasta = "Femdll"; alvo = "fem_dll"; dll = "mefs.dll" })) {
+foreach ($solver in @(@{pasta = "Structuradll"; alvo = "solver_dll"; dll = "rds.dll"; opcoes = @() },
+        @{pasta = "Femdll"; alvo = "fem_dll"; dll = "mefs.dll"; opcoes = @("-DSTRUCTURA_FEM_PROTECT=OFF") })) {
+    $opcoes = $solver.opcoes
     $origem = Join-Path $fonte $solver.pasta
     Wait-FreeMemory
-    Invoke-Step "configurar $($solver.pasta)" { cmake -S $origem -B "$origem\build" -DSTRUCTURA_DEV_BUILD=ON | Out-Null }
+    Invoke-Step "configurar $($solver.pasta)" { cmake -S $origem -B "$origem\build" -DSTRUCTURA_DEV_BUILD=ON @opcoes | Out-Null }
     # PostBuildEventUseInBuild=false: nao roda protect_pe nem a copia para a raiz
     Invoke-Step "compilar $($solver.dll)" { cmake --build "$origem\build" --config Release --target $solver.alvo -- /m:2 /nologo /v:q /p:PostBuildEventUseInBuild=false }
     Copy-Item "$origem\build\bin\Release\$($solver.dll)" $bin -Force

@@ -47,11 +47,17 @@ if (MSVC)
     endif()
 endif()
 
-add_custom_command(TARGET fem_dll POST_BUILD
-    COMMAND python "${CMAKE_CURRENT_SOURCE_DIR}/../tools/protect_pe.py" "$<TARGET_FILE:fem_dll>"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:fem_dll>" "${CMAKE_CURRENT_SOURCE_DIR}/../mefs.dll"
-    COMMENT "Hardening mefs.dll and deploying to repository root"
-)
+# D11 (CBFEM): a protecao do binario so pode ser desligada em build de desenvolvimento. Padrao: ligada, como sempre.
+option(STRUCTURA_FEM_PROTECT "Aplica protect_pe.py e copia mefs.dll para a raiz (desligar so em desenvolvimento)" ON)
+if (STRUCTURA_FEM_PROTECT)
+    add_custom_command(TARGET fem_dll POST_BUILD
+        COMMAND python "${CMAKE_CURRENT_SOURCE_DIR}/../tools/protect_pe.py" "$<TARGET_FILE:fem_dll>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:fem_dll>" "${CMAKE_CURRENT_SOURCE_DIR}/../mefs.dll"
+        COMMENT "Hardening mefs.dll and deploying to repository root"
+    )
+elseif (NOT STRUCTURA_DEV_BUILD)
+    message(FATAL_ERROR "STRUCTURA_FEM_PROTECT=OFF so e permitido com STRUCTURA_DEV_BUILD=ON (build de desenvolvimento)")
+endif()
 
 add_executable(fem_tests tests/fem_tests.cpp)
 target_include_directories(fem_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
