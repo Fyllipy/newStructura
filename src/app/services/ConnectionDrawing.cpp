@@ -1616,6 +1616,9 @@ double drawCatalogDetail(Sheet &s, const SheetBuilder::ConnectionDetail &d, doub
         addSupportContext(c, prims);
     }
     const CatalogGeometry geo = catalogGeometry(prims);
+    if (const QString note = ConnectionSolids::illustrativeNote(c); !note.isEmpty()) {
+        s.text({rx0 + 2.0, ry0 + 2.0}, note.toStdString(), 2.6, l.text, TextAlign::Left, 0.0, true);
+    }
     const FabAssembly fab = FabricationModel::fromConnection(c);
     const std::string previousPrefix = s.groupPrefix;
     s.groupPrefix = "n" + std::to_string(c.nodeId) + "b" + std::to_string(c.memberId) + "/";

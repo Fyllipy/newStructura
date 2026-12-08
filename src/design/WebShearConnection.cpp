@@ -148,15 +148,27 @@ std::vector<Check> checkWebShear(const WebShearInput &in)
         detail::appendChecks(checks, checkBolted(w), "Pressao de contato", " - alma da viga");
         // rasgamento da alma da viga e da(s) tala(s)
         const double edgeWeb = clearWeb(in) > 0.0 ? std::max(1.0, (clearWeb(in) - (n - 1) * in.pitch) / 2.0) : in.edgeV;
-        const auto web = blockShearRd(in.webThickness, in.web.fy, in.web.fu, (n - 1) * in.pitch + edgeWeb, n - 0.5, lh, 0.5, hole, in.gammaA2, 1.0);
+        // 6.5.6: com duas colunas verificam-se o bloco de uma e o que envolve as duas (Figura 16-c); com uma coluna, so o dela
+        const int cols = std::max(1, in.lines);
+        const auto web = cols > 1 ? detail::blockShearColumns(in.webThickness, in.web.fy, in.web.fu, (n - 1) * in.pitch + edgeWeb, n - 0.5, lh, in.gauge, cols, hole, in.gammaA2)
+                                  : blockShearRd(in.webThickness, in.web.fy, in.web.fu, (n - 1) * in.pitch + edgeWeb, n - 0.5, lh, 0.5, hole, in.gammaA2, 1.0);
         Check cw = ratioN("Alma da viga - rasgamento", "6.5.6", V, web.rd);
         cw.lines.push_back(fmtn("lh = %.1f mm; Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", lh, web.agv, web.anv, web.ant, web.rd / 1000.0));
-        cw.lines.push_back("Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)");
+        if (cols > 1) {
+            detail::describeBlockShear(cw.lines, web);
+        } else {
+            cw.lines.push_back("Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)");
+        }
         checks.push_back(cw);
-        const auto pl = blockShearRd(tPlate, in.plate.fy, in.plate.fu, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, 0.5, hole, in.gammaA2, 1.0);
+        const auto pl = cols > 1 ? detail::blockShearColumns(tPlate, in.plate.fy, in.plate.fu, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, in.gauge, cols, hole, in.gammaA2)
+                                 : blockShearRd(tPlate, in.plate.fy, in.plate.fu, (n - 1) * in.pitch + in.edgeV, n - 0.5, in.edgeH, 0.5, hole, in.gammaA2, 1.0);
         Check cp = ratioN(plates == 2 ? "Tala (cada) - rasgamento" : "Tala - rasgamento (cisalhamento de bloco)", "6.5.6", Vp, pl.rd);
         cp.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rr,Rd = %.2f kN", pl.agv, pl.anv, pl.ant, pl.rd / 1000.0));
-        cp.lines.push_back("Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)");
+        if (cols > 1) {
+            detail::describeBlockShear(cp.lines, pl);
+        } else {
+            cp.lines.push_back("Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)");
+        }
         checks.push_back(cp);
     } else {
         const double lw = std::max(in.plateLength, 20.0);

@@ -138,9 +138,9 @@ std::vector<Check> checkGusset(const GussetInput &in)
         const double shearLength = (rows - 1) * in.pitch + in.endDistGusset;
         const double tensionLength = (lines - 1) * in.gauge;
         const BlockShearResult bs = blockShearTwoSided(in.gussetThickness, in.gusset.fy, in.gusset.fu, shearLength, rows - 0.5, tensionLength, std::max(0, lines - 1) * 1.0,
-                                                       hole, g2);
+                                                       hole, g2, in.edgeDistGusset, lines);
         Check c = ratioN("Chapa: cisalhamento de bloco", "6.5.6", in.tension, bs.rd);
-        c.lines.push_back(fmtn("2 planos de cisalhamento de %.1f mm; tracao %.1f mm: Agv = %.0f, Anv = %.0f, Ant = %.0f mm2", shearLength, tensionLength, bs.agv, bs.anv, bs.ant));
+        c.lines.push_back(fmtn("Cisalhamento de %.1f mm por plano; entre linhas %.1f mm. Caminho que governa: Agv = %.0f, Anv = %.0f, Ant = %.0f mm2", shearLength, tensionLength, bs.agv, bs.anv, bs.ant));
         c.lines.push_back(fmtn("Rd = %.2f kN", bs.rd / 1000.0));
         describeBlockShear(c.lines, bs);
         checks.push_back(c);
@@ -335,7 +335,7 @@ std::vector<Check> checkSplice(const SpliceInput &in)
         const double shearLength = (fRows - 1) * in.flangePitch + in.flangeEnd;
         const double edge = (in.flangeWidth - (fLines - 1) * in.flangeGauge) / 2.0;
         const BlockShearResult bs = blockShearTwoSided(in.flangeThickness, in.beam.fy, in.beam.fu, shearLength, fRows - 0.5, (fLines - 1) * in.flangeGauge,
-                                                       std::max(0, fLines - 1), hole, g2);
+                                                       std::max(0, fLines - 1), hole, g2, edge, fLines);
         Check b = ratioN("Mesa da viga: cisalhamento de bloco", "6.5.6", std::max(0.0, fTension), bs.rd);
         b.lines.push_back(fmtn("Plano de cisalhamento de %.1f mm; tracao entre linhas de %.1f mm; borda = %.1f mm: Rd = %.2f kN", shearLength, (fLines - 1) * in.flangeGauge, edge, bs.rd / 1000.0));
         describeBlockShear(b.lines, bs);

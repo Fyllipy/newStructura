@@ -185,19 +185,19 @@ private slots:
         QVERIFY(ConnectionStateService::freshnessText(Freshness::Stale).contains(QStringLiteral("desatualizada")));
     }
 
-    // X1: a versao do calculo passou a 2 (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6): o estado salvo com a versao 1 fica DESATUALIZADO (a ficha e o
-    // gerenciador sinalizam que o resultado mudou por mudanca de metodo); com a versao 2 continua atual.
+    // X1/Y1: a versao do calculo passou a 3 (caminhos do rasgamento e furo + 2 mm): o estado salvo com a versao 2 fica DESATUALIZADO (a ficha e o
+    // gerenciador sinalizam que o resultado mudou por mudanca de metodo); com a versao 3 continua atual.
     void stateSavedWithTheOldMethodVersionIsStale()
     {
         NodeConnection n;
         n.id = 1; n.type = NodeConnection::kShearTab;
         StateContext ctx;
-        QCOMPARE(ctx.engineVersion, QStringLiteral("2"));
+        QCOMPARE(ctx.engineVersion, QStringLiteral("3"));
         ConnectionState saved;
         saved.fingerprint = ConnectionStateService::fingerprint(n, ctx);
         QVERIFY(ConnectionStateService::freshness(saved, n, ctx) == Freshness::Current);
         StateContext old = ctx;
-        old.engineVersion = QStringLiteral("1");
+        old.engineVersion = QStringLiteral("2");
         saved.fingerprint = ConnectionStateService::fingerprint(n, old);
         QVERIFY(ConnectionStateService::freshness(saved, n, ctx) == Freshness::Stale);
     }
@@ -459,7 +459,7 @@ private slots:
             {"aco padrao declarado", [](NodeConnection &, StateContext &x) { x.defaultSteelDeclared = false; }},
             {"esforcos da analise", [](NodeConnection &, StateContext &x) { x.analysisFingerprint = QStringLiteral("BBB"); }},
             {"norma", [](NodeConnection &, StateContext &x) { x.standardEdition = QStringLiteral("NBR 8800:2008"); }},
-            {"versao do motor", [](NodeConnection &, StateContext &x) { x.engineVersion = QStringLiteral("3"); }},
+            {"versao do motor", [](NodeConnection &, StateContext &x) { x.engineVersion = QStringLiteral("99"); }},
             {"divergencia com o modelo", [](NodeConnection &, StateContext &x) {
                  x.lookup = [](int memberId) -> std::optional<ConnectionService::BeamInfo> { return memberId == 5 ? std::optional(beamInfo()) : std::nullopt; };
              }},

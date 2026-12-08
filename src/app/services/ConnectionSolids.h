@@ -2,6 +2,8 @@
 
 #include "app/ProjectDataTypes.h"
 
+#include <QString>
+
 #include <array>
 #include <vector>
 
@@ -60,6 +62,8 @@ public:
     /// esses desenhos e ainda aparecem como antes (corrigi-las muda o golden dos tipos delas).
     [[nodiscard]] static std::vector<Primitive> buildUncorrected(const Structura::App::ProjectData::NodeConnection &connection, bool context);
     [[nodiscard]] static std::array<unsigned char, 3> color(Role role, double eta);
+    /// Rotulo obrigatorio quando o desenho inclui um perfil de dimensoes FIXAS (nao e o perfil do projeto); vazio quando nao inclui.
+    [[nodiscard]] static QString illustrativeNote(const Structura::App::ProjectData::NodeConnection &connection);
 };
 
 } // namespace Structura::App::Services

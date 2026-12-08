@@ -509,6 +509,17 @@ void doublerFabrication(const NodeConnection &c, std::vector<Primitive> &out)
 
 } // namespace
 
+QString ConnectionSolids::illustrativeNote(const NodeConnection &c)
+{
+    // Y2(b): familia de chapas de extremidade, variante flangeada fora do no: o pilar desenhado tem dimensoes fixas (ver endPlateSpliceSolids).
+    // A emenda viga-viga (135) nao desenha perfil de apoio.
+    const auto *entry = ConnectionCatalog::isCatalog(c.type) ? ConnectionCatalog::find(c.type) : nullptr;
+    if (entry && entry->family == ConnectionCatalog::Family::EndPlateSplice && c.values.value(QStringLiteral("outside"), 0.0) != 0.0) {
+        return QStringLiteral("Pilar ilustrativo: dimensões fixas, não é o perfil do projeto");
+    }
+    return QString();
+}
+
 std::vector<Primitive> ConnectionSolids::build(const NodeConnection &c, bool context)
 {
     std::vector<Primitive> out = buildUncorrected(c, context);

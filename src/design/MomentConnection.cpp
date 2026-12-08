@@ -88,7 +88,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             checks.push_back(stem);
             const double shearLen = in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch;
             const detail::BlockShearResult bs = detail::blockShearTwoSided(in.stubStemThickness, in.stub.fy, in.stub.fu, shearLen, rowsBeam - 0.5, in.stubBeamGauge, 1.0,
-                                                                           hole, in.gammaA2);
+                                                                           hole, in.gammaA2, (in.stubWidth - in.stubBeamGauge) / 2.0, 2);
             Check b = ratioN("T: rasgamento da alma (bloco de cisalhamento)", "NBR 8800:2024, 6.5.6", F, bs.rd);
             b.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rd = min(0,6 fu Anv + Cts fu Ant ; 0,6 fy Agv + Cts fu Ant)/ga2", bs.agv, bs.anv, bs.ant));
             detail::describeBlockShear(b.lines, bs);
@@ -99,7 +99,7 @@ std::vector<Check> checkMomentConnection(const MomentConnectionInput &in)
             checks.push_back(fl);
             const double flShear = in.stubBeamEnd + (rowsBeam - 1) * in.stubBeamPitch;
             const detail::BlockShearResult bf = detail::blockShearTwoSided(in.beamTf, in.beam.fy, in.beam.fu, flShear, rowsBeam - 0.5, in.stubBeamGauge, 1.0,
-                                                                           hole, in.gammaA2);
+                                                                           hole, in.gammaA2, (in.beamBf - in.stubBeamGauge) / 2.0, 2);
             Check fb = ratioN("Mesa da viga: rasgamento nos parafusos do T", "NBR 8800:2024, 6.5.6", F, bf.rd);
             detail::describeBlockShear(fb.lines, bf);
             checks.push_back(fb);

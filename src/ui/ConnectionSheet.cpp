@@ -1455,7 +1455,7 @@ QString ConnectionSheet::overviewText() const
         for (const QString &p : premises) {
             lines << QStringLiteral("• ") + p;
         }
-        lines << tr("• Método de cálculo versão 2: resultados salvos antes mudaram por mudança de método (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6).");
+        lines << tr("• Método de cálculo versão 3: resultados salvos antes podem mudar por mudança de método (caminhos do bloco de cisalhamento e largura do furo, 6.5.6 e 5.2.4.1).");
     }
     return lines.join(QLatin1Char('\n'));
 }

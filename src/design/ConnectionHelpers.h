@@ -170,18 +170,36 @@ inline BlockShearResult blockShearColumns(double t, double fy, double fu, double
     return best;
 }
 
-/// Bloco de duas faces (duas linhas de cisalhamento e tracao entre elas). O plano de tracao cruza mais de uma linha de parafusos: Cts = 0,5 (conservador, Figura 16-c);
-/// com uma so linha (sem tracao entre linhas), Cts = 1,0. O caminho de UMA face isolada (um plano de cisalhamento e tracao ate a borda livre) NAO e adotado: ele receberia a
-/// forca inteira com metade dos parafusos (ver MAPA_LIBERACAO, rodada X).
+/// Elemento com bordas livres dos dois lados do grupo (mesa, alma de T, chapa de no): `lines` linhas de parafusos, `edge` = linha extrema ate a borda livre. Caminhos, todos
+/// comparados com a forca TOTAL porque envolvem todos os parafusos; adota-se o menor:
+///   - duas faces: bloco central (dois planos de cisalhamento e tracao entre as linhas externas). Com tracao entre linhas, Cts = 0,5 (ver MAPA_LIBERACAO, rodada Y:
+///     a Figura 16-b admite outra leitura, decisao do dono); sem tracao (uma linha), Cts nao atua;
+///   - 2 linhas: as duas faixas de borda rasgando juntas (Figura 16-a, terceiro desenho), cada plano de tracao com uma linha, Cts = 1,0;
+///   - 1 linha: o bloco entre a linha e a borda mais proxima (Figura 16-a), Cts = 1,0.
+/// Com mais de 2 linhas as faixas de borda conteriam so parte dos parafusos e nao sao verificadas.
 inline BlockShearResult blockShearTwoSided(double t, double fy, double fu, double shearLength, double shearHoles, double betweenLines, double betweenHoles, double holeWidth,
-                                           double ga2)
+                                           double ga2, double edge, int lines)
 {
-    BlockShearResult both = blockShearRd(t, fy, fu, 2.0 * shearLength, 2.0 * shearHoles, betweenLines, betweenHoles, holeWidth, ga2, betweenHoles > 0.0 ? 0.5 : 1.0);
-    both.path = "duas faces (cisalhamento nas duas linhas externas, tracao entre elas)";
-    char buf[200];
-    std::snprintf(buf, sizeof buf, "%s: Cts = %.1f, Rr,Rd = %.2f kN", both.path.c_str(), both.cts, both.rd / 1000.0);
-    both.pathLines = {both.rd < 0.0 ? both.path + ": geometria impossivel" : std::string(buf)};
-    return both;
+    BlockShearResult best = blockShearRd(t, fy, fu, 2.0 * shearLength, 2.0 * shearHoles, betweenLines, betweenHoles, holeWidth, ga2, betweenHoles > 0.0 ? 0.5 : 1.0);
+    best.path = "duas faces (cisalhamento nas duas linhas externas, tracao entre elas)";
+    auto line = [](const BlockShearResult &r) {
+        char buf[200];
+        std::snprintf(buf, sizeof buf, "%s: Cts = %.1f, Rr,Rd = %.2f kN", r.path.c_str(), r.cts, r.rd / 1000.0);
+        return r.rd < 0.0 ? r.path + ": geometria impossivel" : std::string(buf);
+    };
+    std::vector<std::string> checked {line(best)};
+    if (edge > 0.0 && (lines == 1 || lines == 2)) {
+        BlockShearResult other = lines == 2
+            ? blockShearRd(t, fy, fu, 2.0 * shearLength, 2.0 * shearHoles, 2.0 * edge, 1.0, holeWidth, ga2, 1.0)
+            : blockShearRd(t, fy, fu, shearLength, shearHoles, edge, 0.5, holeWidth, ga2, 1.0);
+        other.path = lines == 2 ? "duas faixas de borda (cada linha ate a borda livre, rasgando juntas)" : "uma linha de parafusos ate a borda mais proxima";
+        checked.push_back(line(other));
+        if (best.rd >= 0.0 && other.rd >= 0.0 && other.rd < best.rd) {
+            best = other;
+        }
+    }
+    best.pathLines = checked;
+    return best;
 }
 
 /// Linhas da ficha: caminho que governa, todos os caminhos e o Cts adotado com o motivo.

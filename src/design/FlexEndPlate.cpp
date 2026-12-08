@@ -85,7 +85,7 @@ std::vector<Check> checkFlexEndPlate(const FlexEndPlateInput &in)
         r.lines.push_back(fmtn("Anv = (hp - n dh) t = (%.0f - %d x %.1f) x %.1f = %.0f mm2; Rd = 0,6 fu Anv/ga2 = %.1f kN", hp, rows, dh, in.plateThickness, anv, vrupt / 1000.0));
         out.push_back(r);
         const double lv = (rows - 1) * in.pitch + in.edgeV;
-        const detail::BlockShearResult bs = detail::blockShearRd(in.plateThickness, in.plate.fy, in.plate.fu, lv, rows - 0.5, in.edgeH, 0.5, dh, in.gammaA2, 1.0);
+        const detail::BlockShearResult bs = detail::blockShearRd(in.plateThickness, in.plate.fy, in.plate.fu, lv, rows - 0.5, in.edgeH, 0.5, dh + 2.0, in.gammaA2, 1.0);   // 5.2.4.1-a: furo + 2 mm
         Check b = ratioN("Chapa: rasgamento (bloco de cisalhamento) em cada coluna de parafusos", "NBR 8800:2024, 6.5.6", halfShear, bs.rd);
         b.lines.push_back(fmtn("Agv = %.0f; Anv = %.0f; Ant = %.0f mm2; Rd = min(0,6 fu Anv + fu Ant ; 0,6 fy Agv + fu Ant)/ga2 = %.1f kN", bs.agv, bs.anv, bs.ant, bs.rd / 1000.0));
         b.lines.push_back("Caminho: uma linha de parafusos (o plano de tracao cruza uma unica linha). Cts adotado = 1,0 (tensao uniforme, NBR 8800:2024, 6.5.6, Figura 16-b)");

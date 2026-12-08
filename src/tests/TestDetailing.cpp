@@ -143,6 +143,23 @@ class TestDetailing : public QObject
 {
     Q_OBJECT
 private slots:
+    // Y2(b): so a flangeada fora do no (147) desenha um pilar de dimensoes fixas, e o desenho o rotula; a emenda viga-viga (135) nao desenha perfil de apoio.
+    void illustrativeColumnIsLabelledOnTheDrawing()
+    {
+        using Structura::App::Services::ConnectionSolids;
+        Structura::App::Services::ConnectionService::BeamInfo b;
+        b.family = QStringLiteral("W Laminado"); b.depth = 310.0; b.bf = 165.0; b.tf = 9.7; b.tw = 5.8; b.area = 4900.0; b.fy = 345.0; b.fu = 450.0;
+        b.geometry = {{"d", 310.0}, {"bf", 165.0}, {"tw", 5.8}, {"tf", 9.7}, {"r", 10.0}};
+        const auto outside = Structura::App::Services::ConnectionService::makeDefault(147, b, 250.0, 400.0);
+        const auto splice = Structura::App::Services::ConnectionService::makeDefault(135, b, 250.0, 400.0);
+        QVERIFY2(detailText(outside).contains(QStringLiteral("Pilar ilustrativo")), qPrintable(detailText(outside).left(600)));
+        QVERIFY(!detailText(splice).contains(QStringLiteral("ilustrativo")));
+        QVERIFY(ConnectionSolids::illustrativeNote(splice).isEmpty());
+        for (const auto &p : ConnectionSolids::build(splice, true)) {
+            QVERIFY2(p.role != ConnectionSolids::Role::Concrete, "a emenda viga-viga nao desenha perfil de apoio");
+        }
+    }
+
     void c1_doubleAngleHasTheSupportBolts_data()
     {
         QTest::addColumn<int>("type");

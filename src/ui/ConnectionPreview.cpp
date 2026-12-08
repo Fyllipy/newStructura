@@ -275,6 +275,8 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
         }
     };
     const auto warnOnExit = qScopeGuard(doublerWarning);
+    const QString illustrative = m_has && m_notice.isEmpty() ? ConnectionSolids::illustrativeNote(m_connection) : QString();
+    setProperty("illustrativeNote", illustrative);
     if (!m_has) {
         painter.setPen(QColor(QStringLiteral("#5a6472")));
         painter.drawText(rect(), Qt::AlignCenter, tr("Selecione uma ligação"));
@@ -293,9 +295,12 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
         // legenda: no painel estreito (resumo do gerenciador) fica curta e sem os valores (as cotas ja estao no desenho); quebra linha e nunca e cortada
         const bool compact = width() < 360;
         const Elevation captionModel = elevation(m_connection);
-        const QString caption = !captionModel.faithful ? tr("Esquema sem cotas: ver a prancha")
-                              : compact ? tr("Cotas em mm; vertical em escala")
-                                        : tr("Elevação cotada (vertical em escala) · ") + dimensionCallouts().join(QStringLiteral(" · "));
+        QString caption = !captionModel.faithful ? tr("Esquema sem cotas: ver a prancha")
+                        : compact ? tr("Cotas em mm; vertical em escala")
+                                  : tr("Elevação cotada (vertical em escala) · ") + dimensionCallouts().join(QStringLiteral(" · "));
+        if (!illustrative.isEmpty()) {
+            caption += QStringLiteral(" · ") + illustrative;
+        }
         QFont captionFont = painter.font();
         const QFontMetrics captionMetrics(captionFont);
         const int captionHeight = captionMetrics.boundingRect(QRect(0, 0, std::max(1, width() - 16), 1000), Qt::TextWordWrap, caption).height();
@@ -435,7 +440,8 @@ void ConnectionPreview::paintEvent(QPaintEvent *)
     } else {
         paintConnection(painter, QRectF(rect()).adjusted(6, 6, -6, -6), m_connection, m_eta, m_yaw, m_pitch, m_zoom);
         painter.setPen(QColor(QStringLiteral("#5a6472")));
-        painter.drawText(rect().adjusted(8, 4, -8, -4), Qt::AlignLeft | Qt::AlignBottom, tr("Desenho esquemático (arraste para girar)"));
+        painter.drawText(rect().adjusted(8, 4, -8, -4), Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap,
+                         illustrative.isEmpty() ? tr("Desenho esquemático (arraste para girar)") : tr("Desenho esquemático (arraste para girar)") + QLatin1Char('\n') + illustrative);
     }
     if (!m_highlightedComponent.isEmpty()) {
         painter.save();

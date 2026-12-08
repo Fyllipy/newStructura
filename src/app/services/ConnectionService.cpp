@@ -2908,7 +2908,7 @@ QStringList ConnectionService::assumedPremises(const NodeConnection &c)
         list << QObject::tr("Parafusos sem protensão inicial no cisalhamento (6.3.7: pega longa reduz Fv,Rd).");
     }
     if (blockShear) {
-        list << QObject::tr("Colapso por rasgamento (6.5.6): todos os caminhos de falha da geometria são verificados e o menor é adotado; Cts = 1,0 quando o plano de tração cruza uma única linha de parafusos (Figura 16-b) e 0,5 quando cruza mais de uma (Figura 16-c, valor conservador: a distribuição das tensões não é modelada).");
+        list << QObject::tr("Colapso por rasgamento (6.5.6): são verificados os caminhos de falha modelados para cada geometria e adotado o menor; Cts = 1,0 quando o plano de tração cruza uma única linha de parafusos e 0,5 quando cruza mais de uma (valor conservador adotado: a distribuição das tensões não é modelada).");
     }
     if (base == NodeConnection::kShearTab && c.values.contains(QStringLiteral("a"))) {
         const double a = c.values.value(QStringLiteral("a")), setback = c.values.value(QStringLiteral("setback"), 12.0), edgeV = c.values.value(QStringLiteral("edgeV"), 35.0);
@@ -2930,7 +2930,7 @@ QStringList ConnectionService::assumedPremises(const NodeConnection &c)
                 label = def.label;
             }
         }
-        list << QObject::tr("Aço (%1): 250/400 MPa é o valor padrão do programa e não foi alterado; confirme com o aço real (campo %2).").arg(label, it.key());
+        list << QObject::tr("Aço (%1): 250/400 MPa é igual ao valor padrão do programa, que não registra se o valor foi informado; confirme com o aço real (campo %2).").arg(label, it.key());
     }
     if (bolts || base == NodeConnection::kBasePlate || base == NodeConnection::kGusset || base == NodeConnection::kSplice) {
         list << QObject::tr("Coeficientes γa1 = 1,10, γa2 = 1,35 e γw2 = 1,35 (combinações normais, Tabela 3 da NBR 8800:2024): não são lidos do tipo da combinação.");
@@ -2998,7 +2998,7 @@ QString ConnectionService::memorialText(const NodeConnection &c, const std::opti
         for (const QString &p : premises) {
             text += QStringLiteral("  - %1\n").arg(p);
         }
-        text += QObject::tr("  - Método de cálculo versão 2: resultados salvos antes (versão 1) mudaram por mudança de método (bloco de cisalhamento por todos os caminhos, Cts pela 6.5.6).\n");
+        text += QObject::tr("  - Método de cálculo versão 3: resultados salvos antes podem mudar por mudança de método (caminhos do bloco de cisalhamento e largura do furo, 6.5.6 e 5.2.4.1).\n");
         text += QLatin1Char('\n');
     }
     for (const auto &check : evaluation.checks) {

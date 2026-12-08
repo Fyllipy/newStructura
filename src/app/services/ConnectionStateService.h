@@ -53,7 +53,7 @@ struct StateContext {
     bool defaultSteelDeclared {false};
     QString analysisFingerprint;           ///< esforcos da analise e combinacoes
     QString standardEdition {QStringLiteral("NBR 8800:2024")};   ///< norma e coeficientes
-    QString engineVersion {QStringLiteral("2")};                  ///< versao do calculo (2: bloco de cisalhamento por todos os caminhos e Cts pela 6.5.6; resultados salvos com a versao 1 ficam desatualizados)
+    QString engineVersion {QStringLiteral("3")};                  ///< versao do calculo (3: caminhos do rasgamento que faltavam e furo + 2 mm na chapa de extremidade flexivel; resultados salvos antes ficam desatualizados)
     ConnectionService::MemberLookup lookup;   ///< secoes do modelo (divergencias, familias)
 };
 

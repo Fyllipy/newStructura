@@ -6,6 +6,9 @@
 #include "design/TStub.h"
 #include "design/ShearConnections.h"
 #include "design/TrussConnections.h"
+#include "design/FlexEndPlate.h"
+#include "design/MomentConnection.h"
+#include "design/WebShearConnection.h"
 
 #include <QtTest/QtTest>
 
@@ -235,6 +238,80 @@ private slots:
         QVERIFY(std::abs(onlyTwo.rd / 1000.0 / 1009.56 - 1.0) < 0.005);
         // a EN (P398) publica 850 e 1040: a diferenca e da norma (fator 1,27 sem equivalente na 6.5.5; 0,6/raiz(3); gama; furo +2 mm; area bruta de cisalhamento)
         QVERIFY(shear > 850.0 * 1.14 && block < 1040.0);
+    }
+
+    // Y1: caminhos do rasgamento (6.5.6, Figura 16) e largura do furo (5.2.4.1-a). Valores do script independente docs/validacao_mcalclig/scripts/nbr8800_y1_rasgamento.py.
+    static double resistanceOf(const std::vector<Structura::Design::Connections::Check> &cs, const std::string &name)
+    {
+        for (const auto &c : cs) {
+            if (c.name == name) {
+                return c.resistance;
+            }
+        }
+        return -1.0;
+    }
+    static bool close(double got, double expected) { return std::abs(got / expected - 1.0) < 0.002; }
+
+    void y1_flexEndPlateBlockShearUsesTheNetHoleWidth()
+    {
+        namespace D = Structura::Design::Connections;
+        D::FlexEndPlateInput in;
+        in.grade.name = "A325"; in.grade.fub = 825.0; in.grade.fyb = 635.0; in.grade.highStrength = true;
+        in.plate = {250.0, 400.0}; in.web = {345.0, 450.0}; in.support_ = {250.0, 400.0}; in.webThickness = 5.8; in.beamDepth = 310.0; in.beamTf = 9.7; in.shear = 80.0e3;
+        const double rd = resistanceOf(D::checkFlexEndPlate(in), "Chapa: rasgamento (bloco de cisalhamento) em cada coluna de parafusos");
+        QVERIFY2(close(rd, 249.46), qPrintable(QString::number(rd)));   // com o furo sem os 2 mm dava 252,28
+    }
+
+    void y1_singleLineGussetChecksTheBlockUpToTheNearestEdge()
+    {
+        namespace D = Structura::Design::Connections;
+        D::GussetInput g;
+        g.grade.name = "A325"; g.grade.fub = 825.0; g.grade.fyb = 635.0; g.grade.highStrength = true;
+        g.rows = 3; g.lines = 1; g.pitch = 70.0; g.endDistGusset = 35.0; g.edgeDistGusset = 40.0; g.gussetThickness = 9.5; g.gusset = {250.0, 400.0}; g.bar = {345.0, 450.0};
+        g.barArea = 1000.0; g.barLegThickness = 9.7; g.tension = 60.0e3;
+        const double rd = resistanceOf(D::checkGusset(g), "Chapa: cisalhamento de bloco");
+        QVERIFY2(close(rd, 263.54), qPrintable(QString::number(rd)));   // antes so os dois planos sem tracao: 369,44
+    }
+
+    void y1_twoEdgeStripsAreCheckedAgainstTheTotalForce()
+    {
+        namespace D = Structura::Design::Connections;
+        // mesa da emenda (geometria do P398 D.1): as duas faixas de borda (860,02) governam sobre o bloco central (868,12)
+        D::SpliceInput in;
+        in.grade.name = "8.8"; in.grade.fub = 800.0; in.grade.fyb = 640.0; in.grade.highStrength = true;
+        in.db = 20.0; in.beamDepth = 453.4; in.flangeWidth = 189.9; in.flangeThickness = 12.7; in.webThickness = 8.5; in.beamArea = 8550.0; in.beam = {275.0, 410.0};
+        in.flangeRows = 3; in.flangeLines = 2; in.flangePitch = 80.0; in.flangeGauge = 120.0; in.flangeEnd = 60.0; in.outerPlateWidth = 180.0; in.outerPlateThickness = 12.0;
+        in.plates = {275.0, 410.0}; in.webRows = 3; in.webCols = 1; in.webPitch = 120.0; in.webEdgeH = 50.0; in.webEdgeV = 50.0; in.webPlateThickness = 10.0; in.gap = 40.0;
+        in.moment = 200.0e6;
+        const double splice = resistanceOf(D::checkSplice(in), "Mesa da viga: cisalhamento de bloco");
+        QVERIFY2(close(splice, 860.02), qPrintable(QString::number(splice)));
+        // T-stub: alma do T e mesa da viga com bitola larga e borda curta
+        D::MomentConnectionInput m;
+        m.flangeMode = D::MomentConnectionInput::TStub;
+        m.grade.name = "A325"; m.grade.fub = 825.0; m.grade.fyb = 635.0; m.grade.highStrength = true;
+        m.db = 20.0; m.beamDepth = 310.0; m.beamBf = 150.0; m.beamTf = 9.7; m.beamTw = 5.8; m.beam = {345.0, 450.0};
+        m.stubWidth = 150.0; m.stubStemThickness = 12.5; m.stub = {250.0, 400.0}; m.stubBeamBolts = 4; m.stubBeamPitch = 70.0; m.stubBeamEnd = 40.0; m.stubBeamGauge = 100.0;
+        m.colDepth = 260.0; m.colBf = 146.0; m.colTf = 12.7; m.colTw = 7.6; m.column = {250.0, 400.0}; m.moment = 50.0e6; m.shear = 40.0e3;
+        const auto checks = D::checkMomentConnection(m);
+        const double stem = resistanceOf(checks, "T: rasgamento da alma (bloco de cisalhamento)");
+        const double flange = resistanceOf(checks, "Mesa da viga: rasgamento nos parafusos do T");
+        QVERIFY2(close(stem, 401.85), qPrintable(QString::number(stem)));
+        QVERIFY2(close(flange, 371.19), qPrintable(QString::number(flange)));
+    }
+
+    void y1_webPlateWithTwoColumnsChecksTheBlockAroundBothColumns()
+    {
+        namespace D = Structura::Design::Connections;
+        D::WebShearInput w;
+        w.grade.name = "A325"; w.grade.fub = 825.0; w.grade.fyb = 635.0; w.grade.highStrength = true;
+        w.rows = 3; w.lines = 2; w.pitch = 70.0; w.gauge = 60.0; w.edgeV = 35.0; w.edgeH = 100.0; w.boltLineToSupport = 112.0; w.gap = 12.0;
+        w.plate = {250.0, 400.0}; w.plateThickness = 9.5; w.web = {345.0, 450.0}; w.webThickness = 5.8; w.beamDepth = 310.0; w.beamTf = 9.7; w.beamBf = 165.0;
+        w.beamFillet = 10.0; w.support_ = {250.0, 400.0}; w.shear = 80.0e3;
+        const auto checks = D::checkWebShear(w);
+        const double plate = resistanceOf(checks, "Tala - rasgamento (cisalhamento de bloco)");
+        const double web = resistanceOf(checks, "Alma da viga - rasgamento");
+        QVERIFY2(close(plate, 359.24), qPrintable(QString::number(plate)));   // so uma coluna dava 432,43
+        QVERIFY2(close(web, 288.41), qPrintable(QString::number(web)));       // so uma coluna dava 338,68
     }
 
     // U4(c): CBFEM 5.1, Tab. 5.1.1 (geometria impressa) e Tab. 5.1.3 (resistencia CM e CBFEM impressas) pelo nucleo TStub (EN 6.2.4). O comprimento efetivo leff NAO e impresso
