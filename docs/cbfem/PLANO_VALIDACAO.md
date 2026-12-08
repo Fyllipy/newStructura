@@ -1,0 +1,67 @@
+# CBFEM — plano de validação (proposta do M0)
+
+Regras: a NBR prevalece; o livro e o IDEA StatiCa são réguas de comparação, nunca fonte de calibração; dado não impresso não é inferido.
+
+## 1. Benchmarks do M1 (antes de qualquer ligação)
+
+| Benchmark | Referência | Tolerância proposta |
+|---|---|---|
+| Patch test de membrana e de flexão, elástico e com escoamento uniforme | exata | 1e-8 relativo |
+| Casos atuais de `fem_tests` repetidos com o elemento novo em regime elástico | o próprio `fem_core` | 1e-8 relativo |
+| Placa com furo em tração: fator de concentração e carga-limite | Kirsch/Howland; seção líquida × fy | 3 % |
+| Balanço: primeira plastificação e colapso plástico | Wel·fy e Z·fy | 2 % |
+| Placa de Mindlin apoiada e engastada | Timoshenko | 2 % |
+| Viga sobre apoio só-compressão com descolamento | solução analítica | 2 % |
+| Parafuso isolado: tração, cisalhamento, interação, protensão | diagrama adotado (D8) | 0,5 % |
+| T-stub elementar nos três modos | mecanismo plástico (limite analítico) | relatar; sem meta de ajuste |
+
+Mais o retorno de tensão contra solução de referência por subincrementos e a tangente consistente contra diferenças finitas.
+
+## 2. Casos do livro CBFEM
+
+"Reproduzível" = todos os dados que alteram o resultado estão impressos, salvo os listados, que seriam premissas declaradas.
+
+| Caso | Situação | O que não está impresso |
+|---|---|---|
+| 5.1 T-stub (Tab. 5.1.1 e 5.1.3, 26 amostras; exemplo 5.1.8) | **reproduzível com ressalvas** | altura da alma; diâmetro do furo; dimensões da arruela; γ usados no capítulo; metal da solda |
+| 5.2 emendas (Tab. 5.2.1; exemplo 5.2.4) | **indicativo** | posição transversal dos furos; comprimento das chapas; folga entre as chapas ligadas; furo. No bloco "Splice thickness" falta a espessura da chapa ligada (já registrado no `MAPA_LIBERACAO.md`) |
+| 10.2 viga–pilar parafusada (rigidez e resistência) | **reproduzível com ressalvas** (cotas dos parafusos nas figuras) | comprimentos das barras do modelo; furo; γ; metal da solda |
+| 10.1 viga–pilar soldada | **reproduzível com ressalvas** | comprimento das barras (há só "offset s = 150 mm"); γ; metal da solda |
+| 4.3 solda em chapa de cisalhamento | não reproduzível | eletrodo não impresso (já registrado) |
+| 5.5 atrito | não verificável pela NBR | protensão de 8.8 não está na Tabela 19 (já registrado) |
+| 5.6 | fora do M2 | padrão irregular (o modelo genérico representaria; o catálogo não) |
+| 8.2 bases | não reproduzível | cotas dos chumbadores (já registrado) |
+| 4.1, 4.2, 4.4, 4.5, 5.3, 5.4, 5.7, 6, 7, 9, 11 a 13 | **não avaliados nesta rodada** | — |
+
+As ressalvas dos casos 5.1 e 10.x precisam do seu aceite para que contem no critério; sem ele, ficam indicativos. Observação: em 5.1 o texto extraído da Tabela 5.1.1 sai desalinhado; os nomes das amostras e os valores devem ser transcritos olhando a página, com conferência dupla.
+
+## 3. Critério do G2
+
+Pelo menos 3 casos independentes dentro do domínio, desvio de até 20 %, nenhum contra a segurança acima de 20 %, mesmo γ. Proposta de leitura de "independente": fontes ou geometrias que não sejam variação de um só parâmetro; 26 amostras paramétricas do 5.1 contam como **uma** fonte. Confirmar.
+
+Comparação em dois modos, sem misturar: `comparacao` (γ e fórmulas EN, como a referência) para medir o modelo numérico; `produto` (NBR) para mostrar o que o usuário veria.
+
+Estudo de malha obrigatório por template: três refinamentos, variação do resultado relatada.
+
+## 4. IDEA StatiCa (quando você instalar)
+
+Antes de tudo: **ler a licença** quanto a comparação, publicação e armazenamento de resultados. Arquivos e resultados ficam em pasta local fora do versionamento; ao git vão só tabelas numéricas, e só se a licença permitir.
+
+Acesso previsto (não verificado, o programa não está instalado): serviço local `IdeaStatiCa.ConnectionRestApi.exe` e o pacote Python `ideastatica-connection-api`.
+
+### Matriz proposta
+
+| Tipologia | Parâmetros variados | Casos |
+|---|---|---|
+| T-stub em tração | tf (10, 20, 30, 45); M16 e M24; w (110, 200) | 8 a 10 |
+| Emenda em cisalhamento | espessura (6, 10, 15); M16 e M24; p e e1 mínimos e folgados | 8 |
+| Chapa de cisalhamento viga–pilar | espessura da chapa; 2 e 4 parafusos; V puro e V+N | 6 |
+| Viga–pilar com chapa de extremidade (só se houver M3) | espessura da chapa; com e sem enrijecedor | 6 |
+
+Cada caso com malha padrão do IDEA e uma refinada.
+
+### Capacidade por escalonamento
+Fator λ sobre o conjunto de esforços: dobrar até reprovar, depois bisseção até intervalo de 1 %, registrando o critério que reprovou (chapa, parafuso, solda). Reprovação por não convergência é registrada à parte e não conta como capacidade.
+
+### Registro
+Tabela: caso, λ do IDEA, λ do Structura, razão, componente que governa em cada um, γ, versões. Nenhum parâmetro do Structura é alterado em resposta a essa tabela.
