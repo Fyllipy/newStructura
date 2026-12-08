@@ -70,7 +70,15 @@ add_library(cbfem_core STATIC
     src/cbfem/plane_stress_j2.h
     src/cbfem/plane_stress_j2.cpp
     src/cbfem/shell_ep.h
-    src/cbfem/shell_ep.cpp)
+    src/cbfem/shell_ep.cpp
+    src/cbfem/analysis.h
+    src/cbfem/analysis.cpp
+    src/cbfem/elements.h
+    src/cbfem/elements.cpp
+    src/cbfem/weld.h
+    src/cbfem/weld.cpp
+    src/cbfem/plate_mesh.h
+    src/cbfem/plate_mesh.cpp)
 target_link_libraries(cbfem_core PUBLIC fem_core)
 if (MSVC)
     target_compile_options(cbfem_core PRIVATE /O2 /bigobj)
@@ -79,3 +87,15 @@ endif()
 add_executable(cbfem_tests tests/cbfem_tests.cpp)
 target_link_libraries(cbfem_tests PRIVATE cbfem_core)
 add_test(NAME cbfem_tests COMMAND cbfem_tests)
+add_executable(cbfem_engine_tests tests/cbfem_engine_tests.cpp tests/cbfem_test_util.h)
+target_link_libraries(cbfem_engine_tests PRIVATE cbfem_core)
+add_test(NAME cbfem_engine_tests COMMAND cbfem_engine_tests)
+add_test(NAME cbfem_engine_lento COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:cbfem_engine_tests> -DGROUP=furo-motor-fino -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_slow.cmake)
+set_tests_properties(cbfem_engine_lento PROPERTIES LABELS lento SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" TIMEOUT 3600)
+add_executable(cbfem_tstub_tests tests/cbfem_tstub_tests.cpp tests/cbfem_test_util.h)
+target_link_libraries(cbfem_tstub_tests PRIVATE cbfem_core)
+add_test(NAME cbfem_tstub_tests COMMAND cbfem_tstub_tests)
+# Lento: fora do ctest padrao (aparece como nao executado); rodar em todo relatorio de portao com
+#   CBFEM_LENTO=1 ctest -C Release -L lento
+add_test(NAME cbfem_lento COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:cbfem_tests> -DGROUP=furo-fino -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_slow.cmake)
+set_tests_properties(cbfem_lento PROPERTIES LABELS lento SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" TIMEOUT 3600)

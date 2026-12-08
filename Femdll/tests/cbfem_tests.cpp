@@ -1,6 +1,7 @@
 // Verificacao da casca elastoplastica (G1a): material, tangentes, equivalencia elastica com o fem_core, patch tests e benchmarks.
 // "[ok]/[FALHA]" sao criterios de aprovacao; "[medida]" e numero registrado para o relatorio, sem criterio.
-// Uso: cbfem_tests            roda a verificacao
+// Uso: cbfem_tests            roda a verificacao (sem o grupo lento)
+//      cbfem_tests furo-fino  grupo lento: rodar em todo relatorio de portao
 //      cbfem_tests --custo    estudo de tempo por elemento
 #include "cbfem/plane_stress_j2.h"
 #include "cbfem/shell_ep.h"
@@ -10,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -231,10 +233,12 @@ void elasticElementMatchesFemCore()
     std::uniform_real_distribution<double> unit(-1.0, 1.0);
     for (int shape = 0; shape < 4; ++shape) {
         for (double t : {1.0, 8.0, 40.0}) {
-            for (int layers : {3, 5, 7, 9}) {
+            for (const auto &[rule, layers] : {std::pair {cbfem::ThicknessRule::Lobatto, 3}, {cbfem::ThicknessRule::Lobatto, 5},
+                                               {cbfem::ThicknessRule::Lobatto, 7}, {cbfem::ThicknessRule::Lobatto, 9},
+                                               {cbfem::ThicknessRule::SimpsonHalves, 5}, {cbfem::ThicknessRule::SimpsonHalves, 9}}) {
                 const fem::ShellFrame frame = fem::shellFrame(quad(shape));
                 const auto reference = fem::shellStiffness(frame, femSteel(), t, 5.0 / 6.0);
-                cbfem::ShellEpSection section {kSteel, t, 5.0 / 6.0, layers};
+                cbfem::ShellEpSection section {kSteel, t, 5.0 / 6.0, layers, rule};
                 section.material.yield = 1e30;
                 fem::Vec24 u;
                 for (int i = 0; i < 24; ++i) {
@@ -246,7 +250,7 @@ void elasticElementMatchesFemCore()
             }
         }
     }
-    below(worstK, 1e-8, "regime elastico: rigidez igual a do fem_core (48 combinacoes)");
+    below(worstK, 1e-8, "regime elastico: rigidez igual a do fem_core (72 combinacoes)");
     below(worstF, 1e-8, "regime elastico: forcas internas iguais a K u do fem_core");
 }
 
@@ -308,8 +312,40 @@ struct LocalCount {
     long long evaluations {0};
     long long iterations {0};
     long long failures {0};
+    long long failuresSane {0};   // falhas com deslocamento local plausivel (|u| < 10 mm); o resto e Newton global divergido
     void clear() { *this = LocalCount {}; }
 } localCount;
+
+/// Com CBFEM_TRACE=arquivo no ambiente, grava o historico do residuo local de alguns elementos que falham (sem encher o log).
+void traceFailure(std::size_t element, const fem::ShellFrame &frame, const cbfem::ShellEpSection &section, const cbfem::ShellEpState &committed,
+                  const fem::Vec24 &u)
+{
+    static int traced = 0;
+    static long long seen = 0;
+    const char *file = std::getenv("CBFEM_TRACE");
+    // amostra espalhada: as primeiras falhas e depois uma a cada 1000
+    if (!file || traced >= 40 || (++seen > 8 && seen % 1000)) {
+        return;
+    }
+    std::vector<double> history;
+    const auto r = cbfem::shellEpEvaluate(frame, section, committed, u, &history);
+    if (std::FILE *out = std::fopen(file, traced ? "a" : "w")) {
+        double plasticBefore = 0.0;
+        for (const auto &point : committed.points) {
+            plasticBefore = std::max(plasticBefore, point.equivalentPlasticStrain);
+        }
+        std::fprintf(out, "elemento %zu; pontos plasticos %d de %zu; |u| %.3e; |alfa| partida %.3e fim %.3e; eps_p antes %.3e depois %.3e; "
+                          "incremento plastico %.3e\nresiduo:",
+                     element, r.plasticPoints, committed.points.size(), u.norm(), committed.alpha.norm(), r.state.alpha.norm(), plasticBefore,
+                     r.maxEquivalentPlasticStrain, r.maxPlasticStrainIncrement);
+        for (double h : history) {
+            std::fprintf(out, " %.2e", h);
+        }
+        std::fprintf(out, "\n");
+        std::fclose(out);
+        ++traced;
+    }
+}
 
 struct Solution {
     Eigen::VectorXd u;
@@ -342,6 +378,10 @@ void assemble(const Problem &p, const std::vector<cbfem::ShellEpState> &committe
         ++localCount.evaluations;
         localCount.iterations += r.localIterations;
         localCount.failures += r.converged ? 0 : 1;
+        if (!r.converged) {
+            localCount.failuresSane += (T * local).norm() < 10.0 ? 1 : 0;
+            traceFailure(e, frame, p.section, committed[e], T * local);
+        }
         states[e] = r.state;
         const fem::Vec24 f = T.transpose() * r.force;
         const fem::Mat24 k = T.transpose() * r.tangent * T;
@@ -503,9 +543,9 @@ Mesh rectangle(double lx, double ly, int nx, int ny, bool distort)
 
 void report(const std::string &name, const Problem &p, const Solution &s)
 {
-    std::printf("[custo]  %s: %zu elementos, %d montagens, %d iteracoes, %d passos divididos, montagem %.1f s, solucao linear %.1f s; iteracoes locais media %.2f, avaliacoes sem convergencia local %lld\n",
+    std::printf("[custo]  %s: %zu elementos, %d montagens, %d iteracoes, %d passos divididos, montagem %.1f s, solucao linear %.1f s; iteracoes locais media %.2f, avaliacoes sem convergencia local %lld (com deslocamento plausivel: %lld)\n",
                 name.c_str(), p.mesh.quads.size(), s.assemblies, s.iterations, s.cuts, s.assemblySeconds, s.factorSeconds,
-                localCount.evaluations ? static_cast<double>(localCount.iterations) / localCount.evaluations : 0.0, localCount.failures);
+                localCount.evaluations ? static_cast<double>(localCount.iterations) / localCount.evaluations : 0.0, localCount.failures, localCount.failuresSane);
 }
 
 // ---------------------------------------------------------------- patch tests
@@ -593,12 +633,12 @@ void patchTests()
 // ---------------------------------------------------------------- flexao plastica na espessura
 
 /// Faixa em flexao pura fora do plano (rotacao imposta na ponta); momento por unidade de largura.
-double stripMoment(int layers, double curvatureOverYield)
+double stripMoment(int layers, double curvatureOverYield, cbfem::ThicknessRule rule = cbfem::ThicknessRule::Lobatto)
 {
     const double L = 100.0, B = 20.0, t = 10.0;
     Problem p;
     p.mesh = rectangle(L, B, 1, 1, false);
-    p.section = {kSteel, t, 5.0 / 6.0, layers};
+    p.section = {kSteel, t, 5.0 / 6.0, layers, rule};
     p.section.material.nu = 0.0;
     const double kappaY = 2.0 * kSteel.yield / (kSteel.E * t);
     const double theta = curvatureOverYield * kappaY * L;
@@ -645,6 +685,60 @@ void plasticBendingThroughThickness()
     }
 }
 
+/// Estudo das regras de integracao na espessura (decisao 1 do dono sobre o G1a).
+/// Referencia da secao retangular uniaxial, mu = curvatura / curvatura de escoamento >= 1: M = Mp (1 - 1 / (3 mu^2)).
+void thicknessRules()
+{
+    const double t = 10.0;
+    const double firstYield = kSteel.yield * t * t / 6.0, plastic = kSteel.yield * t * t / 4.0;
+    const struct {
+        const char *name;
+        cbfem::ThicknessRule rule;
+        int layers;
+    } cases[] = {{"Lobatto", cbfem::ThicknessRule::Lobatto, 3},         {"Lobatto", cbfem::ThicknessRule::Lobatto, 5},
+                 {"Lobatto", cbfem::ThicknessRule::Lobatto, 7},         {"Lobatto", cbfem::ThicknessRule::Lobatto, 9},
+                 {"Simpson", cbfem::ThicknessRule::SimpsonHalves, 5},   {"Simpson", cbfem::ThicknessRule::SimpsonHalves, 9},
+                 {"PontoMedio", cbfem::ThicknessRule::Midpoint, 4},     {"PontoMedio", cbfem::ThicknessRule::Midpoint, 6},
+                 {"PontoMedio", cbfem::ThicknessRule::Midpoint, 8}};
+    std::printf("regra;camadas;primeira plastificacao/(Wel fy);colapso/(Z fy);erro rigidez elastica %%;pior erro parcial a mais %%;pior erro parcial a menos %% (regra em 1D, mu de 1 a 30)\n");
+    for (const auto &c : cases) {
+        std::vector<double> x, w;
+        const bool ok = cbfem::thicknessRule(c.rule, c.layers, x, w);
+        check(ok, std::string("regra aceita: ") + c.name + " " + std::to_string(c.layers), c.layers);
+        if (!ok) {
+            continue;
+        }
+        double second = 0.0;
+        for (int i = 0; i < c.layers; ++i) {
+            second += w[i] * x[i] * x[i];
+        }
+        const double elasticError = 100.0 * (second / (2.0 / 3.0) - 1.0);
+        const double first = stripMoment(c.layers, 1.0, c.rule) / firstYield;
+        const double collapse = stripMoment(c.layers, 60.0, c.rule) / plastic;
+        std::printf("%s;%d;%.4f;%.4f;%.2f", c.name, c.layers, first, collapse, elasticError);
+        // plastificacao parcial: erro da quadratura sozinha, secao uniaxial perfeitamente plastica
+        double over = 0.0, under = 0.0;
+        for (double mu = 1.0; mu <= 30.0; mu += 0.01) {
+            double moment = 0.0;
+            for (int i = 0; i < c.layers; ++i) {
+                moment += w[i] * std::abs(x[i]) * std::min(1.0, std::abs(x[i]) * mu);
+            }
+            const double error = 100.0 * (moment / (1.0 - 1.0 / (3.0 * mu * mu)) - 1.0);
+            over = std::max(over, error);
+            under = std::min(under, error);
+        }
+        std::printf(";%.2f;%.2f\n", over, under);
+        if (c.rule == cbfem::ThicknessRule::SimpsonHalves) {
+            near(first, 1.0, 1e-6, "Simpson " + std::to_string(c.layers) + ": primeira plastificacao Wel fy");
+            near(collapse, 1.0, 5e-3, "Simpson " + std::to_string(c.layers) + ": colapso Z fy");
+            near(second, 2.0 / 3.0, 1e-12, "Simpson " + std::to_string(c.layers) + ": rigidez elastica exata");
+        }
+    }
+    std::vector<double> x, w;
+    check(!cbfem::thicknessRule(cbfem::ThicknessRule::SimpsonHalves, 7, x, w) && !cbfem::thicknessRule(cbfem::ThicknessRule::Midpoint, 5, x, w),
+          "numero de pontos que a regra nao admite e recusado");
+}
+
 // ---------------------------------------------------------------- flexao pura no plano (membrana)
 
 /// Secao retangular t x H girando nas duas extremidades; momento resultante.
@@ -653,7 +747,7 @@ double inPlaneMoment(int ny, double curvatureOverYield)
     const double H = 100.0, t = 10.0, L = 2.0 * H / ny;
     Problem p;
     p.mesh = rectangle(L, H, 1, ny, false);
-    p.section = {kSteel, t, 5.0 / 6.0, 3};
+    p.section = {kSteel, t, 5.0 / 6.0, 3, cbfem::ThicknessRule::Lobatto};
     const double kappaY = 2.0 * kSteel.yield / (kSteel.E * H);
     const double theta = curvatureOverYield * kappaY * L;
     std::vector<int> tip;
@@ -702,7 +796,7 @@ void cantileverInPlane()
     for (int ny : {4, 8, 16}) {
         Problem p;
         p.mesh = rectangle(L, H, 6 * ny, ny, false);
-        p.section = {kSteel, t, 5.0 / 6.0, 3};
+        p.section = {kSteel, t, 5.0 / 6.0, 3, cbfem::ThicknessRule::Lobatto};
         std::vector<int> tip;
         for (std::size_t n = 0; n < p.mesh.nodes.size(); ++n) {
             const int node = static_cast<int>(n);
@@ -745,11 +839,11 @@ void cantileverInPlane()
 
 // ---------------------------------------------------------------- placa com furo
 
-void plateWithHole()
+void plateWithHole(int refine)
 {
     // quarto de chapa: semilargura 100, semicomprimento 200, furo de raio 20 (d/W = 0,2)
     const double W2 = 100.0, L2 = 200.0, R = 20.0, t = 5.0;
-    for (int refine : {1, 2}) {
+    {
         const int nr = 12 * refine, na = 8 * refine;
         Problem p;
         const double pi = std::acos(-1.0);
@@ -790,7 +884,7 @@ void plateWithHole()
             previous = column;
         }
         tip = previous;
-        p.section = {kSteel, t, 5.0 / 6.0, 3};
+        p.section = {kSteel, t, 5.0 / 6.0, 3, cbfem::ThicknessRule::Lobatto};
         for (std::size_t n = 0; n < p.mesh.nodes.size(); ++n) {
             const int node = static_cast<int>(n);
             for (int d : {2, 3, 4}) {
@@ -914,7 +1008,7 @@ void costStudy()
     }
     for (int layers : {3, 5, 7, 9}) {
         for (const double amplitude : {0.01, 1.0}) {
-            const cbfem::ShellEpSection section {kSteel, 8.0, 5.0 / 6.0, layers};
+            const cbfem::ShellEpSection section {kSteel, 8.0, 5.0 / 6.0, layers, cbfem::ThicknessRule::Lobatto};
             const auto state = cbfem::shellEpInitialState(section);
             double sink = 0.0;
             int iterations = 0, plastic = 0, count = 0;
@@ -962,13 +1056,15 @@ int main(int argc, char **argv)
         {"tangente-elemento", elementTangentAgainstFiniteDifferences},
         {"patch", patchTests},
         {"espessura", plasticBendingThroughThickness},
+        {"regras", thicknessRules},
         {"flexao-plano", pureBendingInPlane},
         {"balanco", cantileverInPlane},
-        {"furo", plateWithHole},
+        {"furo", [] { plateWithHole(1); }},
+        {"furo-fino", [] { plateWithHole(2); }},   // lento: so quando pedido
         {"mindlin", mindlinPlates},
     };
     for (const auto &[name, run] : groups) {
-        if (argc > 1 && std::strcmp(argv[1], name) != 0) {
+        if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {
             continue;
         }
         const auto begin = std::chrono::steady_clock::now();

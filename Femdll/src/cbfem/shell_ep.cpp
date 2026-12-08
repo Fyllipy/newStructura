@@ -150,19 +150,60 @@ bool lobattoRule(int n, std::vector<double> &points, std::vector<double> &weight
     }
 }
 
+bool thicknessRule(ThicknessRule rule, int n, std::vector<double> &points, std::vector<double> &weights)
+{
+    switch (rule) {
+    case ThicknessRule::Lobatto:
+        return lobattoRule(n, points, weights);
+    case ThicknessRule::SimpsonHalves: {
+        if (n != 5 && n != 9) {
+            return false;
+        }
+        const double h = 2.0 / (n - 1);
+        points.resize(n);
+        weights.assign(n, 0.0);
+        for (int i = 0; i < n; ++i) {
+            points[i] = -1.0 + h * i;
+        }
+        // cada metade tem (n-1)/2 intervalos (numero par), com a regra 1-4-1 em cada par
+        for (int first = 0; first + 2 < n; first += 2) {
+            weights[first] += h / 3.0;
+            weights[first + 1] += 4.0 * h / 3.0;
+            weights[first + 2] += h / 3.0;
+        }
+        return true;
+    }
+    case ThicknessRule::Midpoint: {
+        if (n < 2 || n > 10 || n % 2) {
+            return false;
+        }
+        points.resize(n);
+        weights.assign(n, 2.0 / n);
+        for (int i = 0; i < n; ++i) {
+            points[i] = -1.0 + (2.0 * i + 1.0) / n;
+        }
+        return true;
+    }
+    }
+    return false;
+}
+
 ShellEpState shellEpInitialState(const ShellEpSection &section)
 {
     ShellEpState state;
     state.points.assign(static_cast<std::size_t>(4 * section.layers), J2State {});
+    state.strain.assign(static_cast<std::size_t>(4 * section.layers), Eigen::Vector3d::Zero());
     return state;
 }
 
-ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u)
+ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
+                                std::vector<double> *localResidualHistory)
 {
     ShellEpResponse out;
     out.state = committed;
     std::vector<double> zeta, weight;
-    if (!lobattoRule(section.layers, zeta, weight) || committed.points.size() != static_cast<std::size_t>(4 * section.layers) || !(section.thickness > 0.0)) {
+    if (!thicknessRule(section.rule, section.layers, zeta, weight) || committed.points.size() != static_cast<std::size_t>(4 * section.layers)
+        || committed.strain.size() != committed.points.size() || !(section.thickness > 0.0)) {
         out.converged = false;
         return out;
     }
@@ -214,6 +255,7 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
         out.plasticPoints = 0;
         out.maxEquivalentPlasticStrain = 0.0;
         out.maxPrincipalMembraneStrain = 0.0;
+        out.maxPlasticStrainIncrement = 0.0;
         bool materialConverged = true;
         double forceScale = 0.0;
         for (int p = 0; p < 4; ++p) {
@@ -232,7 +274,14 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
             for (int l = 0; l < section.layers; ++l) {
                 const double z = half * zeta[l], wz = half * weight[l];
                 const std::size_t index = static_cast<std::size_t>(p * section.layers + l);
-                const J2Response response = integrateJ2(section.material, committed.points[index], membrane + z * curvature);
+                const Eigen::Vector3d strain = membrane + z * curvature;
+                const J2Response response = integrateJ2(section.material, committed.points[index], strain);
+                out.state.strain[index] = strain;
+                if (response.plastic) {
+                    const Eigen::Vector3d d = strain - committed.strain[index];
+                    out.maxPlasticStrainIncrement = std::max(out.maxPlasticStrainIncrement,
+                                                             std::abs(0.5 * (d(0) + d(1))) + std::hypot(0.5 * (d(0) - d(1)), 0.5 * d(2)));
+                }
                 materialConverged = materialConverged && response.converged;
                 out.state.points[index] = response.state;
                 out.plasticPoints += response.plastic ? 1 : 0;
@@ -248,6 +297,9 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
             kaa += d.w * (d.ba.transpose() * r.dmm * d.ba);
         }
         reference = std::max(reference, forceScale);
+        if (localResidualHistory) {
+            localResidualHistory->push_back(reference > 0.0 ? fa.norm() / reference : fa.norm());
+        }
         // dois criterios: residuo relativo as forcas de membrana; ou, quando elas sao so ruido (flexao pura), correcao
         // desprezivel frente aos deslocamentos do elemento
         if (fa.norm() <= 1e-10 * reference) {
