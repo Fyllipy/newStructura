@@ -1,4 +1,4 @@
-# CBFEM — arquitetura escalável (proposta do M0, sujeita ao G0)
+# CBFEM — arquitetura escalável (M0, com as [decisões do dono](DECISOES_DO_DONO.md) do G0)
 
 Critério de aceite desta arquitetura: um modelo montado à mão passa pelo mesmo núcleo e abre no mesmo visualizador que um modelo gerado por template, e **nenhum nome de tipologia** aparece no núcleo, no mesher ou no visualizador.
 
@@ -114,9 +114,11 @@ Os valores de `mesh` e `limits` são exemplos, não padrões decididos.
 `PointData`: deslocamento. `CellData`: von Mises (máximo entre camadas e por face), deformação plástica equivalente, principal de membrana, pressão de contato, utilização, `componentId`, `componentKind`. Parafusos e soldas como células de linha na mesma malha, com força e utilização. `FieldData`: nome e versão do esquema. Um arquivo por passo convergido.
 
 ### 6.5 Na ficha: bloco "Análise numérica"
-Só para tipologia do grupo "Análise numérica (CBFEM)". Estados: não calculada; calculando (progresso e **Cancelar**); desatualizada; concluída (aproveitamento, componente e modo que governam, premissas, selo **critério provisório**); ⊘ (campo que falta, com "Ir para o campo"); falha (motivo). O visualizador (M2b) abre a partir deste bloco.
+Bloco **complementar** à verificação analítica: aparece na ficha de tipologia que tenha o bloco liberado (registro por família, todo desligado), sem tirá-la do seu grupo. Estados: não calculada; calculando (progresso e **Cancelar**); desatualizada; concluída (aproveitamento, componente e modo que governam, premissas, selo **critério provisório**); ⊘ (campo que falta, com "Ir para o campo"); falha (motivo). O visualizador (M2b) abre a partir deste bloco.
 
-## 7. Persistência (projeto; não implementada)
+## 7. Persistência (projeto; adiada pela D15)
+
+**Nesta fase nada vai para o `.dat`:** para tipologias do catálogo, o resultado em cache é identificado pelos parâmetros do template e pelo hash da entrada. O desenho abaixo fica registrado para a segunda etapa.
 
 Seção nova no `.dat`, `[CBFEM_MODELS]`, com `SCHEMA=1` e um bloco por ligação: `id` da ligação, origem (`template` com parâmetros, ou `custom`) e o `JointModel` em JSON. Resultados não entram no projeto (vão para o cache local). Gravar o modelo desde o início permite que a segunda etapa salve ligações livres sem migração.
 
@@ -131,4 +133,4 @@ O leitor do projeto preserva seções desconhecidas (`DatModelIoService`, `start
 
 ## 9. Segunda etapa (prevista, não implementada)
 
-Entrada futura "Nova ligação personalizada" no grupo 3: abre um editor que produz o mesmo `JointModel` (origem `custom`). Nada no núcleo, no host ou no visualizador distingue a origem. Hoje o grupo 3 está vazio e oculto, e a entrada não existe na interface.
+O grupo 3 é reservado a ligações que só existam numericamente. Entrada futura "Nova ligação personalizada" no grupo 3: abre um editor que produz o mesmo `JointModel` (origem `custom`). Nada no núcleo, no host ou no visualizador distingue a origem. Hoje o grupo 3 está vazio e oculto, e a entrada não existe na interface.

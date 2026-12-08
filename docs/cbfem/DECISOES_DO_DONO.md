@@ -1,0 +1,42 @@
+# CBFEM — decisões do dono (resposta ao portão G0)
+
+Prevalecem sobre as recomendações dos demais documentos desta pasta.
+
+| Decisão | Resultado | Condição ou registro |
+|---|---|---|
+| D1 casca | aprovada | Q4 atual adaptado, 5 camadas |
+| D2 malha | aprovada | paramétrica própria atrás de `IMesher` |
+| D3 contato | aprovada | nó-nó por penalidade; atrito no M2 |
+| D4 solda | aprovada | elemento de interface elastoplástico |
+| D5 solver | aprovada | `SimplicialLDLT`; decidir com números no G1c |
+| D6 critério | aprovada, **PROVISÓRIO** | 5 %; gravar as duas medidas, (a) decide. A EN 1993-1-5 **não está em `normas/`**: a citação feita pelo livro CBFEM vale como fonte provisória |
+| D7 γ | aprovada | γa1 e γa2 da NBR; rupturas não capturadas verificadas analiticamente |
+| D8 parafusos | aprovada | diagrama do livro, declarado na saída |
+| D9 licença do módulo | adiada | não bloqueia o M1; decidir antes do G2 |
+| D10 Demo | aprovada (a) | `mefs.dll` da Demo sem `cbfem_core` |
+| D11 proteção em desenvolvimento | aprovada com condição | provar que o build de release continua protegendo |
+| D12 empacotamento | aprovada | processo separado `cbfem_host` |
+| D13 primeira família | aprovada com condição | T-stub em tração (livro 5.1), ver abaixo |
+| D14 campos | aprovada | VTU |
+| D15 persistência | adiada | para tipologias do catálogo, só parâmetros do template e hash; **nada no `.dat` nesta fase** |
+
+## Condição da D13: estudo de sensibilidade
+
+As premissas não impressas no livro 5.1 (altura da alma, diâmetro do furo, arruela, γ, metal da solda) só contam para o critério do G2 se cada uma for variada e o efeito mostrado. Se alguma mudar o resultado em **mais de 5 %**, o caso fica **INDICATIVO**.
+
+## Grupo 3 da interface não é exclusivo
+
+Como a D7 deixa verificações analíticas da NBR no produto, a tipologia **continua no grupo 2** e a análise numérica é um bloco **complementar** na ficha. O grupo 3 fica reservado a ligações que só existam numericamente (segunda etapa). A 143 não sai do grupo 2.
+
+## Textos aprovados
+
+- Título do grupo 2: "Verificação analítica (NBR e normas de referência)".
+- Nas bases, o texto diz também que a resistência com tração nos chumbadores continua não liberada.
+
+## Portões do M1
+
+- **G1a:** casca elastoplástica, benchmarks elásticos, patch tests, retorno de tensão contra subincrementos, tangente contra diferenças finitas, estudo de custo.
+- **G1b:** motor não linear, contato nó-nó, parafuso (tração, cisalhamento, interação, protensão).
+- **G1c:** solda e T-stub elementar nos três modos; relatório do M1 com benchmarks, tempo, memória e a D5 com números.
+
+Cada portão para e espera o dono.

@@ -3,6 +3,8 @@
 Marco M0 (sem código de produto). Prevalece o prompt do módulo com os adendos 1 (núcleo em `Femdll/`, saída pela `mefs.dll`, `cbfem_host`) e 2 (modelo genérico, `IMesher`, campos binários, visualizador, segunda etapa).
 Documentos irmãos: [ARQUITETURA.md](ARQUITETURA.md) e [PLANO_VALIDACAO.md](PLANO_VALIDACAO.md).
 
+> **Portão G0 respondido.** As decisões estão em [DECISOES_DO_DONO.md](DECISOES_DO_DONO.md) e prevalecem sobre as recomendações abaixo.
+
 ## 1. Parecer
 
 **Viável**, com o núcleo atual aproveitado só em parte. O que existe (casca Q4 elástica, ties por penalidade, mola só-compressão, `SimplicialLDLT`, e, no `Structuradll`, as ideias do motor incremental e das leis por grau de liberdade) cobre a base linear. Falta tudo o que define o método: plasticidade na casca, contato, parafuso, solda, malha de chapas com furos, critério e pós-processamento. O risco principal não é a formulação, é a **convergência robusta** de contato + plasticidade + parafusos e o **desempenho** com solver de uma thread.
@@ -119,7 +121,7 @@ Criar opção `STRUCTURA_FEM_PROTECT` (padrão ligado, comportamento atual) para
 ### D13. Primeira família do M2
 **Recomendado: T-stub em tração** (livro 5.1): exercita chapa em flexão plástica, contato, alavanca, parafuso à tração e solda, com 26 amostras publicadas com três métodos. Em seguida, emenda em cisalhamento (5.2), que exercita esmagamento e cisalhamento do parafuso. A chapa de cisalhamento em viga fica depois: precisa de malha de perfil e há menos dado impresso.
 
-Consequência a decidir: o grupo 3 é exclusivo. Quando uma tipologia for liberada na análise numérica, ela **sai** de "Formulação analítica". Se preferir manter os dois resultados na mesma tipologia, o desenho do grupo muda. A 143 (T-stub do produto) é da família "perfis T"; liberar essa flag é decisão sua e não faz parte do M2 sem ela.
+**Decidido no G0:** o grupo 3 **não** é exclusivo. A análise numérica é um bloco complementar na ficha e a tipologia continua no grupo 2 (a 143 não sai dele). O grupo 3 fica reservado a ligações que só existam numericamente (segunda etapa).
 
 ### D14. Formato dos campos
 **Recomendado:** VTU (XML do VTK, bloco binário anexado) por passo de carga, com índice `.pvd` e versão de esquema em `FieldData`: o visualizador abre com o VTK já usado, sem conversor. Formato próprio: +4 a 6 dias sem ganho identificado.
@@ -152,5 +154,7 @@ Aprovar ou não a gravação (o esquema está em [ARQUITETURA.md](ARQUITETURA.md
 | Responsabilidade técnica de um resultado numérico | uso fora do domínio | família desligada por padrão, domínio declarado por template, ⊘ fora dele |
 
 ## Portão G0
+
+Respondido: ver [DECISOES_DO_DONO.md](DECISOES_DO_DONO.md). Texto original do pedido:
 
 Não avanço para o M1 sem suas respostas, no mínimo, para D1 a D7, D10, D11, D12 e D13.

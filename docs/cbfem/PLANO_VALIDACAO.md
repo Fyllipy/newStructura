@@ -33,7 +33,7 @@ Mais o retorno de tensão contra solução de referência por subincrementos e a
 | 8.2 bases | não reproduzível | cotas dos chumbadores (já registrado) |
 | 4.1, 4.2, 4.4, 4.5, 5.3, 5.4, 5.7, 6, 7, 9, 11 a 13 | **não avaliados nesta rodada** | — |
 
-As ressalvas dos casos 5.1 e 10.x precisam do seu aceite para que contem no critério; sem ele, ficam indicativos. Observação: em 5.1 o texto extraído da Tabela 5.1.1 sai desalinhado; os nomes das amostras e os valores devem ser transcritos olhando a página, com conferência dupla.
+Decisão do dono (D13): no 5.1, cada premissa não impressa (altura da alma, diâmetro do furo, arruela, γ, metal da solda) é variada num estudo de sensibilidade; se alguma mudar o resultado em mais de 5 %, o caso fica **INDICATIVO**. As ressalvas dos casos 10.x ainda não têm aceite: ficam indicativos. Observação: em 5.1 o texto extraído da Tabela 5.1.1 sai desalinhado; os nomes das amostras e os valores devem ser transcritos olhando a página, com conferência dupla.
 
 ## 3. Critério do G2
 
