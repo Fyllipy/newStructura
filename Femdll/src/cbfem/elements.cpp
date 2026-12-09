@@ -38,6 +38,35 @@ void ShellElement::commit()
     m_maxMembrane = m_trialMembrane;
 }
 
+// ---------------------------------------------------------------- elo rigido
+
+RigidLinkElement::RigidLinkElement(int master, int slave, const fem::Vec3 &arm, double translationStiffness, double rotationStiffness)
+{
+    for (const int node : {master, slave}) {
+        for (int d = 0; d < 6; ++d) {
+            dofs.push_back(6 * node + d);
+        }
+    }
+    // folgas g = B u, com u = [U, Theta, u_S, theta_S]: g_t = u_S - U + [r]x Theta ; g_r = theta_S - Theta
+    Eigen::MatrixXd b = Eigen::MatrixXd::Zero(6, 12);
+    fem::Mat3 skew;
+    skew << 0.0, -arm.z(), arm.y(), arm.z(), 0.0, -arm.x(), -arm.y(), arm.x(), 0.0;
+    b.block<3, 3>(0, 0) = -fem::Mat3::Identity();
+    b.block<3, 3>(0, 3) = skew;
+    b.block<3, 3>(0, 6) = fem::Mat3::Identity();
+    b.block<3, 3>(3, 3) = -fem::Mat3::Identity();
+    b.block<3, 3>(3, 9) = fem::Mat3::Identity();
+    Eigen::VectorXd d(6);
+    d << translationStiffness, translationStiffness, translationStiffness, rotationStiffness, rotationStiffness, rotationStiffness;
+    m_k = b.transpose() * d.asDiagonal() * b;
+}
+
+void RigidLinkElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvaluation &out)
+{
+    out.force = m_k * u;
+    out.tangent = m_k;
+}
+
 // ---------------------------------------------------------------- contato
 
 ContactElement::ContactElement(int nodeA, int nodeB, const fem::Vec3 &normal, double initialGap, double stiffness)

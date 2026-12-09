@@ -1,0 +1,4 @@
+Copia de client/tweetnacl.{c,h} e client/ed25519_compact.{cpp,h} (TweetNaCl, dominio publico), na versao do repositorio.
+Existe aqui porque o cbfem_host e construido so a partir da pasta Femdll e nao enxerga ../client.
+Usado apenas para VERIFICAR assinaturas (entitlement.cpp) e, nos testes, para gerar chaves e assinar tokens de teste.
+O randombytes de ed25519_compact.cpp devolve zeros: nunca gerar chave de producao com este codigo.

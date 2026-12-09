@@ -1,14 +1,17 @@
 // cbfem_host --job <pasta>: le <pasta>/input.json e grava <pasta>/result.json (por ultimo, por renomeacao), fields/ e fields.pvd.
 // Progresso: uma linha JSON por evento no stdout. Cancelamento: encerrar o processo (sem result.json nao ha resultado).
-// Saida: 0 concluido (inclui nao verificavel e analise que falhou), 2 entrada invalida, 4 memoria, 5 erro interno.
-// NAO ligado a mefs.dll nem a licenca nesta fase (codigo 3 reservado).
+// Saida: 0 concluido (inclui nao verificavel e analise que falhou), 2 entrada invalida, 3 sem direito de uso, 4 memoria, 5 erro interno.
+// Com --require-entitlement (D9) o host le do stdin {"token","publicKey","fingerprint"} e so calcula com um token de direito valido
+// (saida 3 e nenhum result.json caso contrario). Sem a opcao o comportamento e o de desenvolvimento. NAO ligado a mefs.dll.
 #include "cbfem/vtu.h"
+#include "entitlement.h"
 #include "joint_json.h"
 
 #include <cstdio>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <ctime>
 #include <map>
 #include <new>
 
@@ -23,7 +26,7 @@ using cbfem::json_io::Json;
 
 namespace {
 
-enum Exit { Done = 0, InvalidInput = 2, OutOfMemory = 4, Internal = 5 };
+enum Exit { Done = 0, InvalidInput = 2, NotLicensed = 3, OutOfMemory = 4, Internal = 5 };
 
 void progress(const Json &event)
 {
@@ -75,7 +78,29 @@ bool writeAtomically(const fs::path &target, const std::string &text)
     return !error;
 }
 
-int run(const fs::path &job)
+/// Le o stdin inteiro (limite de 16 KB) e verifica o direito. Nada do token vai para a saida.
+int checkEntitlement()
+{
+    std::string text;
+    char buffer[1024];
+    std::size_t got;
+    while (text.size() < 16384 && (got = std::fread(buffer, 1, sizeof buffer, stdin)) > 0) {
+        text.append(buffer, got);
+    }
+    cbfem::entitlement::Request request;
+    cbfem::entitlement::Verdict verdict = cbfem::entitlement::parseRequest(text, request);
+    if (verdict == cbfem::entitlement::Verdict::Ok) {
+        verdict = cbfem::entitlement::verify(request, static_cast<std::int64_t>(std::time(nullptr)), cbfem::json_io::kEngineVersion);
+    }
+    if (verdict == cbfem::entitlement::Verdict::Ok) {
+        return Done;
+    }
+    progress({{"event", "denied"}, {"code", cbfem::entitlement::code(verdict)}});
+    std::fprintf(stderr, "sem direito de uso: %s\n", cbfem::entitlement::code(verdict));
+    return NotLicensed;
+}
+
+int run(const fs::path &job, bool requireEntitlement)
 {
     std::error_code error;
     // um resultado antigo nunca pode passar por resultado desta execucao
@@ -88,6 +113,12 @@ int run(const fs::path &job)
         }
     }
     fs::remove_all(job / "fields", error);
+    if (requireEntitlement) {
+        const int licensed = checkEntitlement();
+        if (licensed != Done) {
+            return licensed;
+        }
+    }
 
     std::ifstream file(job / "input.json", std::ios::binary);
     if (!file) {
@@ -173,12 +204,13 @@ int run(const fs::path &job)
 
 int wmain(int argc, wchar_t **argv)
 {
-    if (argc != 3 || std::wstring(argv[1]) != L"--job") {
-        std::fprintf(stderr, "uso: cbfem_host --job <pasta>\n");
+    const bool requireEntitlement = argc == 4 && std::wstring(argv[3]) == L"--require-entitlement";
+    if ((argc != 3 && !requireEntitlement) || std::wstring(argv[1]) != L"--job") {
+        std::fprintf(stderr, "uso: cbfem_host --job <pasta> [--require-entitlement]\n");
         return InvalidInput;
     }
     try {
-        return run(fs::path(argv[2]));
+        return run(fs::path(argv[2]), requireEntitlement);
     } catch (const std::bad_alloc &) {
         std::fputs("memoria insuficiente para o limite pedido\n", stderr);
         return OutOfMemory;

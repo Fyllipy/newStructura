@@ -659,6 +659,32 @@ void fineMeshStudy()
     }
 }
 
+/// C1b (09/12/2026): dependencia de malha das medidas (a), (b) e (c) nas malhas de 3, 2 e 1,5 mm. So numeros; sem escolher. Lento.
+void fineMeasureStudy()
+{
+    for (const double tf : {10.0, 25.0, 30.0}) {
+        double previous[kMeasures] {};
+        for (const auto &[size, hole] : {std::pair {3.0, 6}, std::pair {2.0, 8}, std::pair {1.5, 8}}) {
+            Study study;
+            TStub t = elementary(tf);
+            t.elementSize = size;
+            t.holeDivisions = t.radialDivisions = hole;
+            t.openingFactor = 4.0;
+            t.study = &study;
+            const TStubResult r = runTStub(t);
+            check(r.ok, "medida fina: todas as medidas atingem o limite ou o parafuso, tf" + std::to_string(static_cast<int>(tf)) + " malha " + std::to_string(size));
+            for (int i = 0; i < kMeasures; ++i) {
+                const double value = study.capacity[i] / 1e3;
+                std::printf("[medida-fina] tf%.0f; malha %.1f mm; %s; %.1f kN; governa %s; contra a malha anterior %s%s\n", tf, size, kMeasureName[i], value,
+                            study.byBolt[i] ? "parafuso" : "deformacao",
+                            previous[i] > 0.0 ? (std::to_string(100.0 * (value / previous[i] - 1.0)) + " %").c_str() : "-", value > 0.0 ? "" : " [NAO ATINGIU]");
+                previous[i] = value;
+            }
+            std::fflush(stdout);
+        }
+    }
+}
+
 void tstubSolvers()
 {
     for (const auto solver : {cbfem::LinearSolver::Ldlt, cbfem::LinearSolver::Lu}) {
@@ -819,7 +845,7 @@ int main(int argc, char **argv)
         {"malha", meshChecks},              {"tres-modos", tstubThreeModes},
     };
     if (argc > 1) {   // lentos: so quando pedidos
-        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}, {"medida", measureStudy}, {"espessura", thicknessStudy}, {"malha-fina", fineMeshStudy}});
+        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}, {"medida", measureStudy}, {"espessura", thicknessStudy}, {"malha-fina", fineMeshStudy}, {"medida-fina", fineMeasureStudy}});
     }
     return runGroups(groups, argc, argv);
 }

@@ -223,8 +223,14 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     const Load &load = model.loadCases.front().loads.front();
     int direction = 0;
     load.force.cwiseAbs().maxCoeff(&direction);
-    fe.reference = std::abs(load.force(direction));
-    fe.loadSign = load.force(direction) > 0.0 ? 1.0 : -1.0;
+    // forca num so eixo global e sem momento: garra rigida (deslocamento imposto). Qualquer outra combinacao (A2.1): no mestre com elos rigidos.
+    int components = 0;
+    for (int d = 0; d < 3; ++d) {
+        components += load.force(d) != 0.0 ? 1 : 0;
+    }
+    const bool combined = components > 1 || !load.moment.isZero() || load.point.has_value();
+    fe.reference = combined ? std::sqrt(load.force.squaredNorm() + load.moment.squaredNorm()) : std::abs(load.force(direction));
+    fe.loadSign = (!combined && load.force(direction) < 0.0) ? -1.0 : 1.0;
     const std::vector<int> grip = edgeNodes(model, mesh, load.plate, load.edge);
     // deslocamento final imposto: escala da menor chapa carregada; o criterio encerra antes
     double span = 0.0;
@@ -232,15 +238,64 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         span = std::max({span, *p.width, *p.height});
     }
     const double opening = 0.1 * span;
-    for (const int n : grip) {
-        const int dof = 6 * n + direction;
-        if (fixed.count({dof, 0.0})) {
-            out.status = JointStatus::Unverifiable;
-            out.issues.push_back({Issue::Kind::Invalid, "loadCases[" + std::to_string(caseIndex) + "].loads[0]", "DADO INVALIDO: borda carregada presa na direcao da forca"});
-            return out;
+    int masterNode = -1;
+    std::vector<std::pair<int, double>> controlDofs;
+    double controlTarget = 0.0;
+    if (!combined) {
+        for (const int n : grip) {
+            const int dof = 6 * n + direction;
+            if (fixed.count({dof, 0.0})) {
+                out.status = JointStatus::Unverifiable;
+                out.issues.push_back({Issue::Kind::Invalid, "loadCases[" + std::to_string(caseIndex) + "].loads[0]", "DADO INVALIDO: borda carregada presa na direcao da forca"});
+                return out;
+            }
+            fe.loadedDofs.push_back(dof);
+            analysis.prescribed.emplace_back(dof, fe.loadSign * opening);
         }
-        fe.loadedDofs.push_back(dof);
-        analysis.prescribed.emplace_back(dof, fe.loadSign * opening);
+    } else {
+        for (const int n : grip) {
+            for (int d = 0; d < 6; ++d) {
+                if (fixed.count({6 * n + d, 0.0})) {
+                    out.status = JointStatus::Unverifiable;
+                    out.issues.push_back({Issue::Kind::Invalid, "loadCases[" + std::to_string(caseIndex) + "].loads[0]", "DADO INVALIDO: borda carregada tambem apoiada"});
+                    return out;
+                }
+            }
+        }
+        fem::Vec3 centroid = fem::Vec3::Zero();
+        for (const int n : grip) {
+            centroid += mesh.nodes[n];
+        }
+        centroid /= static_cast<double>(std::max<std::size_t>(grip.size(), 1));
+        const fem::Vec3 point = load.point.value_or(centroid);
+        double youngest = 0.0, thinnest = 1e300;
+        for (const auto &p : model.plates) {
+            youngest = std::max(youngest, *model.material(p.material)->E);
+            thinnest = std::min(thinnest, *p.thickness);
+        }
+        // penalidade bem acima da rigidez dos nos da casca (membrana ~ E t, flexao ~ E t^3)
+        const double translational = 1.0e4 * youngest * thinnest, rotational = 1.0e4 * youngest * thinnest * thinnest * thinnest;
+        masterNode = analysis.nodeCount++;
+        for (const int n : grip) {
+            analysis.elements.push_back(std::make_unique<RigidLinkElement>(masterNode, n, mesh.nodes[n] - point, translational, rotational));
+        }
+        analysis.load = Eigen::VectorXd::Zero(6 * analysis.nodeCount);
+        for (int d = 0; d < 3; ++d) {
+            analysis.load(6 * masterNode + d) = load.force(d);
+            analysis.load(6 * masterNode + 3 + d) = load.moment(d);
+        }
+        // controle: soma do trabalho conjugado normalizada; forca pura = deslocamento (mm), momento puro = rotacao (rad)
+        for (int d = 0; d < 3; ++d) {
+            if (load.force(d) != 0.0) {
+                controlDofs.emplace_back(6 * masterNode + d, load.force(d) / fe.reference);
+            }
+            if (load.moment(d) != 0.0) {
+                controlDofs.emplace_back(6 * masterNode + 3 + d, load.moment(d) / fe.reference);
+            }
+        }
+        controlTarget = (0.1 * span * load.force.norm() + 1.0 * load.moment.norm()) / fe.reference;   // forca: 10 % do vao em mm; momento: 1 rad
+        out.assumptions.push_back("esforcos de extremidade: borda carregada como corpo rigido (elos rigidos por penalidade) ligado a um no mestre em "
+                                  + std::string(load.point ? "ponto informado" : "centro dos nos da borda") + ", onde atua a resultante");
     }
     for (const auto &f : fixed) {
         analysis.prescribed.push_back(f);
@@ -250,6 +305,11 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     out.dofs = static_cast<std::size_t>(6 * analysis.nodeCount);
 
     SolverSettings settings;
+    if (combined) {
+        settings.control = Control::Displacement;
+        settings.controlDofs = controlDofs;
+        settings.controlTarget = controlTarget;
+    }
     settings.initialIncrement = 0.002;
     settings.maximumIncrement = 0.02;
     settings.minimumIncrement = 1e-7;
@@ -273,8 +333,8 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         for (const int dof : fe.loadedDofs) {
             reaction += internal(dof);
         }
-        const double factor = fe.loadSign * reaction / fe.reference;
-        const double displacement = record.factor * opening;
+        const double factor = combined ? record.factor : fe.loadSign * reaction / fe.reference;
+        const double displacement = combined ? record.control : record.factor * opening;
         double ratio = 0.0;
         std::string component;
         const auto consider = [&](double value, const std::string &name) {
@@ -319,7 +379,43 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         return !reached;
     });
 
-    if (out.solver.u.size()) {
+    if (out.solver.u.size() && combined) {
+        // equilibrio vetorial nos tres eixos: resultante transmitida pelo mestre + apoios + contatos + parafusos
+        const Eigen::VectorXd &u = out.solver.u;
+        fem::Vec3 applied = fem::Vec3::Zero(), others = fem::Vec3::Zero();
+        for (int c = 0; c < 3; ++c) {
+            applied(c) = out.solver.internal(6 * masterNode + c);
+        }
+        for (const auto &f : fixed) {
+            if (f.first % 6 < 3) {
+                others(f.first % 6) += out.solver.internal(f.first);
+            }
+        }
+        const auto reactionOf = [&](Element &element) {
+            Eigen::VectorXd local(static_cast<int>(element.dofs.size()));
+            for (std::size_t i = 0; i < element.dofs.size(); ++i) {
+                local(static_cast<int>(i)) = u(element.dofs[i]);
+            }
+            ElementEvaluation evaluation;
+            element.evaluate(local, Stage {}, evaluation);
+            fem::Vec3 sum = fem::Vec3::Zero();
+            for (std::size_t i = 0; i < element.dofs.size(); ++i) {
+                if (element.dofs[i] % 6 < 3) {
+                    sum(element.dofs[i] % 6) += evaluation.force(static_cast<int>(i));
+                }
+            }
+            return sum;
+        };
+        for (auto *contact : fe.contacts) {
+            others -= reactionOf(*contact);
+        }
+        for (const auto &bolt : fe.bolts) {
+            others -= reactionOf(*bolt.element);
+        }
+        // escala de forca: a resultante transmitida ou, no momento puro, o momento dividido pelo vao (a forca dos apoios que o equilibra)
+        const double scale = std::max({applied.norm(), out.solver.factor * load.moment.norm() / span, 1e-12});
+        out.equilibriumError = (applied + others).norm() / scale;
+    } else if (out.solver.u.size()) {
         // equilibrio na direcao da carga: garra + apoios + contatos + parafusos tem de se anular
         double applied = 0.0, others = 0.0;
         std::set<int> gripDofs(fe.loadedDofs.begin(), fe.loadedDofs.end());

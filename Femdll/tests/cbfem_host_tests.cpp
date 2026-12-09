@@ -1,11 +1,17 @@
 // cbfem_host como processo separado. Uso: cbfem_host_tests <caminho do cbfem_host.exe>
+#include "cbfem/host/entitlement.h"
 #include "cbfem/host/joint_json.h"
 #include "cbfem_test_util.h"
 #include "tstub_book.h"
 
 #include <filesystem>
 #include <fstream>
+#include <ctime>
 #include <sstream>
+
+extern "C" {
+#include "cbfem/host/vendor/tweetnacl.h"
+}
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -26,26 +32,38 @@ struct Run {
 };
 
 /// Executa o host. `killAfter`: encerra o processo assim que a saida contiver o texto (cancelamento).
-Run run(const fs::path &job, const std::string &killAfter = {})
+Run run(const fs::path &job, const std::string &killAfter = {}, const std::wstring &extraArguments = {}, const std::string *stdinText = nullptr)
 {
     Run r;
     SECURITY_ATTRIBUTES inherit {sizeof inherit, nullptr, TRUE};
     HANDLE read = nullptr, write = nullptr;
     CreatePipe(&read, &write, &inherit, 0);
     SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+    HANDLE inRead = nullptr, inWrite = nullptr;
+    CreatePipe(&inRead, &inWrite, &inherit, 0);
+    SetHandleInformation(inWrite, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOW start {};
     start.cb = sizeof start;
     start.dwFlags = STARTF_USESTDHANDLES;
+    start.hStdInput = inRead;
     start.hStdOutput = write;
     start.hStdError = write;
     PROCESS_INFORMATION process {};
-    std::wstring command = L"\"" + host + L"\" --job \"" + job.wstring() + L"\"";
+    std::wstring command = L"\"" + host + L"\" --job \"" + job.wstring() + L"\"" + extraArguments;
     if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &start, &process)) {
         CloseHandle(read);
         CloseHandle(write);
+        CloseHandle(inRead);
+        CloseHandle(inWrite);
         return r;
     }
     CloseHandle(write);
+    CloseHandle(inRead);
+    if (stdinText) {
+        DWORD written = 0;
+        WriteFile(inWrite, stdinText->data(), static_cast<DWORD>(stdinText->size()), &written, nullptr);
+    }
+    CloseHandle(inWrite);   // sem texto: fim de arquivo imediato
     char buffer[4096];
     DWORD got = 0;
     bool killed = false;
@@ -206,6 +224,143 @@ void contract()
 }
 
 
+// ---------------------------------------------------------------- D9: direito do modulo (token Ed25519 do servidor)
+/// Par de chaves de TESTE (semente nula do tweetnacl): nenhuma chave real aparece aqui.
+struct TestKeys {
+    unsigned char pub[32] {}, sec[64] {};
+    TestKeys() { crypto_sign_keypair(pub, sec); }
+};
+
+std::string b64url(const std::string &raw)
+{
+    static const char *alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    std::string out;
+    for (std::size_t i = 0; i < raw.size(); i += 3) {
+        unsigned v = static_cast<unsigned char>(raw[i]) << 16;
+        v |= i + 1 < raw.size() ? static_cast<unsigned char>(raw[i + 1]) << 8 : 0;
+        v |= i + 2 < raw.size() ? static_cast<unsigned char>(raw[i + 2]) : 0;
+        out += alphabet[(v >> 18) & 63];
+        out += alphabet[(v >> 12) & 63];
+        if (i + 1 < raw.size()) out += alphabet[(v >> 6) & 63];
+        if (i + 2 < raw.size()) out += alphabet[v & 63];
+    }
+    return out;   // sem preenchimento, como o servidor
+}
+
+std::string hex(const unsigned char *p, std::size_t n)
+{
+    char b[3];
+    std::string s;
+    for (std::size_t i = 0; i < n; ++i) {
+        std::snprintf(b, sizeof b, "%02x", p[i]);
+        s += b;
+    }
+    return s;
+}
+
+const std::string kFingerprint(64, 'a');
+
+/// Token no formato do servidor: b64url(json) "." b64url(assinatura de dominio||json).
+std::string makeToken(const TestKeys &keys, Json claims, const std::string &domain = std::string("structura-module-token-v1\0", 26))
+{
+    const std::string raw = claims.dump();   // ordem das chaves e irrelevante para a verificacao: a assinatura cobre os bytes enviados
+    const std::string message = domain + raw;
+    std::string signed_(message.size() + 64, '\0');
+    unsigned long long length = 0;
+    crypto_sign(reinterpret_cast<unsigned char *>(signed_.data()), &length, reinterpret_cast<const unsigned char *>(message.data()), message.size(), keys.sec);
+    return b64url(raw) + "." + b64url(signed_.substr(0, 64));
+}
+
+Json goodClaims()
+{
+    const long long now = static_cast<long long>(std::time(nullptr));
+    return {{"typ", "cbfem-entitlement"}, {"lic", 7}, {"uid", 3}, {"mod", Json::array({"analise_numerica"})},
+            {"fp", cbfem::entitlement::sha256Hex(kFingerprint)}, {"eng", "0.2"}, {"iat", now}, {"exp", now + 3600}, {"nonce", "0123456789abcdef"}};
+}
+
+std::string stdinFor(const TestKeys &keys, const std::string &token, const std::string &fingerprint = kFingerprint)
+{
+    return Json({{"token", token}, {"publicKey", hex(keys.pub, 32)}, {"fingerprint", fingerprint}}).dump() + "\n";
+}
+
+void entitlementTests()
+{
+    const TestKeys keys;
+    const Json in = input(20, 512, 1);
+    const std::wstring flag = L" --require-entitlement";
+
+    const auto launch = [&](const char *name, const std::string &text, bool useFlag = true) {
+        const fs::path job = jobFolder(name, in.dump());
+        std::ofstream(job / "result.json") << "{\"stale\":true}";   // um resultado antigo nunca pode valer
+        const Run r = run(job, {}, useFlag ? flag : std::wstring(), &text);
+        struct Out { int exit; bool result; std::string text; } o {r.exit, fs::exists(job / "result.json"), r.out};
+        return o;
+    };
+    const auto denied = [&](const char *what, const std::string &text, const std::string &reason) {
+        const auto o = launch(what, text);
+        check(o.exit == 3, std::string(what) + ": codigo de saida 3 (obtido " + std::to_string(o.exit) + ")", o.exit, 3);
+        check(!o.result, std::string(what) + ": nenhum result.json (nem o antigo)");
+        check(o.text.find(reason) != std::string::npos, std::string(what) + ": motivo '" + reason + "' na saida");
+        check(o.text.find("\"status\"") == std::string::npos, std::string(what) + ": nada foi calculado");
+    };
+
+    {   // valido
+        const auto o = launch("lic-ok", stdinFor(keys, makeToken(keys, goodClaims())));
+        check(o.exit == 0 && o.result, "token valido: calcula (saida " + std::to_string(o.exit) + ")", o.exit, 0);
+        check(o.text.find(makeToken(keys, goodClaims()).substr(0, 20)) == std::string::npos, "o token nunca e escrito na saida");
+    }
+    denied("lic-vazio", "", "ENTITLEMENT_MISSING");
+    denied("lic-lixo", "isto nao e json\n", "ENTITLEMENT_MALFORMED");
+    {   // assinatura com um bit trocado
+        std::string token = makeToken(keys, goodClaims());
+        char &c = token[token.find('.') + 1];
+        c = c == 'A' ? 'B' : 'A';
+        denied("lic-assinatura", stdinFor(keys, token), "ENTITLEMENT_SIGNATURE");
+    }
+    denied("lic-dominio", stdinFor(keys, makeToken(keys, goodClaims(), std::string("structura-token-v1\0", 19))), "ENTITLEMENT_SIGNATURE");
+    {   // json alterado depois de assinar
+        std::string token = makeToken(keys, goodClaims());
+        const std::string edited = b64url(goodClaims().dump() + " ");
+        denied("lic-adulterado", stdinFor(keys, edited + token.substr(token.find('.'))), "ENTITLEMENT_SIGNATURE");
+    }
+    {
+        Json c = goodClaims();
+        c["typ"] = "license";
+        denied("lic-typ", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_TYPE");
+    }
+    {
+        Json c = goodClaims();
+        c["exp"] = static_cast<long long>(std::time(nullptr)) - 10;
+        denied("lic-vencido", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_EXPIRED");
+    }
+    {
+        Json c = goodClaims();
+        c["iat"] = static_cast<long long>(std::time(nullptr)) + 7200;
+        c["exp"] = static_cast<long long>(std::time(nullptr)) + 9000;
+        denied("lic-futuro", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_EXPIRED");
+    }
+    denied("lic-outra-maquina", stdinFor(keys, makeToken(keys, goodClaims()), std::string(64, 'b')), "ENTITLEMENT_FINGERPRINT");
+    {
+        Json c = goodClaims();
+        c["mod"] = Json::array({"outro"});
+        denied("lic-modulo", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_MODULE");
+    }
+    {
+        Json c = goodClaims();
+        c["eng"] = "9.0";
+        denied("lic-motor", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_ENGINE");
+    }
+    {   // campos ausentes
+        Json c = goodClaims();
+        c.erase("fp");
+        denied("lic-sem-fp", stdinFor(keys, makeToken(keys, c)), "ENTITLEMENT_");
+    }
+    {   // sem a opcao, o host continua como antes (modo de desenvolvimento, sem flag de liberacao)
+        const auto o = launch("lic-sem-opcao", "", false);
+        check(o.exit == 0 && o.result, "sem --require-entitlement: comportamento anterior", o.exit, 0);
+    }
+}
+
 void loadCasesHost()
 {
     Json in = input(20, 512, 1);
@@ -244,6 +399,6 @@ int main(int argc, char **argv)
         return 2;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"contrato", contract}, {"casos", loadCasesHost}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
                      argc - 1, argv + 1);
 }

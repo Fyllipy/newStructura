@@ -65,7 +65,6 @@ void validation()
     expect("sem garganta", Issue::Kind::Missing, "welds[0].throat", [](JointModel &m) { m.welds[0].throat.reset(); });
     expect("sem gama", Issue::Kind::Missing, "criterion.gammaPlate", [](JointModel &m) { m.criterion.gammaPlate.reset(); });
     expect("sem modo", Issue::Kind::Missing, "criterion.mode", [](JointModel &m) { m.criterion.mode.reset(); });
-    expect("momento", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].moment.x() = 1.0; });
     expect("identificador repetido", Issue::Kind::Invalid, "plates[1].id", [](JointModel &m) { m.plates[1].id = "mesa"; });
     expect("sem apoio", Issue::Kind::Missing, "supports", [](JointModel &m) { m.supports.clear(); });
     expect("malha acima da regra provisoria", Issue::Kind::MethodLimit, "mesh.elementSize", [](JointModel &m) { m.mesh.elementSize = 8.0; });
@@ -372,7 +371,6 @@ void validationMore()
     expect("apoio numa chapa inexistente", Issue::Kind::Invalid, "supports[0].plate", [](JointModel &m) { m.supports[0].plate = "x"; });
     expect("sem carga", Issue::Kind::Missing, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.clear(); });
     expect("carga nula", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) { m.loadCases[0].loads[0].force = {0.0, 0.0, 0.0}; });
-    expect("carga inclinada", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].force.x() = 1.0; });
     expect("duas cargas", Issue::Kind::MethodLimit, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.push_back(m.loadCases[0].loads[0]); });
     expect("sem divisoes no furo", Issue::Kind::Missing, "mesh.holeDivisions", [](JointModel &m) { m.mesh.holeDivisions = 0; });
     expect("sem medida de deformacao", Issue::Kind::Missing, "criterion.strainMeasure", [](JointModel &m) { m.criterion.strainMeasure.reset(); });
@@ -504,6 +502,113 @@ void vtuMore()
           "pvd: um DataSet por passo, com o fator de carga como tempo");
 }
 
+/// A2.1 (09/12/2026): esforcos de extremidade combinados (N, V e M) numa borda carregada, por no mestre e elos rigidos.
+/// Chapa em balanco no plano XY: largura 100 (U = X), comprimento 200 (V = Y), espessura 10, engastada em V0, carga em V1.
+JointModel cantilever(const fem::Vec3 &force, const fem::Vec3 &moment)
+{
+    JointModel m;
+    m.materials = {{"s", 235.0, 360.0, 210000.0, 0.3, {}}};
+    cbfem::Plate p;
+    p.id = "chapa";
+    p.material = "s";
+    p.width = 100.0;
+    p.height = 200.0;
+    p.thickness = 10.0;
+    m.plates = {p};
+    m.supports = {{"engaste", "chapa", cbfem::Edge::V0, {true, true, true, true, true, true}}};
+    cbfem::Load load;
+    load.id = "ponta";
+    load.plate = "chapa";
+    load.edge = cbfem::Edge::V1;
+    load.force = force;
+    load.moment = moment;
+    m.loadCases = {{"c", {load}}};
+    m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
+    m.criterion.strainLimit = 0.05;
+    m.criterion.gammaPlate = 1.0;
+    m.criterion.gammaConnector = 1.0;
+    m.criterion.gammaWeld = 1.0;
+    m.criterion.mode = cbfem::DesignMode::Comparison;
+    m.mesh = {10.0, 10.0, 2, 2};
+    return m;
+}
+
+void endActions()
+{
+    const double momentValue = 1.0e6;   // N mm, bem abaixo do plastico
+    const double Mp = 235.0 * 10.0 * 100.0 * 100.0 / 4.0;
+    const double EIoverL = 210000.0 * (10.0 * 1.0e6 / 12.0) / 200.0;
+
+    {   // momento puro: rigidez de viga em balanco (rigida na ponta) e capacidade plastica
+        const JointModel m = cantilever({0, 0, 0}, {0, 0, momentValue});
+        check(!has(cbfem::validateJointModel(m), Issue::Kind::MethodLimit, "loadCases[0].loads[0]"), "momento puro na borda: aceito (sem LIMITE DO METODO)");
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "momento puro: resolvido (" + r.failure + ")", static_cast<int>(r.status), 0);
+        if (r.status == JointStatus::Ok) {
+            const double ratio = r.initialStiffness / EIoverL;
+            check(ratio > 0.90 && ratio < 1.03, "momento puro: rigidez inicial = E I / L da viga em balanco (+-10 %) [razao " + std::to_string(ratio) + "]", ratio, 1.0);
+            const double capacity = r.loadFactorAtLimit * momentValue / Mp;
+            check(capacity > 0.90 && capacity < 1.40, "momento puro: capacidade entre 0,9 e 1,4 do momento plastico [razao " + std::to_string(capacity) + "]", capacity, 1.0);
+            below(r.equilibriumError, 1e-5, "momento puro: equilibrio das reacoes");
+            std::printf("[medida] momento puro: Mrd/Mp = %.3f; rigidez/(EI/L) = %.3f; %zu elementos\n", capacity, ratio, r.elements);
+        }
+    }
+    {   // simetria: o sinal do momento nao muda a capacidade
+        const JointResult a = cbfem::analyzeJoint(cantilever({0, 0, 0}, {0, 0, momentValue}));
+        const JointResult b = cbfem::analyzeJoint(cantilever({0, 0, 0}, {0, 0, -momentValue}));
+        check(a.status == JointStatus::Ok && b.status == JointStatus::Ok, "momento de sinais opostos: ambos resolvidos");
+        near(a.loadFactorAtLimit, b.loadFactorAtLimit, 2e-3, "sinal do momento: mesma capacidade");
+    }
+    {   // N + V + M combinados: equilibrio nos tres eixos e fator coerente com o caso
+        const JointResult r = cbfem::analyzeJoint(cantilever({2.0e4, 1.0e4, 0.0}, {0, 0, 8.0e5}));
+        check(r.status == JointStatus::Ok, "N, V e M combinados: resolvido (" + r.failure + ")", static_cast<int>(r.status), 0);
+        below(r.equilibriumError, 1e-5, "N, V e M combinados: equilibrio vetorial");
+        check(r.loadFactorAtLimit > 1.0, "N, V e M combinados: o caso (abaixo do limite) resiste ao fator 1", r.loadFactorAtLimit, 1.0);
+        near(r.utilization * r.loadFactorAtLimit, 1.0, 1e-12, "aproveitamento = 1 / fator");
+    }
+    {   // rigidez elastica da forca pura: no mestre = garra uniforme. (A forca pura plastica pelo mestre NAO converge: ver relatorio)
+        const JointResult garra = cbfem::analyzeJoint(cantilever({0, 2.0e4, 0.0}, {0, 0, 0}));
+        JointModel viaMaster = cantilever({0, 2.0e4, 0.0}, {0, 0, 0});
+        viaMaster.loadCases[0].loads[0].point = fem::Vec3(50.0, 200.0, 0.0);
+        const JointResult mestre = cbfem::analyzeJoint(viaMaster);
+        check(garra.status == JointStatus::Ok, "forca axial pura (garra): resolvida (" + garra.failure + ")");
+        check(mestre.initialStiffness > 0.0, "forca axial pura (mestre): rigidez inicial medida (" + mestre.failure + ")", mestre.initialStiffness, garra.initialStiffness);
+        near(mestre.initialStiffness, garra.initialStiffness, 0.05, "forca axial pura: rigidez elastica no mestre = garra uniforme (5 %)");
+        near(garra.loadFactorAtLimit * 2.0e4, 235.0 * 10.0 * 100.0, 0.10, "forca axial pura: perto de fy A (10 %)");
+    }
+    {   // excentricidade no plano: a forca fora do eixo gera momento e baixa a capacidade
+        const JointResult centered = cbfem::analyzeJoint(cantilever({0, 1.0e4, 0.0}, {0, 0, 0}));
+        JointModel eccentric = cantilever({0, 1.0e4, 0.0}, {0, 0, 0});
+        eccentric.loadCases[0].loads[0].point = fem::Vec3(80.0, 200.0, 0.0);   // 30 mm fora do eixo
+        const JointResult e = cbfem::analyzeJoint(eccentric);
+        check(e.status == JointStatus::Ok, "forca excentrica: resolvida (" + e.failure + ")");
+        if (e.status == JointStatus::Ok) {
+            check(e.loadFactorAtLimit < 0.9 * centered.loadFactorAtLimit, "forca excentrica: capacidade menor que a centrada (momento da excentricidade)",
+                  e.loadFactorAtLimit, centered.loadFactorAtLimit);
+            below(e.equilibriumError, 1e-5, "forca excentrica: equilibrio");
+            std::printf("[medida] excentricidade 30 mm: %.3f da capacidade centrada\n", e.loadFactorAtLimit / centered.loadFactorAtLimit);
+        }
+    }
+    {   // momento fora do plano: flexao da chapa; so o travamento das rotacoes da borda da a rigidez E I / L
+        const JointResult r = cbfem::analyzeJoint(cantilever({0, 0, 0}, {1.0e4, 0, 0}));
+        // o limite de 5 % pode nao ser atingido nos 1 rad do controle (flexao fina): nao e resistencia; so a rigidez inicial e comparada
+        const double expected = 210000.0 * (100.0 * 1000.0 / 12.0) / 200.0;
+        near(r.initialStiffness, expected, 0.10, "momento fora do plano: rigidez E I / L da flexao da chapa (10 %)");
+    }
+    {   // dados invalidos
+        const auto codes = [](const JointModel &m) { return cbfem::validateJointModel(m); };
+        JointModel nan = cantilever({0, 0, 0}, {0, 0, std::nan("")});
+        check(has(codes(nan), Issue::Kind::Invalid, "loadCases[0].loads[0].force"), "momento nao finito: DADO INVALIDO");
+        JointModel all = cantilever({0, 0, 0}, {0, 0, 1.0});
+        all.loadCases[0].loads[0].edge = cbfem::Edge::All;
+        check(has(codes(all), Issue::Kind::MethodLimit, "loadCases[0].loads[0]"), "carga em todas as bordas: LIMITE DO METODO");
+        JointModel pinned = cantilever({0, 0, 0}, {0, 0, 1.0});
+        pinned.supports[0].edge = cbfem::Edge::V1;
+        const JointResult r = cbfem::analyzeJoint(pinned);
+        check(r.status == JointStatus::Unverifiable, "borda carregada tambem apoiada: nao verificavel");
+    }
+}
+
 /// A2.2 (09/12/2026): varios casos de carga. Cada caso e resolvido sozinho; vale o de maior aproveitamento.
 void loadCaseTests()
 {
@@ -547,7 +652,9 @@ void loadCaseTests()
     expect("identificador de caso repetido", Issue::Kind::Invalid, "loadCases[1].id", [](JointModel &x) { x.loadCases[1].id = "tracao"; });
     expect("caso sem identificador", Issue::Kind::Missing, "loadCases[1].id", [](JointModel &x) { x.loadCases[1].id.clear(); });
     expect("caso sem cargas", Issue::Kind::Missing, "loadCases[1].loads", [](JointModel &x) { x.loadCases[1].loads.clear(); });
-    expect("caso com carga inclinada", Issue::Kind::MethodLimit, "loadCases[2].loads[0]", [](JointModel &x) { x.loadCases[2].loads[0].force.x() = 1.0; });
+    // carga inclinada deixou de ser LIMITE DO METODO (A2.1): ver o grupo esforcos-combinados
+    check(!has(cbfem::validateJointModel([&] { JointModel x = m; x.loadCases[2].loads[0].force.x() = 1.0; return x; }()), Issue::Kind::MethodLimit, "loadCases[2].loads[0]"),
+          "caso com carga inclinada: aceito");
     expect("nenhum caso", Issue::Kind::Missing, "loadCases", [](JointModel &x) { x.loadCases.clear(); });
     JointModel bad = m;
     bad.loadCases[1].loads[0].plate = "inexistente";
@@ -561,6 +668,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}},
                      argc, argv);
 }

@@ -104,14 +104,20 @@ target_include_directories(cbfem_templates PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/sr
 add_library(cbfem_json STATIC src/cbfem/host/joint_json.h src/cbfem/host/joint_json.cpp)
 target_include_directories(cbfem_json PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../Structuradll/libs/nlohmann_json/include)
 target_link_libraries(cbfem_json PUBLIC cbfem_core)
+# D9: verificacao do token de direito (Ed25519). tweetnacl e dominio publico; copia em src/cbfem/host/vendor (ver LEIA-ME.txt).
+enable_language(C)
+add_library(cbfem_entitlement STATIC src/cbfem/host/entitlement.h src/cbfem/host/entitlement.cpp
+            src/cbfem/host/vendor/ed25519_compact.cpp src/cbfem/host/vendor/tweetnacl.c)
+target_include_directories(cbfem_entitlement PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/../Structuradll/libs/nlohmann_json/include)
+target_link_libraries(cbfem_entitlement PUBLIC bcrypt)
 add_executable(cbfem_host src/cbfem/host/cbfem_host.cpp)
-target_link_libraries(cbfem_host PRIVATE cbfem_json bcrypt)
+target_link_libraries(cbfem_host PRIVATE cbfem_json cbfem_entitlement bcrypt)
 
 add_executable(cbfem_joint_tests tests/cbfem_joint_tests.cpp tests/cbfem_test_util.h tests/tstub_book.h)
 target_link_libraries(cbfem_joint_tests PRIVATE cbfem_templates)
 add_test(NAME cbfem_joint_tests COMMAND cbfem_joint_tests)
 add_executable(cbfem_host_tests tests/cbfem_host_tests.cpp tests/cbfem_test_util.h tests/tstub_book.h)
-target_link_libraries(cbfem_host_tests PRIVATE cbfem_json cbfem_templates)
+target_link_libraries(cbfem_host_tests PRIVATE cbfem_json cbfem_templates cbfem_entitlement)
 add_dependencies(cbfem_host_tests cbfem_host)
 add_test(NAME cbfem_host_tests COMMAND cbfem_host_tests $<TARGET_FILE:cbfem_host>)
 

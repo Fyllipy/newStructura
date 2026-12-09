@@ -45,6 +45,19 @@ private:
     double m_gap, m_stiffness, m_force {0.0};
 };
 
+// ---------------------------------------------------------------- elo rigido (esforcos de extremidade)
+
+/// Elo rigido por penalidade entre um no mestre M e um no escravo S: u_S = U_M + Theta_M x r e theta_S = Theta_M, com r = x_S - x_M
+/// (pequenas rotacoes). Linear. A secao de uma borda carregada se move como corpo rigido junto do mestre, onde atua a resultante.
+class RigidLinkElement : public Element {
+public:
+    RigidLinkElement(int master, int slave, const fem::Vec3 &arm, double translationStiffness, double rotationStiffness);
+    void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
+
+private:
+    Eigen::MatrixXd m_k;
+};
+
 // ---------------------------------------------------------------- parafuso (D8: diagrama do livro CBFEM, cap. 3.5 a 3.7)
 
 struct BoltLaw {

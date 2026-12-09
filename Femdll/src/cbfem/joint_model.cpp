@@ -211,11 +211,14 @@ std::vector<Issue> validateJointModel(const JointModel &model)
             for (int d = 0; d < 3; ++d) {
                 components += l.force(d) != 0.0 ? 1 : 0;
             }
-            if (!l.force.allFinite() || (components == 0 && l.moment.isZero())) {
+            if (!l.force.allFinite() || (components == 0 && l.moment.allFinite() && l.moment.isZero())) {
                 add(Issue::Kind::Invalid, p + ".force", "DADO INVALIDO: carga nula ou nao finita");
             }
-            if (components > 1 || !l.moment.isZero() || l.edge == Edge::All) {
-                add(Issue::Kind::MethodLimit, p, "LIMITE DO METODO: so forca num eixo global, numa borda; momento e forca inclinada nao implementados");
+            if (!l.moment.allFinite() || (l.point && !l.point->allFinite())) {
+                add(Issue::Kind::Invalid, p + ".force", "DADO INVALIDO: momento ou ponto de aplicacao nao finito");
+            }
+            if (l.edge == Edge::All) {
+                add(Issue::Kind::MethodLimit, p, "LIMITE DO METODO: a carga atua numa borda, nao em todas");
             }
         }
     }

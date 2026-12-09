@@ -91,6 +91,8 @@ struct Load {
     Edge edge {Edge::V1};
     fem::Vec3 force {fem::Vec3::Zero()};
     fem::Vec3 moment {fem::Vec3::Zero()};
+    /// Ponto (globais) onde atua a resultante; o momento e tomado em torno dele. Ausente = centro dos nos da borda carregada.
+    std::optional<fem::Vec3> point;
 };
 
 struct LoadCase {

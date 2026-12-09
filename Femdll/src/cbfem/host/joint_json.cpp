@@ -175,7 +175,11 @@ Json toJson(const Input &input)
     for (const auto &lc : m.loadCases) {
         Json loads = Json::array();
         for (const auto &x : lc.loads) {
-            loads.push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]}, {"force", vec(x.force)}, {"moment", vec(x.moment)}});
+            Json item {{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]}, {"force", vec(x.force)}, {"moment", vec(x.moment)}};
+            if (x.point) {
+                item["point"] = vec(*x.point);
+            }
+            loads.push_back(item);
         }
         j["loadCases"].push_back({{"id", lc.id}, {"loads", loads}});
     }
@@ -312,13 +316,16 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             LoadCase loadCase;
             loadCase.id = string(lc, "id", "loadCases");
             for (const auto &o : list(lc, "loads", "loadCases")) {
-                object(o, "loadCases.loads", {"id", "plate", "edge", "force", "moment"});
+                object(o, "loadCases.loads", {"id", "plate", "edge", "force", "moment", "point"});
                 Load load;
                 load.id = string(o, "id", "loadCases.loads");
                 load.plate = string(o, "plate", "loadCases.loads");
                 load.edge = edge(o, "loadCases.loads");
                 load.force = vector(o, "force", "loadCases.loads", load.force);
                 load.moment = vector(o, "moment", "loadCases.loads", load.moment);
+                if (o.contains("point")) {
+                    load.point = vector(o, "point", "loadCases.loads", fem::Vec3::Zero().eval());
+                }
                 loadCase.loads.push_back(load);
             }
             m.loadCases.push_back(loadCase);
