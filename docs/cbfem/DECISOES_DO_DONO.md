@@ -111,4 +111,4 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 3. Contato chapa-chapa (A2.3): folga = distância entre superfícies médias − (tA + tB)/2 + folga inicial; penalidade E·A/t com a área média dos dois nós. Se o dono preferir outra definição de folga, muda só `joint_analysis.cpp` (um bloco).
 4. Recortes (A2.5): só retângulos alinhados aos eixos da chapa; bloco de furo, linha de solda e chapa soldada com recorte são LIMITE DO MÉTODO.
 5. Visualizador (A4): ferramenta de desenvolvimento fora do aplicativo (`-DSTRUCTURA_CBFEM_VIEWER`, padrão OFF). Integração com a interface fica para decisão do dono, porque `src/ui/` é compartilhado e tem alterações recentes de outro agente.
-6. Mrd/Mp = 1,057: efeito do Lobatto 5 (excesso de 6,4 % já registrado); se o dono escolher Lobatto 9 ou Simpson 5, a razão cai e o teste (1,0 a 1,084) continua valendo.
+6. Mrd/Mp = 1,0575: **não** é efeito do Lobatto 5 (corrigido no Adendo 7: igual nas três regras, flexão no plano); vem do encruamento E/1000 e do limite de 5 %. Escolher Lobatto 9 ou Simpson 5 não muda a razão; o teste (1,0 a 1,084) continua valendo.
