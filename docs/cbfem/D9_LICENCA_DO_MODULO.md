@@ -74,3 +74,11 @@ Validade curta (8 dias) mais a recusa no *heartbeat*: licença suspensa deixa de
 ## 6. Custo e dependências
 
 5 a 8 dias de trabalho (estimativa do M0), mais a publicação do servidor. Depende da **decisão do dono** sobre: (1) opção A, B ou C; (2) uma chave ou chave separada; (3) aprovação para alterar o servidor e o instalador. **Eu não alterarei servidor nem instalador sem essa aprovação**, e nada disso gera release, `.enc` ou manifesto.
+
+## 7. Adendo 6 (09/12/2026): D9 mantido; pergunta ao dono e confirmação de rede
+
+**Decisão registrada:** o D9 fica como implementado (commits `fc679e2` e `ec61f1e`); nada foi revertido nem alterado. O servidor de licença serve só para autenticação.
+
+**PERGUNTA AO DONO (sem alteração feita):** com o módulo CBFEM no mesmo pacote e na mesma licença do Structura, o campo `modules` por licença, a rota `/license/module-token` com o direito separado e o botão do painel podem ser dispensáveis: bastaria o módulo liberado por padrão em toda licença Comercial (o token de direito e a verificação no host continuariam úteis para amarrar o host à máquina e à licença ativa). Opções: (a) manter como está; (b) manter a rota e o token, mas conceder o módulo por padrão a toda licença Comercial e remover o botão; (c) remover o direito separado e verificar só a licença comum. Aguardo a escolha.
+
+**Confirmação por escrito, com prova:** o `cbfem_host` não abre socket nem escuta rede. (1) `Select-String`/`grep` por `socket|winsock|winhttp|wininet|listen|bind|connect|curl|asio|http` em `Femdll/src/cbfem` não encontra uso de rede; (2) o host liga só `cbfem_json`, `cbfem_entitlement` e `bcrypt` (`Femdll/CMakeLists.txt`); (3) `dumpbin /dependents cbfem_host.exe` lista apenas `bcrypt.dll`, `KERNEL32.dll`, `MSVCP140.dll`, `VCRUNTIME140*.dll` e `api-ms-win-crt-*`, e `dumpbin /imports` não tem nenhuma importação de socket, WSA, WinHTTP ou WinINet. A única entrada é o `stdin` (token) e a pasta do trabalho.
