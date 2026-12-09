@@ -238,3 +238,46 @@ def test_manifest_covers_the_module_host_so_a_swap_is_detected(tmp_path):
     (tmp_path / "cbfem" / "cbfem_host.exe").unlink()
     (tmp_path / "cbfem").rmdir()
     assert "cbfem/cbfem_host.exe" not in mf.build_from_dir(str(tmp_path), 1, "Structura.exe", []).files
+
+
+def _build_cpp_verifier(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+    gxx, gcc = shutil.which("g++"), shutil.which("gcc")
+    if not gxx or not gcc:
+        pytest.skip("g++/gcc indisponivel")
+    client = Path(__file__).resolve().parents[2] / "client"
+    obj = tmp_path / "tweetnacl.o"
+    r = subprocess.run([gcc, "-c", str(client / "tweetnacl.c"), "-o", str(obj)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    exe = tmp_path / "module_token_cli.exe"
+    r = subprocess.run([gxx, "-std=c++17", "-I", str(client), str(client / "tests" / "module_token_cli.cpp"), str(client / "module_token.cpp"),
+                        str(client / "ed25519_compact.cpp"), str(obj), "-o", str(exe)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return exe
+
+
+def test_cpp_verifier_accepts_what_the_server_issues_and_refuses_the_rest(client, ctx, tmp_path):
+    """Contrato entre linguagens: o token real do servidor passa no verificador C++ e as violacoes tem o mesmo motivo."""
+    import subprocess
+    exe = _build_cpp_verifier(tmp_path)
+    _grant("analise_numerica")
+    ent = client.post("/license/module-token", json=_req(ctx["token"])).json()["entitlement_token"]
+    pub = bytes(crypto._signing_key().verify_key).hex()
+
+    def run(token, fp=FP, module="analise_numerica", key=pub):
+        r = subprocess.run([str(exe), token, key, fp, module], capture_output=True, text=True)
+        return r.returncode, r.stdout.strip()
+
+    assert run(ent) == (0, "OK")
+    assert run(ent, fp="b" * 64) == (1, "ENTITLEMENT_FINGERPRINT")
+    assert run(ent, module="calculo") == (1, "ENTITLEMENT_MODULE")
+    assert run(ctx["token"]) == (1, "ENTITLEMENT_SIGNATURE")            # token de licenca: dominio diferente
+    other = bytes(crypto._signing_key().verify_key)
+    flipped = bytearray(other)
+    flipped[0] ^= 1
+    assert run(ent, key=bytes(flipped).hex()) == (1, "ENTITLEMENT_SIGNATURE")
+    expired, _ = crypto.issue_module_token({"lic": 1, "uid": 1, "mod": ["analise_numerica"],
+                                            "fp": hashlib.sha256(FP.encode()).hexdigest(), "eng": "0.2"}, -5)
+    assert run(expired) == (1, "ENTITLEMENT_EXPIRED")

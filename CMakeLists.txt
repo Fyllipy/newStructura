@@ -688,6 +688,9 @@ set(CLIENT_SOURCES
     client/integrity_client.h
     client/integrity_client.cpp
     client/json_helper.h
+    client/module_token.h
+    client/module_token.cpp
+    client/module_token_request.cpp
     client/license_client.h
     client/license_client.cpp
     client/license_config.h
