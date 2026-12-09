@@ -941,3 +941,9 @@ if (STRUCTURA_MAKENSIS)
         COMMENT "Gerando o instalador de ${STRUCTURA_DISPLAY_NAME}"
         VERBATIM)
 endif()
+
+# Visualizador de campos do modulo CBFEM (A4): ferramenta de desenvolvimento, fora do aplicativo e do instalador.
+option(STRUCTURA_CBFEM_VIEWER "Compila tools/cbfem_viewer (VTK)" OFF)
+if(STRUCTURA_CBFEM_VIEWER)
+    add_subdirectory(tools/cbfem_viewer)
+endif()
