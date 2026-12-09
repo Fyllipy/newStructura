@@ -92,6 +92,13 @@ Newton–Raphson incremental próprio (ideia do `nonlinear_engine`, sem alterá-
 ```
 Os valores de `mesh` e `limits` são exemplos, não padrões decididos.
 
+**Versões do esquema (Adendo 7, 1.1).** A entrada é versão **1** (sem variantes) ou **2**. A versão 2 só é gravada quando há variante: o padrão continua versão 1 e idêntico, bit a bit. Campos opcionais da versão 2 (recusados na versão 1, com o caminho do campo):
+- `numerics.thicknessRule`: `lobatto5` (padrão), `lobatto9` ou `simpson5`;
+- `criterion.strainMeasure`: `equivalentPlasticPointPeak` (a, padrão), `equivalentPlasticNonlocalMean` (b, média não local com raio t/2 da chapa mais fina, nunca entre chapas) ou `equivalentPlasticElementMean` (c, média por elemento); `criterion.strainLimit` já existia;
+- `plates[].elementSize`: tamanho de malha só daquela chapa (vence `mesh.elementSize` e `mesh.secondaryElementSize`).
+
+O `result.json` é sempre versão 2 e traz `variant: {thicknessRule, strainMeasure, strainLimit, elementSizes: [{plate, size}]}` com a variante efetivamente usada. O hash de identidade muda com qualquer variante.
+
 ### 6.3 Saída
 ```json
 {

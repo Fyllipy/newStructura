@@ -560,6 +560,106 @@ void declaredAssumptions()
     }
 }
 
+// ---------------------------------------------------------------- 1.1: variantes numericas (regra de espessura, medida de deformacao, malha por chapa)
+
+JointModel cantilever(const fem::Vec3 &force, const fem::Vec3 &moment);   // definido adiante
+
+void numericVariants()
+{
+    const fem::Vec3 none = fem::Vec3::Zero();
+    const auto bending = [&] { return cantilever(none, {0, 0, 1.0e6}); };   // flexao no plano: campo de deformacao nao uniforme
+    const JointResult base = cbfem::analyzeJoint(bending());
+    JointModel explicitDefault = bending();
+    explicitDefault.numerics.thickness = cbfem::ThicknessIntegration::Lobatto5;
+    explicitDefault.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
+    const JointResult same = cbfem::analyzeJoint(explicitDefault);
+    check(base.status == JointStatus::Ok && same.status == JointStatus::Ok, "variantes: caso base resolvido (" + base.failure + ")");
+    check(base.loadFactorAtLimit == same.loadFactorAtLimit && base.curve.size() == same.curve.size() && base.initialStiffness == same.initialStiffness,
+          "padrao explicito = padrao implicito, bit a bit", base.loadFactorAtLimit, same.loadFactorAtLimit);
+    check(base.numerics.thicknessRule == "lobatto5" && base.numerics.strainMeasure == "equivalentPlasticPointPeak" && base.numerics.strainLimit == 0.05,
+          "resultado diz a variante usada: " + base.numerics.thicknessRule + " / " + base.numerics.strainMeasure);
+
+    // as medidas (b) e (c) sao medias: nunca acima do pico por ponto, logo a resistencia nao cai
+    double peak = base.loadFactorAtLimit;
+    for (const auto &[kind, name] : {std::pair {cbfem::StrainMeasureKind::NonlocalMean, "equivalentPlasticNonlocalMean"},
+                                     std::pair {cbfem::StrainMeasureKind::ElementMean, "equivalentPlasticElementMean"}}) {
+        JointModel m = bending();
+        m.criterion.strainMeasure = kind;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, std::string("medida ") + name + ": resolvida (" + r.failure + ")");
+        check(r.loadFactorAtLimit >= peak * (1.0 - 1e-9) && r.loadFactorAtLimit > peak * 1.0001, std::string("medida ") + name + ": media acima do pico por ponto",
+              r.loadFactorAtLimit, peak);
+        check(r.numerics.strainMeasure == name, std::string("medida ") + name + ": declarada no resultado");
+        std::printf("[medida] flexao no plano, %s: %.4f contra %.4f do pico por ponto\n", name, r.loadFactorAtLimit, peak);
+    }
+
+    // regra de espessura: muda a flexao fora do plano (plastificacao na espessura)
+    const JointResult out5 = cbfem::analyzeJoint(stackedPlates(false, -5000.0, 0.0));
+    JointModel l9 = stackedPlates(false, -5000.0, 0.0);
+    l9.numerics.thickness = cbfem::ThicknessIntegration::Lobatto9;
+    JointModel s5 = stackedPlates(false, -5000.0, 0.0);
+    s5.numerics.thickness = cbfem::ThicknessIntegration::Simpson5;
+    const JointResult out9 = cbfem::analyzeJoint(l9), outS = cbfem::analyzeJoint(s5);
+    check(out5.status == JointStatus::Ok && out9.status == JointStatus::Ok && outS.status == JointStatus::Ok,
+          "regras de espessura: as tres resolvem (" + out5.failure + "|" + out9.failure + "|" + outS.failure + ")");
+    check(std::abs(out9.loadFactorAtLimit / out5.loadFactorAtLimit - 1.0) > 0.002 && std::abs(outS.loadFactorAtLimit / out5.loadFactorAtLimit - 1.0) > 0.002,
+          "regras de espessura: Lobatto 9 e Simpson 5 mudam a flexao fora do plano", out9.loadFactorAtLimit, out5.loadFactorAtLimit);
+    check(out9.numerics.thicknessRule == "lobatto9" && outS.numerics.thicknessRule == "simpson5", "regras de espessura: declaradas no resultado");
+    check(contains(out9.assumptions, "Lobatto de 9 pontos") && contains(outS.assumptions, "Simpson de 5 pontos") && contains(out5.assumptions, "Lobatto de 5 pontos"),
+          "regras de espessura: premissa de integracao com a regra usada");
+    std::printf("[medida] flexao fora do plano: Lobatto 5 %.4f, Lobatto 9 %.4f (%+.2f %%), Simpson 5 %.4f (%+.2f %%)\n", out5.loadFactorAtLimit, out9.loadFactorAtLimit,
+                100.0 * (out9.loadFactorAtLimit / out5.loadFactorAtLimit - 1.0), outS.loadFactorAtLimit, 100.0 * (outS.loadFactorAtLimit / out5.loadFactorAtLimit - 1.0));
+
+    // 1.2: Mrd/Mp do momento puro (A2.1) por regra de espessura; Lobatto 9 perto de 1,0 prova o excesso da integracao de 5 pontos
+    {
+        const double Mp = 235.0 * 10.0 * 100.0 * 100.0 / 4.0;
+        double ratio[3] = {0, 0, 0};
+        const cbfem::ThicknessIntegration rules[3] = {cbfem::ThicknessIntegration::Lobatto5, cbfem::ThicknessIntegration::Lobatto9, cbfem::ThicknessIntegration::Simpson5};
+        for (int i = 0; i < 3; ++i) {
+            JointModel m = cantilever(none, {0, 0, 1.0e6});
+            m.numerics.thickness = rules[i];
+            const JointResult r = cbfem::analyzeJoint(m);
+            check(r.status == JointStatus::Ok, "Mrd/Mp: resolvido com a regra " + r.numerics.thicknessRule + " (" + r.failure + ")");
+            ratio[i] = r.loadFactorAtLimit * 1.0e6 / Mp;
+            std::printf("[medida] momento puro A2.1: Mrd/Mp = %.4f com %s\n", ratio[i], r.numerics.thicknessRule.c_str());
+        }
+        check(ratio[0] > 1.040 && ratio[0] < 1.075, "Mrd/Mp Lobatto 5 na faixa conhecida (1,057)", ratio[0], 1.057);
+        // hipotese do Lobatto 5 REFUTADA: o momento e no plano da chapa, a deformacao nao varia na espessura e a regra nao o afeta
+        check(std::abs(ratio[1] - ratio[0]) < 1e-6 && std::abs(ratio[2] - ratio[0]) < 1e-6, "Mrd/Mp igual nas tres regras (flexao no plano)", ratio[1], ratio[0]);
+        // investigacao: encruamento e limite de deformacao
+        const struct { const char *name; double hardening; double limit; } probes[] = {{"sem encruamento", 1e-6, 0.05}, {"limite 1 %", 0.001, 0.01},
+                                                                                       {"sem encruamento, limite 1 %", 1e-6, 0.01}};
+        for (const auto &probe : probes) {
+            JointModel m = cantilever(none, {0, 0, 1.0e6});
+            m.materials[0].hardeningRatio = probe.hardening;
+            m.criterion.strainLimit = probe.limit;
+            const JointResult r = cbfem::analyzeJoint(m);
+            check(r.status == JointStatus::Ok, std::string("Mrd/Mp sonda: ") + probe.name + " resolvida (" + r.failure + ")");
+            std::printf("[medida] momento puro A2.1: Mrd/Mp = %.4f (%s)\n", r.loadFactorAtLimit * 1.0e6 / Mp, probe.name);
+        }
+    }
+
+    // limite de deformacao
+    JointModel loose = bending();
+    loose.criterion.strainLimit = 0.02;
+    const JointResult r2 = cbfem::analyzeJoint(loose);
+    check(r2.status == JointStatus::Ok && r2.loadFactorAtLimit < base.loadFactorAtLimit && r2.numerics.strainLimit == 0.02, "limite de deformacao 2 %: capacidade menor e declarada");
+
+    // tamanho de malha por chapa
+    JointModel fine = cantilever(none, {0, 0, 1.0e6});
+    fine.mesh.elementSize = 5.0;
+    fine.mesh.secondaryElementSize = 5.0;
+    JointModel perPlate = bending();
+    perPlate.plates[0].elementSize = 5.0;
+    const JointResult a = cbfem::analyzeJoint(fine), b = cbfem::analyzeJoint(perPlate);
+    check(b.elements == a.elements && b.elements > base.elements, "tamanho de malha da chapa = malha global equivalente", static_cast<double>(b.elements), static_cast<double>(a.elements));
+    check(b.numerics.elementSizes.size() == 1 && b.numerics.elementSizes[0].first == "chapa" && b.numerics.elementSizes[0].second == 5.0,
+          "tamanho de malha por chapa declarado no resultado");
+    JointModel bad = bending();
+    bad.plates[0].elementSize = -1.0;
+    check(has(cbfem::validateJointModel(bad), Issue::Kind::Invalid, "plates[0].elementSize"), "tamanho de malha da chapa nao positivo: DADO INVALIDO");
+}
+
 // ---------------------------------------------------------------- template x banco de testes do G1c
 
 void templateResults()
@@ -1055,6 +1155,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}},
                      argc, argv);
 }

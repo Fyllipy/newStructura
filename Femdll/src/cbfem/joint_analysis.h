@@ -45,6 +45,13 @@ struct JointCaseResult {
     std::vector<JointBoltResult> bolts;
 };
 
+/// Variante numerica efetivamente usada (padrao ou escolhida): vai para o result.json
+struct JointVariant {
+    std::string thicknessRule, strainMeasure;
+    double strainLimit {0.0};
+    std::vector<std::pair<std::string, double>> elementSizes;   ///< so chapas com tamanho proprio
+};
+
 struct JointResult {
     JointStatus status {JointStatus::Failed};
     std::vector<Issue> issues;            ///< motivo quando Unverifiable
@@ -64,6 +71,7 @@ struct JointResult {
     AnalysisResult solver;
     std::vector<JointCaseResult> cases;   ///< um por caso de carga, na ordem do modelo
     std::string governingCase;            ///< id do caso de maior aproveitamento
+    JointVariant numerics;
 };
 
 /// Modelo de calculo montado: usado tambem pela exportacao de campos.

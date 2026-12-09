@@ -95,6 +95,9 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         positive(plate.width, p + ".width");
         positive(plate.height, p + ".height");
         positive(plate.thickness, p + ".thickness");
+        if (plate.elementSize) {
+            positive(plate.elementSize, p + ".elementSize");
+        }
         if (std::abs(plate.axisU.norm() - 1.0) > 1e-9 || std::abs(plate.axisV.norm() - 1.0) > 1e-9 || std::abs(plate.axisU.dot(plate.axisV)) > 1e-9) {
             add(Issue::Kind::Invalid, p + ".axisU", "DADO INVALIDO: eixos da chapa nao sao ortonormais");
         }

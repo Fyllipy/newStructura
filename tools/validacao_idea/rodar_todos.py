@@ -136,6 +136,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--casos", nargs="*", default=None)
     ap.add_argument("--nossos", help="JSON {caso: {resistencia_kN, componente, forcas_parafuso_kN}} do nosso modulo")
+    ap.add_argument("--host", help="cbfem_host.exe: o lado nosso sai direto dele (precisa de --host-testes)")
+    ap.add_argument("--host-testes", help="cbfem_host_tests.exe, que grava a entrada do T-stub do livro")
     ap.add_argument("--idea-dir", default=DEFAULT_IDEA_DIR)
     ap.add_argument("--derivada", help="grava a tabela derivada (caso, razao, erro) neste arquivo")
     a = ap.parse_args(argv)
@@ -145,11 +147,15 @@ def main(argv=None):
     if a.nossos:
         with open(a.nossos, encoding="utf-8") as f:
             ours_table = json.load(f)
+    our_runner = (lambda s: ours_table.get(s["id"])) if a.nossos else None
+    if a.host:
+        import host_nosso
+        our_runner = host_nosso.real_runner(a.host, a.host_testes)
     runner = None   # o executor real do IDEA so e ligado com autorizacao (idea_runner_real em idea_execucao.py)
     if authorization(a.idea_dir) != "nenhuma":
         import idea_execucao
         runner = idea_execucao.idea_runner_real
-    res = executar(ids, idea_dir=a.idea_dir, idea_runner=runner, our_runner=(lambda s: ours_table.get(s["id"])) if a.nossos else None)
+    res = executar(ids, idea_dir=a.idea_dir, idea_runner=runner, our_runner=our_runner)
     print(resumo(res))
     if a.derivada:
         comparar.write_derived(a.derivada, [{"caso": r["caso"], "razao": (r["comparacao"] or {}).get("razao_resistencia"),

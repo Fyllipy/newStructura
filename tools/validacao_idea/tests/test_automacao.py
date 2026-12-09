@@ -273,8 +273,15 @@ class IdeaSmoke(unittest.TestCase):
     """requer-idea-autorizado: so roda com o arquivo do dono; sem ele aparece como NAO EXECUTADO, nunca como aprovado."""
 
     def test_one_tstub_10mm(self):
-        r = rodar_todos.executar(["tf10"], idea_dir=rodar_todos.DEFAULT_IDEA_DIR)
-        self.assertEqual(r[0]["idea"]["status"], "ok", r[0]["idea"])
+        import idea_execucao
+        try:
+            r = rodar_todos.executar(["tf10"], idea_dir=rodar_todos.DEFAULT_IDEA_DIR, idea_runner=idea_execucao.idea_runner_real)
+        except OSError as error:   # servico local fora do ar: nao e aprovacao nem reprovacao
+            self.skipTest("NAO EXECUTADO: servico do IDEA indisponivel (%s)" % type(error).__name__)
+        status = r[0]["idea"]["status"]
+        if status.startswith("parado") or status in ("memoria insuficiente",):
+            self.skipTest("NAO EXECUTADO: " + status)   # licenca/quota/login: parada obrigatoria, nunca aprovado
+        self.assertEqual(status, "ok", r[0]["idea"])
 
 
 if __name__ == "__main__":

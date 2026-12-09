@@ -1,4 +1,5 @@
 #include "joint_analysis.h"
+#include "strain_measure.h"
 
 #include <algorithm>
 #include <cmath>
@@ -92,6 +93,23 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     AnalysisModel &analysis = fe.analysis;
     analysis.nodeCount = static_cast<int>(mesh.nodes.size());
 
+    // variante numerica: regra de espessura e medida de deformacao (padrao = Lobatto 5 e pico por ponto)
+    const ThicknessIntegration integration = model.numerics.thickness.value_or(ThicknessIntegration::Lobatto5);
+    const ThicknessRule sectionRule = integration == ThicknessIntegration::Simpson5 ? ThicknessRule::SimpsonHalves : ThicknessRule::Lobatto;
+    const int sectionLayers = integration == ThicknessIntegration::Lobatto9 ? 9 : 5;
+    const StrainMeasureKind measure = criterion.strainMeasure.value_or(StrainMeasureKind::PointPeak);
+    out.numerics.thicknessRule = integration == ThicknessIntegration::Lobatto9 ? "lobatto9" : (integration == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
+    out.numerics.strainMeasure = measure == StrainMeasureKind::NonlocalMean ? "equivalentPlasticNonlocalMean"
+                                 : (measure == StrainMeasureKind::ElementMean ? "equivalentPlasticElementMean" : "equivalentPlasticPointPeak");
+    out.numerics.strainLimit = *criterion.strainLimit;
+    for (const auto &p : model.plates) {
+        if (p.elementSize) {
+            out.numerics.elementSizes.emplace_back(p.id, *p.elementSize);
+        }
+    }
+    StrainField strainField;
+    double fieldRadius = 1e300;
+
     // cascas
     std::vector<double> tributary(mesh.nodes.size(), 0.0);
     std::set<std::string> hardeningAssumed;
@@ -104,13 +122,18 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
         const auto &q = mesh.quads[e];
         const std::array<fem::Vec3, 4> x {mesh.nodes[q[0]], mesh.nodes[q[1]], mesh.nodes[q[2]], mesh.nodes[q[3]]};
-        auto shell = std::make_unique<ShellElement>(q, x, ShellEpSection {steel, *plate.thickness});
+        auto shell = std::make_unique<ShellElement>(q, x, ShellEpSection {steel, *plate.thickness, 5.0 / 6.0, sectionLayers, sectionRule});
         fe.shells.push_back(shell.get());
+        strainField.add(shell.get(), x, static_cast<int>(mesh.quadPlate[e]));
+        fieldRadius = std::min(fieldRadius, 0.5 * *plate.thickness);
         analysis.elements.push_back(std::move(shell));
         const double area = 0.5 * ((x[2] - x[0]).cross(x[3] - x[1])).norm();
         for (const int n : q) {
             tributary[n] += 0.25 * area;
         }
+    }
+    if (measure != StrainMeasureKind::PointPeak) {
+        strainField.prepare(fieldRadius);   // raio t/2 da chapa mais fina; a media nunca mistura chapas
     }
     for (const auto &id : hardeningAssumed) {
         out.assumptions.push_back("PROVISORIO: encruamento E/1000 no material " + id);
@@ -378,12 +401,19 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                 component = name;
             }
         };
-        double plateStrain = 0.0;
+        double plateStrain = 0.0, pointPeak = 0.0;
+        std::size_t peakPlate = 0;
         for (std::size_t e = 0; e < fe.shells.size(); ++e) {
             const double strain = fe.shells[e]->maxEquivalentPlasticStrain();
-            plateStrain = std::max(plateStrain, strain);
-            consider(strain / strainLimit, "plate:" + model.plates[mesh.quadPlate[e]].id);
+            if (strain > pointPeak) {
+                pointPeak = strain;
+                peakPlate = mesh.quadPlate[e];
+            }
         }
+        // (b) e (c) sao medias: valem para a ligacao; a chapa citada e a do maior pico por ponto
+        plateStrain = measure == StrainMeasureKind::NonlocalMean ? strainField.nonlocalPeak()
+                      : (measure == StrainMeasureKind::ElementMean ? strainField.elementAveragePeak() : pointPeak);
+        consider(plateStrain / strainLimit, "plate:" + model.plates[peakPlate].id);
         for (const auto &bolt : fe.bolts) {
             consider(bolt.element->response().deformationRatio, "bolt:" + bolt.group + "#" + std::to_string(bolt.position));
         }
@@ -500,9 +530,10 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     }
 
     out.assumptions.push_back(std::string("criterio ") + (product ? "NBR 8800 (produto)" : "EN (comparacao)") + ": deformacao plastica equivalente de "
-                              + text("%g %%", 100.0 * strainLimit) + " no pico por ponto" + (criterion.provisional ? " (PROVISORIO)" : ""));
-    out.assumptions.push_back("PROVISORIO: integracao na espessura " + std::string(kDefaultThicknessRule == ThicknessRule::Lobatto ? "Lobatto" : "Simpson")
-                              + " de 5 pontos; incremento maximo de deformacao de 1 ey");
+                              + text("%g %%", 100.0 * strainLimit)
+                              + (measure == StrainMeasureKind::NonlocalMean ? " na media nao local (raio t/2)" : (measure == StrainMeasureKind::ElementMean ? " na media por elemento" : " no pico por ponto")) + (criterion.provisional ? " (PROVISORIO)" : ""));
+    out.assumptions.push_back("PROVISORIO: integracao na espessura " + std::string(integration == ThicknessIntegration::Simpson5 ? "Simpson" : "Lobatto") + " de "
+                              + std::to_string(sectionLayers) + " pontos; incremento maximo de deformacao de 1 ey");
     if (model.meshRule.maximumElementSize) {
         out.assumptions.push_back((model.meshRule.provisional ? std::string("PROVISORIO: ") : std::string()) + "regra de malha: elementos de ate "
                                   + text("%g mm", *model.meshRule.maximumElementSize) + "; " + model.meshRule.declaredBias);

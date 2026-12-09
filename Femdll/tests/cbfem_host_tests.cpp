@@ -190,7 +190,7 @@ void contract()
 {
     // versao do esquema desconhecida e entrada ausente: codigo 2, sem resultado
     Json future = input(50, 512);
-    future["version"] = 2;
+    future["version"] = 3;
     fs::path job = jobFolder("versao", future.dump());
     Run r = run(job);
     check(r.exit == 2 && !fs::exists(job / "result.json") && r.out.find("versao") != std::string::npos, "versao do esquema desconhecida: codigo 2 e motivo", r.exit, 2);
@@ -393,6 +393,53 @@ void loadCasesHost()
 
 } // namespace
 
+void variants()
+{
+    cbfem::json_io::Input in;
+    std::vector<cbfem::Issue> issues;
+    in.model = cbfem::templates::buildTStub(bookTStub(50), issues);
+    in.memoryMB = 512;
+    const Json defaults = cbfem::json_io::toJson(in);
+    check(defaults["version"] == 1 && !defaults.contains("numerics") && !defaults["plates"][0].contains("elementSize"), "padrao: versao 1 e nenhum campo novo na entrada");
+    const std::string defaultIdentity = cbfem::json_io::identityText(in);
+
+    cbfem::json_io::Input v = in;
+    v.model.numerics.thickness = cbfem::ThicknessIntegration::Simpson5;
+    v.model.criterion.strainMeasure = cbfem::StrainMeasureKind::ElementMean;
+    v.model.plates[0].elementSize = 6.0;
+    const Json json = cbfem::json_io::toJson(v);
+    check(json["version"] == 2 && json["numerics"]["thicknessRule"] == "simpson5" && json["criterion"]["strainMeasure"] == "equivalentPlasticElementMean"
+              && json["plates"][0]["elementSize"] == 6.0, "variantes: versao 2 com regra, medida e malha da chapa");
+    cbfem::json_io::Input back;
+    std::string error;
+    check(cbfem::json_io::fromJson(json, back, error) && cbfem::json_io::toJson(back) == json, "variantes: ida e volta sem perda (" + error + ")");
+    check(cbfem::json_io::identityText(v) != defaultIdentity, "variantes: a identidade (hash) muda com a variante");
+
+    Json badRule = json;
+    badRule["numerics"]["thicknessRule"] = "foo";
+    check(!cbfem::json_io::fromJson(badRule, back, error) && error.find("numerics.thicknessRule") != std::string::npos, "regra de espessura desconhecida: recusada com o caminho");
+    Json oldWithNew = json;
+    oldWithNew["version"] = 1;
+    check(!cbfem::json_io::fromJson(oldWithNew, back, error), "versao 1 com campos da versao 2: recusada");
+    Json badMeasure = json;
+    badMeasure["criterion"]["strainMeasure"] = "foo";
+    check(!cbfem::json_io::fromJson(badMeasure, back, error) && error.find("criterion.strainMeasure") != std::string::npos, "medida desconhecida: recusada com o caminho");
+    Json defaultsParsed = defaults;
+    check(cbfem::json_io::fromJson(defaultsParsed, back, error) && !back.model.numerics.thickness && !back.model.plates[0].elementSize, "versao 1 continua aceita e sem variante");
+
+    // de ponta a ponta: o resultado diz qual variante foi usada
+    fs::path job = jobFolder("variante-padrao", defaults.dump());
+    Run r = run(job);
+    Json out = readResult(job);
+    check(r.exit == 0 && out["version"] == 2 && out["variant"]["thicknessRule"] == "lobatto5" && out["variant"]["strainMeasure"] == "equivalentPlasticPointPeak"
+              && out["variant"]["strainLimit"] == 0.05, "resultado do padrao: variante lobatto5 / pico por ponto / 5 %");
+    job = jobFolder("variante-escolhida", json.dump());
+    r = run(job);
+    out = readResult(job);
+    check(r.exit == 0 && out["variant"]["thicknessRule"] == "simpson5" && out["variant"]["strainMeasure"] == "equivalentPlasticElementMean"
+              && out["variant"]["elementSizes"][0]["size"] == 6.0, "resultado da variante: regra, medida e malha da chapa");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -404,6 +451,6 @@ int main(int argc, char **argv)
         return 0;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
                      argc - 1, argv + 1);
 }

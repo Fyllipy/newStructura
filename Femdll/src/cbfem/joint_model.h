@@ -45,6 +45,7 @@ struct Plate {
     Real width, height, thickness;
     std::vector<JointHole> holes;
     std::vector<JointCutout> cutouts;   ///< so chapas nao soldadas por borda; sem furos com o bloco sobre o recorte
+    Real elementSize;                   ///< ausente = tamanho global da malha (mesh); com valor, vale so nesta chapa
 };
 
 struct Member {
@@ -106,7 +107,13 @@ struct LoadCase {
     std::vector<Load> loads;
 };
 
-enum class StrainMeasureKind { PointPeak };   ///< unica medida decidida (D6, provisoria)
+/// PointPeak = (a), provisoria (D6). NonlocalMean = (b), media nao local com raio t/2. ElementMean = (c), media por elemento. (b) e (c) sao estudo.
+enum class StrainMeasureKind { PointPeak, NonlocalMean, ElementMean };
+enum class ThicknessIntegration { Lobatto5, Lobatto9, Simpson5 };   ///< ausente = Lobatto5 (padrao provisorio)
+
+struct NumericVariants {
+    std::optional<ThicknessIntegration> thickness;
+};
 enum class DesignMode { Product, Comparison };   ///< NBR 8800 ou EN, sem misturar
 
 struct Criterion {
@@ -144,6 +151,7 @@ struct JointModel {
     std::vector<Support> supports;
     std::vector<LoadCase> loadCases;   ///< cada caso e resolvido sozinho; vale o de maior aproveitamento
     Criterion criterion;
+    NumericVariants numerics;
     MeshSettings mesh;
     MeshRule meshRule;
     std::vector<std::string> assumptions;   ///< premissas de quem montou o modelo; seguem para a saida

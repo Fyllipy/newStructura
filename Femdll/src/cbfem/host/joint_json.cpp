@@ -114,7 +114,11 @@ Json toJson(const Input &input)
     const JointModel &m = input.model;
     Json j;
     j["schema"] = kInputSchema;
-    j["version"] = kSchemaVersion;
+    bool variants = m.numerics.thickness.has_value() || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
+    for (const auto &p : m.plates) {
+        variants = variants || p.elementSize.has_value();
+    }
+    j["version"] = variants ? kSchemaVersion : 1;   // so a versao 2 carrega variantes: o padrao continua igual, bit a bit
     j["units"] = {{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}};
     for (const auto &x : m.materials) {
         Json o {{"id", x.id}};
@@ -130,6 +134,7 @@ Json toJson(const Input &input)
         put(o, "width", x.width);
         put(o, "height", x.height);
         put(o, "thickness", x.thickness);
+        put(o, "elementSize", x.elementSize);
         o["holes"] = Json::array();
         for (const auto &h : x.holes) {
             o["holes"].push_back({{"u", h.u}, {"v", h.v}, {"diameter", h.diameter}});
@@ -191,7 +196,8 @@ Json toJson(const Input &input)
     }
     Json c {{"provisional", m.criterion.provisional}};
     if (m.criterion.strainMeasure) {
-        c["strainMeasure"] = "equivalentPlasticPointPeak";
+        c["strainMeasure"] = *m.criterion.strainMeasure == StrainMeasureKind::NonlocalMean ? "equivalentPlasticNonlocalMean"
+                             : (*m.criterion.strainMeasure == StrainMeasureKind::ElementMean ? "equivalentPlasticElementMean" : "equivalentPlasticPointPeak");
     }
     if (m.criterion.mode) {
         c["mode"] = *m.criterion.mode == DesignMode::Product ? "product" : "comparison";
@@ -206,6 +212,9 @@ Json toJson(const Input &input)
     put(mesh, "elementSize", m.mesh.elementSize);
     put(mesh, "secondaryElementSize", m.mesh.secondaryElementSize);
     j["mesh"] = mesh;
+    if (m.numerics.thickness) {
+        j["numerics"] = {{"thicknessRule", *m.numerics.thickness == ThicknessIntegration::Lobatto9 ? "lobatto9" : (*m.numerics.thickness == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5")}};
+    }
     if (m.meshRule.maximumElementSize) {
         j["meshRule"] = {{"maximumElementSize", *m.meshRule.maximumElementSize}, {"declaredBias", m.meshRule.declaredBias},
                          {"provisional", m.meshRule.provisional}};
@@ -224,8 +233,9 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         input = Input {};
         JointModel &m = input.model;
         const Json &j = object(document, "$", {"schema", "version", "units", "materials", "plates", "members", "boltGroups", "welds", "contacts",
-                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields"});
-        if (string(j, "schema", "$") != kInputSchema || integer(j, "version", "$", 0) != kSchemaVersion) {
+                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields", "numerics"});
+        const int version = integer(j, "version", "$", 0);
+        if (string(j, "schema", "$") != kInputSchema || (version != 1 && version != kSchemaVersion)) {
             fail("$.schema", "esquema ou versao nao suportados");
         }
         if (!j.contains("units") || j["units"] != Json({{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}})) {
@@ -237,7 +247,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                                    real(o, "nu", "materials"), real(o, "hardeningRatio", "materials")});
         }
         for (const auto &o : list(j, "plates", "$")) {
-            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts"});
+            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts", "elementSize"});
             Plate p;
             p.id = string(o, "id", "plates");
             p.material = string(o, "material", "plates");
@@ -247,6 +257,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             p.width = real(o, "width", "plates");
             p.height = real(o, "height", "plates");
             p.thickness = real(o, "thickness", "plates");
+            p.elementSize = real(o, "elementSize", "plates");
             for (const auto &h : list(o, "holes", "plates")) {
                 object(h, "plates.holes", {"u", "v", "diameter"});
                 const Real u = real(h, "u", "plates.holes"), v = real(h, "v", "plates.holes"), d = real(h, "diameter", "plates.holes");
@@ -350,10 +361,15 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             const Json &c = object(j["criterion"], "criterion",
                                    {"strainMeasure", "strainLimit", "provisional", "gammaPlate", "gammaConnector", "gammaWeld", "mode", "betaWeld"});
             if (c.contains("strainMeasure")) {
-                if (c["strainMeasure"] != "equivalentPlasticPointPeak") {
+                if (c["strainMeasure"] == "equivalentPlasticPointPeak") {
+                    m.criterion.strainMeasure = StrainMeasureKind::PointPeak;
+                } else if (c["strainMeasure"] == "equivalentPlasticNonlocalMean") {
+                    m.criterion.strainMeasure = StrainMeasureKind::NonlocalMean;
+                } else if (c["strainMeasure"] == "equivalentPlasticElementMean") {
+                    m.criterion.strainMeasure = StrainMeasureKind::ElementMean;
+                } else {
                     fail("criterion.strainMeasure", "medida desconhecida");
                 }
-                m.criterion.strainMeasure = StrainMeasureKind::PointPeak;
             }
             if (c.contains("mode")) {
                 if (c["mode"] != "product" && c["mode"] != "comparison") {
@@ -368,12 +384,35 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.criterion.gammaWeld = real(c, "gammaWeld", "criterion");
             m.criterion.betaWeld = real(c, "betaWeld", "criterion");
         }
+        if (j.contains("numerics")) {
+            const Json &n = object(j["numerics"], "numerics", {"thicknessRule"});
+            if (n.contains("thicknessRule")) {
+                if (n["thicknessRule"] == "lobatto5") {
+                    m.numerics.thickness = ThicknessIntegration::Lobatto5;
+                } else if (n["thicknessRule"] == "lobatto9") {
+                    m.numerics.thickness = ThicknessIntegration::Lobatto9;
+                } else if (n["thicknessRule"] == "simpson5") {
+                    m.numerics.thickness = ThicknessIntegration::Simpson5;
+                } else {
+                    fail("numerics.thicknessRule", "esperado lobatto5, lobatto9 ou simpson5");
+                }
+            }
+        }
         if (j.contains("mesh")) {
             const Json &mesh = object(j["mesh"], "mesh", {"elementSize", "secondaryElementSize", "holeDivisions", "radialDivisions"});
             m.mesh.elementSize = real(mesh, "elementSize", "mesh");
             m.mesh.secondaryElementSize = real(mesh, "secondaryElementSize", "mesh");
             m.mesh.holeDivisions = integer(mesh, "holeDivisions", "mesh", 0);
             m.mesh.radialDivisions = integer(mesh, "radialDivisions", "mesh", 0);
+        }
+        if (version == 1) {
+            bool newer = j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
+            for (const auto &p : m.plates) {
+                newer = newer || p.elementSize.has_value();
+            }
+            if (newer) {
+                fail("$.version", "campos de variante exigem a versao 2");
+            }
         }
         if (j.contains("meshRule")) {
             const Json &rule = object(j["meshRule"], "meshRule", {"maximumElementSize", "declaredBias", "provisional"});
@@ -419,6 +458,11 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     j["unverifiable"] = Json::array();
     for (const auto &i : r.issues) {
         j["unverifiable"].push_back({{"kind", issueKindName(i.kind)}, {"path", i.path}, {"message", i.message}});
+    }
+    j["variant"] = {{"thicknessRule", r.numerics.thicknessRule}, {"strainMeasure", r.numerics.strainMeasure}, {"strainLimit", r.numerics.strainLimit}};
+    j["variant"]["elementSizes"] = Json::array();
+    for (const auto &[plate, size] : r.numerics.elementSizes) {
+        j["variant"]["elementSizes"].push_back({{"plate", plate}, {"size", size}});
     }
     j["indicative"] = r.indicative;
     j["assumptions"] = r.assumptions;

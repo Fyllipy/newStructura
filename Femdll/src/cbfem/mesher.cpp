@@ -147,7 +147,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         for (const auto &c : plate.cutouts) {
             cuts.push_back({c.u0, c.v0, c.u1, c.v1});
         }
-        const double target = plate.holes.empty() ? secondary : size;
+        const double target = plate.elementSize ? *plate.elementSize : (plate.holes.empty() ? secondary : size);
         const PlateMesh m = meshPlate(*plate.width, *plate.height, holes, {target, model.mesh.holeDivisions, model.mesh.radialDivisions, lines, cuts, linesU});
         if (!m.error.empty()) {
             limit("plates." + plate.id, m.error);
@@ -190,7 +190,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
             return out;
         }
         const int columns = static_cast<int>(line.size());
-        const int rows = std::max(2, static_cast<int>(std::ceil(*plate.height / secondary - 1e-9)));
+        const int rows = std::max(2, static_cast<int>(std::ceil(*plate.height / plate.elementSize.value_or(secondary) - 1e-9)));
         const int first = static_cast<int>(out.nodes.size());
         for (int j = 0; j <= rows; ++j) {
             for (int i = 0; i < columns; ++i) {
