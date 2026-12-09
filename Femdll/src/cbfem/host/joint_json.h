@@ -4,6 +4,7 @@
 
 #include <json.hpp>
 
+#include <optional>
 #include <string>
 
 /// Contrato versionado do cbfem_host (ARQUITETURA.md, 6.2 e 6.3). Campo desconhecido ou de tipo errado e recusado:
@@ -23,6 +24,7 @@ std::string identityText(const struct Input &input);
 
 struct Input {
     JointModel model;
+    std::optional<ClassificationInput> classification;   ///< classificacao da ligacao pela rigidez (Adendo 7, 2.4); so versao 2
     Real memoryMB;
     int fieldsEvery {1};   ///< 0 = sem campos
 };
@@ -33,6 +35,7 @@ Json toJson(const Input &input);
 bool fromJson(const Json &document, Input &input, std::string &error);
 
 /// `fields`: objeto de indices de campos, ou nulo quando nao ha campos.
-Json resultToJson(const JointResult &result, const std::string &inputHash, const Json &fields);
+Json resultToJson(const JointResult &result, const std::string &inputHash, const Json &fields,
+                  const std::optional<ClassificationInput> &classification = {});
 
 } // namespace cbfem::json_io

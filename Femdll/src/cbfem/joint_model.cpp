@@ -148,6 +148,33 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         if (g.preload && !(*g.preload >= 0.0)) {
             add(Issue::Kind::Invalid, p + ".preload", "DADO INVALIDO: negativa");
         }
+        if (!g.otherPlate.empty()) {
+            positive(g.shearArea, p + ".shearArea");
+            positive(g.shearFactor, p + ".shearFactor");
+            positive(g.shearStiffness, p + ".shearStiffness");
+            const Plate *a = model.plate(g.plate), *b = model.plate(g.otherPlate);
+            if (a && b && g.plate == g.otherPlate) {
+                add(Issue::Kind::Invalid, p + ".otherPlate", "DADO INVALIDO: igual a chapa do grupo");
+            } else if (a && b) {
+                const fem::Vec3 na = a->axisU.cross(a->axisV), nb = b->axisU.cross(b->axisV);
+                if (std::abs(std::abs(na.normalized().dot(nb.normalized())) - 1.0) > 1e-9) {
+                    add(Issue::Kind::MethodLimit, p + ".otherPlate", "LIMITE DO METODO: parafuso entre chapas nao paralelas");
+                } else {
+                    for (std::size_t k = 0; k < g.positions.size(); ++k) {
+                        const fem::Vec3 centre = a->origin + g.positions[k].first * a->axisU + g.positions[k].second * a->axisV;
+                        const fem::Vec3 d = centre - b->origin;
+                        const double u = d.dot(b->axisU), v = d.dot(b->axisV);
+                        bool found = false;
+                        for (const auto &hole : b->holes) {
+                            found = found || (std::abs(hole.u - u) < 1e-6 && std::abs(hole.v - v) < 1e-6 && (!g.diameter || hole.diameter >= *g.diameter));
+                        }
+                        if (!found) {
+                            add(Issue::Kind::Invalid, p + ".positions[" + std::to_string(k) + "]", "DADO INVALIDO: sem furo coincidente na outra chapa");
+                        }
+                    }
+                }
+            }
+        }
         if (g.positions.empty()) {
             add(Issue::Kind::Missing, p + ".positions", "FALTA INFORMAR");
         }
@@ -172,7 +199,12 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         knownPlate(w.attached, p + ".attached");
         positive(w.throat, p + ".throat");
         positive(w.weldStrength, p + ".weldStrength");
-        if (!w.lineV) {
+        const Plate *weldBase = model.plate(w.base), *weldAttached = model.plate(w.attached);
+        // chapa soldada nao paralela ao eixo u da base: a linha vem da geometria dela e lineV e dispensado
+        const bool obliqueWeld = weldBase && weldAttached && std::abs(weldAttached->axisU.dot(weldBase->axisU) - 1.0) > 1e-9;
+        if (!w.lineV && obliqueWeld) {
+            // sem lineV
+        } else if (!w.lineV) {
             add(Issue::Kind::Missing, p + ".lineV", "FALTA INFORMAR");
         } else if (const Plate *base = model.plate(w.base); base && base->height && !(*w.lineV > 0.0 && *w.lineV < *base->height)) {
             add(Issue::Kind::Invalid, p + ".lineV", "DADO INVALIDO: fora da chapa base");

@@ -3,6 +3,7 @@
 #include "analysis.h"
 #include "elements.h"
 #include "mesher.h"
+#include "rigidity.h"
 #include "weld.h"
 
 #include <functional>
@@ -15,6 +16,8 @@ struct JointCurvePoint {
     std::string caseId;          ///< caso de carga a que o passo pertence
     double loadFactor {0.0};     ///< forca resistida / forca do caso
     double displacement {0.0};   ///< da garra, na direcao da forca
+    double rotation {0.0};       ///< rad, do no mestre em torno do eixo do momento (so com momento aplicado)
+    bool hasRotation {false};
 };
 
 struct JointBoltResult {
@@ -22,6 +25,7 @@ struct JointBoltResult {
     int position {0};
     double force {0.0};          ///< tracao no parafuso INTEIRO
     double ratio {0.0};          ///< deformacao / ultima (>= 1: atingido)
+    double shear {0.0};          ///< cisalhamento no parafuso INTEIRO (so parafuso entre duas chapas)
 };
 
 struct JointWeldResult {
@@ -43,6 +47,7 @@ struct JointCaseResult {
     double equilibriumError {0.0};
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
+    RigidityResult rigidity;   ///< curva momento-rotacao, quando o caso tem momento
 };
 
 /// Variante numerica efetivamente usada (padrao ou escolhida): vai para o result.json
@@ -72,6 +77,7 @@ struct JointResult {
     std::vector<JointCaseResult> cases;   ///< um por caso de carga, na ordem do modelo
     std::string governingCase;            ///< id do caso de maior aproveitamento
     JointVariant numerics;
+    RigidityResult rigidity;              ///< do caso que governa; cada caso tem a sua em `cases`
 };
 
 /// Modelo de calculo montado: usado tambem pela exportacao de campos.

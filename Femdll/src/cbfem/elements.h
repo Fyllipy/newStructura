@@ -58,6 +58,17 @@ private:
     Eigen::MatrixXd m_k;
 };
 
+/// Mola de rotacao linear em torno de `axis` entre dois nos: estabilizacao numerica da articulacao que uma linha de solda deixa
+/// na chapa soldada (rotacao em torno da propria linha). Rigidez minuscula; nao representa resistencia do cordao.
+class RotationSpringElement : public Element {
+public:
+    RotationSpringElement(int nodeA, int nodeB, const fem::Vec3 &axis, double stiffness);
+    void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
+
+private:
+    Eigen::MatrixXd m_k;
+};
+
 // ---------------------------------------------------------------- parafuso (D8: diagrama do livro CBFEM, cap. 3.5 a 3.7)
 
 struct BoltLaw {
@@ -70,6 +81,9 @@ struct BoltLaw {
     /// forca de protensao, aplicada como forca na fase de protensao; ao fim dela o alongamento e travado.
     /// Tem de ser menor que Ft,Rd. Cisalhamento por atrito nao esta modelado (atrito: M2).
     double preload {0.0};
+    /// folga do furo: deslizamento (modulo) ate o parafuso encostar nas duas chapas. Antes dela so resta uma rigidez numerica
+    /// minuscula (`kGapRegularization` vezes Kv) para a analise nao ter mecanismo. 0 = sem folga (comportamento anterior).
+    double slipGap {0.0};
 };
 
 /// c1 e c2 (eq. 3.5.3 e 3.5.5) a partir do escoamento Re, da ruptura Rm, do alongamento A (fracao) e de E.
@@ -91,6 +105,9 @@ BoltResponse boltResponse(const BoltLaw &law, double elongation, double slip);
 
 /// Haste entre dois conjuntos de nos (media dos deslocamentos de cada conjunto). Conjunto `nutNodes` vazio: apoio rigido.
 /// `axis`: do lado da porca para o lado da cabeca.
+/// Rigidez numerica dentro da folga do furo, em fracao da rigidez ao cisalhamento do parafuso.
+constexpr double kGapRegularization = 1e-4;
+
 class BoltElement : public Element {
 public:
     BoltElement(const std::vector<int> &headNodes, const std::vector<int> &nutNodes, const fem::Vec3 &axis, const BoltLaw &law);

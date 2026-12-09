@@ -56,6 +56,16 @@ WeldElement::WeldElement(int nodeA, int nodeB, const fem::Vec3 &offsetA, const f
     m_b.block<3, 3>(0, column + 3) = -rotation * skew(offsetB);
 }
 
+void WeldElement::ignoreRotationAbout(const fem::Vec3 &axis)
+{
+    if (m_ground) {
+        return;
+    }
+    const fem::Vec3 a = axis.normalized();
+    const Eigen::Matrix3d keep = Eigen::Matrix3d::Identity() - a * a.transpose();
+    m_b.block<3, 3>(0, 3) = m_b.block<3, 3>(0, 3) * keep;
+}
+
 void WeldElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvaluation &out)
 {
     const Eigen::Vector3d k(m_law.normalStiffness, m_law.shearStiffness, m_law.shearStiffness);

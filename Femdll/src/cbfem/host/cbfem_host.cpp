@@ -191,7 +191,7 @@ int run(const fs::path &job, bool requireEntitlement)
         }
         fields = {{"indices", indices}, {"schemaVersion", 1}};
     }
-    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::identityText(input)), fields);
+    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::identityText(input)), fields, input.classification);
     if (!writeAtomically(job / "result.json", out.dump(1))) {
         std::fprintf(stderr, "nao foi possivel gravar result.json\n");
         return Internal;

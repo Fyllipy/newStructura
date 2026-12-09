@@ -81,6 +81,8 @@ add_library(cbfem_core STATIC
     src/cbfem/plate_mesh.cpp
     src/cbfem/strain_measure.h
     src/cbfem/strain_measure.cpp
+    src/cbfem/rigidity.h
+    src/cbfem/rigidity.cpp
     src/cbfem/joint_model.h
     src/cbfem/joint_model.cpp
     src/cbfem/mesher.h

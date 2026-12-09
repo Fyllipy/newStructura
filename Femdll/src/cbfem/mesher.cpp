@@ -69,10 +69,32 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         attached[a] = true;
     }
     // trechos de solda: a chapa soldada pode ser mais estreita que a base; trechos da mesma linha nao se sobrepoem
+    // solda nao paralela ao eixo u da base (Adendo 7, 2.2): a linha e a borda V0 da chapa soldada, em qualquer direcao no plano da base
     std::vector<double> weldStart(model.welds.size(), 0.0), weldEnd(model.welds.size(), 0.0);
+    std::vector<bool> oblique(model.welds.size(), false);
+    std::vector<std::array<double, 4>> weldLine(model.welds.size(), {0.0, 0.0, 0.0, 0.0});   // (u0, v0, u1, v1) na base
     for (std::size_t k = 0; k < model.welds.size(); ++k) {
         const Weld &w = model.welds[k];
         const Plate &base = model.plates[indexOf(w.base)], &plate = model.plates[indexOf(w.attached)];
+        oblique[k] = std::abs(plate.axisU.dot(base.axisU) - 1.0) > 1e-9;
+        if (oblique[k]) {
+            const fem::Vec3 normal = base.axisU.cross(base.axisV);
+            const fem::Vec3 from = plate.origin - base.origin, to = from + *plate.width * plate.axisU;
+            if (std::abs(plate.axisU.dot(normal)) > 1e-6) {
+                limit("welds." + w.id, "a borda soldada precisa ser paralela ao plano da chapa base");
+                return out;
+            }
+            weldLine[k] = {from.dot(base.axisU), from.dot(base.axisV), to.dot(base.axisU), to.dot(base.axisV)};
+            const double eps = 1e-6;
+            if (std::min(weldLine[k][0], weldLine[k][2]) < -eps || std::max(weldLine[k][0], weldLine[k][2]) > *base.width + eps || std::min(weldLine[k][1], weldLine[k][3]) < -eps
+                || std::max(weldLine[k][1], weldLine[k][3]) > *base.height + eps) {
+                limit("welds." + w.id, "o trecho de solda sai da chapa base");
+                return out;
+            }
+            weldStart[k] = std::min(weldLine[k][0], weldLine[k][2]);
+            weldEnd[k] = std::max(weldLine[k][0], weldLine[k][2]);
+            continue;
+        }
         weldStart[k] = (plate.origin - base.origin).dot(base.axisU);
         weldEnd[k] = weldStart[k] + *plate.width;
         if (weldStart[k] < -1e-6 || weldEnd[k] > *base.width + 1e-6) {
@@ -80,7 +102,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
             return out;
         }
         for (std::size_t j = 0; j < k; ++j) {
-            if (model.welds[j].base == w.base && std::abs(*model.welds[j].lineV - *w.lineV) < 1e-6 && weldStart[k] < weldEnd[j] - 1e-6 && weldStart[j] < weldEnd[k] - 1e-6) {
+            if (!oblique[j] && model.welds[j].base == w.base && std::abs(*model.welds[j].lineV - *w.lineV) < 1e-6 && weldStart[k] < weldEnd[j] - 1e-6 && weldStart[j] < weldEnd[k] - 1e-6) {
                 limit("welds", "trechos de solda sobrepostos na mesma linha");
                 return out;
             }
@@ -107,7 +129,14 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         const Plate &plate = model.plates[p];
         std::vector<double> lines, linesU;
         for (std::size_t k = 0; k < model.welds.size(); ++k) {
-            if (model.welds[k].base == plate.id) {
+            if (model.welds[k].base == plate.id && oblique[k]) {
+                // linha em v (90 graus): impoe a linha para os nos da base ficarem sobre ela; as demais direcoes usam o no mais proximo
+                if (std::abs(weldLine[k][0] - weldLine[k][2]) < 1e-9) {
+                    linesU.push_back(weldLine[k][0]);
+                    lines.push_back(std::min(weldLine[k][1], weldLine[k][3]));
+                    lines.push_back(std::max(weldLine[k][1], weldLine[k][3]));
+                }
+            } else if (model.welds[k].base == plate.id) {
                 lines.push_back(*model.welds[k].lineV);
                 linesU.push_back(weldStart[k]);
                 linesU.push_back(weldEnd[k]);
@@ -137,7 +166,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         for (std::size_t k = 0; k < model.welds.size(); ++k) {
             const Weld &w = model.welds[k];
             for (const auto &c : plate.cutouts) {
-                if (w.base == plate.id && *w.lineV > c.v0 + 1e-9 && *w.lineV < c.v1 - 1e-9 && weldStart[k] < c.u1 - 1e-9 && weldEnd[k] > c.u0 + 1e-9) {
+                if (w.base == plate.id && !oblique[k] && *w.lineV > c.v0 + 1e-9 && *w.lineV < c.v1 - 1e-9 && weldStart[k] < c.u1 - 1e-9 && weldEnd[k] > c.u0 + 1e-9) {
                     limit("welds." + w.id, "a linha de solda atravessa um recorte da chapa base");
                     return out;
                 }
@@ -176,6 +205,40 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         if (!plate.holes.empty()) {
             limit("plates." + plate.id, "chapa soldada com furos");
             return out;
+        }
+        if (oblique[k]) {
+            // nos da chapa soldada ao longo da borda V0; cada um liga ao no da base mais proximo por braco rigido (erro da ordem da malha)
+            const double lineSize = plate.elementSize.value_or(secondary);
+            const int columns = std::max(2, static_cast<int>(std::ceil(*plate.width / lineSize - 1e-9)) + 1);
+            const int rows = std::max(2, static_cast<int>(std::ceil(*plate.height / lineSize - 1e-9)));
+            const int first = static_cast<int>(out.nodes.size());
+            for (int j = 0; j <= rows; ++j) {
+                for (int i = 0; i < columns; ++i) {
+                    place(a, {*plate.width * i / (columns - 1), *plate.height * j / rows});
+                }
+            }
+            for (int j = 0; j < rows; ++j) {
+                for (int i = 0; i + 1 < columns; ++i) {
+                    const int n = first + j * columns + i;
+                    out.quads.push_back({n, n + 1, n + columns + 1, n + columns});
+                    out.quadPlate.push_back(static_cast<int>(a));
+                }
+            }
+            const double step = *plate.width / (columns - 1);
+            for (int i = 0; i < columns; ++i) {
+                int nearest = -1;
+                double best = 1e300;
+                for (const int candidate : out.plateNodes[b]) {
+                    const double distance = (out.nodes[candidate] - out.nodes[first + i]).norm();
+                    if (distance < best) {
+                        best = distance;
+                        nearest = candidate;
+                    }
+                }
+                out.weldPairs[k].emplace_back(nearest, first + i);
+                out.weldLengths[k].push_back((i == 0 || i == columns - 1) ? 0.5 * step : step);
+            }
+            continue;
         }
         std::vector<std::pair<double, int>> line;   // (u na base, no)
         for (std::size_t i = 0; i < out.local[b].size(); ++i) {

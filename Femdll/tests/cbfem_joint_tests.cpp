@@ -1,5 +1,6 @@
 // M2: modelo generico, validacao, malha, template do T-stub, analise e campos VTU.
 #include "cbfem/joint_analysis.h"
+#include "cbfem/rigidity.h"
 #include "cbfem/vtu.h"
 #include "cbfem/templates/tstub_template.h"
 #include "cbfem_test_util.h"
@@ -522,14 +523,15 @@ void meshGaps()
     check(has(cbfem::ParametricMesher {}.mesh(holed).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com furo: LIMITE DO METODO");
 
     JointModel turned = stemModel(0.0, 60.0);
-    turned.plates[1].axisU = fem::Vec3::UnitY();   // largura da chapa soldada perpendicular a linha de solda
+    turned.plates[1].axisU = fem::Vec3::UnitZ();   // borda soldada saindo do plano da base (a direcao no plano da base e a solda oblicua, A2.2)
+    turned.plates[1].axisV = fem::Vec3::UnitX();
     const auto turnedIssues = cbfem::ParametricMesher {}.mesh(turned).issues;
     std::string seen;
     for (const auto &x : turnedIssues) {
         seen += " [" + std::string(cbfem::issueKindName(x.kind)) + " " + x.path + ": " + x.message + "]";
     }
-    check(has(turnedIssues, Issue::Kind::MethodLimit, "welds.c"), "chapa soldada nao paralela a linha de solda: LIMITE DO METODO (obtido:" + seen + ")");
-    check(!turnedIssues.empty() && turnedIssues[0].message.find("paralela ao eixo u") != std::string::npos, "chapa soldada nao paralela: a mensagem diz o motivo");
+    check(has(turnedIssues, Issue::Kind::MethodLimit, "welds.c"), "borda soldada fora do plano da base: LIMITE DO METODO (obtido:" + seen + ")");
+    check(!turnedIssues.empty() && turnedIssues[0].message.find("paralela ao plano da chapa base") != std::string::npos, "chapa soldada nao paralela: a mensagem diz o motivo");
 }
 
 // ---------------------------------------------------------------- C2: premissas declaradas no resultado (joint_analysis.cpp)
@@ -658,6 +660,306 @@ void numericVariants()
     JointModel bad = bending();
     bad.plates[0].elementSize = -1.0;
     check(has(cbfem::validateJointModel(bad), Issue::Kind::Invalid, "plates[0].elementSize"), "tamanho de malha da chapa nao positivo: DADO INVALIDO");
+}
+
+// ---------------------------------------------------------------- 2.2: solda em qualquer direcao no plano da base
+
+JointModel obliqueStem(double degrees)
+{
+    JointModel m = stemModel(15.0, 30.0);
+    const double a = degrees * 3.14159265358979323846 / 180.0;
+    const fem::Vec3 dir {std::cos(a), std::sin(a), 0.0};
+    const fem::Vec3 centre {30.0, 100.0, 6.25};
+    m.plates[1].axisU = dir;
+    m.plates[1].origin = centre - 15.0 * dir;
+    if (degrees != 0.0) {
+        m.welds[0].lineV = {};   // a linha vem da geometria da chapa soldada
+    }
+    return m;
+}
+
+void weldAngles()
+{
+    double reference = 0.0;
+    for (const double degrees : {0.0, 2.0, 45.0, 90.0, 30.0}) {
+        const std::string tag = "solda a " + std::to_string(static_cast<int>(degrees)) + " graus: ";
+        const JointModel m = obliqueStem(degrees);
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), tag + "malha gerada (" + (mesh.issues.empty() ? std::string() : mesh.issues[0].message) + ")");
+        if (!mesh.issues.empty()) {
+            continue;
+        }
+        double length = 0.0, off = 0.0;
+        const fem::Vec3 dir = m.plates[1].axisU;
+        for (std::size_t i = 0; i < mesh.weldPairs[0].size(); ++i) {
+            length += mesh.weldLengths[0][i];
+            const fem::Vec3 d = mesh.nodes[mesh.weldPairs[0][i].second] - fem::Vec3(30.0, 100.0, 6.25);
+            off = std::max(off, (d - d.dot(dir) * dir - fem::Vec3(0, 0, d.z())).norm());   // distancia da linha, no plano da base
+        }
+        near(length, 30.0, 1e-9, tag + "comprimentos tributarios somam exatamente o trecho");
+        below(off, 1e-9, tag + "nos da chapa soldada sobre a linha de solda");
+        check(mesh.weldPairs[0].size() >= 3, tag + "pelo menos tres pares", static_cast<double>(mesh.weldPairs[0].size()), 3);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, tag + "resolvido (" + r.failure + ")");
+        below(r.equilibriumError, 1e-5, tag + "equilibrio");
+        if (r.status != JointStatus::Ok) {
+            for (std::size_t i = 0; i < mesh.weldPairs[0].size(); ++i) {
+                const fem::Vec3 pa = mesh.nodes[mesh.weldPairs[0][i].first], pb = mesh.nodes[mesh.weldPairs[0][i].second];
+                std::printf("[diag] par %zu: base (%.2f %.2f %.2f) soldada (%.2f %.2f %.2f) comprimento %.3f\n", i, pa.x(), pa.y(), pa.z(), pb.x(), pb.y(), pb.z(), mesh.weldLengths[0][i]);
+            }
+            std::printf("[diag] %s msg '%s'; fator %.5g; cortes %d; iteracoes %d; falhas de elemento %lld; passos %zu\n", tag.c_str(), r.solver.message.c_str(), r.solver.factor,
+                        r.solver.cutbacks, r.solver.iterations, r.solver.elementFailures, r.solver.steps.size());
+        }
+        if (degrees == 0.0) {
+            reference = r.loadFactorAtLimit;
+        } else if (reference > 0.0) {
+            check(std::abs(r.loadFactorAtLimit / reference - 1.0) < 0.12, tag + "capacidade igual a da solda a 0 graus (cordao governa)", r.loadFactorAtLimit, reference);
+        }
+        std::printf("[medida] %s fator no limite %.4f (0 graus: %.4f); %zu pares\n", tag.c_str(), r.loadFactorAtLimit, reference, mesh.weldPairs[0].size());
+    }
+    // chapa soldada fora do plano da base: limite do metodo; linha ausente com chapa paralela continua FALTA INFORMAR
+    JointModel tilted = obliqueStem(45.0);
+    tilted.plates[1].axisU = fem::Vec3(0.6, 0.0, 0.8);
+    tilted.plates[1].axisV = fem::Vec3(-0.8, 0.0, 0.6);
+    check(has(cbfem::ParametricMesher {}.mesh(tilted).issues, Issue::Kind::MethodLimit, "welds.c"), "solda com a chapa fora do plano da base: LIMITE DO METODO");
+    JointModel missing = obliqueStem(0.0);
+    missing.welds[0].lineV = {};
+    check(has(cbfem::validateJointModel(missing), Issue::Kind::Missing, "welds[0].lineV"), "solda paralela sem lineV: FALTA INFORMAR");
+    JointModel outside = obliqueStem(45.0);
+    outside.plates[1].origin = {50.0, 100.0, 6.25};
+    check(has(cbfem::ParametricMesher {}.mesh(outside).issues, Issue::Kind::MethodLimit, "welds.c"), "solda oblíqua que sai da base: LIMITE DO METODO");
+}
+
+// ---------------------------------------------------------------- 2.1: parafuso entre duas chapas malhadas (emenda em cisalhamento)
+
+/// Emenda de duas chapas sobrepostas, dois parafusos M16 8.8 em cisalhamento simples. `restrained`: w impedido em todas as bordas (sem
+/// excentricidade: cisalhamento puro, caso de calculo manual); senao, so a chapa A e engastada (flexao e alavanca reais).
+JointModel lapSplice(bool restrained, bool contact, double holeDiameter = 18.0)
+{
+    JointModel m;
+    m.materials = {{"aco", 355.0, 490.0, 210000.0, 0.3, {}}};
+    cbfem::Plate a;
+    a.id = "A";
+    a.material = "aco";
+    a.width = 120.0;
+    a.height = 80.0;
+    a.thickness = 20.0;
+    a.holes = {{90.0, 20.0, holeDiameter}, {90.0, 60.0, holeDiameter}};
+    cbfem::Plate b = a;
+    b.id = "B";
+    b.origin = {60.0, 0.0, 20.0};
+    b.holes = {{30.0, 20.0, holeDiameter}, {30.0, 60.0, holeDiameter}};
+    m.plates = {a, b};
+    cbfem::BoltGroup g;
+    g.id = "p";
+    g.plate = "A";
+    g.otherPlate = "B";
+    g.positions = {{90.0, 20.0}, {90.0, 60.0}};
+    g.diameter = 16.0;
+    g.effectiveArea = 157.0;
+    g.fub = 800.0;
+    g.gripLength = 40.0;
+    double c1 = 0.0, c2 = 0.0;
+    cbfem::boltDuctility(640.0, 800.0, 0.12, 210000.0, c1, c2);
+    g.c1 = c1;
+    g.c2 = c2;
+    g.shearArea = 157.0;
+    g.shearFactor = 0.6;           // EN 1993-1-8, Tab. 3.4: alfa v = 0,6 (8.8, rosca fora do plano ou nao)
+    g.shearStiffness = 2.0e5;      // N/mm por parafuso: dado de entrada
+    m.boltGroups = {g};
+    m.supports = {{"engaste", "A", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+    if (restrained) {
+        m.supports.push_back({"wA", "A", cbfem::Edge::All, {false, false, true, false, false, false}});
+        m.supports.push_back({"wB", "B", cbfem::Edge::All, {false, false, true, false, false, false}});
+    }
+    if (contact) {
+        m.contacts = {{"folha", "A", "B", {}, {}}};
+    }
+    cbfem::Load load;
+    load.id = "n";
+    load.plate = "B";
+    load.edge = cbfem::Edge::U1;
+    load.force = {100000.0, 0.0, 0.0};
+    m.loadCases = {{"n", {load}}};
+    m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
+    m.criterion.strainLimit = 0.05;
+    m.criterion.gammaPlate = 1.0;
+    m.criterion.gammaConnector = 1.25;
+    m.criterion.gammaWeld = 1.25;
+    m.criterion.mode = cbfem::DesignMode::Comparison;
+    m.mesh = {10.0, 10.0, 3, 3};
+    return m;
+}
+
+void boltBetweenPlates()
+{
+    // (d) calculo manual: dois parafusos M16 8.8 em cisalhamento simples, EN 1993-1-8, Tab. 3.4: Fv,Rd = 0,6 fub As / gama M2
+    const double fvRd = 0.6 * 800.0 * 157.0 / 1.25;   // 60,288 kN por parafuso
+    const double expected = 2.0 * fvRd;                // 120,576 kN
+    const JointModel model = lapSplice(true, false);
+    check(cbfem::validateJointModel(model).empty(), "emenda: modelo aceito");
+    const JointResult r = cbfem::analyzeJoint(model);
+    check(r.status == JointStatus::Ok, "emenda: resolvida (" + r.failure + ")");
+    if (r.status != JointStatus::Ok) {
+        return;
+    }
+    const double capacity = r.loadFactorAtLimit * 100000.0;
+    std::printf("[medida] emenda 2 x M16 8.8 em cisalhamento: %.2f kN; calculo manual %.2f kN (%+.2f %%); governa %s; folga %.1f mm\n", capacity / 1e3, expected / 1e3,
+                100.0 * (capacity / expected - 1.0), r.governingComponent.c_str(), 2.0);
+    check(std::abs(capacity / expected - 1.0) < 0.06, "emenda: capacidade = n Fv,Rd (tolerancia 6 %, premissas: calculo manual EN Tab. 3.4)", capacity, expected);
+    check(r.governingComponent.rfind("bolt:p", 0) == 0, "emenda: governa o parafuso (" + r.governingComponent + ")");
+    check(r.bolts.size() == 2, "emenda: dois parafusos no resultado", static_cast<double>(r.bolts.size()), 2);
+    for (const auto &bolt : r.bolts) {
+        check(bolt.shear > 0.9 * fvRd && std::abs(bolt.force) < 0.02 * bolt.shear, "emenda: parafuso " + std::to_string(bolt.position) + " em cisalhamento puro",
+              bolt.force, bolt.shear);
+    }
+    check(std::abs(r.bolts[0].shear / r.bolts[1].shear - 1.0) < 0.05, "emenda: os dois parafusos dividem igual a forca", r.bolts[0].shear, r.bolts[1].shear);
+    below(r.equilibriumError, 1e-3, "emenda: equilibrio");
+
+    // folga do furo: com furo de 18 mm (folga 2 mm somada nas duas chapas) a emenda desliza antes de pegar carga; furo justo, nao
+    const auto displacementAt = [](const JointResult &result, double fraction) {
+        const double target = fraction * result.loadFactorAtLimit;
+        for (std::size_t i = 1; i < result.curve.size(); ++i) {
+            if (result.curve[i].loadFactor >= target) {
+                const double t = (target - result.curve[i - 1].loadFactor) / (result.curve[i].loadFactor - result.curve[i - 1].loadFactor);
+                return result.curve[i - 1].displacement + t * (result.curve[i].displacement - result.curve[i - 1].displacement);
+            }
+        }
+        return 0.0;
+    };
+    const JointResult tight = cbfem::analyzeJoint(lapSplice(true, false, 16.0));
+    check(tight.status == JointStatus::Ok, "emenda com furo justo: resolvida (" + tight.failure + ")");
+    const double slack = displacementAt(r, 0.5), snug = displacementAt(tight, 0.5);
+    std::printf("[medida] emenda: deslocamento a 50 %% da capacidade: %.3f mm com folga de 2 mm; %.3f mm com furo justo\n", slack, snug);
+    check(slack - snug > 1.8 && slack - snug < 2.2, "folga do furo: o deslizamento a mais e a folga somada das duas chapas (2 mm)", slack - snug, 2.0);
+
+    // (c) com contato chapa-chapa e so a chapa A engastada: flexao e alavanca, capacidade menor que no cisalhamento puro
+    const JointResult eccentric = cbfem::analyzeJoint(lapSplice(false, true));
+    check(eccentric.status == JointStatus::Ok, "emenda excentrica com contato chapa-chapa: resolvida (" + eccentric.failure + ")");
+    if (eccentric.status == JointStatus::Ok) {
+        std::printf("[medida] emenda excentrica com contato: %.2f kN (%.2f do cisalhamento puro); governa %s\n", eccentric.loadFactorAtLimit * 100.0, eccentric.loadFactorAtLimit / r.loadFactorAtLimit,
+                    eccentric.governingComponent.c_str());
+        check(eccentric.loadFactorAtLimit < r.loadFactorAtLimit * 1.0001, "emenda excentrica: nao supera o cisalhamento puro", eccentric.loadFactorAtLimit, r.loadFactorAtLimit);
+        // chapas grossas e em contato: o binario da excentricidade fecha por pressao de contato, sem tracao nos parafusos
+        check(std::abs(eccentric.loadFactorAtLimit / r.loadFactorAtLimit - 1.0) < 0.03, "emenda excentrica: contato fecha o binario, capacidade igual a do cisalhamento puro (3 %)",
+              eccentric.loadFactorAtLimit, r.loadFactorAtLimit);
+        below(eccentric.equilibriumError, 1e-3, "emenda excentrica: equilibrio");
+    }
+
+    // validacao
+    JointModel noShear = lapSplice(true, false);
+    noShear.boltGroups[0].shearFactor = {};
+    check(has(cbfem::validateJointModel(noShear), Issue::Kind::Missing, "boltGroups[0].shearFactor"), "sem fator de cisalhamento: FALTA INFORMAR");
+    JointModel offset = lapSplice(true, false);
+    offset.plates[1].holes[0].u = 35.0;
+    check(has(cbfem::validateJointModel(offset), Issue::Kind::Invalid, "boltGroups[0].positions[0]"), "furo da outra chapa fora do eixo do parafuso: DADO INVALIDO");
+    JointModel tilted = lapSplice(true, false);
+    tilted.plates[1].axisU = fem::Vec3(0.0, 0.0, 1.0);
+    tilted.plates[1].axisV = fem::Vec3(0.0, 1.0, 0.0);
+    check(has(cbfem::validateJointModel(tilted), Issue::Kind::MethodLimit, "boltGroups[0].otherPlate"), "parafuso entre chapas nao paralelas: LIMITE DO METODO");
+    JointModel self = lapSplice(true, false);
+    self.boltGroups[0].otherPlate = "A";
+    check(has(cbfem::validateJointModel(self), Issue::Kind::Invalid, "boltGroups[0].otherPlate"), "outra chapa igual a do grupo: DADO INVALIDO");
+}
+
+// ---------------------------------------------------------------- 2.3 e 2.4: curva momento-rotacao e classificacao
+
+void momentRotation()
+{
+    // curva sintetica: rigidez inicial 1e5, perde rigidez depois de 2/3 de Mj,Rd = 100
+    const std::vector<cbfem::RotationPoint> curve = {{0.0, 0.0}, {40.0, 0.0004}, {200.0 / 3.0, 200.0 / 3.0 / 1e5}, {80.0, 0.0010}, {100.0, 0.0020}, {105.0, 0.0030}};
+    const cbfem::RigidityResult r = cbfem::analyzeMomentRotation(curve, 100.0, 90.0);
+    check(r.valid, "curva M-phi: valida (" + r.reason + ")");
+    near(r.mjRd, 100.0, 1e-12, "curva M-phi: Mj,Rd e o momento do limite");
+    near(r.sjIni, 1.0e5, 1e-9, "curva M-phi: Sj,ini = inclinacao do primeiro trecho");
+    near(r.phiCd, 0.0020, 1e-9, "curva M-phi: phiCd = rotacao em Mj,Rd (interpolada)");
+    near(r.secantTwoThirds, 1.0e5, 1e-6, "curva M-phi: secante em 2/3 de Mj,Rd (Si da NBR 8800:2024, 6.1.2.1)");
+    check(r.medReached && r.aboveTwoThirds, "curva M-phi: MEd = 90 esta acima de 2/3 de Mj,Rd e abaixo de Mj,Rd");
+    near(r.phiEd, 0.0015, 1e-9, "curva M-phi: rotacao no ponto de MEd (interpolada)");
+    near(r.secantEd, 6.0e4, 1e-9, "curva M-phi: rigidez secante em MEd");
+    const cbfem::RigidityResult low = cbfem::analyzeMomentRotation(curve, 100.0, 50.0);
+    check(low.medReached && !low.aboveTwoThirds, "curva M-phi: MEd = 50 esta abaixo de 2/3 de Mj,Rd");
+    near(low.secantEd, 1.0e5, 1e-6, "curva M-phi: rigidez secante abaixo de 2/3 e a inicial");
+    const cbfem::RigidityResult over = cbfem::analyzeMomentRotation(curve, 100.0, 120.0);
+    check(over.valid && !over.medReached, "curva M-phi: MEd acima de Mj,Rd nao tem ponto na curva");
+    check(!cbfem::analyzeMomentRotation({{0.0, 0.0}}, 100.0, 50.0).valid, "curva M-phi com um ponto: invalida");
+    check(!cbfem::analyzeMomentRotation({{0.0, 0.0}, {10.0, 0.0}, {20.0, 0.0}}, 20.0, 5.0).valid, "curva M-phi sem rotacao: invalida");
+    check(!cbfem::analyzeMomentRotation(curve, 1000.0, 50.0).valid, "curva M-phi que nao chega ao limite: invalida");
+
+    // classificacao: NBR 8800:2024, 6.1.2.1 (0,5 e 25 E Iv/Lv, com Si em 2/3 de Mj,Rd) e EN 1993-1-8, 5.2.2.5 (0,5 e kb = 8 ou 25, com Sj,ini)
+    const double beam = 1.0e5;   // E Iv / Lv
+    const auto stiff = [&](double secantTwoThirds, double initial) {
+        cbfem::RigidityResult x = r;
+        x.secantTwoThirds = secantTwoThirds;
+        x.sjIni = initial;
+        return x;
+    };
+    cbfem::ClassificationInput nbr;
+    nbr.norm = cbfem::StiffnessNorm::Nbr8800;
+    nbr.beamStiffness = beam;
+    check(cbfem::classifyJoint(stiff(0.4e5, 9e9), nbr).kind == cbfem::JointClass::Pinned, "NBR: Si <= 0,5 E Iv/Lv -> rotulada");
+    check(cbfem::classifyJoint(stiff(0.5e5, 9e9), nbr).kind == cbfem::JointClass::Pinned, "NBR: Si = 0,5 E Iv/Lv -> rotulada (limite incluido)");
+    check(cbfem::classifyJoint(stiff(3.0e5, 9e9), nbr).kind == cbfem::JointClass::SemiRigid, "NBR: entre os limites -> semirrigida");
+    check(cbfem::classifyJoint(stiff(25.0e5, 0.0), nbr).kind == cbfem::JointClass::Rigid, "NBR: Si = 25 E Iv/Lv -> rigida (limite incluido)");
+    check(cbfem::classifyJoint(stiff(30.0e5, 0.0), nbr).kind == cbfem::JointClass::Rigid, "NBR: Si acima de 25 E Iv/Lv -> rigida");
+    nbr.storeyRatioOk = false;
+    const cbfem::Classification weakStorey = cbfem::classifyJoint(stiff(30.0e5, 0.0), nbr);
+    check(weakStorey.kind == cbfem::JointClass::SemiRigid && !weakStorey.notes.empty(), "NBR 6.1.2.2: Kv/Kp < 0,1 -> semirrigida, com a nota");
+    nbr.storeyRatioOk = true;
+    const cbfem::Classification nbrClass = cbfem::classifyJoint(stiff(3.0e5, 9e9), nbr);
+    check(nbrClass.indicative, "classificacao: sempre INDICATIVA");
+    near(nbrClass.globalStiffness, 3.0e5, 1e-12, "NBR: rigidez para a analise global = Si, constante");
+    check(nbrClass.rule.find("NBR 8800:2024") != std::string::npos, "classificacao: cita a norma usada");
+
+    cbfem::ClassificationInput en;
+    en.norm = cbfem::StiffnessNorm::En1993;
+    en.beamStiffness = beam;
+    en.braced = true;
+    check(cbfem::classifyJoint(stiff(0.0, 8.0e5), en).kind == cbfem::JointClass::Rigid, "EN: Sj,ini >= 8 E Ib/Lb (contraventado) -> rigida");
+    check(cbfem::classifyJoint(stiff(0.0, 7.9e5), en).kind == cbfem::JointClass::SemiRigid, "EN: abaixo de 8 E Ib/Lb (contraventado) -> semirrigida");
+    en.braced = false;
+    check(cbfem::classifyJoint(stiff(0.0, 9.0e5), en).kind == cbfem::JointClass::SemiRigid, "EN: 9 E Ib/Lb em porticos nao contraventados -> semirrigida (kb = 25)");
+    check(cbfem::classifyJoint(stiff(0.0, 25.0e5), en).kind == cbfem::JointClass::Rigid, "EN: Sj,ini >= 25 E Ib/Lb -> rigida");
+    check(cbfem::classifyJoint(stiff(0.0, 0.5e5), en).kind == cbfem::JointClass::Pinned, "EN: Sj,ini <= 0,5 E Ib/Lb -> nominalmente rotulada");
+    // regra de uso da EN 1993-1-8, 5.1.2: ate 2/3 de Mj,Rd a inicial; acima, Sj,ini / eta (eta da Tab. 5.2 informado pelo chamador)
+    cbfem::RigidityResult above = stiff(0.0, 6.0e5);
+    above.aboveTwoThirds = true;
+    en.eta = 2.0;
+    near(cbfem::classifyJoint(above, en).globalStiffness, 3.0e5, 1e-12, "EN: MEd > 2/3 Mj,Rd -> Sj,ini / eta");
+    en.eta = {};
+    const cbfem::Classification noEta = cbfem::classifyJoint(above, en);
+    check(!noEta.hasGlobalStiffness && !noEta.notes.empty(), "EN: MEd > 2/3 Mj,Rd sem eta -> FALTA INFORMAR (sem rigidez global)");
+    above.aboveTwoThirds = false;
+    near(cbfem::classifyJoint(above, en).globalStiffness, 6.0e5, 1e-12, "EN: MEd <= 2/3 Mj,Rd -> Sj,ini");
+    cbfem::ClassificationInput bad;
+    bad.norm = cbfem::StiffnessNorm::Nbr8800;
+    check(!cbfem::classifyJoint(r, bad).valid, "classificacao sem E Iv/Lv: invalida (FALTA INFORMAR)");
+}
+
+// rotacao medida no no mestre da borda carregada (a outra borda e o apoio), contra a solucao fechada da viga em balanco
+void rotationMeasure()
+{
+    const fem::Vec3 none = fem::Vec3::Zero();
+    const double EIoverL = 210000.0 * (10.0 * 1.0e6 / 12.0) / 200.0;
+    const double Mp = 235.0 * 10.0 * 100.0 * 100.0 / 4.0;
+    const JointResult r = cbfem::analyzeJoint(cantilever(none, {0, 0, 1.0e6}));
+    check(r.status == JointStatus::Ok && !r.cases.empty(), "rotacao: balanco em momento puro resolvido (" + r.failure + ")");
+    if (r.status != JointStatus::Ok || r.cases.empty()) {
+        return;
+    }
+    const cbfem::JointCaseResult &c = r.cases[0];
+    check(c.rigidity.valid, "rotacao: curva M-phi do caso valida (" + c.rigidity.reason + ")");
+    check(!c.curve.empty() && c.curve.front().hasRotation, "rotacao: cada ponto da curva traz a rotacao do no mestre");
+    near(c.rigidity.sjIni / EIoverL, 1.0, 0.05, "rotacao: Sj,ini = E I / L da solucao fechada (5 %)");
+    near(c.rigidity.mjRd / Mp, 1.0575, 0.01, "rotacao: Mj,Rd = 1,0575 Mp (valor ja explicado: encruamento e plastificacao ate 5 %)");
+    check(c.rigidity.phiCd > 1.0e6 / EIoverL, "rotacao: phiCd maior que a rotacao elastica de 1e6 N mm", c.rigidity.phiCd, 1.0e6 / EIoverL);
+    check(c.rigidity.medReached && !c.rigidity.aboveTwoThirds, "rotacao: MEd = 1e6 e baixo (abaixo de 2/3 de Mj,Rd)");
+    near(c.rigidity.phiEd * EIoverL / 1.0e6, 1.0, 0.05, "rotacao: rotacao em MEd = M L / E I (5 %)");
+    std::printf("[medida] balanco: Sj,ini %.4g (E I / L %.4g, razao %.3f); Mj,Rd/Mp %.4f; phiCd %.4g rad; secante em 2/3 Mj,Rd %.4g\n", c.rigidity.sjIni, EIoverL, c.rigidity.sjIni / EIoverL,
+                c.rigidity.mjRd / Mp, c.rigidity.phiCd, c.rigidity.secantTwoThirds);
+    // forca axial pura nao tem rotacao: o caso nao tem curva M-phi
+    const JointResult axial = cbfem::analyzeJoint(cantilever({0, 2.0e4, 0}, none));
+    check(axial.status == JointStatus::Ok && !axial.cases.empty() && !axial.cases[0].rigidity.valid && !axial.cases[0].curve.front().hasRotation, "rotacao: caso sem momento nao tem curva M-phi");
 }
 
 // ---------------------------------------------------------------- template x banco de testes do G1c
@@ -921,8 +1223,8 @@ void analysisMore()
     other.plates.back().id = "tampa";
     other.boltGroups[0].otherPlate = "tampa";
     const JointResult two = cbfem::analyzeJoint(other);
-    check(two.status == JointStatus::Unverifiable && has(two.issues, Issue::Kind::MethodLimit, "boltGroups.parafusos.otherPlate"),
-          "parafuso entre duas chapas malhadas: LIMITE DO METODO");
+    check(two.status == JointStatus::Unverifiable && has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearArea") && has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearStiffness"),
+          "parafuso entre duas chapas sem dados de cisalhamento: FALTA INFORMAR");
 
     // solda fraca governa, e a resistencia fica abaixo da obtida com solda forte
     auto weak = bookTStub(20);
@@ -1155,6 +1457,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}},
                      argc, argv);
 }

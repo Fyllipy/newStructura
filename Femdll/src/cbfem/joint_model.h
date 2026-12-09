@@ -63,6 +63,9 @@ struct BoltGroup {
     Real c1, c2;                    ///< diagrama do livro CBFEM (D8)
     Real headCouplingDiameter;      ///< ausente = so os nos do bordo do furo (premissa declarada)
     Real preload;                   ///< ausente = sem protensao
+    /// So com `otherPlate` (parafuso entre duas chapas malhadas): Fv,Rd = shearFactor * shearArea * fub / gama; Kv = rigidez ao
+    /// cisalhamento por parafuso (dado de entrada, o livro nao fixa). A folga vem dos furos: (d0A - d) / 2 + (d0B - d) / 2.
+    Real shearArea, shearFactor, shearStiffness;
 };
 
 enum class Edge { U0, U1, V0, V1, All };

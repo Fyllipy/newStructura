@@ -427,6 +427,38 @@ void variants()
     Json defaultsParsed = defaults;
     check(cbfem::json_io::fromJson(defaultsParsed, back, error) && !back.model.numerics.thickness && !back.model.plates[0].elementSize, "versao 1 continua aceita e sem variante");
 
+    // classificacao pela rigidez (Adendo 7, 2.4): entrada versao 2, ida e volta, recusa na versao 1 e norma desconhecida
+    cbfem::json_io::Input cls = in;
+    cbfem::ClassificationInput ci;
+    ci.norm = cbfem::StiffnessNorm::En1993;
+    ci.beamStiffness = 1.0e9;
+    ci.braced = true;
+    ci.eta = 2.0;
+    cls.classification = ci;
+    const Json clsJson = cbfem::json_io::toJson(cls);
+    check(clsJson["version"] == 2 && clsJson["classification"]["norm"] == "en1993" && clsJson["classification"]["eta"] == 2.0, "classificacao: versao 2 com a norma e o eta");
+    check(cbfem::json_io::fromJson(clsJson, back, error) && back.classification && back.classification->braced && cbfem::json_io::toJson(back) == clsJson, "classificacao: ida e volta sem perda (" + error + ")");
+    Json clsOld = clsJson;
+    clsOld["version"] = 1;
+    check(!cbfem::json_io::fromJson(clsOld, back, error), "classificacao na versao 1: recusada");
+    Json clsBad = clsJson;
+    clsBad["classification"]["norm"] = "foo";
+    check(!cbfem::json_io::fromJson(clsBad, back, error) && error.find("classification.norm") != std::string::npos, "norma desconhecida: recusada com o caminho");
+    check(cbfem::json_io::identityText(cls) != defaultIdentity, "classificacao: a identidade (hash) muda");
+
+    // parafuso entre duas chapas (Adendo 7, 2.1): campos de cisalhamento, versao 2, ida e volta, recusa na versao 1
+    cbfem::json_io::Input two = in;
+    two.model.boltGroups[0].otherPlate = "alma";
+    two.model.boltGroups[0].shearArea = 157.0;
+    two.model.boltGroups[0].shearFactor = 0.6;
+    two.model.boltGroups[0].shearStiffness = 2.0e5;
+    const Json twoJson = cbfem::json_io::toJson(two);
+    check(twoJson["version"] == 2 && twoJson["boltGroups"][0]["shearArea"] == 157.0 && twoJson["boltGroups"][0]["otherPlate"] == "alma", "parafuso entre chapas: versao 2 com os campos de cisalhamento");
+    check(cbfem::json_io::fromJson(twoJson, back, error) && cbfem::json_io::toJson(back) == twoJson, "parafuso entre chapas: ida e volta sem perda (" + error + ")");
+    Json twoOld = twoJson;
+    twoOld["version"] = 1;
+    check(!cbfem::json_io::fromJson(twoOld, back, error), "parafuso entre chapas na versao 1: recusado");
+
     // de ponta a ponta: o resultado diz qual variante foi usada
     fs::path job = jobFolder("variante-padrao", defaults.dump());
     Run r = run(job);

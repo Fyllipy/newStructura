@@ -118,6 +118,10 @@ Json toJson(const Input &input)
     for (const auto &p : m.plates) {
         variants = variants || p.elementSize.has_value();
     }
+    variants = variants || input.classification.has_value();
+    for (const auto &g : m.boltGroups) {
+        variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;   // parafuso entre duas chapas: versao 2
+    }
     j["version"] = variants ? kSchemaVersion : 1;   // so a versao 2 carrega variantes: o padrao continua igual, bit a bit
     j["units"] = {{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}};
     for (const auto &x : m.materials) {
@@ -162,6 +166,9 @@ Json toJson(const Input &input)
         put(o, "c1", x.c1);
         put(o, "c2", x.c2);
         put(o, "headCouplingDiameter", x.headCouplingDiameter);
+        put(o, "shearArea", x.shearArea);
+        put(o, "shearFactor", x.shearFactor);
+        put(o, "shearStiffness", x.shearStiffness);
         put(o, "preload", x.preload);
         j["boltGroups"].push_back(o);
     }
@@ -219,6 +226,14 @@ Json toJson(const Input &input)
         j["meshRule"] = {{"maximumElementSize", *m.meshRule.maximumElementSize}, {"declaredBias", m.meshRule.declaredBias},
                          {"provisional", m.meshRule.provisional}};
     }
+    if (input.classification) {
+        const ClassificationInput &c = *input.classification;
+        Json o {{"norm", c.norm == StiffnessNorm::Nbr8800 ? "nbr8800" : "en1993"}, {"beamStiffness", c.beamStiffness}, {"braced", c.braced}, {"storeyRatioOk", c.storeyRatioOk}};
+        if (c.eta) {
+            o["eta"] = *c.eta;
+        }
+        j["classification"] = o;
+    }
     j["assumptions"] = m.assumptions;
     Json limits = Json::object();
     put(limits, "memoryMB", input.memoryMB);
@@ -233,7 +248,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         input = Input {};
         JointModel &m = input.model;
         const Json &j = object(document, "$", {"schema", "version", "units", "materials", "plates", "members", "boltGroups", "welds", "contacts",
-                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields", "numerics"});
+                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields", "numerics", "classification"});
         const int version = integer(j, "version", "$", 0);
         if (string(j, "schema", "$") != kInputSchema || (version != 1 && version != kSchemaVersion)) {
             fail("$.schema", "esquema ou versao nao suportados");
@@ -289,7 +304,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         for (const auto &o : list(j, "boltGroups", "$")) {
             const char *w = "boltGroups";
             object(o, w, {"id", "plate", "otherPlate", "positions", "diameter", "effectiveArea", "fub", "gripLength", "c1", "c2",
-                          "headCouplingDiameter", "preload"});
+                          "headCouplingDiameter", "preload", "shearArea", "shearFactor", "shearStiffness"});
             BoltGroup g;
             g.id = string(o, "id", w);
             g.plate = string(o, "plate", w);
@@ -307,6 +322,9 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             g.c1 = real(o, "c1", w);
             g.c2 = real(o, "c2", w);
             g.headCouplingDiameter = real(o, "headCouplingDiameter", w);
+            g.shearArea = real(o, "shearArea", w);
+            g.shearFactor = real(o, "shearFactor", w);
+            g.shearStiffness = real(o, "shearStiffness", w);
             g.preload = real(o, "preload", w);
             m.boltGroups.push_back(g);
         }
@@ -405,10 +423,28 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.mesh.holeDivisions = integer(mesh, "holeDivisions", "mesh", 0);
             m.mesh.radialDivisions = integer(mesh, "radialDivisions", "mesh", 0);
         }
+        if (j.contains("classification")) {
+            const Json &c = object(j["classification"], "classification", {"norm", "beamStiffness", "braced", "storeyRatioOk", "eta"});
+            ClassificationInput in;
+            const std::string norm = string(c, "norm", "classification");
+            if (norm != "nbr8800" && norm != "en1993") {
+                fail("classification.norm", "esperado nbr8800 ou en1993");
+            }
+            in.norm = norm == "nbr8800" ? StiffnessNorm::Nbr8800 : StiffnessNorm::En1993;
+            const Real stiffness = real(c, "beamStiffness", "classification");
+            in.beamStiffness = stiffness.value_or(0.0);
+            in.braced = c.value("braced", false);
+            in.storeyRatioOk = c.value("storeyRatioOk", true);
+            in.eta = real(c, "eta", "classification");
+            input.classification = in;
+        }
         if (version == 1) {
-            bool newer = j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
+            bool newer = j.contains("classification") || j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
             for (const auto &p : m.plates) {
                 newer = newer || p.elementSize.has_value();
+            }
+            for (const auto &g : m.boltGroups) {
+                newer = newer || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;
             }
             if (newer) {
                 fail("$.version", "campos de variante exigem a versao 2");
@@ -448,7 +484,58 @@ std::string identityText(const Input &input)
     return std::string(kEngineVersion) + "\n" + j.dump();
 }
 
-Json resultToJson(const JointResult &r, const std::string &inputHash, const Json &fields)
+namespace {
+
+Json curveJson(const std::vector<JointCurvePoint> &curve)
+{
+    Json out = Json::array();
+    for (const auto &p : curve) {
+        Json o {{"loadFactor", p.loadFactor}, {"displacement", p.displacement}};
+        if (p.hasRotation) {
+            o["rotation"] = p.rotation;
+        }
+        out.push_back(o);
+    }
+    return out;
+}
+
+Json rigidityJson(const RigidityResult &r, const std::optional<ClassificationInput> &classification)
+{
+    Json o {{"mjRd", r.mjRd}, {"sjIni", r.sjIni}, {"phiCd", r.phiCd}, {"secantTwoThirds", r.secantTwoThirds}, {"med", r.med}, {"medReached", r.medReached},
+            {"aboveTwoThirds", r.aboveTwoThirds}, {"indicative", true}};
+    o["rotationMeasure"] = "rotacao do no mestre da borda carregada, em torno do eixo do momento; a outra borda e o apoio";
+    if (r.medReached) {
+        o["phiEd"] = r.phiEd;
+        o["secantEd"] = r.secantEd;
+    }
+    o["points"] = Json::array();
+    for (const auto &p : r.points) {
+        o["points"].push_back({{"moment", p.moment}, {"rotation", p.rotation}});
+    }
+    if (classification) {
+        const Classification c = classifyJoint(r, *classification);
+        Json k {{"valid", c.valid}, {"indicative", c.indicative}};
+        if (!c.valid) {
+            k["reason"] = c.reason;
+        } else {
+            k["class"] = jointClassName(c.kind);
+            k["stiffnessUsed"] = c.stiffnessUsed;
+            k["pinnedLimit"] = c.pinnedLimit;
+            k["rigidLimit"] = c.rigidLimit;
+            k["rule"] = c.rule;
+            if (c.hasGlobalStiffness) {
+                k["globalStiffness"] = c.globalStiffness;
+            }
+            k["notes"] = c.notes;
+        }
+        o["classification"] = k;
+    }
+    return o;
+}
+
+} // namespace
+
+Json resultToJson(const JointResult &r, const std::string &inputHash, const Json &fields, const std::optional<ClassificationInput> &classification)
 {
     Json j;
     j["schema"] = kResultSchema;
@@ -479,13 +566,13 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     j["governing"] = {{"component", r.governingComponent}};
     j["initialStiffness"] = r.initialStiffness;
     j["equilibriumError"] = r.equilibriumError;
-    j["curve"] = Json::array();
-    for (const auto &p : r.curve) {
-        j["curve"].push_back({{"loadFactor", p.loadFactor}, {"displacement", p.displacement}});
-    }
+    j["curve"] = curveJson(r.curve);
     j["bolts"] = Json::array();
     for (const auto &b : r.bolts) {
         j["bolts"].push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
+        if (b.shear != 0.0) {
+            j["bolts"].back()["shear"] = b.shear;
+        }
     }
     j["welds"] = Json::array();
     for (const auto &w : r.welds) {
@@ -498,12 +585,12 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         for (const auto &b : c.bolts) {
             bolts.push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
         }
-        Json curve = Json::array();
-        for (const auto &p : c.curve) {
-            curve.push_back({{"loadFactor", p.loadFactor}, {"displacement", p.displacement}});
-        }
+        Json curve = curveJson(c.curve);
         j["cases"].push_back({{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization}, {"loadFactorAtLimit", c.loadFactorAtLimit},
                               {"governing", {{"component", c.governingComponent}}}, {"equilibriumError", c.equilibriumError}, {"bolts", bolts}, {"curve", curve}});
+        if (c.rigidity.valid) {
+            j["cases"].back()["rigidity"] = rigidityJson(c.rigidity, classification);
+        }
     }
     if (!fields.is_null()) {
         j["fields"] = fields;

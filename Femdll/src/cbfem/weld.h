@@ -31,6 +31,9 @@ public:
     /// `length`: comprimento de cordao representado. `nodeA` < 0: apoio rigido (offsetA ignorado).
     WeldElement(int nodeA, int nodeB, const fem::Vec3 &offsetA, const fem::Vec3 &offsetB, const fem::Vec3 &normal, const fem::Vec3 &longitudinal,
                 double length, const WeldLaw &law);
+    /// Tira do no A a parcela da rotacao em torno de `axis` (rotacao no plano da casca, que e artificial: dof de perfuracao).
+    /// Necessario quando o braco ate o no da base tem parcela no plano (solda oblíqua, ligacao ao no mais proximo).
+    void ignoreRotationAbout(const fem::Vec3 &axis);
     void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
     void commit() override;
 

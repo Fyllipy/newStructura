@@ -67,6 +67,28 @@ void RigidLinkElement::evaluate(const Eigen::VectorXd &u, const Stage &, Element
     out.tangent = m_k;
 }
 
+RotationSpringElement::RotationSpringElement(int nodeA, int nodeB, const fem::Vec3 &axis, double stiffness)
+{
+    for (const int node : {nodeA, nodeB}) {
+        for (int d = 0; d < 6; ++d) {
+            dofs.push_back(6 * node + d);
+        }
+    }
+    const fem::Vec3 a = axis.normalized();
+    Eigen::MatrixXd b = Eigen::MatrixXd::Zero(1, 12);   // folga = a . (theta_B - theta_A)
+    for (int i = 0; i < 3; ++i) {
+        b(0, 3 + i) = -a(i);
+        b(0, 9 + i) = a(i);
+    }
+    m_k = stiffness * b.transpose() * b;
+}
+
+void RotationSpringElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvaluation &out)
+{
+    out.force = m_k * u;
+    out.tangent = m_k;
+}
+
 // ---------------------------------------------------------------- contato
 
 ContactElement::ContactElement(int nodeA, int nodeB, const fem::Vec3 &normal, double initialGap, double stiffness)
@@ -222,7 +244,8 @@ void BoltElement::evaluate(const Eigen::VectorXd &u, const Stage &stage, Element
     const fem::Vec3 relative = b * u;
     const double axial = relative.dot(m_axis);
     const fem::Vec3 transverse = relative - axial * m_axis;
-    const double slip = transverse.norm();
+    const double travel = transverse.norm();
+    const double slip = m_law.slipGap > 0.0 ? std::max(0.0, travel - m_law.slipGap) : travel;
     const Eigen::Matrix3d along = m_axis * m_axis.transpose();
     const Eigen::Matrix3d across = Eigen::Matrix3d::Identity() - along;
 
@@ -250,7 +273,23 @@ void BoltElement::evaluate(const Eigen::VectorXd &u, const Stage &stage, Element
 
     fem::Vec3 force = m_last.tension * m_axis;
     Eigen::Matrix3d k = m_last.jacobian(0, 0) * along;
-    if (m_law.shearStiffness > 0.0) {
+    if (m_law.shearStiffness > 0.0 && m_law.slipGap > 0.0) {
+        // folga: dentro dela so a rigidez numerica; depois, a lei de cisalhamento sobre o deslizamento descontado da folga
+        const double regular = kGapRegularization * m_law.shearStiffness;
+        const fem::Vec3 e = travel > 0.0 ? fem::Vec3(transverse / travel) : fem::Vec3::Zero();
+        const double inside = std::min(travel, m_law.slipGap);
+        force += regular * inside * e;
+        if (travel < m_law.slipGap) {
+            k += regular * across;
+        } else {
+            k += regular * (m_law.slipGap / travel) * (across - e * e.transpose());
+        }
+        if (slip > 0.0) {
+            force += m_last.shear * e;
+            k += m_last.jacobian(0, 1) * m_axis * e.transpose() + m_last.jacobian(1, 0) * e * m_axis.transpose() + m_last.jacobian(1, 1) * e * e.transpose()
+                + (m_last.shear / travel) * (across - e * e.transpose());
+        }
+    } else if (m_law.shearStiffness > 0.0) {
         if (slip > 1e-9 * m_law.shearResistance / m_law.shearStiffness) {
             const fem::Vec3 e = transverse / slip;
             force += m_last.shear * e;

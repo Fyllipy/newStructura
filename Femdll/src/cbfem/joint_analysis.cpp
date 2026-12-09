@@ -196,14 +196,14 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         const std::size_t p = plateIndex(model, g.plate);
         const Plate &plate = model.plates[p];
         const fem::Vec3 axis = plate.axisU.cross(plate.axisV);
-        if (!g.otherPlate.empty()) {
-            out.status = JointStatus::Unverifiable;
-            out.issues.push_back({Issue::Kind::MethodLimit, "boltGroups." + g.id + ".otherPlate",
-                                  "LIMITE DO METODO: parafuso entre duas chapas malhadas ainda nao implementado"});
-            return out;
-        }
+        const bool twoPlates = !g.otherPlate.empty();
+        const std::size_t other = twoPlates ? plateIndex(model, g.otherPlate) : p;
+        // eixo da porca para a cabeca: a outra chapa fica do lado +normal => a porca esta la e o eixo aponta para -normal
+        const fem::Vec3 boltAxis = twoPlates && (model.plates[other].origin - plate.origin).dot(axis) > 1e-9 ? fem::Vec3(-axis) : axis;
         // NBR 8800:2024, 6.3.3.1: Ft,Rd = Abe fub / gama a2. EN 1993-1-8, Tab. 3.4: 0,9 fub As / gama M2
         const double resistance = (product ? 1.0 : 0.9) * *g.effectiveArea * *g.fub / *criterion.gammaConnector;
+        // cisalhamento (so entre duas chapas): Fv,Rd = fator * A * fub / gama (fator dado pelo chamador: NBR 0,4 ou 0,5; EN 0,5 ou 0,6)
+        const double shearResistance = twoPlates ? *g.shearFactor * *g.shearArea * *g.fub / *criterion.gammaConnector : 0.0;
         const double preload = g.preload.value_or(0.0);
         if (preload >= resistance) {
             out.status = JointStatus::Unverifiable;
@@ -225,16 +225,38 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                     head.push_back(mesh.plateNodes[p][i]);
                 }
             }
-            // com o plano rigido a meia distancia, a mesa ve metade do comprimento: rigidez 2 E As / Lb
+            // com o plano rigido a meia distancia, a mesa ve metade do comprimento: rigidez 2 E As / Lb (duas chapas: E As / Lb)
             BoltLaw law;
-            law.tensionStiffness = 2.0 * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
+            law.tensionStiffness = (twoPlates ? 1.0 : 2.0) * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
+            std::vector<int> nut;
+            if (twoPlates) {
+                // o furo da outra chapa esta no mesmo ponto global; a porca liga so aos nos do bordo desse furo
+                const fem::Vec3 point = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
+                const Plate &second = model.plates[other];
+                const double u0 = (point - second.origin).dot(second.axisU), v0 = (point - second.origin).dot(second.axisV);
+                double holeB = 0.0;
+                for (const auto &h : second.holes) {
+                    if (std::abs(h.u - u0) < 1e-6 && std::abs(h.v - v0) < 1e-6) {
+                        holeB = 0.5 * h.diameter;
+                    }
+                }
+                for (std::size_t i = 0; i < mesh.plateNodes[other].size(); ++i) {
+                    const double r = std::hypot(mesh.local[other][i].x() - u0, mesh.local[other][i].y() - v0);
+                    if (std::abs(r - holeB) < 1e-6) {
+                        nut.push_back(mesh.plateNodes[other][i]);
+                    }
+                }
+                law.shearStiffness = share * *g.shearStiffness;
+                law.shearResistance = share * shearResistance;
+                law.slipGap = 0.5 * (2.0 * hole - *g.diameter) + 0.5 * (2.0 * holeB - *g.diameter);   // (d0A - d) / 2 + (d0B - d) / 2
+            }
             law.tensionResistance = share * resistance;
             law.c1 = *g.c1;
             law.c2 = *g.c2;
             law.preload = share * preload;
-            auto element = std::make_unique<BoltElement>(head, std::vector<int> {}, axis, law);
+            auto element = std::make_unique<BoltElement>(head, nut, boltAxis, law);
             const fem::Vec3 centre = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
-            fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * axis});
+            fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * boltAxis});
             analysis.elements.push_back(std::move(element));
         }
         if (!g.headCouplingDiameter) {
@@ -257,8 +279,18 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             const auto [a, b] = mesh.weldPairs[k][i];
             // ponto do cordao: na face da base, sobre a linha de solda
             const fem::Vec3 side = normal * (other.axisV.dot(normal) >= 0.0 ? 1.0 : -1.0);
-            const fem::Vec3 point = mesh.nodes[a] + 0.5 * *base.thickness * side;
-            auto element = std::make_unique<WeldElement>(a, b, point - mesh.nodes[a], point - mesh.nodes[b], side, base.axisU, mesh.weldLengths[k][i], law);
+            // paralela: no da base coincidente; oblíqua: ponto na linha da chapa soldada e braco rigido ate o no mais proximo da base
+            const bool obliqueWeld = std::abs(other.axisU.dot(base.axisU) - 1.0) > 1e-9;
+            const fem::Vec3 unitNormal = normal.normalized();
+            const fem::Vec3 onMidPlane = mesh.nodes[b] - (mesh.nodes[b] - base.origin).dot(unitNormal) * unitNormal;   // a chapa soldada nasce na face da base
+            const fem::Vec3 point = (obliqueWeld ? onMidPlane : mesh.nodes[a]) + 0.5 * *base.thickness * side;
+            auto element = std::make_unique<WeldElement>(a, b, point - mesh.nodes[a], point - mesh.nodes[b], side, other.axisU, mesh.weldLengths[k][i], law);
+            if (obliqueWeld) {
+                element->ignoreRotationAbout(unitNormal);   // o braco no plano da base nao pode passar pelo dof de perfuracao
+                // articulacao da linha de solda: mola de rotacao minuscula em torno do cordao (so numerica; ver RotationSpringElement)
+                const double spring = 1e-4 * *model.material(other.material)->E * *other.thickness * *other.thickness * mesh.weldLengths[k][i];
+                analysis.elements.push_back(std::make_unique<RotationSpringElement>(a, b, other.axisU, spring));
+            }
             fe.welds.push_back(element.get());
             fe.weldIndex.push_back(static_cast<int>(k));
             fe.weldNodes.emplace_back(a, b);
@@ -427,6 +459,11 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         point.caseId = caseId;
         point.loadFactor = factor;
         point.displacement = displacement;
+        if (combined && masterNode >= 0 && load.moment.norm() > 0.0) {
+            const fem::Vec3 theta(u(6 * masterNode + 3), u(6 * masterNode + 4), u(6 * masterNode + 5));
+            point.rotation = theta.dot(load.moment.normalized());
+            point.hasRotation = true;
+        }
         out.curve.push_back(point);
         out.maxPlateStrain = plateStrain;
         if (record.factor > 0.0 && ratio >= 1.0) {
@@ -517,7 +554,8 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         out.equilibriumError = std::abs(applied + others) / std::max(std::abs(applied), 1e-12);
     }
     for (const auto &bolt : fe.bolts) {
-        out.bolts.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio});
+        out.bolts.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio,
+                             bolt.element->response().shear / bolt.share});
     }
     for (std::size_t k = 0; k < model.welds.size(); ++k) {
         double strain = 0.0;
@@ -554,6 +592,15 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     } else {
         out.status = JointStatus::Ok;
         out.utilization = 1.0 / out.loadFactorAtLimit;
+        if (!out.curve.empty() && out.curve.front().hasRotation) {
+            // curva M-phi: momento = fator * |momento do caso|; o momento de calculo e o do caso (fator 1)
+            const double applied = load.moment.norm();
+            std::vector<RotationPoint> points {{0.0, 0.0}};
+            for (const auto &p : out.curve) {
+                points.push_back({p.loadFactor * applied, p.rotation});
+            }
+            out.rigidity = analyzeMomentRotation(points, out.loadFactorAtLimit * applied, applied);
+        }
     }
     return out;
 }
@@ -603,6 +650,7 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         r.equilibriumError = each[c].equilibriumError;
         r.curve = each[c].curve;
         r.bolts = each[c].bolts;
+        r.rigidity = each[c].rigidity;
         top.cases.push_back(std::move(r));
     }
     if (each.size() > 1) {
