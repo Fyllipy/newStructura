@@ -459,3 +459,27 @@ As suítes do módulo ficam na árvore dos solvers, fora do `ctest` principal (p
 | Levantamento dos demais capítulos do livro para `CASOS_IDEA.md` | eu | 1 a 2 dias |
 | Licença, credenciais e ligação à `mefs.dll` / gate (M3) | eu, depois da D9 | não estimado |
 | Segunda tipologia, contato entre chapas, parafuso entre duas chapas, momento na garra | eu | não estimado |
+
+---
+
+## Rodada de 09/12/2026 (M2 aprovado): relatório parcial
+
+### Feito
+- **C1, malha fina (grupo lento `malha-fina`, ctest `cbfem_tstub_lento`).** Resistência FE (kN) e variação para a malha anterior, Lobatto 5: tf10 43,8 (3 mm), 42,4 (−3,24 %), 41,4 (1,5 mm; −2,33 %); tf25 256,3, 246,7 (−3,74 %), 241,3 (−2,22 %); tf30 294,6, 284,7 (−3,36 %), 279,5 (−1,81 %). **A referência de 2 mm não convergiu**: o refino ainda reduz a resistência cerca de 2 %. O viés contra a segurança da malha de 4 mm é maior que os 6 a 8 % medidos contra 2 mm. Nada decidido (depende da medida de deformação; protocolo em `PROTOCOLO_IDEA.md`).
+- **C2.** Grupos novos de comportamento nos arquivos do M2: `validacao-mais`, `malha-limites`, `analise-mais`, `vtu-mais` (joint) e `contrato` (host). Fase vermelha: o `contrato` achou um defeito real (hash incluía limites e campos), corrigido; os demais foram escritos depois do código e passaram, então a fase vermelha deles é **só por mutação** (declarado).
+- **A2.2, vários casos de carga.** `JointModel::loadCases`; cada caso é resolvido sozinho, vale o de maior aproveitamento (`governingCase`); falha ou dado inválido em qualquer caso tira o resultado da ligação; `result.json` traz `cases[]` e um índice de campos por caso. **Fase vermelha por teste escrito antes** (grupos `casos` em joint e host) e confirmada por mutação (3 de 4 detectadas; a 4ª, equivalente, declarada). Mudança de contrato do JSON: `loadCase` virou `loadCases` (módulo ainda sem flag; sem consumidores).
+- **C3.** `CASOS_IDEA.md` completo (cap. 4 a 13) com a coluna "como montar via API" e "o que exige do núcleo". A API é plano, **não executado**.
+- **A5.** `D9_LICENCA_DO_MODULO.md` (só texto; servidor e instalador intactos).
+- **A1, parcial.** `tools/validacao_idea/idea_client.py` (biblioteca padrão apenas, só localhost).
+
+### Não feito nesta rodada (honesto)
+- **A1 execução:** bloqueada. `connect-client` do serviço do IDEA 26.1 não responde porque o serviço tenta `https://tokenization.ideastatica.com/api/1.0/quota-status`; é consulta de cota/licença que exige rede e decisão do dono. Não contornei. Sem resultados do IDEA, não há tabela derivada nem aplicação do protocolo.
+- **A2.1, A2.3 a A2.5** (momento e esforço combinado, contato chapa-chapa, solda multi-trecho, furos e recortes), **A3** e **A4**: não iniciados. Sem eles a segunda família não pode ser escrita. Estimativa: A2 inteiro 4 a 6 dias; A3 3 a 4 dias; A4 4 a 5 dias.
+
+### Decisões provisórias (e o que muda se reverter)
+- Lobatto 5 na espessura (Lobatto 9 e Simpson 5 por parâmetro). **Risco conhecido:** excesso de até 6,4 % na flexão parcial da seção. Reverter: trocar `kDefaultThicknessRule`.
+- Malha de 4 mm: provisória e, pelo C1, **mais contra a segurança que o medido antes**.
+- Caso 5.1 do livro indicativo.
+
+### Testes (09/12/2026)
+ctest ON 71/71, OFF 72/72; fem 31, cbfem 72, engine 99, tstub 61, joint 113 (inclui `casos`); host nos ctest. Memória livre mínima 7,5 GB, CPU média 10 a 12 %, máxima 26 %. Sem diff em golden e solvers versionados. Arquivos compartilhados tocados: nenhum.

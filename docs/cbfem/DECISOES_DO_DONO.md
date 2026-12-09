@@ -96,3 +96,11 @@ A parada por resultado acima de 20 % contra a segurança foi correta e está **r
 ## Pendência do dono: conferir o binário de release
 
 A prova de que o `Structura.exe` de release não mudou com a correção do app de desenvolvimento foi feita **no fonte**, não no binário. **No primeiro build de release depois deste merge (M6/M7), o dono confere que o `Structura.exe` de release não mudou de comportamento.** Nenhum release foi gerado.
+
+## Rodada de 09/12/2026
+1. Integração na espessura: Lobatto 5 provisório; Lobatto 9 e Simpson 5 por parâmetro; escolha final sai da comparação com o IDEA. Excesso de 6,4 % na flexão parcial registrado como risco conhecido.
+2. Medida de deformação: não decidida; protocolo pré-registrado em `PROTOCOLO_IDEA.md` (commit 719b1f3).
+3. Malha de 4 mm e viés: provisórios (C1 mostra viés maior).
+4. Caso 5.1 do livro: indicativo.
+5. Worktree antigo: o dono remove.
+6. IDEA: usar só a pasta da 26.1; nada do IDEA no repositório; EN ou AISC para comparação.
