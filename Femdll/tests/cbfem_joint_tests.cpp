@@ -9,6 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 
@@ -472,6 +473,93 @@ void cutouts()
     check(has(cbfem::ParametricMesher {}.mesh(attachedCut).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com recorte: LIMITE DO METODO");
 }
 
+// ---------------------------------------------------------------- C2: lacunas de validacao apontadas por mutacao de linha (joint_model.cpp)
+
+void validationGaps()
+{
+    const JointModel good = tstub(20);
+    const auto expect = [&](const char *name, Issue::Kind kind, const std::string &path, const std::function<void(JointModel &)> &change) {
+        JointModel m = good;
+        change(m);
+        const auto found = cbfem::validateJointModel(m);
+        std::string all;
+        for (const auto &x : found) {
+            all += " [" + std::string(cbfem::issueKindName(x.kind)) + " " + x.path + "]";
+        }
+        check(has(found, kind, path), std::string(name) + " -> " + cbfem::issueKindName(kind) + " em " + path + (has(found, kind, path) ? "" : " (obtido:" + all + ")"));
+    };
+    expect("chapa sem identificador", Issue::Kind::Missing, "plates[0].id", [](JointModel &m) { m.plates[0].id.clear(); });
+    expect("grupo de parafusos sem chapa", Issue::Kind::Missing, "boltGroups[0].plate", [](JointModel &m) { m.boltGroups[0].plate.clear(); });
+    expect("nenhum caso de carga", Issue::Kind::Missing, "loadCases", [](JointModel &m) { m.loadCases.clear(); });
+    expect("caso de carga sem identificador", Issue::Kind::Missing, "loadCases[0].id", [](JointModel &m) { m.loadCases[0].id.clear(); });
+    expect("identificador de caso repetido", Issue::Kind::Invalid, "loadCases[1].id", [](JointModel &m) {
+        m.loadCases.push_back(m.loadCases[0]);
+    });
+    expect("momento nao finito", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) {
+        m.loadCases[0].loads[0].moment = fem::Vec3(std::nan(""), 0.0, 0.0);
+    });
+    expect("ponto de aplicacao nao finito", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) {
+        m.loadCases[0].loads[0].point = fem::Vec3(0.0, std::nan(""), 0.0);
+    });
+    expect("carga em todas as bordas", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].edge = cbfem::Edge::All; });
+    expect("divisoes radiais ausentes", Issue::Kind::Missing, "mesh.radialDivisions", [](JointModel &m) { m.mesh.radialDivisions = 0; });
+    // um modelo bom nao gera nenhuma das mensagens acima
+    check(cbfem::validateJointModel(good).empty(), "modelo bom: nenhuma pendencia");
+}
+
+// ---------------------------------------------------------------- C2: lacunas de malha apontadas por mutacao de linha (mesher.cpp)
+
+void meshGaps()
+{
+    JointModel chain = stemModel(0.0, 60.0);
+    chain.plates.push_back(chain.plates[1]);
+    chain.plates[2].id = "terceira";
+    chain.welds.push_back({"c2", "haste", "terceira", 40.0, 8.0, 485.0, cbfem::WeldType::SingleFillet});
+    check(has(cbfem::ParametricMesher {}.mesh(chain).issues, Issue::Kind::MethodLimit, "welds"), "chapa que e base de uma solda e soldada em outra: LIMITE DO METODO");
+
+    JointModel holed = stemModel(0.0, 60.0);
+    holed.plates[1].holes.push_back({30.0, 40.0, 10.0});
+    check(has(cbfem::ParametricMesher {}.mesh(holed).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com furo: LIMITE DO METODO");
+
+    JointModel turned = stemModel(0.0, 60.0);
+    turned.plates[1].axisU = fem::Vec3::UnitY();   // largura da chapa soldada perpendicular a linha de solda
+    const auto turnedIssues = cbfem::ParametricMesher {}.mesh(turned).issues;
+    std::string seen;
+    for (const auto &x : turnedIssues) {
+        seen += " [" + std::string(cbfem::issueKindName(x.kind)) + " " + x.path + ": " + x.message + "]";
+    }
+    check(has(turnedIssues, Issue::Kind::MethodLimit, "welds.c"), "chapa soldada nao paralela a linha de solda: LIMITE DO METODO (obtido:" + seen + ")");
+    check(!turnedIssues.empty() && turnedIssues[0].message.find("paralela ao eixo u") != std::string::npos, "chapa soldada nao paralela: a mensagem diz o motivo");
+}
+
+// ---------------------------------------------------------------- C2: premissas declaradas no resultado (joint_analysis.cpp)
+
+void declaredAssumptions()
+{
+    const JointResult stacked = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0));
+    check(stacked.initialStiffness > 0.0, "premissas: modelo de duas chapas resolvido (" + stacked.failure + ")");
+    check(contains(stacked.assumptions, "encruamento E/1000 no material s"), "premissa: encruamento E/1000 declarado quando o material nao o informa");
+    check(contains(stacked.assumptions, "contato solo: penalidade E A / t vezes 1, sem atrito"), "premissa: contato com o plano rigido (penalidade e sem atrito)");
+    check(contains(stacked.assumptions, "contato entre entre chapas: 49 pares de nos coincidentes") || contains(stacked.assumptions, "contato entre chapas: 49 pares de nos coincidentes"),
+          "premissa: contato chapa-chapa com o numero de pares (7 x 7)");
+    JointModel hard = stackedPlates(true, -5000.0, 0.0);
+    hard.materials[0].hardeningRatio = 0.01;
+    check(!contains(cbfem::analyzeJoint(hard).assumptions, "encruamento E/1000"), "premissa: encruamento informado nao e declarado como premissa");
+    JointModel tuned = stackedPlates(true, -5000.0, 0.0);
+    tuned.contacts[0].penaltyFactor = 2.5;
+    check(contains(cbfem::analyzeJoint(tuned).assumptions, "penalidade E A / t vezes 2.5"), "premissa: fator de penalidade informado aparece no texto");
+
+    const JointResult bolted = cbfem::analyzeJoint(tstub(20));
+    check(bolted.status == JointStatus::Ok, "premissas: T-stub resolvido (" + bolted.failure + ")");
+    check(contains(bolted.assumptions, "parafusos p: cabeca ligada so aos nos do bordo do furo") || contains(bolted.assumptions, ": cabeca ligada so aos nos do bordo do furo"),
+          "premissa: acoplamento da cabeca so no bordo do furo");
+    check(contains(bolted.assumptions, "diagrama do livro CBFEM (D8), sem descarga; cisalhamento nao modelado"), "premissa: diagrama do parafuso, sem descarga e sem cisalhamento");
+    check(contains(bolted.assumptions, "PROVISORIO: solda"), "premissa: solda com rigidez E/a e G/a, provisoria");
+    for (const auto &a : bolted.assumptions) {
+        std::printf("[medida] premissa declarada: %s\n", a.c_str());
+    }
+}
+
 // ---------------------------------------------------------------- template x banco de testes do G1c
 
 void templateResults()
@@ -597,6 +685,21 @@ void vtu()
         inRange = inRange && n >= 0 && n < static_cast<std::int64_t>(points);
     }
     check(inRange, "conectividade dentro dos pontos");
+    // offsets do VTK: um por celula, crescentes, de 4 em 4 nos quadrilateros e de 2 em 2 nas linhas, terminando no tamanho da conectividade
+    const bool offsetsPresent = arrays.count("offsets") && arrays.at("offsets").size() == cells * sizeof(std::int64_t);
+    check(offsetsPresent, "offsets: um por celula");
+    if (offsetsPresent) {
+        std::vector<std::int64_t> offsets(cells);
+        std::memcpy(offsets.data(), arrays.at("offsets").data(), cells * sizeof(std::int64_t));
+        bool steps = true;
+        for (std::size_t c = 0; c < cells; ++c) {
+            const std::int64_t before = c ? offsets[c - 1] : 0;
+            steps = steps && offsets[c] - before == (c < quads ? 4 : 2);
+        }
+        check(steps && offsets.back() == static_cast<std::int64_t>(connectivity.size()), "offsets: passos de 4 (quadrilateros) e 2 (linhas), terminando na conectividade");
+    }
+    check(arrays.count("structura.cbfem.notes") && !arrays.at("structura.cbfem.notes").empty() && arrays.at("structura.cbfem.notes").back() == '\0',
+          "texto das premissas termina em zero");
     double w = 0.0, mises = 0.0, pressure = 0.0;
     const auto u = doubles("displacement");
     for (std::size_t i = 2; i < u.size(); i += 3) {
@@ -952,6 +1055,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}},
                      argc, argv);
 }

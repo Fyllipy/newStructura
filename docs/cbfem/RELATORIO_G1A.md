@@ -497,3 +497,46 @@ ctest ON 71/71, OFF 72/72; fem 31, cbfem 72, engine 99, tstub 61, joint 113 (inc
 - **C1b:** ver a tabela de dependência de malha das medidas (a), (b) e (c) no resumo; em tf25 e tf30 as medidas (b) são governadas pelo parafuso.
 - **Gates:** ctest ON 71/71 e OFF 72/72; fem 31, cbfem 72, engine 99, tstub 61, joint 133; memória mínima livre 8,9 GB, CPU média 11 a 13 %, máxima 32 %; golden sem diferença.
 - **Não iniciados (motivo técnico):** A2.3 (contato chapa-chapa), A2.4 (solda em vários trechos: o mesher só solda pela borda V0 da chapa soldada; exige malha da chapa soldada por outras bordas), A2.5 (recortes: o mesher só gera retângulos com furos), A3 (depende de A2.3 a A2.5 para a emenda ou chapa de extremidade), A4 (exige compilar o aplicativo com Qt e VTK e editar arquivos compartilhados da interface). C2 refeito: não feito.
+
+## Adendo 6 (09/12/2026): D9 mantido, IDEA automatizado, A2.3 a A2.5, A4, C2
+
+### D9
+Mantido como está (fc679e2, ec61f1e); a pergunta ao dono sobre `modules` e o botão do painel e a prova de que o `cbfem_host` não abre socket (dumpbin: sem importação de socket, WSA, WinHTTP nem WinINet) estão em `D9_LICENCA_DO_MODULO.md`, seção 7.
+
+### IDEA: automação sem tela (aguardando autorização)
+- **Fonte única:** `tools/validacao_idea/casos_idea.json` (27 casos T-stub do cap. 5.1 com geometria, resultados do livro e malha, mais as tabelas dos demais capítulos como dados brutos), gerado por `md_para_json.py` a partir de `CASOS_IDEA.md`. As premissas nossas (furo 26, γ, solda etc.) estão no próprio JSON e um teste confere que são as de `Femdll/tests/tstub_book.h`.
+- **Caminho escolhido (2 linhas):** o IOM público (developer.ideastatica.com e `ideastatica-public`) só documenta o modelo de objetos C#; não há esquema XML nem exemplo serializado, e parafusos, soldas e contato estão marcados "WiP". Por isso o caminho direto é o das operações REST (bolt-grid, weld, load-effects, calculate) do OpenAPI do serviço local, no mesmo script (`gerador_idea.py`, `idea_execucao.py`).
+- **Executor:** `rodar_todos.py` (um comando): autorização por arquivo (`D:\Validacao_IDEA\AUTORIZADO_1.txt` permite só o tf10, `AUTORIZADO_LOTE.txt` o lote), cache por hash das entradas, um cálculo por vez, memória livre ≥ 6 GB antes de cada um, tempo limite, log completo em arquivo e só o resumo (≤ 20 linhas) na saída; para na primeira ocorrência de login, ativação, cota, cobrança ou licença Basic; recusa pastas dentro do repositório.
+- **Comparação:** `comparar.py` (resistência, forças por parafuso, componente governante, campo a campo em pontos homólogos, matriz do protocolo pré-registrado sem escolher variante) e tabela derivada só com caso, razão, erro, componente.
+- **Testes:** 48 de Python (33 novos, 1 `IdeaSmoke` marcado `requer-idea-autorizado`: aparece como NÃO EXECUTADO com motivo). Mutação: 16 mutantes aplicados, 16 detectados depois de 2 testes acrescentados (média do parafuso e quebra de linha vinda do IDEA); 1 padrão não se aplicou (chave renomeada).
+- **Execução do IDEA:** AGUARDANDO AUTORIZAÇÃO (nenhum dos dois arquivos existe). Nenhum endereço foi consultado.
+- **Limite honesto:** o lado nosso real do executor lê uma tabela (`--nossos`); o `cbfem_host` só expõe a medida (a) e Lobatto 5. A matriz (b), (c), Lobatto 9 e Simpson 5 existe só no código de teste (`medida-fina`); ligar o host às variantes exige um campo novo na entrada (decisão do dono, porque muda o JSON).
+- **Chaves a confirmar na primeira execução:** corpos de `materials/steel`, grade de parafusos, posição das barras, nome do ajuste de γ e formato dos resultados brutos (`idea_plan.py` e `bolt_forces` marcam CONFIRMAR).
+
+### A2.3 contato chapa-chapa
+`Contact.plateB` agora liga nós coincidentes de duas chapas paralelas (só compressão, sem atrito); folga = distância entre as superfícies médias − (tA + tB)/2 + folga inicial. Chapas não paralelas, a mesma chapa e malhas sem nós coincidentes são LIMITE DO MÉTODO ou DADO INVÁLIDO. Benchmarks: em compressão a chapa apoiada na outra é 247,7 vezes mais rígida que sozinha; em tração e com folga de 5 mm o resultado é idêntico ao da chapa sozinha (erro 0). Mutação: 9 mutantes, 2 sobreviventes (sinal da normal e folga inicial) fecharam com testes novos.
+
+### A2.4 solda em trechos
+A chapa soldada pode ser mais estreita que a linha da base e várias chapas podem ocupar a mesma linha sem se sobrepor; as pontas do trecho viram linhas de nós na base. Comprimentos tributários somam exatamente o trecho (24 mm e 2 × 20 mm nos testes). Sobreposição, trecho fora da base e chapas soldadas em cadeia são LIMITE DO MÉTODO. Mutação: 5 mutantes, 2 sobreviventes (linha v e fora da largura) fecharam.
+
+### A2.5 recortes
+`Plate.cutouts` (retângulos alinhados: canto, entalhe de borda, janela): áreas exatas (2700, 3200, 3600 − 23 × 17), chapa recortada 63 % menos rígida em flexão no teste, equilíbrio 7e-14. Limites: bloco de furo tocando o recorte, solda atravessando o recorte, chapa soldada com recorte. JSON aceita `cutouts`. Mutação: 9 mutantes; 1 sobrevivente real (linhas de grade) fechou; 1 equivalente declarado (centro de célula a menos de 1 mm da borda do recorte não existe em malhas de 2 mm ou mais).
+
+### A2.1: por que Mrd/Mp = 1,057
+O excesso de 5,7 % sobre o momento plástico vem da integração Lobatto 5 na espessura, que excede o momento da seção parcialmente plastificada em 6,4 % (medido no teste de seção, `shell_ep.h`); encruamento E/1000 até 5 % de deformação soma menos de 2 %. O teste agora exige 1,0 ≤ Mrd/Mp < 1,084. Muda com a escolha do dono entre Lobatto 5, Lobatto 9 e Simpson (decisão D1, provisória).
+
+### A4 visualizador
+`tools/cbfem_viewer` (VTK, fora do aplicativo e do instalador, `-DSTRUCTURA_CBFEM_VIEWER=ON`, padrão OFF; não toca em `src/ui/`). Lê `.vtu`, `fields.pvd` ou a pasta do trabalho; `--list`, `--array`, `--scale`, `--png` (fora da tela). Testado com arquivos sintéticos e com o `.vtu` real do `cbfem_host` (T-stub de 25 mm: 796 pontos, 718 células, banda de deformação plástica na solda visível em PNG). A mutação achou um defeito real: `argv` ANSI no Windows derruba o VTK com caminhos acentuados; corrigido com `wmain`. Mutação: 8 mutantes, 8 detectados (1 equivalente descartado).
+
+### A3 segunda família: NÃO FEITO (prova do motivo técnico)
+Os dois caminhos exigem núcleo que não existe:
+- emenda em cisalhamento (cap. 5.2): parafuso entre duas chapas malhadas é recusado no núcleo, `joint_analysis.cpp:179`: `LIMITE DO METODO: parafuso entre duas chapas malhadas ainda nao implementado`; o benchmark (258 kN, esmagamento) depende dele;
+- chapa de extremidade em momento: a solda só segue linhas paralelas ao eixo u da base (`mesher.cpp:187`: `plate.axisU.dot(base.axisU)`), então a alma da viga (linha vertical) não pode ser soldada.
+Estimativa: parafuso entre chapas com esmagamento no furo, 3 a 4 dias; solda em linha vertical (transposição no mesher) mais template, 2 a 3 dias.
+
+### C2 (declaração por arquivo)
+Os quatro grupos (`validacao-mais`, `malha-limites`, `analise-mais`, `vtu-mais`) e os três novos estão em `Femdll/tests/cbfem_joint_tests.cpp`; é o único arquivo de testes alterado.
+- Método: mutação por remoção de linha em `joint_model.cpp` (39 mutantes), `mesher.cpp` (11), `vtu.cpp` (21) e `joint_analysis.cpp`; cada sobrevivente virou teste de comportamento novo, escrito **depois** do mutante e não antes do código (a fase vermelha aqui é o mutante que sobrevive; o teste só entra quando mata o mutante). Não houve teste vermelho escrito antes de código existente, porque o código já existia.
+- Resultado por arquivo-fonte (mutantes que sobreviveram antes e morreram depois): `joint_model.cpp` 7 (ids, chapa do grupo, casos de carga, momento e ponto não finitos, divisões radiais), `mesher.cpp` 3 (soldas em cadeia, chapa soldada com furo e girada), `vtu.cpp` 2 (offsets e fim do texto), `joint_analysis.cpp` 6 (premissas declaradas); nos demais, os mutantes já eram detectados. Fora do alcance: `plate_mesh.cpp` e `elements.cpp` não foram mutados por linha nesta rodada.
+- Testes novos: `premissas` (9: encruamento, contato com plano rígido, contato chapa-chapa com 49 pares, parafusos e solda declarados, fator de penalidade informado), `validacao-lacunas` (9: id de chapa, chapa do grupo de parafusos, casos de carga ausentes, repetidos ou sem id, momento e ponto não finitos, carga em todas as bordas, divisões radiais), `malha-lacunas` (3: soldas em cadeia, chapa soldada com furo, chapa soldada girada) e, no `vtu-mais`, offsets (4 e 2 por célula, terminando na conectividade) e fim de texto em zero.
+- Armadilha achada: o `robocopy` devolve a cópia com data antiga e um objeto de mutante anterior deixava de ser recompilado (falsas detecções); o executor agora atualiza as datas e confere uma linha de base limpa antes de cada rodada.

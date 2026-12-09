@@ -104,3 +104,11 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 4. Caso 5.1 do livro: indicativo.
 5. Worktree antigo: o dono remove.
 6. IDEA: usar só a pasta da 26.1; nada do IDEA no repositório; EN ou AISC para comparação.
+
+## Adendo 6 (09/12/2026): decisões adotadas provisoriamente
+1. D9: mantido como está; pergunta ao dono (módulo liberado por padrão em toda licença Comercial; `modules` e botão dispensáveis?) em `D9_LICENCA_DO_MODULO.md`, seção 7. Nada alterado.
+2. IDEA: automação por REST (o IOM público não tem esquema XML); só roda com `AUTORIZADO_1.txt` (tf10) ou `AUTORIZADO_LOTE.txt` em `D:\Validacao_IDEA`. Se reverter: nada no produto muda; só ferramentas de teste.
+3. Contato chapa-chapa (A2.3): folga = distância entre superfícies médias − (tA + tB)/2 + folga inicial; penalidade E·A/t com a área média dos dois nós. Se o dono preferir outra definição de folga, muda só `joint_analysis.cpp` (um bloco).
+4. Recortes (A2.5): só retângulos alinhados aos eixos da chapa; bloco de furo, linha de solda e chapa soldada com recorte são LIMITE DO MÉTODO.
+5. Visualizador (A4): ferramenta de desenvolvimento fora do aplicativo (`-DSTRUCTURA_CBFEM_VIEWER`, padrão OFF). Integração com a interface fica para decisão do dono, porque `src/ui/` é compartilhado e tem alterações recentes de outro agente.
+6. Mrd/Mp = 1,057: efeito do Lobatto 5 (excesso de 6,4 % já registrado); se o dono escolher Lobatto 9 ou Simpson 5, a razão cai e o teste (1,0 a 1,084) continua valendo.
