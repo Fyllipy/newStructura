@@ -195,6 +195,59 @@ void materialTangentAgainstFiniteDifferences()
     below(worst, 1e-5, "tangente consistente do material x diferencas finitas");
 }
 
+// ---------------------------------------------------------------- iteracao local sem ajuda do motor
+
+/// Estados aleatorios de deformacao grande, plasticidade perfeita, a partir do virgem e de um estado ja plastico:
+/// o elemento tem de convergir os modos incompativeis sozinho (sem passo menor nem cutback).
+void localIterationRobustness()
+{
+    const std::array<std::array<fem::Vec3, 4>, 4> shapes {{
+        {fem::Vec3(0, 0, 0), fem::Vec3(10, 0, 0), fem::Vec3(10, 10, 0), fem::Vec3(0, 10, 0)},
+        {fem::Vec3(0, 0, 0), fem::Vec3(12, 1, 0), fem::Vec3(9, 11, 0), fem::Vec3(-1, 8, 0)},
+        {fem::Vec3(0, 0, 0), fem::Vec3(30, 0, 0), fem::Vec3(30, 6, 0), fem::Vec3(0, 6, 0)},
+        {fem::Vec3(0, 0, 0), fem::Vec3(10, 0, 0), fem::Vec3(7, 7, 0), fem::Vec3(0, 10, 0)},
+    }};
+    std::mt19937 gen(20261209);
+    std::uniform_real_distribution<double> unit(-1.0, 1.0);
+    long long evaluations = 0, failed = 0, iterations = 0;
+    int worst = 0;
+    for (const auto &shape : shapes) {
+        const fem::ShellFrame frame = fem::shellFrame(shape);
+        for (const double thickness : {2.0, 10.0}) {
+            for (const int layers : {3, 5}) {
+                const cbfem::ShellEpSection section {kSteel, thickness, 5.0 / 6.0, layers, layers == 3 ? cbfem::ThicknessRule::Lobatto : cbfem::ThicknessRule::SimpsonHalves};
+                for (const double amplitude : {1.0, 3.0, 10.0, 30.0, 100.0}) {
+                    for (int sample = 0; sample < 40; ++sample) {
+                        const double scale = amplitude * kSteel.yield / kSteel.E;
+                        const auto random = [&]() {
+                            fem::Vec24 u;
+                            for (int i = 0; i < 24; ++i) {
+                                u(i) = scale * unit(gen) * (i % 6 < 3 ? 10.0 : 1.0);
+                            }
+                            return u;
+                        };
+                        cbfem::ShellEpState state = cbfem::shellEpInitialState(section);
+                        for (int step = 0; step < 2; ++step) {   // o segundo estado parte de historico plastico
+                            const auto r = cbfem::shellEpEvaluate(frame, section, state, random());
+                            ++evaluations;
+                            failed += r.converged ? 0 : 1;
+                            iterations += r.localIterations;
+                            worst = std::max(worst, r.localIterations);
+                            if (r.converged) {
+                                state = r.state;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    measure("iteracao local: avaliacoes", static_cast<double>(evaluations));
+    measure("iteracao local: iteracoes medias", static_cast<double>(iterations) / evaluations);
+    measure("iteracao local: maior numero de iteracoes", worst);
+    check(failed == 0, "iteracao local: converge sozinha em todos os estados", static_cast<double>(failed), 0);
+}
+
 // ---------------------------------------------------------------- elemento
 
 std::array<fem::Vec3, 4> quad(int which)
@@ -312,7 +365,7 @@ struct LocalCount {
     long long evaluations {0};
     long long iterations {0};
     long long failures {0};
-    long long failuresSane {0};   // falhas com deslocamento local plausivel (|u| < 10 mm); o resto e Newton global divergido
+    long long failuresSane {0};   // falhas da propria iteracao; o resto e recusa de estado fora de faixa (Newton global divergido)
     void clear() { *this = LocalCount {}; }
 } localCount;
 
@@ -379,7 +432,7 @@ void assemble(const Problem &p, const std::vector<cbfem::ShellEpState> &committe
         localCount.iterations += r.localIterations;
         localCount.failures += r.converged ? 0 : 1;
         if (!r.converged) {
-            localCount.failuresSane += (T * local).norm() < 10.0 ? 1 : 0;
+            localCount.failuresSane += r.outOfRange ? 0 : 1;
             traceFailure(e, frame, p.section, committed[e], T * local);
         }
         states[e] = r.state;
@@ -543,7 +596,7 @@ Mesh rectangle(double lx, double ly, int nx, int ny, bool distort)
 
 void report(const std::string &name, const Problem &p, const Solution &s)
 {
-    std::printf("[custo]  %s: %zu elementos, %d montagens, %d iteracoes, %d passos divididos, montagem %.1f s, solucao linear %.1f s; iteracoes locais media %.2f, avaliacoes sem convergencia local %lld (com deslocamento plausivel: %lld)\n",
+    std::printf("[custo]  %s: %zu elementos, %d montagens, %d iteracoes, %d passos divididos, montagem %.1f s, solucao linear %.1f s; iteracoes locais media %.2f, avaliacoes sem convergencia local %lld (falhas da iteracao em estado dentro da faixa: %lld)\n",
                 name.c_str(), p.mesh.quads.size(), s.assemblies, s.iterations, s.cuts, s.assemblySeconds, s.factorSeconds,
                 localCount.evaluations ? static_cast<double>(localCount.iterations) / localCount.evaluations : 0.0, localCount.failures, localCount.failuresSane);
 }
@@ -1062,6 +1115,7 @@ int main(int argc, char **argv)
         {"furo", [] { plateWithHole(1); }},
         {"furo-fino", [] { plateWithHole(2); }},   // lento: so quando pedido
         {"mindlin", mindlinPlates},
+        {"iteracao-local", localIterationRobustness},
     };
     for (const auto &[name, run] : groups) {
         if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {

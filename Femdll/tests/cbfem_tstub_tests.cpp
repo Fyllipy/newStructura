@@ -3,6 +3,7 @@
 #include "cbfem/analysis.h"
 #include "cbfem/elements.h"
 #include "cbfem/plate_mesh.h"
+#include "cbfem/strain_measure.h"
 #include "cbfem/weld.h"
 #include "cbfem_test_util.h"
 
@@ -240,6 +241,43 @@ void meshChecks()
 // ---------------------------------------------------------------- T-stub
 
 /// Geometria no padrao do livro CBFEM 5.1 (um T-stub com dois parafusos; o modelo e um quarto, apoiado no plano de simetria).
+/// Estudo das medidas de deformacao: numa so analise, a capacidade segundo cada medida (ou o parafuso, o que vier antes).
+/// Comprimentos fixados ANTES de rodar, sem ajuste: raio t/2 e t; exclusao de t/4 em volta do bordo do furo e da linha engastada.
+constexpr int kMeasures = 5;
+const char *const kMeasureName[kMeasures] = {"(a) pico por ponto", "(b) media r=t/2", "(b) media r=t", "(b) media r=t/2 sem singulares",
+                                             "(c) media no elemento e na espessura"};
+struct Study {
+    cbfem::StrainField half, full, trimmed;
+    double capacity[kMeasures] {};          // N
+    bool byBolt[kMeasures] {};
+    double previousValue[kMeasures] {};
+    double previousBolt {0}, previousForce {0};
+    /// devolve false quando todas as medidas ja tem capacidade
+    bool step(double force, double boltRatio, double limit)
+    {
+        const double value[kMeasures] = {half.pointPeak(), half.nonlocalPeak(), full.nonlocalPeak(), trimmed.nonlocalPeak(), half.elementAveragePeak()};
+        bool pending = false;
+        for (int i = 0; i < kMeasures; ++i) {
+            if (capacity[i] > 0.0) {
+                continue;
+            }
+            const double now = std::max(value[i] / limit, boltRatio);
+            const double before = std::max(previousValue[i] / limit, previousBolt);
+            if (now >= 1.0) {
+                const double f = (1.0 - before) / std::max(now - before, 1e-12);
+                capacity[i] = previousForce + f * (force - previousForce);
+                byBolt[i] = boltRatio >= value[i] / limit;
+            } else {
+                pending = true;
+            }
+            previousValue[i] = value[i];
+        }
+        previousBolt = boltRatio;
+        previousForce = force;
+        return pending;
+    }
+};
+
 struct TStub {
     double tf {20}, tw {20}, bf {300}, aw {10}, b {100}, w {165};
     double d {24}, As {353}, fub {800}, c1 {0.030}, c2 {9.5};
@@ -259,6 +297,8 @@ struct TStub {
     double headCouplingDiameter {0};   // 0 = so o bordo do furo
     double strainLimit {0.05};
     double increment {1.0};            // limite do incremento de deformacao (ey)
+    double openingFactor {1.0};
+    Study *study {nullptr};
 
     double m() const { return 0.5 * (w - tw) - 0.8 * std::sqrt(2.0) * aw; }
     double e() const { return 0.5 * (bf - w); }
@@ -361,7 +401,7 @@ TStubResult runTStub(const TStub &t, cbfem::LinearSolver linear = cbfem::LinearS
     cbfem::BoltElement *bolt = boltOwner.get();
     model.elements.push_back(std::move(boltOwner));
 
-    const double opening = std::max(2.0, 0.25 * t.m() * std::min(1.0, 20.0 / t.tf));   // deslocamento final imposto
+    const double opening = t.openingFactor * std::max(2.0, 0.25 * t.m() * std::min(1.0, 20.0 / t.tf));   // deslocamento final imposto
     std::vector<int> loaded;   // nos onde a forca e lida
     std::vector<cbfem::WeldElement *> welds;
     const auto fix = [&](int node, int d, double value = 0.0) { model.prescribed.emplace_back(6 * node + d, value); };
@@ -438,9 +478,26 @@ TStubResult runTStub(const TStub &t, cbfem::LinearSolver linear = cbfem::LinearS
         }
     }
 
+    if (t.study) {
+        const auto singular = [&](const fem::Vec3 &p) {
+            const double hole = std::abs(std::hypot(p.x(), p.y() - boltY) - 0.5 * t.d0);
+            return hole < 0.25 * t.tf || std::abs(p.y() - webLine) < 0.25 * t.tf;
+        };
+        for (std::size_t i = 0; i < flangeElements; ++i) {
+            const auto &q = mesh.quads[i];
+            const std::array<fem::Vec3, 4> x {point(q[0]), point(q[1]), point(q[2]), point(q[3])};
+            t.study->half.add(shells[i], x, 0);
+            t.study->full.add(shells[i], x, 0);
+            t.study->trimmed.add(shells[i], x, 0);
+        }
+        t.study->half.prepare(0.5 * t.tf);
+        t.study->full.prepare(t.tf);
+        t.study->trimmed.prepare(0.5 * t.tf, singular);
+    }
+
     SolverSettings s;
-    s.initialIncrement = 0.005;
-    s.maximumIncrement = 0.05;
+    s.initialIncrement = 0.005 / t.openingFactor;
+    s.maximumIncrement = 0.05 / t.openingFactor;
     s.minimumIncrement = 1e-7;
     s.maximumIterations = 40;
     s.maximumStrainIncrementRatio = t.increment;
@@ -472,6 +529,14 @@ TStubResult runTStub(const TStub &t, cbfem::LinearSolver linear = cbfem::LinearS
         out.weldStrain = weldStrain;
         out.boltRatio = boltRatio;
         out.boltForce = 2.0 * bolt->response().tension;
+        if (t.study) {
+            if (t.study->step(force, boltRatio, t.strainLimit)) {
+                return true;
+            }
+            reached = true;
+            out.resistance = t.study->capacity[0];
+            return false;
+        }
         if (ratio >= 1.0) {   // interpola o ponto em que o criterio e atingido
             const double f = (1.0 - previousRatio) / std::max(ratio - previousRatio, 1e-12);
             out.resistance = previousForce + f * (force - previousForce);
@@ -513,7 +578,15 @@ void report(const std::string &name, const TStub &t, const TStubResult &r)
     std::fflush(stdout);
 }
 
-/// Amostras que levam a cada um dos tres modos.
+/// Regra de malha PROVISORIA do dono (09/12/2026): ate 4 mm na mesa; vies de cerca de 7 % contra a malha de 2 mm.
+TStub ruleMesh(TStub t)
+{
+    t.elementSize = 4.0;
+    t.holeDivisions = t.radialDivisions = 4;
+    return t;
+}
+
+/// Amostras que levam a cada um dos tres modos. Malha de 8 mm (fora da regra provisoria): verifica so os tres mecanismos.
 TStub elementary(double tf)
 {
     TStub t;
@@ -544,7 +617,7 @@ void tstubThreeModes()
 
 void tstubMeshStudy()
 {
-    for (const double tf : {10.0, 30.0}) {
+    for (const double tf : {10.0, 25.0, 30.0}) {
         double finest = 0.0;
         for (const auto &[size, hole, radial] : {std::tuple {2.0, 8, 8}, std::tuple {3.0, 6, 6}, std::tuple {4.0, 4, 4}, std::tuple {6.0, 3, 3}, std::tuple {8.0, 2, 2}, std::tuple {16.0, 1, 1}}) {
             TStub t = elementary(tf);
@@ -578,11 +651,75 @@ void tstubSolvers()
     }
 }
 
+/// Item 2 do dono: dependencia de malha de cada medida e comparacao com o livro (nao ha ensaio impresso no 5.1).
+void measureStudy()
+{
+    const struct {
+        double tf, cbfem, rm;
+    } cases[] = {{10, 55, 115}, {25, 250, 310.3}};
+    for (const auto &c : cases) {
+        double finest[kMeasures] {};
+        for (const auto &[size, hole] : {std::pair {2.0, 8}, std::pair {4.0, 4}, std::pair {8.0, 2}, std::pair {16.0, 1}}) {
+            Study study;
+            TStub t = elementary(c.tf);
+            t.elementSize = size;
+            t.holeDivisions = t.radialDivisions = hole;
+            t.openingFactor = 4.0;
+            t.study = &study;
+            const TStubResult r = runTStub(t);
+            check(r.ok, "estudo de medida: todas as medidas atingem o limite ou o parafuso, tf" + std::to_string(static_cast<int>(c.tf)) + " malha "
+                      + std::to_string(static_cast<int>(size)));
+            for (int i = 0; i < kMeasures; ++i) {
+                const double value = study.capacity[i] / 1e3;
+                if (size == 2.0) {
+                    finest[i] = value;
+                }
+                std::printf("[medida-def] tf%.0f; malha %.0f mm; %s; %.1f kN; governa %s; contra a malha de 2 mm %+.1f %%; /CBFEM do livro %.3f; /RM %.3f%s\n",
+                            c.tf, size, kMeasureName[i], value, study.byBolt[i] ? "parafuso" : "deformacao",
+                            100.0 * (value / finest[i] - 1.0), value / c.cbfem, value / c.rm, value > 0.0 ? "" : " [NAO ATINGIU]");
+            }
+            std::fflush(stdout);
+        }
+    }
+}
+
+/// Item 3 do dono: integracao na espessura no T-stub, malha de 4 mm, Lobatto 9 como referencia.
+void thicknessStudy()
+{
+    const struct {
+        const char *name;
+        cbfem::ThicknessRule rule;
+        int layers;
+    } rules[] = {{"Lobatto 9", cbfem::ThicknessRule::Lobatto, 9},
+                 {"Lobatto 5", cbfem::ThicknessRule::Lobatto, 5},
+                 {"Simpson 5", cbfem::ThicknessRule::SimpsonHalves, 5},
+                 {"Lobatto 7", cbfem::ThicknessRule::Lobatto, 7},
+                 {"ponto medio 6", cbfem::ThicknessRule::Midpoint, 6}};
+    for (const double tf : {10.0, 25.0}) {
+        double reference = 0.0;
+        for (const auto &rule : rules) {
+            TStub t = elementary(tf);
+            t.elementSize = 4.0;
+            t.holeDivisions = t.radialDivisions = 4;
+            t.rule = rule.rule;
+            t.layers = rule.layers;
+            const TStubResult r = runTStub(t);
+            check(r.ok, std::string("espessura: ") + rule.name + " chega ao criterio, tf" + std::to_string(static_cast<int>(tf)));
+            if (reference == 0.0) {
+                reference = r.resistance;
+            }
+            std::printf("[espessura] tf%.0f; %s: %.1f kN (%+.2f %% contra Lobatto 9), modo %d, montagem %.1f s\n", tf, rule.name, r.resistance / 1e3,
+                        100.0 * (r.resistance / reference - 1.0), r.mode, r.assemblySeconds);
+            std::fflush(stdout);
+        }
+    }
+}
+
 /// Estudo de sensibilidade da D13 e das premissas numericas, sobre a amostra tf20 do livro.
 void sensitivity()
 {
     for (const bool web : {false, true}) {
-        TStub base = elementary(20.0);
+        TStub base = ruleMesh(elementary(20.0));
         base.web = web;
         const TStubResult reference = runTStub(base);
         report(std::string("base tf20, ") + (web ? "com alma e solda" : "elementar"), base, reference);
@@ -608,8 +745,8 @@ void sensitivity()
             {"penalidade de contato /10", [](TStub &t) { t.penaltyFactor = 0.1; }},
             {"incremento 0,25 ey", [](TStub &t) { t.increment = 0.25; }},
             {"incremento 4 ey", [](TStub &t) { t.increment = 4; }},
-            {"Lobatto 5", [](TStub &t) { t.rule = cbfem::ThicknessRule::Lobatto; }},
-            {"Simpson 9", [](TStub &t) { t.layers = 9; }},
+            {"Simpson 5", [](TStub &t) { t.rule = cbfem::ThicknessRule::SimpsonHalves; }},
+            {"Lobatto 9", [](TStub &t) { t.layers = 9; }},
             {"ponto medio 6", [](TStub &t) { t.rule = cbfem::ThicknessRule::Midpoint; t.layers = 6; }},
         };
         for (const auto &c : changes) {
@@ -637,7 +774,7 @@ void bookTable()
                 {30, 305, 289, 328.7, 2}, {35, 335, 320, 347.3, 2}, {40, 371, 359, 370.7, 2}, {45, 407, 387, 400, 2},   {50, 407, 406, 407, 3}};
     for (const bool web : {false, true}) {
         for (const auto &row : rows) {
-            TStub t = elementary(row.tf);
+            TStub t = ruleMesh(elementary(row.tf));
             t.web = web;
             const TStubResult r = runTStub(t);
             std::printf("[livro]  tf%.0f; %s; FE %.1f kN modo %d; livro CM %.0f, CBFEM %.0f (modo %d), RM %.1f; FE/CBFEM %.3f; FE/CM %.3f; FE/RM %.3f%s\n",
@@ -660,7 +797,7 @@ int main(int argc, char **argv)
         {"malha", meshChecks},              {"tres-modos", tstubThreeModes},
     };
     if (argc > 1) {   // lentos: so quando pedidos
-        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}});
+        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}, {"medida", measureStudy}, {"espessura", thicknessStudy}});
     }
     return runGroups(groups, argc, argv);
 }

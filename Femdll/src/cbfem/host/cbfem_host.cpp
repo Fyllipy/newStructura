@@ -1,0 +1,158 @@
+// cbfem_host --job <pasta>: le <pasta>/input.json e grava <pasta>/result.json (por ultimo, por renomeacao), fields/ e fields.pvd.
+// Progresso: uma linha JSON por evento no stdout. Cancelamento: encerrar o processo (sem result.json nao ha resultado).
+// Saida: 0 concluido (inclui nao verificavel e analise que falhou), 2 entrada invalida, 4 memoria, 5 erro interno.
+// NAO ligado a mefs.dll nem a licenca nesta fase (codigo 3 reservado).
+#include "cbfem/vtu.h"
+#include "joint_json.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <new>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <bcrypt.h>
+
+namespace fs = std::filesystem;
+using cbfem::json_io::Json;
+
+namespace {
+
+enum Exit { Done = 0, InvalidInput = 2, OutOfMemory = 4, Internal = 5 };
+
+void progress(const Json &event)
+{
+    std::printf("%s\n", event.dump().c_str());
+    std::fflush(stdout);
+}
+
+/// Limite de memoria do proprio processo, por Job Object.
+bool limitMemory(double megabytes)
+{
+    const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (!job) {
+        return false;
+    }
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION info {};
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    info.ProcessMemoryLimit = static_cast<SIZE_T>(megabytes * 1024.0 * 1024.0);
+    return SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof info) && AssignProcessToJobObject(job, GetCurrentProcess());
+}
+
+std::string sha256(const std::string &data)
+{
+    unsigned char digest[32] {};
+    if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char *>(data.data())), static_cast<ULONG>(data.size()),
+                   digest, sizeof digest) != 0) {
+        return {};
+    }
+    std::string hex;
+    char byte[3];
+    for (const unsigned char c : digest) {
+        std::snprintf(byte, sizeof byte, "%02x", c);
+        hex += byte;
+    }
+    return hex;
+}
+
+bool writeAtomically(const fs::path &target, const std::string &text)
+{
+    const fs::path temporary = target.string() + ".tmp";
+    {
+        std::ofstream out(temporary, std::ios::binary);
+        out << text;
+        if (!out.good()) {
+            return false;
+        }
+    }
+    std::error_code error;
+    fs::rename(temporary, target, error);
+    return !error;
+}
+
+int run(const fs::path &job)
+{
+    std::error_code error;
+    // um resultado antigo nunca pode passar por resultado desta execucao
+    fs::remove(job / "result.json", error);
+    fs::remove(job / "fields.pvd", error);
+    fs::remove_all(job / "fields", error);
+
+    std::ifstream file(job / "input.json", std::ios::binary);
+    if (!file) {
+        std::fprintf(stderr, "input.json nao encontrado\n");
+        return InvalidInput;
+    }
+    const Json document = Json::parse(file, nullptr, false);
+    cbfem::json_io::Input input;
+    std::string why = "JSON malformado";
+    if (document.is_discarded() || !cbfem::json_io::fromJson(document, input, why)) {
+        std::fprintf(stderr, "entrada invalida: %s\n", why.c_str());
+        return InvalidInput;
+    }
+    if (!input.memoryMB || !(*input.memoryMB > 0.0)) {
+        std::fprintf(stderr, "entrada invalida: limits.memoryMB: FALTA INFORMAR\n");
+        return InvalidInput;
+    }
+    if (!limitMemory(*input.memoryMB)) {
+        std::fprintf(stderr, "nao foi possivel aplicar o limite de memoria\n");
+        return Internal;
+    }
+    progress({{"phase", "start"}});
+
+    std::vector<cbfem::PvdEntry> entries;
+    bool fieldsFailed = false;
+    cbfem::JointResult result = cbfem::analyzeJoint(input.model, [&](const cbfem::JointFe &fe, const cbfem::JointCurvePoint &point,
+                                                                      const Eigen::VectorXd &u, int step) {
+        progress({{"phase", "solve"}, {"step", step}, {"loadFactor", point.loadFactor}});
+        if (input.fieldsEvery > 0 && step % input.fieldsEvery == 0) {
+            fs::create_directories(job / "fields");
+            char name[32];
+            std::snprintf(name, sizeof name, "step_%05d.vtu", step);
+            std::string notes = input.model.meshRule.declaredBias.empty() ? "INDICATIVO: sem regra de malha" : "PROVISORIO: " + input.model.meshRule.declaredBias;
+            if (!cbfem::writeVtu((job / "fields" / name).u8string(), input.model, fe, u, notes)) {
+                fieldsFailed = true;
+                return false;
+            }
+            entries.push_back({point.loadFactor, std::string("fields/") + name});
+        }
+        return true;
+    });
+    if (fieldsFailed) {
+        std::fprintf(stderr, "nao foi possivel gravar os campos\n");
+        return Internal;
+    }
+    std::string index;
+    if (!entries.empty() && cbfem::writePvd((job / "fields.pvd").u8string(), entries)) {
+        index = "fields.pvd";
+    }
+    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::toJson(input).dump()), index);
+    if (!writeAtomically(job / "result.json", out.dump(1))) {
+        std::fprintf(stderr, "nao foi possivel gravar result.json\n");
+        return Internal;
+    }
+    progress({{"phase", "done"}, {"status", out["status"]}});
+    return Done;
+}
+
+} // namespace
+
+int wmain(int argc, wchar_t **argv)
+{
+    if (argc != 3 || std::wstring(argv[1]) != L"--job") {
+        std::fprintf(stderr, "uso: cbfem_host --job <pasta>\n");
+        return InvalidInput;
+    }
+    try {
+        return run(fs::path(argv[2]));
+    } catch (const std::bad_alloc &) {
+        std::fputs("memoria insuficiente para o limite pedido\n", stderr);
+        return OutOfMemory;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "erro interno: %s\n", e.what());
+        return Internal;
+    }
+}

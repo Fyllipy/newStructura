@@ -16,14 +16,15 @@ namespace cbfem {
 bool lobattoRule(int n, std::vector<double> &points, std::vector<double> &weights);
 
 /// Regra de integracao na espessura.
-/// SimpsonHalves e PROVISORIA como padrao (08/12/2026, aguarda o dono); Lobatto e a da D1 original.
+/// Padrao PROVISORIO (09/12/2026): Lobatto (D1), 5 pontos. No T-stub (malha de 4 mm) fica 4 a 6 % ABAIXO de Lobatto 9;
+/// SimpsonHalves fica 1,5 a 2,3 % acima. Na flexao parcialmente plastica de uma secao, Lobatto 5 ainda excede o momento em 6,4 %.
 enum class ThicknessRule {
     Lobatto,         ///< Gauss-Lobatto: 3, 5, 7 ou 9 pontos
     SimpsonHalves,   ///< Simpson composto em cada metade: 5 ou 9 pontos; integra exatamente |z| e z^2
     Midpoint,        ///< ponto medio composto: numero par de camadas (2 a 10); sem pontos na superficie
 };
 
-constexpr ThicknessRule kDefaultThicknessRule = ThicknessRule::SimpsonHalves;   // PROVISORIO
+constexpr ThicknessRule kDefaultThicknessRule = ThicknessRule::Lobatto;   // PROVISORIO
 
 /// Pontos em [-1, 1] e pesos (soma 2). Devolve false se a regra nao admite `n` pontos.
 bool thicknessRule(ThicknessRule rule, int n, std::vector<double> &points, std::vector<double> &weights);
@@ -48,6 +49,7 @@ struct ShellEpResponse {
     fem::Mat24 tangent {fem::Mat24::Zero()}; ///< tangente consistente condensada
     ShellEpState state;                      ///< historico ao fim do incremento (adotar so se o passo global convergir)
     bool converged {true};
+    bool outOfRange {false};   ///< recusado sem iterar: deslocamento nao finito ou deformacao acima de 100 %
     int localIterations {0};
     int plasticPoints {0};
     double maxEquivalentPlasticStrain {0.0};     ///< maximo entre pontos e camadas (criterio provisorio (a))

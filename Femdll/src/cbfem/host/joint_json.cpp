@@ -1,0 +1,422 @@
+#include "joint_json.h"
+
+#include <set>
+#include <stdexcept>
+
+namespace cbfem::json_io {
+
+namespace {
+
+[[noreturn]] void fail(const std::string &where, const std::string &what) { throw std::runtime_error(where + ": " + what); }
+
+/// Objeto com a lista de chaves permitidas conferida.
+const Json &object(const Json &j, const std::string &where, std::initializer_list<const char *> keys)
+{
+    if (!j.is_object()) {
+        fail(where, "esperado um objeto");
+    }
+    const std::set<std::string> allowed(keys.begin(), keys.end());
+    for (const auto &[key, value] : j.items()) {
+        if (!allowed.count(key)) {
+            fail(where + "." + key, "campo desconhecido");
+        }
+    }
+    return j;
+}
+
+Real real(const Json &j, const char *key, const std::string &where)
+{
+    const auto found = j.find(key);
+    if (found == j.end() || found->is_null()) {
+        return {};
+    }
+    if (!found->is_number()) {
+        fail(where + "." + key, "esperado um numero");
+    }
+    return found->get<double>();
+}
+
+std::string string(const Json &j, const char *key, const std::string &where)
+{
+    const auto found = j.find(key);
+    if (found == j.end() || found->is_null()) {
+        return {};
+    }
+    if (!found->is_string()) {
+        fail(where + "." + key, "esperado um texto");
+    }
+    return found->get<std::string>();
+}
+
+int integer(const Json &j, const char *key, const std::string &where, int absent)
+{
+    const auto found = j.find(key);
+    if (found == j.end()) {
+        return absent;
+    }
+    if (!found->is_number_integer()) {
+        fail(where + "." + key, "esperado um inteiro");
+    }
+    return found->get<int>();
+}
+
+const Json &list(const Json &j, const char *key, const std::string &where)
+{
+    static const Json empty = Json::array();
+    const auto found = j.find(key);
+    if (found == j.end()) {
+        return empty;
+    }
+    if (!found->is_array()) {
+        fail(where + "." + key, "esperada uma lista");
+    }
+    return *found;
+}
+
+fem::Vec3 vector(const Json &j, const char *key, const std::string &where, const fem::Vec3 &absent)
+{
+    const auto found = j.find(key);
+    if (found == j.end()) {
+        return absent;
+    }
+    if (!found->is_array() || found->size() != 3 || !(*found)[0].is_number() || !(*found)[1].is_number() || !(*found)[2].is_number()) {
+        fail(where + "." + key, "esperados tres numeros");
+    }
+    return {(*found)[0].get<double>(), (*found)[1].get<double>(), (*found)[2].get<double>()};
+}
+
+const char *const kEdges[] = {"u0", "u1", "v0", "v1", "all"};
+
+Edge edge(const Json &j, const std::string &where)
+{
+    const std::string name = string(j, "edge", where);
+    for (int i = 0; i < 5; ++i) {
+        if (name == kEdges[i]) {
+            return static_cast<Edge>(i);
+        }
+    }
+    fail(where + ".edge", "borda desconhecida");
+}
+
+void put(Json &j, const char *key, const Real &value)
+{
+    if (value) {
+        j[key] = *value;
+    }
+}
+
+Json vec(const fem::Vec3 &v) { return Json::array({v.x(), v.y(), v.z()}); }
+
+} // namespace
+
+Json toJson(const Input &input)
+{
+    const JointModel &m = input.model;
+    Json j;
+    j["schema"] = kInputSchema;
+    j["version"] = kSchemaVersion;
+    j["units"] = {{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}};
+    for (const auto &x : m.materials) {
+        Json o {{"id", x.id}};
+        put(o, "fy", x.fy);
+        put(o, "fu", x.fu);
+        put(o, "E", x.E);
+        put(o, "nu", x.nu);
+        put(o, "hardeningRatio", x.hardeningRatio);
+        j["materials"].push_back(o);
+    }
+    for (const auto &x : m.plates) {
+        Json o {{"id", x.id}, {"material", x.material}, {"origin", vec(x.origin)}, {"axisU", vec(x.axisU)}, {"axisV", vec(x.axisV)}};
+        put(o, "width", x.width);
+        put(o, "height", x.height);
+        put(o, "thickness", x.thickness);
+        o["holes"] = Json::array();
+        for (const auto &h : x.holes) {
+            o["holes"].push_back({{"u", h.u}, {"v", h.v}, {"diameter", h.diameter}});
+        }
+        j["plates"].push_back(o);
+    }
+    for (const auto &x : m.members) {
+        j["members"].push_back({{"id", x.id}, {"plates", x.plates}});
+    }
+    for (const auto &x : m.boltGroups) {
+        Json o {{"id", x.id}, {"plate", x.plate}, {"otherPlate", x.otherPlate}};
+        for (const auto &[u, v] : x.positions) {
+            o["positions"].push_back(Json::array({u, v}));
+        }
+        put(o, "diameter", x.diameter);
+        put(o, "effectiveArea", x.effectiveArea);
+        put(o, "fub", x.fub);
+        put(o, "gripLength", x.gripLength);
+        put(o, "c1", x.c1);
+        put(o, "c2", x.c2);
+        put(o, "headCouplingDiameter", x.headCouplingDiameter);
+        put(o, "preload", x.preload);
+        j["boltGroups"].push_back(o);
+    }
+    for (const auto &x : m.welds) {
+        Json o {{"id", x.id}, {"base", x.base}, {"attached", x.attached}, {"type", "singleFillet"}};
+        put(o, "lineV", x.lineV);
+        put(o, "throat", x.throat);
+        put(o, "weldStrength", x.weldStrength);
+        j["welds"].push_back(o);
+    }
+    for (const auto &x : m.contacts) {
+        Json o {{"id", x.id}, {"plateA", x.plateA}, {"plateB", x.plateB}};
+        put(o, "initialGap", x.initialGap);
+        put(o, "penaltyFactor", x.penaltyFactor);
+        j["contacts"].push_back(o);
+    }
+    for (const auto &x : m.supports) {
+        j["supports"].push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]},
+                                 {"fixed", std::vector<bool>(x.fixed, x.fixed + 6)}});
+    }
+    Json loads = Json::array();
+    for (const auto &x : m.loadCase.loads) {
+        loads.push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]}, {"force", vec(x.force)}, {"moment", vec(x.moment)}});
+    }
+    j["loadCase"] = {{"id", m.loadCase.id}, {"loads", loads}};
+    Json c {{"provisional", m.criterion.provisional}};
+    if (m.criterion.strainMeasure) {
+        c["strainMeasure"] = "equivalentPlasticPointPeak";
+    }
+    if (m.criterion.mode) {
+        c["mode"] = *m.criterion.mode == DesignMode::Product ? "product" : "comparison";
+    }
+    put(c, "strainLimit", m.criterion.strainLimit);
+    put(c, "gammaPlate", m.criterion.gammaPlate);
+    put(c, "gammaConnector", m.criterion.gammaConnector);
+    put(c, "gammaWeld", m.criterion.gammaWeld);
+    put(c, "betaWeld", m.criterion.betaWeld);
+    j["criterion"] = c;
+    Json mesh {{"holeDivisions", m.mesh.holeDivisions}, {"radialDivisions", m.mesh.radialDivisions}};
+    put(mesh, "elementSize", m.mesh.elementSize);
+    put(mesh, "secondaryElementSize", m.mesh.secondaryElementSize);
+    j["mesh"] = mesh;
+    if (m.meshRule.maximumElementSize) {
+        j["meshRule"] = {{"maximumElementSize", *m.meshRule.maximumElementSize}, {"declaredBias", m.meshRule.declaredBias},
+                         {"provisional", m.meshRule.provisional}};
+    }
+    j["assumptions"] = m.assumptions;
+    Json limits = Json::object();
+    put(limits, "memoryMB", input.memoryMB);
+    j["limits"] = limits;
+    j["fields"] = {{"every", input.fieldsEvery}};
+    return j;
+}
+
+bool fromJson(const Json &document, Input &input, std::string &error)
+{
+    try {
+        input = Input {};
+        JointModel &m = input.model;
+        const Json &j = object(document, "$", {"schema", "version", "units", "materials", "plates", "members", "boltGroups", "welds", "contacts",
+                                              "supports", "loadCase", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields"});
+        if (string(j, "schema", "$") != kInputSchema || integer(j, "version", "$", 0) != kSchemaVersion) {
+            fail("$.schema", "esquema ou versao nao suportados");
+        }
+        if (!j.contains("units") || j["units"] != Json({{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}})) {
+            fail("$.units", "as unidades tem de ser declaradas como N, mm e MPa");
+        }
+        for (const auto &o : list(j, "materials", "$")) {
+            object(o, "materials", {"id", "fy", "fu", "E", "nu", "hardeningRatio"});
+            m.materials.push_back({string(o, "id", "materials"), real(o, "fy", "materials"), real(o, "fu", "materials"), real(o, "E", "materials"),
+                                   real(o, "nu", "materials"), real(o, "hardeningRatio", "materials")});
+        }
+        for (const auto &o : list(j, "plates", "$")) {
+            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes"});
+            Plate p;
+            p.id = string(o, "id", "plates");
+            p.material = string(o, "material", "plates");
+            p.origin = vector(o, "origin", "plates", p.origin);
+            p.axisU = vector(o, "axisU", "plates", p.axisU);
+            p.axisV = vector(o, "axisV", "plates", p.axisV);
+            p.width = real(o, "width", "plates");
+            p.height = real(o, "height", "plates");
+            p.thickness = real(o, "thickness", "plates");
+            for (const auto &h : list(o, "holes", "plates")) {
+                object(h, "plates.holes", {"u", "v", "diameter"});
+                const Real u = real(h, "u", "plates.holes"), v = real(h, "v", "plates.holes"), d = real(h, "diameter", "plates.holes");
+                if (!u || !v || !d) {
+                    fail("plates.holes", "furo precisa de u, v e diameter");
+                }
+                p.holes.push_back({*u, *v, *d});
+            }
+            m.plates.push_back(p);
+        }
+        for (const auto &o : list(j, "members", "$")) {
+            object(o, "members", {"id", "plates"});
+            Member member {string(o, "id", "members"), {}};
+            for (const auto &id : list(o, "plates", "members")) {
+                member.plates.push_back(id.get<std::string>());
+            }
+            m.members.push_back(member);
+        }
+        for (const auto &o : list(j, "boltGroups", "$")) {
+            const char *w = "boltGroups";
+            object(o, w, {"id", "plate", "otherPlate", "positions", "diameter", "effectiveArea", "fub", "gripLength", "c1", "c2",
+                          "headCouplingDiameter", "preload"});
+            BoltGroup g;
+            g.id = string(o, "id", w);
+            g.plate = string(o, "plate", w);
+            g.otherPlate = string(o, "otherPlate", w);
+            for (const auto &p : list(o, "positions", w)) {
+                if (!p.is_array() || p.size() != 2 || !p[0].is_number() || !p[1].is_number()) {
+                    fail("boltGroups.positions", "esperados dois numeros");
+                }
+                g.positions.emplace_back(p[0].get<double>(), p[1].get<double>());
+            }
+            g.diameter = real(o, "diameter", w);
+            g.effectiveArea = real(o, "effectiveArea", w);
+            g.fub = real(o, "fub", w);
+            g.gripLength = real(o, "gripLength", w);
+            g.c1 = real(o, "c1", w);
+            g.c2 = real(o, "c2", w);
+            g.headCouplingDiameter = real(o, "headCouplingDiameter", w);
+            g.preload = real(o, "preload", w);
+            m.boltGroups.push_back(g);
+        }
+        for (const auto &o : list(j, "welds", "$")) {
+            object(o, "welds", {"id", "base", "attached", "type", "lineV", "throat", "weldStrength"});
+            if (string(o, "type", "welds") != "singleFillet") {
+                fail("welds.type", "so singleFillet nesta versao");
+            }
+            m.welds.push_back({string(o, "id", "welds"), string(o, "base", "welds"), string(o, "attached", "welds"), real(o, "lineV", "welds"),
+                               real(o, "throat", "welds"), real(o, "weldStrength", "welds"), WeldType::SingleFillet});
+        }
+        for (const auto &o : list(j, "contacts", "$")) {
+            object(o, "contacts", {"id", "plateA", "plateB", "initialGap", "penaltyFactor"});
+            m.contacts.push_back({string(o, "id", "contacts"), string(o, "plateA", "contacts"), string(o, "plateB", "contacts"),
+                                  real(o, "initialGap", "contacts"), real(o, "penaltyFactor", "contacts")});
+        }
+        for (const auto &o : list(j, "supports", "$")) {
+            object(o, "supports", {"id", "plate", "edge", "fixed"});
+            Support s;
+            s.id = string(o, "id", "supports");
+            s.plate = string(o, "plate", "supports");
+            s.edge = edge(o, "supports");
+            const Json &fixed = list(o, "fixed", "supports");
+            if (fixed.size() != 6) {
+                fail("supports.fixed", "esperados seis valores logicos");
+            }
+            for (int d = 0; d < 6; ++d) {
+                s.fixed[d] = fixed[d].get<bool>();
+            }
+            m.supports.push_back(s);
+        }
+        if (j.contains("loadCase")) {
+            const Json &lc = object(j["loadCase"], "loadCase", {"id", "loads"});
+            m.loadCase.id = string(lc, "id", "loadCase");
+            for (const auto &o : list(lc, "loads", "loadCase")) {
+                object(o, "loadCase.loads", {"id", "plate", "edge", "force", "moment"});
+                Load load;
+                load.id = string(o, "id", "loadCase.loads");
+                load.plate = string(o, "plate", "loadCase.loads");
+                load.edge = edge(o, "loadCase.loads");
+                load.force = vector(o, "force", "loadCase.loads", load.force);
+                load.moment = vector(o, "moment", "loadCase.loads", load.moment);
+                m.loadCase.loads.push_back(load);
+            }
+        }
+        if (j.contains("criterion")) {
+            const Json &c = object(j["criterion"], "criterion",
+                                   {"strainMeasure", "strainLimit", "provisional", "gammaPlate", "gammaConnector", "gammaWeld", "mode", "betaWeld"});
+            if (c.contains("strainMeasure")) {
+                if (c["strainMeasure"] != "equivalentPlasticPointPeak") {
+                    fail("criterion.strainMeasure", "medida desconhecida");
+                }
+                m.criterion.strainMeasure = StrainMeasureKind::PointPeak;
+            }
+            if (c.contains("mode")) {
+                if (c["mode"] != "product" && c["mode"] != "comparison") {
+                    fail("criterion.mode", "esperado product ou comparison");
+                }
+                m.criterion.mode = c["mode"] == "product" ? DesignMode::Product : DesignMode::Comparison;
+            }
+            m.criterion.provisional = c.value("provisional", true);
+            m.criterion.strainLimit = real(c, "strainLimit", "criterion");
+            m.criterion.gammaPlate = real(c, "gammaPlate", "criterion");
+            m.criterion.gammaConnector = real(c, "gammaConnector", "criterion");
+            m.criterion.gammaWeld = real(c, "gammaWeld", "criterion");
+            m.criterion.betaWeld = real(c, "betaWeld", "criterion");
+        }
+        if (j.contains("mesh")) {
+            const Json &mesh = object(j["mesh"], "mesh", {"elementSize", "secondaryElementSize", "holeDivisions", "radialDivisions"});
+            m.mesh.elementSize = real(mesh, "elementSize", "mesh");
+            m.mesh.secondaryElementSize = real(mesh, "secondaryElementSize", "mesh");
+            m.mesh.holeDivisions = integer(mesh, "holeDivisions", "mesh", 0);
+            m.mesh.radialDivisions = integer(mesh, "radialDivisions", "mesh", 0);
+        }
+        if (j.contains("meshRule")) {
+            const Json &rule = object(j["meshRule"], "meshRule", {"maximumElementSize", "declaredBias", "provisional"});
+            m.meshRule.maximumElementSize = real(rule, "maximumElementSize", "meshRule");
+            m.meshRule.declaredBias = string(rule, "declaredBias", "meshRule");
+            m.meshRule.provisional = rule.value("provisional", true);
+        }
+        for (const auto &a : list(j, "assumptions", "$")) {
+            m.assumptions.push_back(a.get<std::string>());
+        }
+        if (j.contains("limits")) {
+            const Json &limits = object(j["limits"], "limits", {"memoryMB"});
+            input.memoryMB = real(limits, "memoryMB", "limits");
+        }
+        if (j.contains("fields")) {
+            const Json &fields = object(j["fields"], "fields", {"every"});
+            input.fieldsEvery = integer(fields, "every", "fields", 1);
+        }
+        return true;
+    } catch (const std::runtime_error &e) {
+        error = e.what();
+    } catch (const Json::exception &e) {
+        error = e.what();
+    }
+    return false;
+}
+
+Json resultToJson(const JointResult &r, const std::string &inputHash, const std::string &fieldsIndex)
+{
+    Json j;
+    j["schema"] = kResultSchema;
+    j["version"] = kSchemaVersion;
+    j["engine"] = {{"core", "0.2"}, {"inputHash", inputHash}};
+    j["status"] = r.status == JointStatus::Ok ? "ok" : (r.status == JointStatus::Unverifiable ? "unverifiable" : "failed");
+    j["unverifiable"] = Json::array();
+    for (const auto &i : r.issues) {
+        j["unverifiable"].push_back({{"kind", issueKindName(i.kind)}, {"path", i.path}, {"message", i.message}});
+    }
+    j["indicative"] = r.indicative;
+    j["assumptions"] = r.assumptions;
+    j["warnings"] = r.warnings;
+    if (r.status == JointStatus::Failed) {
+        j["failure"] = r.failure;   // sem resistencia nem aproveitamento: o ultimo passo NAO e resultado
+        return j;
+    }
+    if (r.status != JointStatus::Ok) {
+        return j;
+    }
+    j["utilization"] = r.utilization;
+    j["loadFactorAtLimit"] = r.loadFactorAtLimit;
+    j["governing"] = {{"component", r.governingComponent}};
+    j["initialStiffness"] = r.initialStiffness;
+    j["equilibriumError"] = r.equilibriumError;
+    j["curve"] = Json::array();
+    for (const auto &p : r.curve) {
+        j["curve"].push_back({{"loadFactor", p.loadFactor}, {"displacement", p.displacement}});
+    }
+    j["bolts"] = Json::array();
+    for (const auto &b : r.bolts) {
+        j["bolts"].push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
+    }
+    j["welds"] = Json::array();
+    for (const auto &w : r.welds) {
+        j["welds"].push_back({{"id", w.id}, {"maxEquivalentPlasticStrain", w.maxEquivalentPlasticStrain}});
+    }
+    if (!fieldsIndex.empty()) {
+        j["fields"] = {{"index", fieldsIndex}, {"schemaVersion", 1}};
+    }
+    j["performance"] = {{"elements", r.elements}, {"dofs", r.dofs}, {"assemblySeconds", r.solver.assemblySeconds},
+                        {"solveSeconds", r.solver.solveSeconds}};
+    return j;
+}
+
+} // namespace cbfem::json_io

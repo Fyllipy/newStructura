@@ -1,0 +1,150 @@
+#pragma once
+
+#include "fem_types.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+/// Modelo generico de ligacao (ARQUITETURA.md, secao 2). Unidades: N, mm, MPa. Nada aqui conhece tipologia.
+/// Dado obrigatorio e std::optional ou texto: ausente vira FALTA INFORMAR, nunca valor padrao silencioso.
+namespace cbfem {
+
+struct Issue {
+    enum class Kind { Missing, Invalid, MethodLimit };
+    Kind kind {Kind::Invalid};
+    std::string path;      ///< ex.: "boltGroups[0].fub"
+    std::string message;
+};
+
+const char *issueKindName(Issue::Kind kind);   ///< "missing", "invalid", "methodLimit"
+
+using Real = std::optional<double>;
+
+struct JointMaterial {
+    std::string id;
+    Real fy, fu, E, nu;
+    Real hardeningRatio;   ///< H / E; ausente = premissa declarada E/1000 (PROVISORIA)
+};
+
+struct JointHole {
+    double u {0.0}, v {0.0};   ///< no sistema da chapa
+    double diameter {0.0};
+};
+
+/// Chapa retangular [0, width] x [0, height] no plano (origin, axisU, axisV). Normal = axisU x axisV.
+struct Plate {
+    std::string id, material;
+    fem::Vec3 origin {fem::Vec3::Zero()};
+    fem::Vec3 axisU {fem::Vec3::UnitX()}, axisV {fem::Vec3::UnitY()};
+    Real width, height, thickness;
+    std::vector<JointHole> holes;
+};
+
+struct Member {
+    std::string id;
+    std::vector<std::string> plates;
+};
+
+/// Parafusos de um mesmo tipo, nos furos da chapa `plate`. A outra ponta e `otherPlate` ou, vazio, o plano rigido
+/// (simetria). Parafuso sobre borda com apoio de simetria conta a metade, por borda.
+struct BoltGroup {
+    std::string id, plate, otherPlate;
+    std::vector<std::pair<double, double>> positions;   ///< (u, v) na chapa `plate`
+    Real diameter, effectiveArea, fub;
+    Real gripLength;                ///< Lb de UMA ponta a outra do parafuso inteiro
+    Real c1, c2;                    ///< diagrama do livro CBFEM (D8)
+    Real headCouplingDiameter;      ///< ausente = so os nos do bordo do furo (premissa declarada)
+    Real preload;                   ///< ausente = sem protensao
+};
+
+enum class Edge { U0, U1, V0, V1, All };
+
+enum class WeldType { SingleFillet };   ///< filete duplo = duas entradas; penetracao total: nao implementada
+
+/// Filete entre a face da chapa `base` (linha v = const) e a borda V0 da chapa `attached`.
+struct Weld {
+    std::string id, base, attached;
+    Real lineV;               ///< posicao, em v da chapa `base`, do ponto do cordao
+    Real throat;
+    Real weldStrength;        ///< fw do metal da solda
+    WeldType type {WeldType::SingleFillet};
+};
+
+/// Contato so-compressao, sem atrito. `plateB` vazio = plano rigido paralelo a `plateA`, do lado -normal.
+struct Contact {
+    std::string id, plateA, plateB;
+    Real initialGap;           ///< ausente = encostado (premissa declarada)
+    Real penaltyFactor;        ///< multiplica E A / t; ausente = 1 (premissa declarada)
+};
+
+struct Support {
+    std::string id, plate;
+    Edge edge {Edge::All};
+    bool fixed[6] {};          ///< translacoes e rotacoes GLOBAIS
+};
+
+/// Garra rigida numa borda: todos os nos se movem juntos na direcao global da forca (so um eixo).
+/// Momentos e forcas inclinadas: LIMITE DO METODO nesta fase.
+struct Load {
+    std::string id, plate;
+    Edge edge {Edge::V1};
+    fem::Vec3 force {fem::Vec3::Zero()};
+    fem::Vec3 moment {fem::Vec3::Zero()};
+};
+
+struct LoadCase {
+    std::string id;
+    std::vector<Load> loads;
+};
+
+enum class StrainMeasureKind { PointPeak };   ///< unica medida decidida (D6, provisoria)
+enum class DesignMode { Product, Comparison };   ///< NBR 8800 ou EN, sem misturar
+
+struct Criterion {
+    std::optional<StrainMeasureKind> strainMeasure;
+    Real strainLimit;
+    bool provisional {true};
+    Real gammaPlate;           ///< produto: gama a1; comparacao: gama M0
+    Real gammaConnector;       ///< parafuso. produto: gama a2; comparacao: gama M2
+    Real gammaWeld;            ///< produto: gama w2; comparacao: gama M2
+    std::optional<DesignMode> mode;
+    Real betaWeld;             ///< so no modo comparacao
+};
+
+/// Regra de malha validada para esta geometria. Sem ela o resultado e INDICATIVO.
+struct MeshRule {
+    Real maximumElementSize;
+    std::string declaredBias;   ///< texto que acompanha toda saida
+    bool provisional {true};
+};
+
+struct MeshSettings {
+    Real elementSize;
+    Real secondaryElementSize;   ///< chapas sem furo; ausente = igual a elementSize
+    int holeDivisions {0};       ///< 0 = FALTA INFORMAR
+    int radialDivisions {0};
+};
+
+struct JointModel {
+    std::vector<JointMaterial> materials;
+    std::vector<Plate> plates;
+    std::vector<Member> members;
+    std::vector<BoltGroup> boltGroups;
+    std::vector<Weld> welds;
+    std::vector<Contact> contacts;
+    std::vector<Support> supports;
+    LoadCase loadCase;
+    Criterion criterion;
+    MeshSettings mesh;
+    MeshRule meshRule;
+    std::vector<std::string> assumptions;   ///< premissas de quem montou o modelo; seguem para a saida
+
+    const JointMaterial *material(const std::string &id) const;
+    const Plate *plate(const std::string &id) const;
+};
+
+/// Todos os problemas de uma vez; vazio = modelo aceito.
+std::vector<Issue> validateJointModel(const JointModel &model);
+
+} // namespace cbfem

@@ -1,0 +1,393 @@
+#include "joint_analysis.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <set>
+
+namespace cbfem {
+
+namespace {
+
+constexpr double kDefaultHardeningRatio = 1.0 / 1000.0;   // PROVISORIO, declarado na saida
+constexpr double kPi = 3.14159265358979323846;
+
+std::size_t plateIndex(const JointModel &model, const std::string &id)
+{
+    for (std::size_t i = 0; i < model.plates.size(); ++i) {
+        if (model.plates[i].id == id) {
+            return i;
+        }
+    }
+    return model.plates.size();
+}
+
+std::vector<int> edgeNodes(const JointModel &model, const MeshResult &mesh, const std::string &plate, Edge edge)
+{
+    const std::size_t p = plateIndex(model, plate);
+    const Plate &data = model.plates[p];
+    std::vector<int> nodes;
+    for (std::size_t i = 0; i < mesh.plateNodes[p].size(); ++i) {
+        const Eigen::Vector2d &uv = mesh.local[p][i];
+        const bool take = edge == Edge::All || (edge == Edge::U0 && std::abs(uv.x()) < 1e-6) || (edge == Edge::U1 && std::abs(uv.x() - *data.width) < 1e-6)
+            || (edge == Edge::V0 && std::abs(uv.y()) < 1e-6) || (edge == Edge::V1 && std::abs(uv.y() - *data.height) < 1e-6);
+        if (take) {
+            nodes.push_back(mesh.plateNodes[p][i]);
+        }
+    }
+    return nodes;
+}
+
+/// Fracao do parafuso que o modelo representa: metade para cada plano de simetria (apoio que prende a normal da borda) que
+/// passa pelo eixo dele.
+double boltShare(const JointModel &model, const Plate &plate, const std::pair<double, double> &position)
+{
+    double share = 1.0;
+    for (const Edge edge : {Edge::U0, Edge::U1, Edge::V0, Edge::V1}) {
+        const bool alongU = edge == Edge::U0 || edge == Edge::U1;
+        const double at = edge == Edge::U1 ? *plate.width : (edge == Edge::V1 ? *plate.height : 0.0);
+        if (std::abs((alongU ? position.first : position.second) - at) > 1e-6) {
+            continue;
+        }
+        const fem::Vec3 normal = alongU ? plate.axisU : plate.axisV;
+        for (const auto &s : model.supports) {
+            bool restrains = false;
+            for (int d = 0; d < 3; ++d) {
+                restrains = restrains || (s.fixed[d] && std::abs(std::abs(normal(d)) - 1.0) < 1e-9);
+            }
+            if (s.plate == plate.id && s.edge == edge && restrains) {
+                share *= 0.5;
+                break;
+            }
+        }
+    }
+    return share;
+}
+
+std::string text(const char *format, double value)
+{
+    char buffer[200];
+    std::snprintf(buffer, sizeof buffer, format, value);
+    return buffer;
+}
+
+} // namespace
+
+JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onStep)
+{
+    JointResult out;
+    out.assumptions = model.assumptions;
+    JointFe fe;
+    fe.mesh = ParametricMesher {}.mesh(model);
+    if (!fe.mesh.issues.empty()) {
+        out.status = JointStatus::Unverifiable;
+        out.issues = fe.mesh.issues;
+        return out;
+    }
+    const MeshResult &mesh = fe.mesh;
+    const Criterion &criterion = model.criterion;
+    const bool product = *criterion.mode == DesignMode::Product;
+    AnalysisModel &analysis = fe.analysis;
+    analysis.nodeCount = static_cast<int>(mesh.nodes.size());
+
+    // cascas
+    std::vector<double> tributary(mesh.nodes.size(), 0.0);
+    std::set<std::string> hardeningAssumed;
+    for (std::size_t e = 0; e < mesh.quads.size(); ++e) {
+        const Plate &plate = model.plates[mesh.quadPlate[e]];
+        const JointMaterial &m = *model.material(plate.material);
+        const J2Material steel {*m.E, *m.nu, *m.fy / *criterion.gammaPlate, *m.E * m.hardeningRatio.value_or(kDefaultHardeningRatio)};
+        if (!m.hardeningRatio) {
+            hardeningAssumed.insert(m.id);
+        }
+        const auto &q = mesh.quads[e];
+        const std::array<fem::Vec3, 4> x {mesh.nodes[q[0]], mesh.nodes[q[1]], mesh.nodes[q[2]], mesh.nodes[q[3]]};
+        auto shell = std::make_unique<ShellElement>(q, x, ShellEpSection {steel, *plate.thickness});
+        fe.shells.push_back(shell.get());
+        analysis.elements.push_back(std::move(shell));
+        const double area = 0.5 * ((x[2] - x[0]).cross(x[3] - x[1])).norm();
+        for (const int n : q) {
+            tributary[n] += 0.25 * area;
+        }
+    }
+    for (const auto &id : hardeningAssumed) {
+        out.assumptions.push_back("PROVISORIO: encruamento E/1000 no material " + id);
+    }
+
+    // contatos com plano rigido
+    for (const auto &c : model.contacts) {
+        const std::size_t p = plateIndex(model, c.plateA);
+        const Plate &plate = model.plates[p];
+        const fem::Vec3 normal = plate.axisU.cross(plate.axisV);
+        const double modulus = *model.material(plate.material)->E;
+        for (const int n : mesh.plateNodes[p]) {
+            auto element = std::make_unique<ContactElement>(-1, n, normal, c.initialGap.value_or(0.0),
+                                                            c.penaltyFactor.value_or(1.0) * modulus * tributary[n] / *plate.thickness);
+            fe.contacts.push_back(element.get());
+            fe.contactNode.push_back(n);
+            fe.contactArea.push_back(tributary[n]);
+            analysis.elements.push_back(std::move(element));
+        }
+        out.assumptions.push_back("contato " + c.id + ": penalidade E A / t vezes " + text("%g", c.penaltyFactor.value_or(1.0)) + ", sem atrito");
+    }
+
+    // parafusos
+    for (const auto &g : model.boltGroups) {
+        const std::size_t p = plateIndex(model, g.plate);
+        const Plate &plate = model.plates[p];
+        const fem::Vec3 axis = plate.axisU.cross(plate.axisV);
+        if (!g.otherPlate.empty()) {
+            out.status = JointStatus::Unverifiable;
+            out.issues.push_back({Issue::Kind::MethodLimit, "boltGroups." + g.id + ".otherPlate",
+                                  "LIMITE DO METODO: parafuso entre duas chapas malhadas ainda nao implementado"});
+            return out;
+        }
+        // NBR 8800:2024, 6.3.3.1: Ft,Rd = Abe fub / gama a2. EN 1993-1-8, Tab. 3.4: 0,9 fub As / gama M2
+        const double resistance = (product ? 1.0 : 0.9) * *g.effectiveArea * *g.fub / *criterion.gammaConnector;
+        const double preload = g.preload.value_or(0.0);
+        if (preload >= resistance) {
+            out.status = JointStatus::Unverifiable;
+            out.issues.push_back({Issue::Kind::Invalid, "boltGroups." + g.id + ".preload", "DADO INVALIDO: protensao nao menor que Ft,Rd"});
+            return out;
+        }
+        for (std::size_t k = 0; k < g.positions.size(); ++k) {
+            const double share = boltShare(model, plate, g.positions[k]);
+            double hole = 0.0;
+            for (const auto &h : plate.holes) {
+                if (std::abs(h.u - g.positions[k].first) < 1e-6 && std::abs(h.v - g.positions[k].second) < 1e-6) {
+                    hole = 0.5 * h.diameter;
+                }
+            }
+            std::vector<int> head;
+            for (std::size_t i = 0; i < mesh.plateNodes[p].size(); ++i) {
+                const double r = std::hypot(mesh.local[p][i].x() - g.positions[k].first, mesh.local[p][i].y() - g.positions[k].second);
+                if (std::abs(r - hole) < 1e-6 || (g.headCouplingDiameter && r > hole - 1e-6 && r <= 0.5 * *g.headCouplingDiameter + 1e-6)) {
+                    head.push_back(mesh.plateNodes[p][i]);
+                }
+            }
+            // com o plano rigido a meia distancia, a mesa ve metade do comprimento: rigidez 2 E As / Lb
+            BoltLaw law;
+            law.tensionStiffness = 2.0 * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
+            law.tensionResistance = share * resistance;
+            law.c1 = *g.c1;
+            law.c2 = *g.c2;
+            law.preload = share * preload;
+            auto element = std::make_unique<BoltElement>(head, std::vector<int> {}, axis, law);
+            const fem::Vec3 centre = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
+            fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * axis});
+            analysis.elements.push_back(std::move(element));
+        }
+        if (!g.headCouplingDiameter) {
+            out.assumptions.push_back("parafusos " + g.id + ": cabeca ligada so aos nos do bordo do furo");
+        }
+        out.assumptions.push_back("parafusos " + g.id + ": diagrama do livro CBFEM (D8), sem descarga; cisalhamento nao modelado; E do aco da chapa e rigidez 2 E As / Lb (plano de apoio no meio do aperto)");
+    }
+
+    // soldas
+    for (std::size_t k = 0; k < model.welds.size(); ++k) {
+        const Weld &w = model.welds[k];
+        const Plate &base = model.plates[plateIndex(model, w.base)];
+        const Plate &other = model.plates[plateIndex(model, w.attached)];
+        const fem::Vec3 normal = base.axisU.cross(base.axisV);
+        const JointMaterial &m = *model.material(base.material);
+        // produto: NBR 8800:2024, Tabela 9 (0,6 fw / gama w2, sem fator direcional). comparacao: EN 1993-1-8, fu / (beta gama M2)
+        const double limit = product ? 0.6 * *w.weldStrength / *criterion.gammaWeld : *w.weldStrength / (*criterion.betaWeld * *criterion.gammaWeld);
+        const WeldLaw law = weldLaw(*w.throat, *m.E, *m.nu, limit, product ? 1.0 : 3.0);
+        for (std::size_t i = 0; i < mesh.weldPairs[k].size(); ++i) {
+            const auto [a, b] = mesh.weldPairs[k][i];
+            // ponto do cordao: na face da base, sobre a linha de solda
+            const fem::Vec3 side = normal * (other.axisV.dot(normal) >= 0.0 ? 1.0 : -1.0);
+            const fem::Vec3 point = mesh.nodes[a] + 0.5 * *base.thickness * side;
+            auto element = std::make_unique<WeldElement>(a, b, point - mesh.nodes[a], point - mesh.nodes[b], side, base.axisU, mesh.weldLengths[k][i], law);
+            fe.welds.push_back(element.get());
+            fe.weldIndex.push_back(static_cast<int>(k));
+            fe.weldNodes.emplace_back(a, b);
+            analysis.elements.push_back(std::move(element));
+        }
+        out.assumptions.push_back("PROVISORIO: solda " + w.id + " com rigidez E/a e G/a e deformacao limite de 5 %");
+    }
+
+    // apoios e garra
+    std::set<std::pair<int, double>> fixed;
+    for (const auto &s : model.supports) {
+        for (const int n : edgeNodes(model, mesh, s.plate, s.edge)) {
+            for (int d = 0; d < 6; ++d) {
+                if (s.fixed[d]) {
+                    fixed.insert({6 * n + d, 0.0});
+                }
+            }
+        }
+    }
+    const Load &load = model.loadCase.loads.front();
+    int direction = 0;
+    load.force.cwiseAbs().maxCoeff(&direction);
+    fe.reference = std::abs(load.force(direction));
+    fe.loadSign = load.force(direction) > 0.0 ? 1.0 : -1.0;
+    const std::vector<int> grip = edgeNodes(model, mesh, load.plate, load.edge);
+    // deslocamento final imposto: escala da menor chapa carregada; o criterio encerra antes
+    double span = 0.0;
+    for (const auto &p : model.plates) {
+        span = std::max({span, *p.width, *p.height});
+    }
+    const double opening = 0.1 * span;
+    for (const int n : grip) {
+        const int dof = 6 * n + direction;
+        if (fixed.count({dof, 0.0})) {
+            out.status = JointStatus::Unverifiable;
+            out.issues.push_back({Issue::Kind::Invalid, "loadCase.loads[0]", "DADO INVALIDO: borda carregada presa na direcao da forca"});
+            return out;
+        }
+        fe.loadedDofs.push_back(dof);
+        analysis.prescribed.emplace_back(dof, fe.loadSign * opening);
+    }
+    for (const auto &f : fixed) {
+        analysis.prescribed.push_back(f);
+    }
+    // o modelo representa a fracao da ligacao dada pelas simetrias: a forca do caso e a do modelo
+    out.elements = fe.shells.size();
+    out.dofs = static_cast<std::size_t>(6 * analysis.nodeCount);
+
+    SolverSettings settings;
+    settings.initialIncrement = 0.002;
+    settings.maximumIncrement = 0.02;
+    settings.minimumIncrement = 1e-7;
+    settings.maximumIterations = 40;
+    settings.preloadIncrements = 0;
+    for (const auto &g : model.boltGroups) {
+        if (g.preload.value_or(0.0) > 0.0) {
+            settings.preloadIncrements = 4;
+        }
+    }
+    for (const auto &p : model.plates) {
+        settings.characteristicLength = std::min(settings.characteristicLength, *p.thickness);
+    }
+
+    const double strainLimit = *criterion.strainLimit;
+    double previousRatio = 0.0, previousFactor = 0.0;
+    bool reached = false, cancelled = false;
+    int step = 0;
+    out.solver = analyze(analysis, settings, [&](const StepRecord &record, const Eigen::VectorXd &u, const Eigen::VectorXd &internal) {
+        double reaction = 0.0;
+        for (const int dof : fe.loadedDofs) {
+            reaction += internal(dof);
+        }
+        const double factor = fe.loadSign * reaction / fe.reference;
+        const double displacement = record.factor * opening;
+        double ratio = 0.0;
+        std::string component;
+        const auto consider = [&](double value, const std::string &name) {
+            if (value > ratio) {
+                ratio = value;
+                component = name;
+            }
+        };
+        double plateStrain = 0.0;
+        for (std::size_t e = 0; e < fe.shells.size(); ++e) {
+            const double strain = fe.shells[e]->maxEquivalentPlasticStrain();
+            plateStrain = std::max(plateStrain, strain);
+            consider(strain / strainLimit, "plate:" + model.plates[mesh.quadPlate[e]].id);
+        }
+        for (const auto &bolt : fe.bolts) {
+            consider(bolt.element->response().deformationRatio, "bolt:" + bolt.group + "#" + std::to_string(bolt.position));
+        }
+        for (std::size_t i = 0; i < fe.welds.size(); ++i) {
+            consider(fe.welds[i]->equivalentPlasticStrain() / 0.05, "weld:" + model.welds[fe.weldIndex[i]].id);
+        }
+        if (displacement > 0.0 && out.initialStiffness == 0.0) {
+            out.initialStiffness = factor * fe.reference / displacement;
+        }
+        out.curve.push_back({factor, displacement});
+        out.maxPlateStrain = plateStrain;
+        if (record.factor > 0.0 && ratio >= 1.0) {
+            const double f = (1.0 - previousRatio) / std::max(ratio - previousRatio, 1e-12);
+            out.loadFactorAtLimit = previousFactor + f * (factor - previousFactor);
+            out.governingComponent = component;
+            reached = true;
+        }
+        previousRatio = ratio;
+        previousFactor = factor;
+        if (onStep && !onStep(fe, out.curve.back(), u, step++)) {
+            cancelled = true;
+            return false;
+        }
+        return !reached;
+    });
+
+    if (out.solver.u.size()) {
+        // equilibrio na direcao da carga: garra + apoios + contatos + parafusos tem de se anular
+        double applied = 0.0, others = 0.0;
+        std::set<int> gripDofs(fe.loadedDofs.begin(), fe.loadedDofs.end());
+        for (const int dof : gripDofs) {
+            applied += out.solver.internal(dof);
+        }
+        for (const auto &f : fixed) {
+            if (f.first % 6 == direction) {
+                others += out.solver.internal(f.first);
+            }
+        }
+        const Eigen::VectorXd &u = out.solver.u;
+        const auto reactionOf = [&](Element &element) {
+            Eigen::VectorXd local(static_cast<int>(element.dofs.size()));
+            for (std::size_t i = 0; i < element.dofs.size(); ++i) {
+                local(static_cast<int>(i)) = u(element.dofs[i]);
+            }
+            ElementEvaluation evaluation;
+            element.evaluate(local, Stage {}, evaluation);
+            double sum = 0.0;
+            for (std::size_t i = 0; i < element.dofs.size(); ++i) {
+                if (element.dofs[i] % 6 == direction) {
+                    sum += evaluation.force(static_cast<int>(i));
+                }
+            }
+            return sum;
+        };
+        for (auto *contact : fe.contacts) {
+            others -= reactionOf(*contact);   // apoio rigido: a forca do elemento sobre os nos esta em `internal`
+        }
+        for (const auto &bolt : fe.bolts) {
+            others -= reactionOf(*bolt.element);
+        }
+        out.equilibriumError = std::abs(applied + others) / std::max(std::abs(applied), 1e-12);
+    }
+    for (const auto &bolt : fe.bolts) {
+        out.bolts.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio});
+    }
+    for (std::size_t k = 0; k < model.welds.size(); ++k) {
+        double strain = 0.0;
+        for (std::size_t i = 0; i < fe.welds.size(); ++i) {
+            if (fe.weldIndex[i] == static_cast<int>(k)) {
+                strain = std::max(strain, fe.welds[i]->equivalentPlasticStrain());
+            }
+        }
+        out.welds.push_back({model.welds[k].id, strain});
+    }
+
+    out.assumptions.push_back(std::string("criterio ") + (product ? "NBR 8800 (produto)" : "EN (comparacao)") + ": deformacao plastica equivalente de "
+                              + text("%g %%", 100.0 * strainLimit) + " no pico por ponto" + (criterion.provisional ? " (PROVISORIO)" : ""));
+    out.assumptions.push_back("PROVISORIO: integracao na espessura " + std::string(kDefaultThicknessRule == ThicknessRule::Lobatto ? "Lobatto" : "Simpson")
+                              + " de 5 pontos; incremento maximo de deformacao de 1 ey");
+    if (model.meshRule.maximumElementSize) {
+        out.assumptions.push_back((model.meshRule.provisional ? std::string("PROVISORIO: ") : std::string()) + "regra de malha: elementos de ate "
+                                  + text("%g mm", *model.meshRule.maximumElementSize) + "; " + model.meshRule.declaredBias);
+    } else {
+        out.warnings.push_back("INDICATIVO: sem regra de malha validada para esta geometria; a resistencia depende da malha");
+    }
+    out.indicative = !model.meshRule.maximumElementSize || model.meshRule.provisional || criterion.provisional;
+
+    if (cancelled) {
+        out.status = JointStatus::Failed;
+        out.failure = "analise cancelada";
+    } else if (!reached) {
+        out.status = JointStatus::Failed;
+        out.failure = out.solver.status == AnalysisStatus::Completed ? "criterio nao atingido no deslocamento maximo" : out.solver.message;
+    } else if (!(out.loadFactorAtLimit > 0.0)) {
+        out.status = JointStatus::Failed;
+        out.failure = "resistencia nao positiva";
+    } else {
+        out.status = JointStatus::Ok;
+        out.utilization = 1.0 / out.loadFactorAtLimit;
+    }
+    return out;
+}
+
+} // namespace cbfem

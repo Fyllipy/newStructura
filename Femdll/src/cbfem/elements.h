@@ -16,6 +16,7 @@ public:
     void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
     void commit() override;
     const ShellEpState &state() const { return m_committed; }
+    const ShellEpSection &section() const { return m_section; }
     double maxEquivalentPlasticStrain() const { return m_maxPlastic; }       ///< do estado confirmado
     double maxPrincipalMembraneStrain() const { return m_maxMembrane; }      ///< do estado confirmado
     const std::array<int, 4> &nodes() const { return m_nodes; }

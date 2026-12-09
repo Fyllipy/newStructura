@@ -203,8 +203,9 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
     out.state = committed;
     std::vector<double> zeta, weight;
     if (!thicknessRule(section.rule, section.layers, zeta, weight) || committed.points.size() != static_cast<std::size_t>(4 * section.layers)
-        || committed.strain.size() != committed.points.size() || !(section.thickness > 0.0)) {
+        || committed.strain.size() != committed.points.size() || !(section.thickness > 0.0) || !u.allFinite()) {
         out.converged = false;
+        out.outOfRange = !u.allFinite();
         return out;
     }
     const double half = 0.5 * section.thickness;
@@ -236,6 +237,15 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
         }
     }
 
+    // deformacao acima de 100 % esta fora da hipotese de pequenas deformacoes (so chega aqui de um passo global divergido)
+    for (const GaussData &d : gauss) {
+        if ((d.bm * u).cwiseAbs().maxCoeff() > 1.0 || (half * d.bb * u).cwiseAbs().maxCoeff() > 1.0) {
+            out.converged = false;
+            out.outOfRange = true;
+            return out;
+        }
+    }
+
     // Newton local nos modos incompativeis: f_alpha(u, alpha) = 0, sempre a partir do historico convergido.
     // Durante a iteracao so se monta o que depende de alpha (4x4); os blocos 24x24 sao montados uma vez, no fim.
     struct Resultants {
@@ -246,21 +256,23 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
     Eigen::Vector4d alpha = committed.alpha;
     Eigen::Vector4d fa;
     Eigen::Matrix4d kaa;
-    double reference = 0.0;
-    bool done = false;
-    for (int it = 0; it <= 25 && !done; ++it) {
-        out.localIterations = it;
+    double forceScale = 0.0;
+    bool materialConverged = true;
+    // resposta dos pontos para um `alpha` de tentativa (preenche at, fa, kaa e as medidas de saida)
+    int assemblies = 0;
+    const auto assemble = [&](const Eigen::Vector4d &trial) {
+        ++assemblies;
         fa.setZero();
         kaa.setZero();
         out.plasticPoints = 0;
         out.maxEquivalentPlasticStrain = 0.0;
         out.maxPrincipalMembraneStrain = 0.0;
         out.maxPlasticStrainIncrement = 0.0;
-        bool materialConverged = true;
-        double forceScale = 0.0;
+        materialConverged = true;
+        forceScale = 0.0;
         for (int p = 0; p < 4; ++p) {
             const GaussData &d = gauss[p];
-            const Eigen::Vector3d membrane = d.bm * u + d.ba * alpha;
+            const Eigen::Vector3d membrane = d.bm * u + d.ba * trial;
             const Eigen::Vector3d curvature = d.bb * u;
             const double mean = 0.5 * (membrane(0) + membrane(1));
             const double radius = std::hypot(0.5 * (membrane(0) - membrane(1)), 0.5 * membrane(2));
@@ -296,6 +308,24 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
             forceScale += d.w * (d.ba.cwiseAbs().transpose() * r.n.cwiseAbs()).norm();
             kaa += d.w * (d.ba.transpose() * r.dmm * d.ba);
         }
+    };
+
+    // hessiana elastica dos modos: regulariza a direcao quando a plasticidade perfeita deixa kaa (quase) singular
+    Eigen::Matrix4d elasticKaa = Eigen::Matrix4d::Zero();
+    const Eigen::Matrix3d membraneElasticity = section.thickness * planeStressElasticity(section.material);
+    for (const GaussData &d : gauss) {
+        elasticKaa += d.w * (d.ba.transpose() * membraneElasticity * d.ba);
+    }
+
+    // fa e o gradiente, em alpha, do potencial incremental (convexo) do elemento. A busca em linha usa o sinal da derivada
+    // direcional fa . passo, que garante a descida; a norma de fa nao serve, porque pode subir ao longo de um bom passo.
+    constexpr int kMaximumIterations = 60;
+    constexpr int kMaximumAssemblies = 200;   // trava de seguranca
+    double reference = 0.0;
+    bool done = false;
+    assemble(alpha);
+    for (int it = 0; !done; ++it) {
+        out.localIterations = it;
         reference = std::max(reference, forceScale);
         if (localResidualHistory) {
             localResidualHistory->push_back(reference > 0.0 ? fa.norm() / reference : fa.norm());
@@ -303,19 +333,54 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
         // dois criterios: residuo relativo as forcas de membrana; ou, quando elas sao so ruido (flexao pura), correcao
         // desprezivel frente aos deslocamentos do elemento
         if (fa.norm() <= 1e-10 * reference) {
-            done = true;
             out.converged = materialConverged;
             break;
         }
-        const Eigen::Vector4d correction = kaa.fullPivLu().solve(fa);
-        if (correction.norm() <= 1e-12 * (u.norm() + alpha.norm())) {
-            done = true;
+        Eigen::Vector4d step = -(kaa + 1e-9 * elasticKaa).fullPivLu().solve(fa);
+        if (step.norm() <= 1e-12 * (u.norm() + alpha.norm())) {
             out.converged = materialConverged;
-        } else if (it == 25) {
-            out.converged = false;
-        } else {
-            alpha -= correction;
+            break;
         }
+        if (it == kMaximumIterations || assemblies >= kMaximumAssemblies || !fa.allFinite()) {
+            out.converged = false;
+            break;
+        }
+        double slope = fa.dot(step);
+        if (!step.allFinite() || !(slope < 0.0)) {
+            step = -elasticKaa.ldlt().solve(fa);
+            slope = fa.dot(step);
+        }
+        const Eigen::Vector4d from = alpha;
+        double length = 1.0;
+        assemble(from + step);
+        double high = fa.dot(step);
+        if (!(high <= -0.5 * slope)) {   // passou do minimo: procura a raiz da derivada em (0, 1) por falsa posicao
+            double a = 0.0, ga = slope, b = 1.0, gb = high;
+            int side = 0;
+            for (int search = 0; search < 30 && assemblies < kMaximumAssemblies; ++search) {
+                length = std::isfinite(gb) && gb > ga ? (a * gb - b * ga) / (gb - ga) : 0.5 * (a + b);
+                if (!(length > a + 1e-3 * (b - a)) || !(length < b - 1e-3 * (b - a))) {
+                    length = 0.5 * (a + b);
+                }
+                assemble(from + length * step);
+                const double g = fa.dot(step);
+                if (std::abs(g) <= -0.5 * slope) {
+                    break;
+                }
+                if (g > 0.0 || !std::isfinite(g)) {
+                    b = length;
+                    gb = g;
+                    ga *= side == 1 ? 0.5 : 1.0;
+                    side = 1;
+                } else {
+                    a = length;
+                    ga = g;
+                    gb *= side == -1 ? 0.5 : 1.0;
+                    side = -1;
+                }
+            }
+        }
+        alpha = from + length * step;
     }
 
     fem::Vec24 fu = fem::Vec24::Zero();

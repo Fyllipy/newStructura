@@ -78,11 +78,42 @@ add_library(cbfem_core STATIC
     src/cbfem/weld.h
     src/cbfem/weld.cpp
     src/cbfem/plate_mesh.h
-    src/cbfem/plate_mesh.cpp)
+    src/cbfem/plate_mesh.cpp
+    src/cbfem/strain_measure.h
+    src/cbfem/strain_measure.cpp
+    src/cbfem/joint_model.h
+    src/cbfem/joint_model.cpp
+    src/cbfem/mesher.h
+    src/cbfem/mesher.cpp
+    src/cbfem/joint_analysis.h
+    src/cbfem/joint_analysis.cpp
+    src/cbfem/vtu.h
+    src/cbfem/vtu.cpp)
 target_link_libraries(cbfem_core PUBLIC fem_core)
 if (MSVC)
     target_compile_options(cbfem_core PRIVATE /O2 /bigobj)
 endif()
+
+# Templates: o unico lugar que conhece tipologia (o nucleo nao depende deles)
+add_library(cbfem_templates STATIC src/cbfem/templates/tstub_template.h src/cbfem/templates/tstub_template.cpp)
+target_link_libraries(cbfem_templates PUBLIC cbfem_core)
+target_include_directories(cbfem_templates PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+# Hospedeiro em processo separado (D12). nlohmann/json 3.12.0 (MIT), ja versionado em Structuradll/libs.
+# NAO ligado a mefs.dll.
+add_library(cbfem_json STATIC src/cbfem/host/joint_json.h src/cbfem/host/joint_json.cpp)
+target_include_directories(cbfem_json PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../Structuradll/libs/nlohmann_json/include)
+target_link_libraries(cbfem_json PUBLIC cbfem_core)
+add_executable(cbfem_host src/cbfem/host/cbfem_host.cpp)
+target_link_libraries(cbfem_host PRIVATE cbfem_json bcrypt)
+
+add_executable(cbfem_joint_tests tests/cbfem_joint_tests.cpp tests/cbfem_test_util.h tests/tstub_book.h)
+target_link_libraries(cbfem_joint_tests PRIVATE cbfem_templates)
+add_test(NAME cbfem_joint_tests COMMAND cbfem_joint_tests)
+add_executable(cbfem_host_tests tests/cbfem_host_tests.cpp tests/cbfem_test_util.h tests/tstub_book.h)
+target_link_libraries(cbfem_host_tests PRIVATE cbfem_json cbfem_templates)
+add_dependencies(cbfem_host_tests cbfem_host)
+add_test(NAME cbfem_host_tests COMMAND cbfem_host_tests $<TARGET_FILE:cbfem_host>)
 
 add_executable(cbfem_tests tests/cbfem_tests.cpp)
 target_link_libraries(cbfem_tests PRIVATE cbfem_core)
