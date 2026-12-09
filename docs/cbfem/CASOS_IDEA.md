@@ -119,9 +119,119 @@ Saídas do livro (CBFEM): Mj,Rd = **109,5 kNm**; Mj,Ed = 73 kNm; φ = 1,6 mrad (
 
 **Inconsistência do livro:** a Tab. 10.2.2 termina em 105 kNm (φ = 27,7 mrad), diferente dos 109,5 kNm da Tab. 10.2.3 e do 10.2.6. Registrar o IDEA contra os dois.
 
-## Fora desta lista
+## Como montar via API (IDEA StatiCa 26.1, Connection API 5.0)
 
-4.x (soldas), 5.3 a 5.7, 6 a 9 e 11 a 13: **ainda não avaliados** quanto a dados impressos. 5.5 (atrito) não é verificável pela NBR e 8.2 (bases) não é reproduzível (ver `PLANO_VALIDACAO.md`). Pendência minha: levantar esses capítulos antes do M5, 1 a 2 dias.
+Mapa geral das operações do serviço REST local (rotas sob `/api/5/projects/{projectId}/connections/{connectionId}/`; nomes tirados do OpenAPI publicado pelo próprio serviço). **A montagem ainda não foi executada** (ver `RELATORIO_G1A.md`, bloqueio do serviço): a coluna "API" abaixo é o **plano**, a confirmar na primeira execução.
+
+| Elemento do caso | Operação ou rota |
+|---|---|
+| Projeto, norma, aço | `POST /projects` (corpo `ConProjectData`, norma EN); `POST materials/steel`, `materials/bolt-grade`, `materials/welding` |
+| Seções (HEB, IPE, UPE, SHS, CHS, L, soldadas) | `POST materials/cross-sections` (biblioteca, por nome MPRL); `POST materials/cross-sections/parametric` (formas `Iw`, `Tw`, ...) |
+| Barras e posição | `POST members` (`ConMember`: seção, `isBearing`, `position`, `connectedBy`) |
+| Chapa solta (chapa de extremidade, enrijecedor, chapa de nó) | operação `stiffening-plate`, `work-plane` + `plate-cut`, `negative-plate` |
+| Parafusos | `bolt-grid` (`boltAssemblyId`, geometria da grade, itens ligados); `POST materials/bolt-assemblies` |
+| Soldas | `weld` (`firstMemberOrPlate`, `secondMemberOrPlate`, `ConWeldData`: garganta, tipo); `weld-sizing` |
+| Contato | `contact`, `contact-grid` |
+| Chumbadores e base | `anchor-grid`, bloco de concreto (material `concrete`) |
+| Esforços | `POST load-effects` (`ConLoadEffect` com `memberLoadings`: N, Vy, Vz, Mx, My, Mz por barra) |
+| Parâmetros | `POST parameters`, `parameters/links` |
+| γM0 e demais fatores | `PUT /projects/{id}/settings` (chave documentada: `calculation/Analysis/CodeFactors/EN/GammaM0`; demais por `GET .../settings`) |
+| Cálculo e leitura | `POST .../calculate`, `POST .../rawresults-text`; malha de resultado: método `GetResultMesh` documentado no `.xml`, **rota não publicada no OpenAPI 5.0** |
+
+Coluna **"Exige do núcleo"**: o que o `JointModel` do M2 ainda não tem para o caso (itens da A2: momento e esforço combinado na extremidade da barra, mais de um caso de carga, contato chapa-chapa, soldas em vários trechos, chapas recortadas).
+
+## Prioridade 1 a 4: como montar via API (casos acima)
+
+| Caso | API | Exige do núcleo |
+|---|---|---|
+| T-stub 5.1 (todas as amostras) | duas barras com seção paramétrica `Tw` (ou duas chapas como barras retangulares) com as mesas face a face; `bolt-grid` com 2 parafusos M24 8.8 nas mesas; `weld` mesa–alma (garganta da tabela); `load-effects` com N de tração nas duas almas; γM0 = 1,0 por `settings` | nada (família já coberta pelo template) |
+| Emenda dupla 5.2 | duas barras retangulares (chapas) + duas chapas de emenda; `bolt-grid` atravessando as três chapas; `load-effects` N | parafuso entre duas chapas malhadas; contato chapa-chapa; cisalhamento do parafuso |
+| 10.1 e 10.2 | pilar e viga em seções de biblioteca; `stiffening-plate` (enrijecedores), chapa de extremidade por `work-plane`; `bolt-grid`; `weld`; `load-effects` com M | barras de perfil I, momento na extremidade, vários trechos de solda, chapas recortadas |
+
+## Prioridade 5 — soldas (cap. 4) e ligações parafusadas (5.3 a 5.7)
+
+Dados dos exemplos de referência (os "Inputs" e "Outputs" de cada capítulo). **Geometria que só aparece em figura está marcada `FIGURA`:** quem rodar tira da figura e anota. Resultado do livro é a coluna CBFEM; os demais métodos entram só quando impressos.
+
+| Caso (cap.) | Entradas impressas | Saída impressa (CBFEM) | API | Exige do núcleo |
+|---|---|---|---|---|
+| 4.2 cantoneira soldada, filetes paralelos | 2×L80×10, distância entre cantoneiras 10 mm; chapa tp 10, bp 240; garganta aw 3, comprimento Lw 50; aço e γ: **NÃO conferidos neste levantamento** (a Tab. 4.2.1 do capítulo deve trazê-los; os capítulos vizinhos usam S235, fu 360, γM0 1,0, γM2 1,25) | FRd = **112 kN** (tração) | cantoneiras por seção de biblioteca; `weld` ×2; N | seção em L; soldas em dois trechos |
+| 4.3 chapa de ligação (fin plate) soldada ao pilar | S235, HEB 400; fin plate tp 15, hp 175; filete duplo aw 3; esforço: momento (carga de flexão) | MRd = **11,4 kNm** | `stiffening-plate`; `weld` duplo; M | momento; chapa soldada ao pilar |
+| 4.4 viga soldada ao pilar, excentricidade | S235, pilar HEB 400, viga IPE 160, excentricidade x = 400 mm; aw 3 (enrijecedores do pilar: FIGURA) | VRd = **111 kN** | barras I; `weld`; V com excentricidade | momento e cortante combinados |
+| 4.5 chapa soldada a mesa não enrijecida | S235, RHS 200/200/5; chapa tp 5, bp 190; filete duplo aw 3 | NRd = **52 kN** | seção RHS; `weld` | seção oca |
+| 5.3 chapa de extremidade, eixo fraco | S235, pilar HEB 300, viga IPE 240, **6×M16 8.8**, solda 5 mm, chapa tp 18; "geometria modificada da Fig. 5.3.1" (FIGURA) | MRd = **31 kNm**, governa a alma do pilar em flexão | `work-plane`; `bolt-grid`; `weld`; M | momento; chapa recortada |
+| 5.4 interação cisalhamento e tração | S355, vigas HEA 300, chapa de extremidade tp 40, 300×330; **4×M24 8.8**, e1 85, p1 160, w1 75, w 150 mm | MRd = **93 kNm**; VRd = **291** (impresso "kNm"; por ser cortante, provável erro de impressão da unidade, a confirmar) ; modo: parafuso em interação | `bolt-grid`; `weld`; N e V | parafuso com cisalhamento e tração; momento |
+| 5.5 emenda por atrito | S235, emenda 200×12; **3×M20 8.8**, e1 50, p 70, coeficiente de atrito 0,5; duas chapas 480×200×20 | FRd = **320 kN**, modo: escorregamento | `bolt-grid` com resistência por atrito | atrito (a **NBR 8800 não é reproduzível aqui**: sem verificação equivalente no núcleo) |
+| 5.6 rasgamento (block shear) | S235, 2×UPE 200 (modelo N-Vy-Vz), chapa de nó 450×410×8 (barra de apoio, N-Vy-Vz), **7×M20 10.9**, e1 45, p1 70, p2 60 | NRd = **527 kN**, crítica: deformação plástica da chapa de nó | `bolt-grid`; chapa como barra de apoio | rasgamento por malha de chapa (já na casca); seção UPE |
+| 5.7 chapa de extremidade, 4 parafusos por linha (ENS20) | S450; pilar h 360, b 350, tf 30, tw 12; viga h 340, b 350, tf 20, tw 12; chapa 540×350×20; **16×M20 8.8**; e1 50, p1,1 120, p1,2 200, e2 50, p2,1 100, p2,2 75 mm | Mj,Rd = **384 kNm**, cortante correspondente 129 kN; críticos: parafusos com alavanca | `work-plane`; `bolt-grid`; M | momento; perfis soldados |
+
+Observação do 5.7: o capítulo compara o resultado com **ensaio** (Fig. 5.7.4); o valor numérico do ensaio está só na figura (`FIGURA`), não no texto.
+
+## Prioridade 6 — placas esbeltas e estabilidade (cap. 6)
+
+Exigem análise de flambagem (fator crítico αcr), que o núcleo **não tem**. Entradas e saídas impressas:
+
+| Caso | Entradas | Saídas |
+|---|---|---|
+| 6.1 mísula triangular | S355; mesas tf 10, bf 120; alma tw 3, hw 300; mísula tw 3, 400×400 | M(5 % deformação) = 93 kNm; MCBFEM = **31 kNm**; αcr = 0,66; αult,k = 3,00 |
+| 6.2 painel da alma do pilar em cisalhamento | S235; viga IPE 600; pilar tf 10, bf 250, tw 4, hw 800, h 820, sobreposição 20; enrijecedores tw 19, hw 250, aw 7; 24 elementos na maior alma | M(5 %) = 285; MCBFEM = **189 kNm**; αcr = 1,14; αult,k = 1,51 |
+| 6.3 enrijecedor de alma esbelto | S235; viga tf 20, bf 400, tw 12, hw 600; pilar tf 20, bf 400, tw 12, hw 560, h 600; enrijecedor superior tw 20, hw 400; inferior tw 3, hw 400 | M(5 %) = 592 (e 594 no texto); MCBFEM = **304 kNm**; αcr = 0,94; αult,k = 1,95 |
+
+Inconsistência do livro registrada: 592 contra 594 kNm em 6.3. API: viga e pilar por seção paramétrica `Iw`, enrijecedores por `stiffening-plate`, cálculo com a **análise de flambagem** ligada.
+
+## Prioridade 7 — seções ocas (cap. 7)
+
+Resultados do CBFEM contra o método dos modos de falha (FMM); IDEA tem as seções CHS e SHS na biblioteca. Núcleo: **fora** (seção oca e solda de topo ao redor da barra; malha por superfície curva).
+
+| Caso | Entradas | Saída |
+|---|---|---|
+| 7.1 CHS, junta T | banzo CHS 219,1/5,0 S355; montante CHS 48,3/5,0 a 90°; solda de topo; 64 elementos na superfície | NRd = **60,2 kN** compressão; plastificação do banzo |
+| 7.1 CHS, junta X | banzo CHS 219,1/6,3; montante CHS 60,3/5,0 a 90° | NRd = **88,7 kN** |
+| 7.1 CHS, junta K | banzo CHS 219,1/4,5; montante CHS 139,7/10 a 60° | NRd = **229,6 kN** |
+| 7.2 SHS, T | banzo SHS 200×200×6,3 S275; montante SHS 70×70×8,0 a 90°; 16 elementos | NRd = **66,0 kN**; face do banzo |
+| 7.2 SHS, X | idem banzo; montantes SHS 140×140×12,5 | NRd = **137,0 kN** |
+| 7.2 SHS, K | banzo SHS 200×200×8,0; montantes SHS 160×160×16,0 a 45° | NRd = **571,7 kN** |
+| 7.3 chapa em CHS, T | banzo CHS 219,1/4,5 S355; chapa 80/15 a 90°; solda de topo | NRd = **77,3 kN** |
+| 7.4 RHS sobre perfil I | banzo IPE 270 S235; montante RHS 140×70×10; filete aw 10 | Fc,Rd = **426,0 kN**; plastificação da alma do banzo |
+
+## Prioridade 8 — bases de pilar (cap. 8)
+
+Concreto e chumbadores: **fora** do núcleo (sem bloco de concreto, sem verificação do concreto). Servem só a quem for ampliar.
+
+| Caso | Entradas impressas | Saída |
+|---|---|---|
+| 8.1 compressão | HEB 240 S235; placa tp 20, offsets topo 100 e esquerda 45; concreto C20/25, offsets 335 e 530, profundidade 800, argamassa 30; chumbador M20 8.8 | Nj,Rd = **−1683 kN** |
+| 8.2 flexão, eixo forte | idem; chumbador M20 8.8, ancoragem 300, arruela circular 40, offsets 50 e −10, plano de cisalhamento na rosca; solda 8; bloco profundidade 900, transferência por atrito; N = −853 kN, My = 100 kNm | chumbadores 42,1 % (NEd,g 51,5 ≤ NRd,c 122,4 kN); concreto 99,6 % (26,7 ≤ 26,8 MPa) |
+| 8.3 flexão, eixo fraco | idem; N = −708 kN, Mz = 73 kNm | chumbadores 97,5 % (138,2 ≤ 141,7 kN); concreto 85,9 %; chapas ε = 0,6 %; solda 99,2 % (357,3 ≤ 360 MPa) |
+| 8.4 SHS | SHS 150×16 S420; placa tp 20, offsets 100 e 100; solda de topo; chumbador M20 8.8, arruela 60, offsets 50 e −20; concreto offset 200, prof. 800; N = −762 kN, My = 56 kNm | chapas 0,6 %; chumbadores 97,7 % (65,6 ≤ 67,2 kN); concreto 91,1 %; Sj,s = 10,8 MNm/rad |
+
+Inconsistência do livro: 10.3.4 repete o 8.4 com N = −756 kN (contra −762 kN) e mesmos resultados.
+
+## Prioridade 9 — pórticos (cap. 9)
+
+| Caso | Entradas | Saídas |
+|---|---|---|
+| 9.1 ligação soldada de cumeeira | S235, pilar HEB 260, viga IPE 140; enrijecedores do pilar ts 10, bs 160, opostos às mesas; filete das mesas af 9, da alma aw 5 | VRd = **25 kN**; MRd = **25 kNm** |
+| 9.2 ligação parafusada de cumeeira | S235, viga IPE 330, pilar HEB 300; chapa 450 (50-103-75-75-75-73) × 200 (50-100-50), tp 15; enrijecedores do pilar 15×300; da chapa 10×90; af 8, aw 5; M24 8.8 | MRd = **207 kNm**, cortante 207 kN; governa o enrijecedor da viga na mesa superior; parafusos 90,0 %; soldas 99,0 % |
+
+Cortante impresso "207 kN" igual ao momento em kNm: possível erro de impressão do livro; registrar o valor do IDEA e não comparar.
+
+## Prioridade 10 — capacidade de deformação (cap. 11)
+
+Critério de deformação limite de **15 %** (não 5 %), com fy aumentado por γov: **não é o critério do módulo**; caso só informativo.
+
+| Caso | Entradas | Saídas |
+|---|---|---|
+| 11.1 soldada | S235, pilar HEB 300, viga HEB 260, filete duplo: mesa af 11, alma aw 6 | Mj,Rd (ε = 15 %) = **146 kNm**; φCd = 103,1 mrad |
+| 11.2 parafusada | S235, pilar HEB 200, viga IPE 330, offset s 200; af 8, aw 5; chapa tp 15, hp 450, bp 200, M24 8.8; enrijecedores do pilar ts 15, bs 95, as 6; da chapa tst 10, hst 90, ast 5 | Mj,Rd (ε = 15 %) = **110 kNm**; φCd = 70,7 mrad |
+
+## Prioridade 11 — fadiga (cap. 13) e ligações sísmicas (cap. 12)
+
+Cap. 12 (EQUALJOINTS): **sem exemplo de referência com entradas completas**; cap. 13 (fadiga): análise de faixa de tensão, outra verificação; ambos fora do escopo atual.
+
+| Caso | Entradas | Saídas |
+|---|---|---|
+| 13.1 emenda parafusada | chapas B1, B2 300×20 S355; duas talas 280×10 S355; M16 5.8 (arranjo: FIGURA); N mínimo 20 kN, máximo 480 kN | tensão normal na tala 13,6 e **350,7 MPa**; parafusos: cisalhamento mínimo 8,1 MPa (máximo: FIGURA/texto cortado) |
+| 13.2 vigas em esquadria | IPE 200 S355; corte em esquadria e solda de topo, aw 6; N 50 e 600 kN com M 10 kNm | tensão normal 62,1 e **235 MPa** |
 
 ## Planilha de resultados (preencher fora do repositório)
 
