@@ -33,5 +33,14 @@ LevelAModule = Literal["calculo", "desenhos", "export_dxf_pdf", "dimensionamento
                        "quantitativos", "relatorios"]
 
 
+# Modulos vendidos a parte: o direito vai num token proprio (/license/module-token), nao no token de licenca.
+ENTITLEMENT_MODULES: tuple[str, ...] = ("analise_numerica",)
+EntitlementModule = Literal["analise_numerica"]
+
+
+def parse_modules(text: str | None) -> list[str]:
+    return [m for m in (text or "").split(",") if m in ENTITLEMENT_MODULES]
+
+
 def level_of(module: str) -> str | None:
     return MODULES.get(module)

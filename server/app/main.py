@@ -10,6 +10,7 @@ Rode:
 """
 from __future__ import annotations
 import hmac
+import hashlib
 import time
 from datetime import timedelta
 
@@ -23,6 +24,7 @@ from sqlalchemy import select, update, delete, func
 
 from .db import Base, engine, get_db
 from .users import ProvisionError, create_user_with_license, generate_temp_password
+from .modules import parse_modules
 from .models import TelemetryEvent, User, AuditLog, IntegrityManifest, VMAllowlist, License, DeviceAccessLog, Device, AbuseFlag
 from .schemas import (
     LoginRequest, LoginResponse, LogoutRequest,
@@ -33,7 +35,7 @@ from .schemas import (
     AdminVMAllowlistRequest, AdminLicenseStatusRequest, AdminTelemetryResponse, AdminFraudSignal, AdminCreateUserRequest, AdminCreateUserResponse,
     AdminResetPasswordResponse, ChangePasswordRequest,
     AdminLoginRequest, AdminLoginResponse, AdminCreateLicenseRequest,
-    AdminLicenseResponse, AdminDeviceResponse, AdminReviewAbuseFlagRequest,
+    AdminLicenseResponse, ModuleTokenRequest, ModuleTokenResponse, AdminDeviceResponse, AdminReviewAbuseFlagRequest,
     AdminAbuseFlagResponse, AdminVMAllowlistEntryResponse,
     AdminUserResponse, AdminMetricsResponse, AdminRecentLogin,
     AdminMetricsLicenses, AdminMetricsDevices, AdminMetricsAbuse,
@@ -63,6 +65,7 @@ _NEW_COLUMNS = {
     ],
     "licenses": [
         ("renew_attempts", "INTEGER NOT NULL DEFAULT 0"), ("last_renew_attempt_at", "TIMESTAMP"),
+        ("modules", "VARCHAR(255) NOT NULL DEFAULT ''"),
     ],
 }
 
@@ -417,6 +420,35 @@ def heartbeat(req: HeartbeatRequest, db: Session = Depends(get_db), http_req: Re
                              user_id=ctx.user.id, status=ctx.license.status, vm_allow_token=vm_token)
 
 
+@app.post("/license/module-token", response_model=ModuleTokenResponse)
+def module_token(req: ModuleTokenRequest, db: Session = Depends(get_db), http_req: Request = None):
+    """D9: token de direito de um modulo vendido a parte. Aditivo: login e heartbeat nao mudam.
+    Fail-closed: sem licenca valida, sem o modulo, integridade ou dispositivo divergente -> 403 sem token."""
+    ctx = authenticate_token(db, req.license_token, req.fingerprint)
+    if ctx is None:
+        raise HTTPException(status_code=403, detail="LICENSE_INVALID")
+    if ctx.license.status == "suspensa":
+        raise HTTPException(status_code=403, detail="LICENSE_SUSPENDED")
+    ires = _integrity_status(db, req.integrity)
+    if ires != IntegrityResult.OK:
+        _audit(db, f"user:{ctx.user.id}", "module_token_denied", f"license:{ctx.license.id}", "INTEGRITY")
+        db.commit()
+        raise HTTPException(status_code=426 if ires == IntegrityResult.OUTDATED else 409,
+                            detail="CLIENT_OUTDATED" if ires == IntegrityResult.OUTDATED else "INTEGRITY_FAIL")
+    if req.module not in parse_modules(ctx.license.modules):
+        _audit(db, f"user:{ctx.user.id}", "module_token_denied", f"license:{ctx.license.id}", f"MODULE_NOT_LICENSED:{req.module}")
+        db.commit()
+        raise HTTPException(status_code=403, detail="MODULE_NOT_LICENSED")
+    token, exp = crypto.issue_module_token(
+        {"lic": ctx.license.id, "uid": ctx.user.id, "mod": [req.module],
+         "fp": hashlib.sha256(req.fingerprint.encode()).hexdigest(), "eng": req.engine_version},
+        settings.TOKEN_TTL_SECONDS,
+    )
+    _audit(db, f"user:{ctx.user.id}", "module_token", f"license:{ctx.license.id}", f"{req.module},eng:{req.engine_version}")
+    db.commit()
+    return ModuleTokenResponse(entitlement_token=token, expires_at=iso_ts(exp))
+
+
 @app.post("/license/check", response_model=LicenseCheckResponse)
 def license_check(req: LicenseCheckRequest, db: Session = Depends(get_db), http_req: Request = None):
     """Nivel B (detalhamento, memorial): licenca valida + integridade + presenca ONLINE, sem K.
@@ -579,6 +611,7 @@ def admin_create_license(
         status=req.status,
         plan=req.plan,
         current_period_end=period_end,
+        modules=",".join(dict.fromkeys(req.modules)),
     )
     db.add(lic)
     db.flush()
@@ -594,6 +627,7 @@ def admin_create_license(
         plan=lic.plan,
         created_at=lic.created_at,
         devices_count=0,
+        modules=parse_modules(lic.modules),
     )
 
 
@@ -637,6 +671,7 @@ def admin_list_licenses(
             plan=l.plan,
             created_at=l.created_at,
             devices_count=active_count,
+            modules=parse_modules(l.modules),
         ))
     return res
 
@@ -663,6 +698,7 @@ def admin_get_license(
         plan=lic.plan,
         created_at=lic.created_at,
         devices_count=active_count,
+        modules=parse_modules(lic.modules),
     )
 
 
@@ -686,6 +722,10 @@ def admin_update_license_status(
         lic.current_period_end = base + timedelta(days=req.add_days)
 
     admin_actor = f"admin:{admin.id}" if isinstance(admin, User) else "admin"
+    if req.modules is not None:
+        old_modules = lic.modules
+        lic.modules = ",".join(dict.fromkeys(req.modules))
+        _audit(db, admin_actor, "update_license_modules", f"license:{license_id}", f"{old_modules or '-'}->{lic.modules or '-'},reason:{req.reason}")
     _audit(db, admin_actor, "update_license_status", f"license:{license_id}", f"{old_status}->{lic.status},exp:{lic.current_period_end},reason:{req.reason}")
     db.commit()
     active_count = len([d for d in lic.devices if d.active])
@@ -698,6 +738,7 @@ def admin_update_license_status(
         plan=lic.plan,
         created_at=lic.created_at,
         devices_count=active_count,
+        modules=parse_modules(lic.modules),
     )
 
 

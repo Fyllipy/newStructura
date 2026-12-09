@@ -14,6 +14,7 @@ export interface License {
   plan: string;
   created_at: string;
   devices_count: number;
+  modules?: string[];
 }
 
 export interface Device {

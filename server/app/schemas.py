@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
-from .modules import LevelBFeature
+from .modules import EntitlementModule, LevelBFeature
 
 Hex64 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Token = Annotated[str, StringConstraints(min_length=10, max_length=2048)]
@@ -221,7 +221,22 @@ class AdminVMAllowlistRequest(BaseModel):
     notes: Annotated[str, StringConstraints(max_length=256)] = ""
 
 
+class ModuleTokenRequest(BaseModel):
+    """D9: pede o token de direito de um modulo vendido a parte (so analise_numerica por ora)."""
+    license_token: Token
+    fingerprint: Hex64
+    integrity: Integrity
+    module: EntitlementModule
+    engine_version: Annotated[str, StringConstraints(min_length=1, max_length=32, pattern=r"^[0-9A-Za-z._-]+$")]
+
+
+class ModuleTokenResponse(BaseModel):
+    entitlement_token: str
+    expires_at: str
+
+
 class AdminLicenseStatusRequest(BaseModel):
+    modules: list[EntitlementModule] | None = None
     status: Annotated[str, StringConstraints(pattern=r"^(ativa|suspensa|cancelada|revogada|expirada)$")] | None = None
     current_period_end: datetime | None = None
     add_days: int | None = None
@@ -246,6 +261,7 @@ class AdminCreateLicenseRequest(BaseModel):
     plan: Annotated[str, StringConstraints(max_length=64)] = "mensal"
     days: int = Field(default=30, ge=1, le=3650)
     status: Annotated[str, StringConstraints(pattern=r"^(ativa|suspensa|revogada|expirada)$")] = "ativa"
+    modules: list[EntitlementModule] = []
 
 
 class AdminCreateUserRequest(BaseModel):
@@ -284,6 +300,7 @@ class AdminLicenseResponse(BaseModel):
     created_at: datetime
     devices_count: int = 0
     user_email: str | None = None
+    modules: list[str] = []
 
 
 class AdminDeviceResponse(BaseModel):

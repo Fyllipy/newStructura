@@ -57,6 +57,9 @@ Section "Programa" SecMain
   Delete "$INSTDIR\vtkx11-9.5.dll"
   Delete "$INSTDIR\vtkRenderingVolume-9.5.dll"
 
+  ; modulo CBFEM (D9): pasta propria; a Demonstrativa nao a recebe e uma atualizacao nao pode deixar o host da instalacao anterior
+  RMDir /r "$INSTDIR\cbfem"
+
   File /r "${PRODUCT_DIST_DIR}\*.*"
 
   WriteRegStr HKLM "Software\${PRODUCT_REG_KEY}" "InstallDir" "$INSTDIR"

@@ -1,6 +1,8 @@
 # Monta a pasta de distribuicao do programa (executavel, DLLs, plugins do Qt, solver).
 # Executado como etapa final de cada compilacao do alvo principal:
-#   cmake -DSOURCE_DIR=<saida do executavel> -DDIST_DIR=<destino> -DREPO_DIR=<raiz do repositorio> -P Distribute.cmake
+#   cmake -DSOURCE_DIR=<saida do executavel> -DDIST_DIR=<destino> -DREPO_DIR=<raiz do repositorio> [-DEDITION=COMMERCIAL|DEMO -DCBFEM_HOST=<cbfem_host.exe>] -P Distribute.cmake
+# O cbfem_host.exe (modulo CBFEM, D9) so entra na edicao COMMERCIAL e so quando CBFEM_HOST aponta para um arquivo existente; em qualquer
+# outro caso (Demonstrativa, edicao ausente ou desconhecida, arquivo ausente) a pasta cbfem/ nao existe na distribuicao.
 
 if (NOT DEFINED SOURCE_DIR OR NOT DEFINED DIST_DIR OR NOT DEFINED REPO_DIR)
     message(FATAL_ERROR "Distribute.cmake: defina SOURCE_DIR, DIST_DIR e REPO_DIR")
@@ -16,7 +18,7 @@ foreach (_file IN LISTS _files)
     # fora da distribuicao: simbolos de depuracao, bibliotecas de importacao, objetos e executaveis de teste
     # alem de solvers antigos/abertos e DLLs desnecessarias identificadas na auditoria
     if (_file MATCHES "\\.(pdb|ilk|exp|lib|obj|log|tlog|idb)$" OR _file MATCHES "^Test" OR _file MATCHES "^StructuraRibbon3D"
-            OR _file MATCHES "^Gen[A-Za-z]*Tmp"
+            OR _file MATCHES "^Gen[A-Za-z]*Tmp" OR _file MATCHES "^cbfem/"
             OR _file MATCHES "solver_dll\\.dll" OR _file MATCHES "fem_dll\\.dll"
             OR _file MATCHES "rds\\.dll" OR _file MATCHES "mefs\\.dll"
             OR _file MATCHES "vtkx11" OR _file MATCHES "vtkRenderingVolume"
@@ -30,6 +32,12 @@ foreach (_file IN LISTS _files)
 endforeach()
 
 # Exemplos, documentacao e README sao internos: nao vao para o cliente.
+
+# Modulo CBFEM (D9): o host so vai na edicao Comercial. O hash entra no manifesto assinado junto com o resto da pasta.
+if (DEFINED EDITION AND EDITION STREQUAL "COMMERCIAL" AND DEFINED CBFEM_HOST AND NOT "${CBFEM_HOST}" STREQUAL "" AND EXISTS "${CBFEM_HOST}")
+    file(COPY "${CBFEM_HOST}" DESTINATION "${DIST_DIR}/cbfem")
+    message(STATUS "cbfem_host.exe incluido (edicao COMMERCIAL)")
+endif()
 
 # Marco M5: Distribuicao de solvers protegidos (.enc exclusivamente)
 if (EXISTS "${REPO_DIR}/rds.enc")

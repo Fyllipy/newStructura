@@ -44,6 +44,8 @@ class License(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     renew_attempts: Mapped[int] = mapped_column(Integer, default=0)       # cobrancas de renovacao que falharam
     last_renew_attempt_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # modulos vendidos a parte (D9), separados por virgula; vazio = nenhum. Nomes validos: app/modules.py (ENTITLEMENT_MODULES)
+    modules: Mapped[str] = mapped_column(String(255), default="", server_default="")
     user: Mapped[User] = relationship(back_populates="licenses")
     devices: Mapped[list["Device"]] = relationship(back_populates="license")
 

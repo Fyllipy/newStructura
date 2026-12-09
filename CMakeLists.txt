@@ -911,11 +911,15 @@ endif()
 # A cada compilacao, a pasta dist/<edicao> recebe o executavel, as DLLs (Qt, VTK e solver), os plugins do Qt,
 # os exemplos e a documentacao, pronta para ser copiada ou compactada.
 set(STRUCTURA_DIST_DIR "${CMAKE_SOURCE_DIR}/dist/${STRUCTURA_DIST_NAME}" CACHE PATH "Pasta de distribuicao do programa")
+# cbfem_host.exe (modulo CBFEM, D9): caminho do executavel ja construido; vazio = a distribuicao sai sem o modulo. So a Comercial o recebe.
+set(STRUCTURA_CBFEM_HOST "" CACHE FILEPATH "Caminho do cbfem_host.exe a incluir na edicao Comercial")
 add_custom_command(TARGET StructuraRibbon3D POST_BUILD
     COMMAND ${CMAKE_COMMAND}
             -DSOURCE_DIR=$<TARGET_FILE_DIR:StructuraRibbon3D>
             -DDIST_DIR=${STRUCTURA_DIST_DIR}
             -DREPO_DIR=${CMAKE_SOURCE_DIR}
+            -DEDITION=${STRUCTURA_EDITION}
+            "-DCBFEM_HOST=${STRUCTURA_CBFEM_HOST}"
             -P ${CMAKE_SOURCE_DIR}/cmake/Distribute.cmake
     COMMENT "Montando a pasta de distribuicao em ${STRUCTURA_DIST_DIR}"
     VERBATIM

@@ -23,7 +23,8 @@ class IdeaError(RuntimeError):
 
 class IdeaClient:
     def __init__(self, base=BASE):
-        if not base.startswith("http://localhost"):
+        parts = urllib.parse.urlsplit(base)
+        if parts.scheme != "http" or parts.hostname not in ("localhost", "127.0.0.1") or parts.username or parts.password:
             raise ValueError("so localhost")
         self.base = base
         self.api = base + "/api/5"

@@ -80,6 +80,28 @@ export const LicenseDetailModal: React.FC<LicenseDetailModalProps> = ({ licenseI
     }
   };
 
+  const hasNumericModule = (license?.modules ?? []).includes('analise_numerica');
+
+  const handleNumericModule = async (grant: boolean) => {
+    try {
+      setActionLoading(true);
+      setActionError(null);
+      setActionSuccess(null);
+      await api.updateLicense(licenseId, {
+        modules: grant ? ['analise_numerica'] : [],
+        reason: reason || (grant ? 'Liberação do módulo de análise numérica' : 'Remoção do módulo de análise numérica'),
+      });
+      setActionSuccess(grant ? 'Módulo de análise numérica liberado.' : 'Módulo de análise numérica removido.');
+      setReason('');
+      await loadData();
+      onUpdated();
+    } catch (err: any) {
+      setActionError(err.message || 'Falha ao alterar o módulo.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleReleaseDevice = async (deviceId: number) => {
     if (!window.confirm('Tem certeza que deseja liberar este dispositivo? O usuário precisará vincular novamente.')) {
       return;
@@ -186,6 +208,22 @@ export const LicenseDetailModal: React.FC<LicenseDetailModalProps> = ({ licenseI
                 </div>
 
                 <div className="action-buttons-group">
+                  <div className="action-subgroup">
+                    <span className="text-muted text-sm block mb-1">
+                      Módulo de análise numérica (CBFEM): {hasNumericModule ? 'liberado' : 'não liberado'}
+                    </span>
+                    <div className="btn-row">
+                      {hasNumericModule ? (
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => handleNumericModule(false)} disabled={actionLoading}>
+                          Remover módulo
+                        </button>
+                      ) : (
+                        <button type="button" className="btn btn-success btn-sm" onClick={() => handleNumericModule(true)} disabled={actionLoading}>
+                          Liberar módulo
+                        </button>
+                      )}
+                    </div>
+                  </div>
                   <div className="action-subgroup">
                     <span className="text-muted text-sm block mb-1">Mudar Status:</span>
                     <div className="btn-row">

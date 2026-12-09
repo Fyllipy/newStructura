@@ -1,6 +1,7 @@
 from __future__ import annotations
 import base64
 import json
+import secrets
 import time
 import os
 import hmac
@@ -26,6 +27,7 @@ DOM_MANIFEST = b"structura-manifest-v1\x00"
 DOM_GATE = b"structura-gate-v1\x00"
 DOM_ADMIN_TOKEN = b"structura-admin-token-v1\x00"
 DOM_PORTAL_TOKEN = b"structura-portal-token-v1\x00"
+DOM_MODULE_TOKEN = b"structura-module-token-v1\x00"
 
 
 def _b64e(b: bytes) -> str:
@@ -85,6 +87,32 @@ def verify_token(token: str, allow_expired: bool = False) -> dict[str, Any] | No
         if payload.get("typ") != "license":
             return None
         if not allow_expired and int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        return payload
+    except Exception:
+        return None
+
+
+# ---------------- token de direito de modulo (D9): typ e dominio proprios ----------------
+def issue_module_token(payload: dict[str, Any], ttl_seconds: int) -> tuple[str, int]:
+    body = dict(payload)
+    now = int(time.time())
+    exp = now + ttl_seconds
+    body.update({"typ": "cbfem-entitlement", "iat": now, "exp": exp, "nonce": secrets.token_hex(16)})
+    raw = json.dumps(body, separators=(",", ":"), sort_keys=True).encode()
+    return _b64e(raw) + "." + sign_blob(raw, DOM_MODULE_TOKEN), exp
+
+
+def verify_module_token(token: str) -> dict[str, Any] | None:
+    try:
+        if not isinstance(token, str) or len(token) > 2048:
+            return None
+        b, sig = token.split(".", 1)
+        raw = _b64d(b)
+        if not verify_blob(raw, sig, DOM_MODULE_TOKEN):
+            return None
+        payload = json.loads(raw)
+        if payload.get("typ") != "cbfem-entitlement" or int(payload.get("exp", 0)) < int(time.time()):
             return None
         return payload
     except Exception:

@@ -122,7 +122,7 @@ export const api = {
     });
   },
 
-  async updateLicense(id: number, data: { status?: string; add_days?: number; current_period_end?: string; reason?: string }): Promise<License> {
+  async updateLicense(id: number, data: { status?: string; add_days?: number; current_period_end?: string; reason?: string; modules?: string[] }): Promise<License> {
     return request<License>(`/admin/licenses/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
