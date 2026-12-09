@@ -78,3 +78,21 @@ Nesta fase a separação foi preparada só em código: nada de release, `.enc`, 
 ## Testes no build protegido (08/12/2026)
 
 Os testes que precisam do solver ficam marcados como não executados no `OFF` (nunca como aprovados); o `ON` com a suíte completa é o portão de todo commit.
+
+## G1b e G1c aprovados (09/12/2026)
+
+A parada por resultado acima de 20 % contra a segurança foi correta e está **resolvida** pelas decisões abaixo.
+
+| Tema | Decisão |
+|---|---|
+| Regra de malha | **PROVISÓRIA:** elementos de até 4 mm na mesa deste T-stub, viés de cerca de 7 % declarado em toda saída |
+| Medida de deformação | estudo comparando pico por elemento, média não local e média no elemento; sem calibrar comprimento, limite ou γ; **o critério final é do dono** |
+| Integração na espessura | comparar Lobatto 5, Simpson 5 e Lobatto 9; adotar provisoriamente a opção sem viés contra a segurança maior que 5 % |
+| Caso 5.1 do livro | continua **INDICATIVO** |
+| Iteração local | busca em linha; o elemento não deve depender do motor para evitar falhas |
+| Worktree antigo | **não remover**; comparar, listar e copiar para pasta de backup; o dono remove depois |
+| M2 | `JointModel`, `IMesher`, template do T-stub, VTU e `cbfem_host`, sem ligação à `mefs.dll` ou à interface e sem flag de liberação |
+
+## Pendência do dono: conferir o binário de release
+
+A prova de que o `Structura.exe` de release não mudou com a correção do app de desenvolvimento foi feita **no fonte**, não no binário. **No primeiro build de release depois deste merge (M6/M7), o dono confere que o `Structura.exe` de release não mudou de comportamento.** Nenhum release foi gerado.
