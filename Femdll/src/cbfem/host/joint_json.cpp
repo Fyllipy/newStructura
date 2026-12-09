@@ -134,6 +134,12 @@ Json toJson(const Input &input)
         for (const auto &h : x.holes) {
             o["holes"].push_back({{"u", h.u}, {"v", h.v}, {"diameter", h.diameter}});
         }
+        if (!x.cutouts.empty()) {
+            o["cutouts"] = Json::array();
+            for (const auto &c : x.cutouts) {
+                o["cutouts"].push_back({{"u0", c.u0}, {"v0", c.v0}, {"u1", c.u1}, {"v1", c.v1}});
+            }
+        }
         j["plates"].push_back(o);
     }
     for (const auto &x : m.members) {
@@ -231,7 +237,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                                    real(o, "nu", "materials"), real(o, "hardeningRatio", "materials")});
         }
         for (const auto &o : list(j, "plates", "$")) {
-            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes"});
+            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts"});
             Plate p;
             p.id = string(o, "id", "plates");
             p.material = string(o, "material", "plates");
@@ -248,6 +254,16 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                     fail("plates.holes", "furo precisa de u, v e diameter");
                 }
                 p.holes.push_back({*u, *v, *d});
+            }
+            if (o.contains("cutouts")) {
+                for (const auto &c : list(o, "cutouts", "plates")) {
+                    object(c, "plates.cutouts", {"u0", "v0", "u1", "v1"});
+                    const Real a = real(c, "u0", "plates.cutouts"), b = real(c, "v0", "plates.cutouts"), e = real(c, "u1", "plates.cutouts"), f = real(c, "v1", "plates.cutouts");
+                    if (!a || !b || !e || !f) {
+                        fail("plates.cutouts", "recorte precisa de u0, v0, u1 e v1");
+                    }
+                    p.cutouts.push_back({*a, *b, *e, *f});
+                }
             }
             m.plates.push_back(p);
         }

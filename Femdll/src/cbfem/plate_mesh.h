@@ -22,6 +22,8 @@ struct PlateMeshSettings {
     int holeDivisions {2};         ///< divisoes por semilado do bloco
     int radialDivisions {2};       ///< camadas do anel
     std::vector<double> linesY;    ///< valores de y que tem de ser linha de nos (apoio de solda ou de contato)
+    std::vector<std::array<double, 4>> cutouts;   ///< (u0, v0, u1, v1): celulas dentro deles nao geram elemento
+    std::vector<double> linesX;    ///< idem em x (pontas de um trecho de solda mais curto que a linha)
 };
 
 struct PlateMesh {

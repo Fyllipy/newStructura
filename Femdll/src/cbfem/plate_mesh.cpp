@@ -20,11 +20,16 @@ std::vector<double> gridLines(double length, const std::vector<PlateHole> &holes
             }
         }
     }
-    if (axis == 1) {
-        for (const double y : s.linesY) {
-            if (y > eps && y < length - eps) {
-                breaks.push_back(y);
+    for (const auto &c : s.cutouts) {
+        for (const double x : {c[axis], c[axis + 2]}) {
+            if (x > eps && x < length - eps) {
+                breaks.push_back(x);
             }
+        }
+    }
+    for (const double x : axis == 1 ? s.linesY : s.linesX) {
+        if (x > eps && x < length - eps) {
+            breaks.push_back(x);
         }
     }
     std::sort(breaks.begin(), breaks.end());
@@ -103,7 +108,12 @@ PlateMesh meshPlate(double width, double height, const std::vector<PlateHole> &h
     };
     for (int j = 0; j + 1 < ny; ++j) {
         for (int i = 0; i + 1 < nx; ++i) {
-            if (!insideBlock(0.5 * (xs[i] + xs[i + 1]), 0.5 * (ys[j] + ys[j + 1]))) {
+            const double cx = 0.5 * (xs[i] + xs[i + 1]), cy = 0.5 * (ys[j] + ys[j + 1]);
+            bool cut = false;
+            for (const auto &c : s.cutouts) {
+                cut = cut || (cx > c[0] && cx < c[2] && cy > c[1] && cy < c[3]);
+            }
+            if (!cut && !insideBlock(cx, cy)) {
                 mesh.quads.push_back({node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)});
             }
         }

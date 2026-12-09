@@ -108,6 +108,19 @@ std::vector<Issue> validateJointModel(const JointModel &model)
                 add(Issue::Kind::Invalid, q, "DADO INVALIDO: centro do furo fora da chapa");
             }
         }
+        for (std::size_t k = 0; k < plate.cutouts.size(); ++k) {
+            const auto &c = plate.cutouts[k];
+            const std::string q = p + ".cutouts[" + std::to_string(k) + "]";
+            if (!(std::isfinite(c.u0) && std::isfinite(c.v0) && std::isfinite(c.u1) && std::isfinite(c.v1)) || !(c.u1 > c.u0) || !(c.v1 > c.v0)) {
+                add(Issue::Kind::Invalid, q, "DADO INVALIDO: recorte sem area");
+            } else if (plate.width && plate.height) {
+                if (c.u0 < 0.0 || c.v0 < 0.0 || c.u1 > *plate.width || c.v1 > *plate.height) {
+                    add(Issue::Kind::Invalid, q, "DADO INVALIDO: recorte fora da chapa");
+                } else if (c.u0 <= 0.0 && c.v0 <= 0.0 && c.u1 >= *plate.width && c.v1 >= *plate.height) {
+                    add(Issue::Kind::Invalid, q, "DADO INVALIDO: recorte toma a chapa toda");
+                }
+            }
+        }
     }
     for (std::size_t i = 0; i < model.members.size(); ++i) {
         unique(model.members[i].id, at("members", i));
@@ -169,7 +182,14 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         knownPlate(c.plateA, p + ".plateA");
         if (!c.plateB.empty()) {
             knownPlate(c.plateB, p + ".plateB");
-            add(Issue::Kind::MethodLimit, p + ".plateB", "LIMITE DO METODO: contato entre duas chapas ainda nao e gerado pela malha");
+            if (c.plateB == c.plateA) {
+                add(Issue::Kind::Invalid, p + ".plateB", "DADO INVALIDO: igual a plateA");
+            } else if (const Plate *a = model.plate(c.plateA), *b = model.plate(c.plateB); a && b) {
+                const fem::Vec3 na = a->axisU.cross(a->axisV), nb = b->axisU.cross(b->axisV);
+                if (std::abs(std::abs(na.dot(nb)) - na.norm() * nb.norm()) > 1e-9 * na.norm() * nb.norm()) {
+                    add(Issue::Kind::MethodLimit, p + ".plateB", "LIMITE DO METODO: contato so entre chapas paralelas");
+                }
+            }
         }
         if (c.initialGap && !(*c.initialGap >= 0.0)) {
             add(Issue::Kind::Invalid, p + ".initialGap", "DADO INVALIDO: negativa");

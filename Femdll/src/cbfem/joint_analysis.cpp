@@ -122,6 +122,41 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         const Plate &plate = model.plates[p];
         const fem::Vec3 normal = plate.axisU.cross(plate.axisV);
         const double modulus = *model.material(plate.material)->E;
+        if (!c.plateB.empty()) {
+            // chapa contra chapa: nos coincidentes no plano; folga = distancia entre as superficies medias - (tA + tB) / 2 + folga inicial
+            const std::size_t q = plateIndex(model, c.plateB);
+            const Plate &other = model.plates[q];
+            const fem::Vec3 unit = normal.normalized();
+            const double sign = (other.origin - plate.origin).dot(unit) >= 0.0 ? 1.0 : -1.0;
+            const double half = 0.5 * (*plate.thickness + *other.thickness);
+            int pairs = 0;
+            for (const int a : mesh.plateNodes[p]) {
+                for (const int b : mesh.plateNodes[q]) {
+                    const fem::Vec3 d = mesh.nodes[b] - mesh.nodes[a];
+                    const double along = d.dot(unit);
+                    if ((d - along * unit).norm() > 1e-6) {
+                        continue;
+                    }
+                    const double gap = sign * along - half + c.initialGap.value_or(0.0);
+                    const double area = 0.5 * (tributary[a] + tributary[b]);
+                    auto element = std::make_unique<ContactElement>(a, b, sign * unit, gap,
+                                                                    c.penaltyFactor.value_or(1.0) * modulus * area / (0.5 * (*plate.thickness + *other.thickness)));
+                    fe.contacts.push_back(element.get());
+                    fe.contactNode.push_back(b);
+                    fe.contactArea.push_back(tributary[b]);
+                    analysis.elements.push_back(std::move(element));
+                    ++pairs;
+                    break;
+                }
+            }
+            if (pairs == 0) {
+                out.status = JointStatus::Unverifiable;
+                out.issues.push_back({Issue::Kind::MethodLimit, "contacts." + c.id, "LIMITE DO METODO: as malhas das duas chapas nao tem nos coincidentes"});
+                return out;
+            }
+            out.assumptions.push_back("contato " + c.id + " entre chapas: " + std::to_string(pairs) + " pares de nos coincidentes, so compressao, sem atrito");
+            continue;
+        }
         for (const int n : mesh.plateNodes[p]) {
             auto element = std::make_unique<ContactElement>(-1, n, normal, c.initialGap.value_or(0.0),
                                                             c.penaltyFactor.value_or(1.0) * modulus * tributary[n] / *plate.thickness);

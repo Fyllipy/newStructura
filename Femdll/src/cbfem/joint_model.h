@@ -32,6 +32,11 @@ struct JointHole {
     double diameter {0.0};
 };
 
+/// Recorte retangular alinhado aos eixos da chapa, no sistema da chapa: [u0, u1] x [v0, v1] (canto, entalhe de borda ou janela interna).
+struct JointCutout {
+    double u0 {0.0}, v0 {0.0}, u1 {0.0}, v1 {0.0};
+};
+
 /// Chapa retangular [0, width] x [0, height] no plano (origin, axisU, axisV). Normal = axisU x axisV.
 struct Plate {
     std::string id, material;
@@ -39,6 +44,7 @@ struct Plate {
     fem::Vec3 axisU {fem::Vec3::UnitX()}, axisV {fem::Vec3::UnitY()};
     Real width, height, thickness;
     std::vector<JointHole> holes;
+    std::vector<JointCutout> cutouts;   ///< so chapas nao soldadas por borda; sem furos com o bloco sobre o recorte
 };
 
 struct Member {

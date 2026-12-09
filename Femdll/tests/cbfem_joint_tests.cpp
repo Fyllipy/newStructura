@@ -190,6 +190,288 @@ void handBuilt()
                 r.elements, r.dofs);
 }
 
+// ---------------------------------------------------------------- A2.4: soldas em trechos (chapa soldada mais estreita que a base, varias chapas na mesma linha)
+
+JointModel stemModel(double x0, double width)
+{
+    JointModel m;
+    m.materials = {{"s", 250.0, 400.0, 200000.0, 0.3, {}}};
+    cbfem::Plate base;
+    base.id = "base";
+    base.material = "s";
+    base.width = 60.0;
+    base.height = 200.0;
+    base.thickness = 12.5;
+    cbfem::Plate stem;
+    stem.id = "haste";
+    stem.material = "s";
+    stem.origin = {x0, 100.0, 6.25};
+    stem.axisV = fem::Vec3::UnitZ();
+    stem.width = width;
+    stem.height = 80.0;
+    stem.thickness = 8.0;
+    m.plates = {base, stem};
+    m.welds = {{"c", "base", "haste", 100.0, 8.0, 485.0, cbfem::WeldType::SingleFillet}};
+    m.contacts = {{"apoio", "base", "", {}, {}}};
+    m.supports = {{"lado", "base", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+    cbfem::Load load;
+    load.id = "t";
+    load.plate = "haste";
+    load.edge = cbfem::Edge::V1;
+    load.force = {0.0, 0.0, 20000.0};
+    m.loadCases = {{"t", {load}}};
+    m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
+    m.criterion.strainLimit = 0.05;
+    m.criterion.gammaPlate = 1.10;
+    m.criterion.gammaConnector = 1.35;
+    m.criterion.gammaWeld = 1.35;
+    m.criterion.mode = cbfem::DesignMode::Product;
+    m.mesh = {8.0, 12.0, 3, 3};
+    return m;
+}
+
+bool hasNodeAt(const cbfem::MeshResult &mesh, double u, double v)
+{
+    for (std::size_t i = 0; i < mesh.local[0].size(); ++i) {
+        if (std::abs(mesh.local[0][i].x() - u) < 1e-9 && std::abs(mesh.local[0][i].y() - v) < 1e-9) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void weldSegments()
+{
+    const JointModel partial = stemModel(18.0, 24.0);   // trecho u = 18 a 42 da base de 60 mm
+    const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(partial);
+    check(mesh.issues.empty(), "solda em trecho: malha gerada (" + (mesh.issues.empty() ? std::string() : mesh.issues[0].message) + ")");
+    if (mesh.issues.empty()) {
+        double length = 0.0, low = 1e9, high = -1e9;
+        for (std::size_t i = 0; i < mesh.weldPairs[0].size(); ++i) {
+            length += mesh.weldLengths[0][i];
+            low = std::min(low, mesh.nodes[mesh.weldPairs[0][i].first].x());
+            high = std::max(high, mesh.nodes[mesh.weldPairs[0][i].first].x());
+        }
+        near(length, 24.0, 1e-9, "solda em trecho: comprimentos tributarios somam o trecho, nao a linha inteira");
+        near(low, 18.0, 1e-9, "solda em trecho: comeca em u = 18");
+        near(high, 42.0, 1e-9, "solda em trecho: termina em u = 42");
+        check(hasNodeAt(mesh, 18.0, 100.0) && hasNodeAt(mesh, 42.0, 100.0), "solda em trecho: a base tem no nas pontas do trecho");
+        check(mesh.weldPairs[0].size() >= 3, "solda em trecho: pelo menos tres pares", static_cast<double>(mesh.weldPairs[0].size()), 3);
+    }
+    const JointResult r = cbfem::analyzeJoint(partial);
+    check(r.status == JointStatus::Ok, "solda em trecho: modelo resolvido (" + r.failure + ")");
+    below(r.equilibriumError, 1e-5, "solda em trecho: equilibrio");
+
+    // duas chapas na mesma linha de solda
+    JointModel two = stemModel(5.0, 20.0);
+    two.plates.push_back(two.plates[1]);
+    two.plates[2].id = "haste2";
+    two.plates[2].origin.x() = 35.0;
+    two.welds.push_back({"c2", "base", "haste2", 100.0, 8.0, 485.0, cbfem::WeldType::SingleFillet});
+    const cbfem::MeshResult both = cbfem::ParametricMesher {}.mesh(two);
+    check(both.issues.empty() && both.weldPairs.size() == 2, "duas chapas na mesma linha: malha gerada");
+    if (both.issues.empty() && both.weldPairs.size() == 2) {
+        for (std::size_t k = 0; k < 2; ++k) {
+            double length = 0.0;
+            for (const double x : both.weldLengths[k]) {
+                length += x;
+            }
+            near(length, 20.0, 1e-9, "duas chapas na mesma linha: trecho " + std::to_string(k) + " soma 20 mm");
+        }
+        check(hasNodeAt(both, 5.0, 100.0) && hasNodeAt(both, 25.0, 100.0) && hasNodeAt(both, 35.0, 100.0) && hasNodeAt(both, 55.0, 100.0),
+              "duas chapas na mesma linha: nos nas quatro pontas");
+    }
+
+    JointModel overlap = two;
+    overlap.plates[2].origin.x() = 20.0;   // 20 a 40, sobre o trecho 5 a 25
+    check(has(cbfem::ParametricMesher {}.mesh(overlap).issues, Issue::Kind::MethodLimit, "welds"), "chapas soldadas sobrepostas na mesma linha: LIMITE DO METODO");
+    const JointModel outside = stemModel(50.0, 24.0);   // 50 a 74 > 60
+    check(has(cbfem::ParametricMesher {}.mesh(outside).issues, Issue::Kind::MethodLimit, "welds.c"), "chapa soldada fora da largura da base: LIMITE DO METODO");
+    const auto outsideIssues = cbfem::ParametricMesher {}.mesh(outside).issues;
+    check(!outsideIssues.empty() && outsideIssues[0].message.find("sai da largura") != std::string::npos, "chapa soldada fora da largura: a mensagem diz o motivo");
+    // mesma faixa em u, linhas diferentes (v = 100 e v = 140): nao e sobreposicao
+    JointModel lines = stemModel(5.0, 30.0);
+    lines.plates.push_back(lines.plates[1]);
+    lines.plates[2].id = "haste2";
+    lines.plates[2].origin = {10.0, 140.0, 6.25};
+    lines.welds.push_back({"c2", "base", "haste2", 140.0, 8.0, 485.0, cbfem::WeldType::SingleFillet});
+    const cbfem::MeshResult stacked = cbfem::ParametricMesher {}.mesh(lines);
+    check(stacked.issues.empty(), "trechos na mesma faixa de u e em linhas diferentes: aceitos (" + (stacked.issues.empty() ? std::string() : stacked.issues[0].message) + ")");
+    const JointModel full = stemModel(0.0, 60.0);
+    const cbfem::MeshResult f = cbfem::ParametricMesher {}.mesh(full);
+    double fullLength = 0.0;
+    for (const double x : f.weldLengths.empty() ? std::vector<double> {} : f.weldLengths[0]) {
+        fullLength += x;
+    }
+    near(fullLength, 60.0, 1e-9, "linha inteira continua funcionando (regressao)");
+}
+
+// ---------------------------------------------------------------- A2.3: contato chapa-chapa (malhas coincidentes, so compressao, sem atrito)
+
+/// Chapa b (60 x 60, t = 10) engastada pela borda U0, com carga na borda U1; opcionalmente apoiada sobre a chapa a, tambem engastada
+/// e assente no plano rigido. `gap` e a folga entre as faces (a chapa b sobe `gap` mm).
+JointModel stackedPlates(bool withBase, double forceZ, double gap, double bx = 0.0, double bwidth = 60.0)
+{
+    JointModel m;
+    m.materials = {{"s", 250.0, 400.0, 200000.0, 0.3, {}}};
+    cbfem::Plate b;
+    b.id = "b";
+    b.material = "s";
+    b.origin = {bx, 0.0, 10.0 + gap};
+    b.width = bwidth;
+    b.height = 60.0;
+    b.thickness = 10.0;
+    m.plates = {b};
+    m.supports = {{"eb", "b", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+    if (withBase) {
+        cbfem::Plate a = b;
+        a.id = "a";
+        a.origin = {0.0, 0.0, 0.0};
+        a.width = 60.0;
+        m.plates.push_back(a);
+        m.supports.push_back({"ea", "a", cbfem::Edge::U0, {true, true, true, true, true, true}});
+        m.contacts = {{"solo", "a", "", {}, {}}, {"entre", "a", "b", {}, {}}};
+    }
+    cbfem::Load load;
+    load.id = "f";
+    load.plate = "b";
+    load.edge = cbfem::Edge::U1;
+    load.force = {0.0, 0.0, forceZ};
+    m.loadCases = {{"c", {load}}};
+    m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
+    m.criterion.strainLimit = 0.05;
+    m.criterion.gammaPlate = 1.0;
+    m.criterion.gammaConnector = 1.25;
+    m.criterion.gammaWeld = 1.25;
+    m.criterion.betaWeld = 0.8;
+    m.criterion.mode = cbfem::DesignMode::Comparison;
+    m.mesh = {10.0, 10.0, 3, 3};
+    return m;
+}
+
+void plateContact()
+{
+    const JointResult alone = cbfem::analyzeJoint(stackedPlates(false, -5000.0, 0.0));
+    const JointResult pressed = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0));
+    const JointResult lifted = cbfem::analyzeJoint(stackedPlates(true, 5000.0, 0.0));
+    const JointResult gapped = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 5.0));
+    check(alone.status == JointStatus::Ok || alone.status == JointStatus::Failed, "chapa sozinha: avaliada (" + alone.failure + ")");
+    check(alone.initialStiffness > 0.0 && pressed.initialStiffness > 0.0, "contato chapa-chapa: rigidez inicial medida (" + pressed.failure + " | " + (pressed.issues.empty() ? std::string() : pressed.issues[0].message) + ")");
+    if (alone.initialStiffness > 0.0 && pressed.initialStiffness > 0.0) {
+        check(pressed.initialStiffness > 5.0 * alone.initialStiffness, "compressao: a chapa apoiada na outra e muito mais rigida",
+              pressed.initialStiffness, 5.0 * alone.initialStiffness);
+        near(lifted.initialStiffness, alone.initialStiffness, 1e-3, "tracao: o contato abre e nao transmite (igual a chapa sozinha)");
+        near(gapped.initialStiffness, alone.initialStiffness, 1e-3, "folga de 5 mm: ainda aberto no primeiro passo (igual a chapa sozinha)");
+        below(pressed.equilibriumError, 1e-5, "compressao: equilibrio com contato chapa-chapa");
+        JointModel declared = stackedPlates(true, -5000.0, 0.0);
+        declared.contacts[1].initialGap = 5.0;   // folga declarada no contato, com as chapas encostadas
+        near(cbfem::analyzeJoint(declared).initialStiffness, alone.initialStiffness, 1e-3, "folga inicial declarada no contato: aberto no primeiro passo");
+        JointModel swapped = stackedPlates(true, -5000.0, 0.0);
+        swapped.contacts[1].plateA = "b";
+        swapped.contacts[1].plateB = "a";   // a outra chapa fica do lado -normal de quem e citada primeiro
+        const JointResult s = cbfem::analyzeJoint(swapped);
+        near(s.initialStiffness, pressed.initialStiffness, 1e-6, "contato com as chapas citadas na ordem inversa: mesma rigidez");
+        std::printf("[medida] contato chapa-chapa: rigidez apoiada/sozinha = %.1f\n", pressed.initialStiffness / alone.initialStiffness);
+    }
+
+    // chapa menor sobre a maior, nos coincidentes (x = 10 a 40) e nao coincidentes (x = 5 a 35)
+    const JointResult inside = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0, 10.0, 30.0));
+    check(inside.initialStiffness > 0.0, "chapa menor sobre a maior, nos coincidentes: resolvido (" + inside.failure + ")");
+    const JointResult shifted = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0, 5.0, 30.0));
+    check(shifted.status == JointStatus::Unverifiable && has(shifted.issues, Issue::Kind::MethodLimit, "contacts.entre"),
+          "malhas sem nos coincidentes: LIMITE DO METODO");
+
+    // validacao: chapas nao paralelas e a mesma chapa nos dois lados
+    JointModel crossed = stackedPlates(true, -5000.0, 0.0);
+    crossed.plates[1].axisV = fem::Vec3::UnitZ();
+    check(has(cbfem::validateJointModel(crossed), Issue::Kind::MethodLimit, "contacts[1].plateB"), "contato entre chapas nao paralelas: LIMITE DO METODO");
+    JointModel same = stackedPlates(true, -5000.0, 0.0);
+    same.contacts[1].plateB = "a";
+    check(has(cbfem::validateJointModel(same), Issue::Kind::Invalid, "contacts[1].plateB"), "contato da chapa com ela mesma: DADO INVALIDO");
+}
+
+// ---------------------------------------------------------------- A2.5: chapas recortadas (recortes retangulares alinhados aos eixos)
+
+double meshArea(const cbfem::MeshResult &mesh, int plate)
+{
+    double sum = 0.0;
+    for (std::size_t e = 0; e < mesh.quads.size(); ++e) {
+        if (mesh.quadPlate[e] == plate) {
+            const auto &q = mesh.quads[e];
+            sum += 0.5 * ((mesh.nodes[q[2]] - mesh.nodes[q[0]]).cross(mesh.nodes[q[3]] - mesh.nodes[q[1]])).norm();
+        }
+    }
+    return sum;
+}
+
+bool nodeInside(const cbfem::MeshResult &mesh, int plate, double u0, double v0, double u1, double v1)
+{
+    for (const auto &uv : mesh.local[plate]) {
+        if (uv.x() > u0 + 1e-9 && uv.x() < u1 - 1e-9 && uv.y() > v0 + 1e-9 && uv.y() < v1 - 1e-9) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void cutouts()
+{
+    const auto withCutout = [](double u0, double v0, double u1, double v1) {
+        JointModel m = stackedPlates(false, -5000.0, 0.0);
+        m.plates[0].cutouts.push_back({u0, v0, u1, v1});
+        return m;
+    };
+    const auto meshOf = [](const JointModel &m) { return cbfem::ParametricMesher {}.mesh(m); };
+
+    const cbfem::MeshResult corner = meshOf(withCutout(30.0, 30.0, 60.0, 60.0));   // canto: forma de L
+    check(corner.issues.empty(), "recorte de canto: malha gerada (" + (corner.issues.empty() ? std::string() : corner.issues[0].message) + ")");
+    if (corner.issues.empty()) {
+        near(meshArea(corner, 0), 2700.0, 1e-9, "recorte de canto: area da malha = 3600 - 900");
+        check(!nodeInside(corner, 0, 30.0, 30.0, 60.0, 60.0), "recorte de canto: nenhum no dentro do recorte");
+        check(hasNodeAt(corner, 30.0, 30.0) && hasNodeAt(corner, 30.0, 0.0) && hasNodeAt(corner, 60.0, 30.0), "recorte de canto: nos nas quinas e nas bordas do L");
+    }
+    const cbfem::MeshResult notch = meshOf(withCutout(20.0, 40.0, 40.0, 60.0));   // entalhe numa borda
+    check(notch.issues.empty(), "recorte de borda: malha gerada");
+    if (notch.issues.empty()) {
+        near(meshArea(notch, 0), 3200.0, 1e-9, "recorte de borda: area = 3600 - 400");
+        check(!nodeInside(notch, 0, 20.0, 40.0, 40.0, 60.0), "recorte de borda: nenhum no dentro do recorte");
+    }
+    const cbfem::MeshResult offGrid = meshOf(withCutout(0.0, 0.0, 23.0, 17.0));   // limites fora da grade de 10 mm
+    check(offGrid.issues.empty(), "recorte fora da grade: malha gerada");
+    if (offGrid.issues.empty()) {
+        near(meshArea(offGrid, 0), 3600.0 - 23.0 * 17.0, 1e-9, "recorte fora da grade: a borda do recorte e linha de nos (area exata)");
+        check(hasNodeAt(offGrid, 23.0, 17.0), "recorte fora da grade: no na quina do recorte");
+    }
+    const cbfem::MeshResult inner = meshOf(withCutout(20.0, 20.0, 40.0, 40.0));   // janela no interior
+    check(inner.issues.empty(), "recorte interno: malha gerada");
+    if (inner.issues.empty()) {
+        near(meshArea(inner, 0), 3200.0, 1e-9, "recorte interno: area = 3600 - 400");
+    }
+
+    // rigidez: o entalhe reduz a rigidez em flexao da chapa engastada
+    const JointResult full = cbfem::analyzeJoint(stackedPlates(false, -5000.0, 0.0));
+    const JointResult cut = cbfem::analyzeJoint(withCutout(0.0, 0.0, 30.0, 40.0));
+    check(full.initialStiffness > 0.0 && cut.initialStiffness > 0.0, "chapa recortada: resolvida (" + cut.failure + ")");
+    if (full.initialStiffness > 0.0 && cut.initialStiffness > 0.0) {
+        check(cut.initialStiffness < 0.9 * full.initialStiffness, "chapa recortada: mais flexivel que a inteira", cut.initialStiffness, 0.9 * full.initialStiffness);
+        below(cut.equilibriumError, 1e-5, "chapa recortada: equilibrio");
+    }
+
+    // validacao e limites
+    check(has(cbfem::validateJointModel(withCutout(50.0, 50.0, 70.0, 70.0)), Issue::Kind::Invalid, "plates[0].cutouts[0]"), "recorte fora da chapa: DADO INVALIDO");
+    check(has(cbfem::validateJointModel(withCutout(20.0, 20.0, 20.0, 40.0)), Issue::Kind::Invalid, "plates[0].cutouts[0]"), "recorte sem area: DADO INVALIDO");
+    check(has(cbfem::validateJointModel(withCutout(0.0, 0.0, 60.0, 60.0)), Issue::Kind::Invalid, "plates[0].cutouts[0]"), "recorte que toma a chapa toda: DADO INVALIDO");
+    JointModel overlap = withCutout(25.0, 25.0, 50.0, 50.0);
+    overlap.plates[0].holes.push_back({30.0, 30.0, 10.0});
+    check(has(cbfem::ParametricMesher {}.mesh(overlap).issues, Issue::Kind::MethodLimit, "plates.b.cutouts"), "furo com o bloco sobre o recorte: LIMITE DO METODO");
+    JointModel across = stemModel(0.0, 60.0);
+    across.plates[0].cutouts.push_back({20.0, 80.0, 40.0, 120.0});   // a linha de solda v = 100 passa pelo recorte
+    check(has(cbfem::ParametricMesher {}.mesh(across).issues, Issue::Kind::MethodLimit, "welds.c"), "linha de solda atravessando o recorte: LIMITE DO METODO");
+    JointModel attachedCut = stemModel(0.0, 60.0);
+    attachedCut.plates[1].cutouts.push_back({10.0, 10.0, 20.0, 20.0});
+    check(has(cbfem::ParametricMesher {}.mesh(attachedCut).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com recorte: LIMITE DO METODO");
+}
+
 // ---------------------------------------------------------------- template x banco de testes do G1c
 
 void templateResults()
@@ -548,7 +830,9 @@ void endActions()
             const double ratio = r.initialStiffness / EIoverL;
             check(ratio > 0.90 && ratio < 1.03, "momento puro: rigidez inicial = E I / L da viga em balanco (+-10 %) [razao " + std::to_string(ratio) + "]", ratio, 1.0);
             const double capacity = r.loadFactorAtLimit * momentValue / Mp;
-            check(capacity > 0.90 && capacity < 1.40, "momento puro: capacidade entre 0,9 e 1,4 do momento plastico [razao " + std::to_string(capacity) + "]", capacity, 1.0);
+            // Mrd/Mp acima de 1: a integracao Lobatto 5 na espessura excede o momento da secao parcialmente plastificada em 6,4 %
+            // (medido no teste de secao, shell_ep.h); o encruamento E/1000 ate 5 % de deformacao e o limite acrescentam menos de 2 %.
+            check(capacity >= 1.0 && capacity < 1.0 + 0.064 + 0.02, "momento puro: Mrd/Mp entre 1,0 e 1,084 (excesso conhecido do Lobatto 5 + encruamento) [razao " + std::to_string(capacity) + "]", capacity, 1.0);
             below(r.equilibriumError, 1e-5, "momento puro: equilibrio das reacoes");
             std::printf("[medida] momento puro: Mrd/Mp = %.3f; rigidez/(EI/L) = %.3f; %zu elementos\n", capacity, ratio, r.elements);
         }
@@ -668,6 +952,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}},
                      argc, argv);
 }

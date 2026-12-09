@@ -5,6 +5,7 @@
 #include "tstub_book.h"
 
 #include <filesystem>
+#include <cstdlib>
 #include <fstream>
 #include <ctime>
 #include <sstream>
@@ -397,6 +398,10 @@ int main(int argc, char **argv)
     if (argc < 2) {
         std::printf("uso: cbfem_host_tests <cbfem_host.exe> [grupo]\n");
         return 2;
+    }
+    if (argc >= 4 && std::string(argv[1]) == "--dump-input") {   // auxiliar: grava o input.json do T-stub do livro (para o visualizador e o IDEA)
+        std::ofstream(fs::u8path(argv[2]), std::ios::binary) << input(std::atof(argv[3]), 4096).dump();
+        return 0;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
     return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
