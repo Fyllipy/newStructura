@@ -483,3 +483,10 @@ As suítes do módulo ficam na árvore dos solvers, fora do `ctest` principal (p
 
 ### Testes (09/12/2026)
 ctest ON 71/71, OFF 72/72; fem 31, cbfem 72, engine 99, tstub 61, joint 113 (inclui `casos`); host nos ctest. Memória livre mínima 7,5 GB, CPU média 10 a 12 %, máxima 26 %. Sem diff em golden e solvers versionados. Arquivos compartilhados tocados: nenhum.
+
+### Adendo 4, primeira parte (09/12/2026)
+**Concluídos e commitados (fc679e2, ec61f1e):** D9 servidor (`modules`, `/license/module-token`, `MODULE_NOT_LICENSED`, botão no painel; 18 testes, mutação 6 de 7 detectadas, 1 equivalente), D9 cliente C++ (`VerifyModuleToken`, `RequestModuleToken`, interoperabilidade servidor para C++), distribuição do host só na Comercial (`cmake/Distribute.cmake`, `installer/structura.nsi`, teste `cmake/tests/distribute_host_test.cmake`), roteiro do A1 com servidor falso (14 testes; achou e corrigiu a checagem de localhost por prefixo). Suíte do servidor: 232 passam; 4 falhas `test_cpp_*` em `test_m2_integrity.py` são do g++ do ambiente e não tocam arquivos alterados.
+**Escrito e NÃO compilado (não commitado):** verificação do token no `cbfem_host` (`--require-entitlement`, stdin, saída 3; `entitlement.*`, `vendor/`), A2.1 (`RigidLinkElement`, nó mestre, controle de deslocamento, `Load::point`) com seus testes, C1b (`medida-fina`).
+**Motivo:** memória livre de 3,5 a 4,4 GB durante toda a sessão, abaixo da regra de 6 GB (uso de outros programas do dono; nada encerrado). O script esperou 10 min três vezes.
+**Não iniciados:** A2.3 a A2.5, A3, A4. Motivo técnico: dependem de compilar e rodar o núcleo (mesher e análise), e o A4 exige compilar o aplicativo com Qt e VTK, mais pesado que o módulo.
+**Não feito (decisão do dono):** A1 execução (rede do IDEA), C2 refeito (testes das quatro suítes só após compilar).
