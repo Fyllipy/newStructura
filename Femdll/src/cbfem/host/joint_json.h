@@ -15,6 +15,11 @@ using Json = nlohmann::json;
 constexpr const char *kInputSchema = "structura.cbfem.input";
 constexpr const char *kResultSchema = "structura.cbfem.result";
 constexpr int kSchemaVersion = 1;
+constexpr const char *kEngineVersion = "0.2";
+
+/// Identidade do resultado: SHA-256 so da entrada de engenharia e da versao do motor. Limite de memoria e frequencia de campos
+/// nao mudam o resultado e portanto nao entram.
+std::string identityText(const struct Input &input);
 
 struct Input {
     JointModel model;
@@ -27,6 +32,7 @@ Json toJson(const Input &input);
 /// volta sem ele e a validacao o aponta como FALTA INFORMAR.
 bool fromJson(const Json &document, Input &input, std::string &error);
 
-Json resultToJson(const JointResult &result, const std::string &inputHash, const std::string &fieldsIndex);
+/// `fields`: objeto de indices de campos, ou nulo quando nao ha campos.
+Json resultToJson(const JointResult &result, const std::string &inputHash, const Json &fields);
 
 } // namespace cbfem::json_io

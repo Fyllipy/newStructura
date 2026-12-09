@@ -134,7 +134,7 @@ struct JointModel {
     std::vector<Weld> welds;
     std::vector<Contact> contacts;
     std::vector<Support> supports;
-    LoadCase loadCase;
+    std::vector<LoadCase> loadCases;   ///< cada caso e resolvido sozinho; vale o de maior aproveitamento
     Criterion criterion;
     MeshSettings mesh;
     MeshRule meshRule;

@@ -12,6 +12,7 @@
 namespace cbfem {
 
 struct JointCurvePoint {
+    std::string caseId;          ///< caso de carga a que o passo pertence
     double loadFactor {0.0};     ///< forca resistida / forca do caso
     double displacement {0.0};   ///< da garra, na direcao da forca
 };
@@ -30,6 +31,20 @@ struct JointWeldResult {
 
 enum class JointStatus { Ok, Unverifiable, Failed };
 
+/// Resultado de um caso de carga. O JointResult repete, no topo, o do caso de maior aproveitamento.
+struct JointCaseResult {
+    std::string id;
+    JointStatus status {JointStatus::Failed};
+    std::string failure;
+    double loadFactorAtLimit {0.0};
+    double utilization {0.0};
+    std::string governingComponent;
+    double maxPlateStrain {0.0};
+    double equilibriumError {0.0};
+    std::vector<JointCurvePoint> curve;
+    std::vector<JointBoltResult> bolts;
+};
+
 struct JointResult {
     JointStatus status {JointStatus::Failed};
     std::vector<Issue> issues;            ///< motivo quando Unverifiable
@@ -47,6 +62,8 @@ struct JointResult {
     std::vector<std::string> assumptions, warnings;
     std::size_t elements {0}, dofs {0};
     AnalysisResult solver;
+    std::vector<JointCaseResult> cases;   ///< um por caso de carga, na ordem do modelo
+    std::string governingCase;            ///< id do caso de maior aproveitamento
 };
 
 /// Modelo de calculo montado: usado tambem pela exportacao de campos.

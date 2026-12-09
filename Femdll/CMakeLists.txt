@@ -130,3 +130,6 @@ add_test(NAME cbfem_tstub_tests COMMAND cbfem_tstub_tests)
 #   CBFEM_LENTO=1 ctest -C Release -L lento
 add_test(NAME cbfem_lento COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:cbfem_tests> -DGROUP=furo-fino -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_slow.cmake)
 set_tests_properties(cbfem_lento PROPERTIES LABELS lento SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" TIMEOUT 3600)
+# C1: convergencia da malha do T-stub (3, 2 e 1,5 mm); minutos, so com CBFEM_LENTO=1
+add_test(NAME cbfem_tstub_lento COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:cbfem_tstub_tests> -DGROUP=malha-fina -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_slow.cmake)
+set_tests_properties(cbfem_tstub_lento PROPERTIES LABELS lento SKIP_REGULAR_EXPRESSION "NAO EXECUTADO" TIMEOUT 7200)

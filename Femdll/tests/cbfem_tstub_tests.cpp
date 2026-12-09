@@ -637,6 +637,28 @@ void tstubMeshStudy()
     }
 }
 
+/// C1 (09/12/2026): a referencia de 2 mm ainda converge? Malhas de 3, 2 e 1,5 mm no T-stub de 10, 25 e 30 mm. Lento (label `lento`).
+void fineMeshStudy()
+{
+    for (const double tf : {10.0, 25.0, 30.0}) {
+        double previous = 0.0;
+        for (const auto &[size, hole] : {std::pair {3.0, 6}, std::pair {2.0, 8}, std::pair {1.5, 8}}) {
+            TStub t = elementary(tf);
+            t.elementSize = size;
+            t.holeDivisions = t.radialDivisions = hole;
+            const TStubResult r = runTStub(t);
+            char label[64];
+            std::snprintf(label, sizeof label, "malha fina %.1f mm, tf%.0f", size, tf);
+            report(label, t, r);
+            check(r.ok, std::string(label) + ": chega ao criterio");
+            if (previous > 0.0) {
+                std::printf("[medida] %s: diferenca para a malha anterior = %.2f %%\n", label, 100.0 * (r.resistance / previous - 1.0));
+            }
+            previous = r.resistance;
+        }
+    }
+}
+
 void tstubSolvers()
 {
     for (const auto solver : {cbfem::LinearSolver::Ldlt, cbfem::LinearSolver::Lu}) {
@@ -797,7 +819,7 @@ int main(int argc, char **argv)
         {"malha", meshChecks},              {"tres-modos", tstubThreeModes},
     };
     if (argc > 1) {   // lentos: so quando pedidos
-        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}, {"medida", measureStudy}, {"espessura", thicknessStudy}});
+        groups.insert(groups.end(), {{"malha-tstub", tstubMeshStudy}, {"d5", tstubSolvers}, {"sensibilidade", sensitivity}, {"livro", bookTable}, {"medida", measureStudy}, {"espessura", thicknessStudy}, {"malha-fina", fineMeshStudy}});
     }
     return runGroups(groups, argc, argv);
 }

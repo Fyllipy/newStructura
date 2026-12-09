@@ -73,10 +73,12 @@ std::string text(const char *format, double value)
 
 } // namespace
 
-JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onStep)
+/// Um caso de carga (o modelo recebido tem exatamente um).
+static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallback &onStep, std::size_t caseIndex)
 {
     JointResult out;
     out.assumptions = model.assumptions;
+    const std::string caseId = model.loadCases.front().id;
     JointFe fe;
     fe.mesh = ParametricMesher {}.mesh(model);
     if (!fe.mesh.issues.empty()) {
@@ -218,7 +220,7 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
             }
         }
     }
-    const Load &load = model.loadCase.loads.front();
+    const Load &load = model.loadCases.front().loads.front();
     int direction = 0;
     load.force.cwiseAbs().maxCoeff(&direction);
     fe.reference = std::abs(load.force(direction));
@@ -234,7 +236,7 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         const int dof = 6 * n + direction;
         if (fixed.count({dof, 0.0})) {
             out.status = JointStatus::Unverifiable;
-            out.issues.push_back({Issue::Kind::Invalid, "loadCase.loads[0]", "DADO INVALIDO: borda carregada presa na direcao da forca"});
+            out.issues.push_back({Issue::Kind::Invalid, "loadCases[" + std::to_string(caseIndex) + "].loads[0]", "DADO INVALIDO: borda carregada presa na direcao da forca"});
             return out;
         }
         fe.loadedDofs.push_back(dof);
@@ -296,7 +298,11 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         if (displacement > 0.0 && out.initialStiffness == 0.0) {
             out.initialStiffness = factor * fe.reference / displacement;
         }
-        out.curve.push_back({factor, displacement});
+        JointCurvePoint point;
+        point.caseId = caseId;
+        point.loadFactor = factor;
+        point.displacement = displacement;
+        out.curve.push_back(point);
         out.maxPlateStrain = plateStrain;
         if (record.factor > 0.0 && ratio >= 1.0) {
             const double f = (1.0 - previousRatio) / std::max(ratio - previousRatio, 1e-12);
@@ -388,6 +394,59 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         out.utilization = 1.0 / out.loadFactorAtLimit;
     }
     return out;
+}
+
+JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onStep)
+{
+    JointResult out;
+    out.assumptions = model.assumptions;
+    const std::vector<Issue> issues = validateJointModel(model);
+    if (!issues.empty()) {
+        out.status = JointStatus::Unverifiable;
+        out.issues = issues;
+        return out;
+    }
+    std::vector<JointResult> each;
+    for (std::size_t c = 0; c < model.loadCases.size(); ++c) {
+        JointModel single = model;
+        single.loadCases = {model.loadCases[c]};
+        each.push_back(analyzeLoadCase(single, onStep, c));
+        if (each.back().status != JointStatus::Ok) {
+            // um caso sem resultado tira o resultado da ligacao: o dos outros casos nao pode valer sozinho
+            JointResult failed = each.back();
+            failed.utilization = 0.0;
+            failed.loadFactorAtLimit = 0.0;
+            if (failed.status == JointStatus::Failed) {
+                failed.failure = "caso " + model.loadCases[c].id + ": " + failed.failure;
+            }
+            return failed;
+        }
+    }
+    std::size_t governing = 0;
+    for (std::size_t c = 1; c < each.size(); ++c) {
+        if (each[c].utilization > each[governing].utilization) {
+            governing = c;
+        }
+    }
+    JointResult top = each[governing];
+    top.governingCase = model.loadCases[governing].id;
+    for (std::size_t c = 0; c < each.size(); ++c) {
+        JointCaseResult r;
+        r.id = model.loadCases[c].id;
+        r.status = each[c].status;
+        r.loadFactorAtLimit = each[c].loadFactorAtLimit;
+        r.utilization = each[c].utilization;
+        r.governingComponent = each[c].governingComponent;
+        r.maxPlateStrain = each[c].maxPlateStrain;
+        r.equilibriumError = each[c].equilibriumError;
+        r.curve = each[c].curve;
+        r.bolts = each[c].bolts;
+        top.cases.push_back(std::move(r));
+    }
+    if (each.size() > 1) {
+        top.assumptions.push_back("casos de carga resolvidos separadamente; vale o de maior aproveitamento (" + top.governingCase + ")");
+    }
+    return top;
 }
 
 } // namespace cbfem

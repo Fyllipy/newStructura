@@ -171,11 +171,14 @@ Json toJson(const Input &input)
         j["supports"].push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]},
                                  {"fixed", std::vector<bool>(x.fixed, x.fixed + 6)}});
     }
-    Json loads = Json::array();
-    for (const auto &x : m.loadCase.loads) {
-        loads.push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]}, {"force", vec(x.force)}, {"moment", vec(x.moment)}});
+    j["loadCases"] = Json::array();
+    for (const auto &lc : m.loadCases) {
+        Json loads = Json::array();
+        for (const auto &x : lc.loads) {
+            loads.push_back({{"id", x.id}, {"plate", x.plate}, {"edge", kEdges[static_cast<int>(x.edge)]}, {"force", vec(x.force)}, {"moment", vec(x.moment)}});
+        }
+        j["loadCases"].push_back({{"id", lc.id}, {"loads", loads}});
     }
-    j["loadCase"] = {{"id", m.loadCase.id}, {"loads", loads}};
     Json c {{"provisional", m.criterion.provisional}};
     if (m.criterion.strainMeasure) {
         c["strainMeasure"] = "equivalentPlasticPointPeak";
@@ -211,7 +214,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         input = Input {};
         JointModel &m = input.model;
         const Json &j = object(document, "$", {"schema", "version", "units", "materials", "plates", "members", "boltGroups", "welds", "contacts",
-                                              "supports", "loadCase", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields"});
+                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields"});
         if (string(j, "schema", "$") != kInputSchema || integer(j, "version", "$", 0) != kSchemaVersion) {
             fail("$.schema", "esquema ou versao nao suportados");
         }
@@ -304,19 +307,21 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             }
             m.supports.push_back(s);
         }
-        if (j.contains("loadCase")) {
-            const Json &lc = object(j["loadCase"], "loadCase", {"id", "loads"});
-            m.loadCase.id = string(lc, "id", "loadCase");
-            for (const auto &o : list(lc, "loads", "loadCase")) {
-                object(o, "loadCase.loads", {"id", "plate", "edge", "force", "moment"});
+        for (const auto &lcj : list(j, "loadCases", "$")) {
+            const Json &lc = object(lcj, "loadCases", {"id", "loads"});
+            LoadCase loadCase;
+            loadCase.id = string(lc, "id", "loadCases");
+            for (const auto &o : list(lc, "loads", "loadCases")) {
+                object(o, "loadCases.loads", {"id", "plate", "edge", "force", "moment"});
                 Load load;
-                load.id = string(o, "id", "loadCase.loads");
-                load.plate = string(o, "plate", "loadCase.loads");
-                load.edge = edge(o, "loadCase.loads");
-                load.force = vector(o, "force", "loadCase.loads", load.force);
-                load.moment = vector(o, "moment", "loadCase.loads", load.moment);
-                m.loadCase.loads.push_back(load);
+                load.id = string(o, "id", "loadCases.loads");
+                load.plate = string(o, "plate", "loadCases.loads");
+                load.edge = edge(o, "loadCases.loads");
+                load.force = vector(o, "force", "loadCases.loads", load.force);
+                load.moment = vector(o, "moment", "loadCases.loads", load.moment);
+                loadCase.loads.push_back(load);
             }
+            m.loadCases.push_back(loadCase);
         }
         if (j.contains("criterion")) {
             const Json &c = object(j["criterion"], "criterion",
@@ -373,12 +378,20 @@ bool fromJson(const Json &document, Input &input, std::string &error)
     return false;
 }
 
-Json resultToJson(const JointResult &r, const std::string &inputHash, const std::string &fieldsIndex)
+std::string identityText(const Input &input)
+{
+    Json j = toJson(input);
+    j.erase("limits");
+    j.erase("fields");
+    return std::string(kEngineVersion) + "\n" + j.dump();
+}
+
+Json resultToJson(const JointResult &r, const std::string &inputHash, const Json &fields)
 {
     Json j;
     j["schema"] = kResultSchema;
     j["version"] = kSchemaVersion;
-    j["engine"] = {{"core", "0.2"}, {"inputHash", inputHash}};
+    j["engine"] = {{"core", kEngineVersion}, {"inputHash", inputHash}};
     j["status"] = r.status == JointStatus::Ok ? "ok" : (r.status == JointStatus::Unverifiable ? "unverifiable" : "failed");
     j["unverifiable"] = Json::array();
     for (const auto &i : r.issues) {
@@ -411,8 +424,22 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const std:
     for (const auto &w : r.welds) {
         j["welds"].push_back({{"id", w.id}, {"maxEquivalentPlasticStrain", w.maxEquivalentPlasticStrain}});
     }
-    if (!fieldsIndex.empty()) {
-        j["fields"] = {{"index", fieldsIndex}, {"schemaVersion", 1}};
+    j["governingCase"] = r.governingCase;
+    j["cases"] = Json::array();
+    for (const auto &c : r.cases) {
+        Json bolts = Json::array();
+        for (const auto &b : c.bolts) {
+            bolts.push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
+        }
+        Json curve = Json::array();
+        for (const auto &p : c.curve) {
+            curve.push_back({{"loadFactor", p.loadFactor}, {"displacement", p.displacement}});
+        }
+        j["cases"].push_back({{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization}, {"loadFactorAtLimit", c.loadFactorAtLimit},
+                              {"governing", {{"component", c.governingComponent}}}, {"equilibriumError", c.equilibriumError}, {"bolts", bolts}, {"curve", curve}});
+    }
+    if (!fields.is_null()) {
+        j["fields"] = fields;
     }
     j["performance"] = {{"elements", r.elements}, {"dofs", r.dofs}, {"assemblySeconds", r.solver.assemblySeconds},
                         {"solveSeconds", r.solver.solveSeconds}};

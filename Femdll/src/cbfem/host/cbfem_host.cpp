@@ -6,8 +6,10 @@
 #include "joint_json.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <new>
 
 #ifndef NOMINMAX
@@ -79,6 +81,12 @@ int run(const fs::path &job)
     // um resultado antigo nunca pode passar por resultado desta execucao
     fs::remove(job / "result.json", error);
     fs::remove(job / "fields.pvd", error);
+    for (const auto &entry : fs::directory_iterator(job, error)) {
+        const std::string name = entry.path().filename().string();
+        if (name.rfind("fields_c", 0) == 0 && entry.path().extension() == ".pvd") {
+            fs::remove(entry.path(), error);
+        }
+    }
     fs::remove_all(job / "fields", error);
 
     std::ifstream file(job / "input.json", std::ios::binary);
@@ -103,21 +111,33 @@ int run(const fs::path &job)
     }
     progress({{"phase", "start"}});
 
-    std::vector<cbfem::PvdEntry> entries;
+    // campos: um indice por caso (um so, "fields.pvd", quando ha um caso)
+    const bool multiple = input.model.loadCases.size() > 1;
+    std::vector<std::string> caseOrder;
+    std::map<std::string, std::vector<cbfem::PvdEntry>> entries;
     bool fieldsFailed = false;
     cbfem::JointResult result = cbfem::analyzeJoint(input.model, [&](const cbfem::JointFe &fe, const cbfem::JointCurvePoint &point,
                                                                       const Eigen::VectorXd &u, int step) {
         progress({{"phase", "solve"}, {"step", step}, {"loadFactor", point.loadFactor}});
         if (input.fieldsEvery > 0 && step % input.fieldsEvery == 0) {
             fs::create_directories(job / "fields");
-            char name[32];
-            std::snprintf(name, sizeof name, "step_%05d.vtu", step);
+            auto position = std::find(caseOrder.begin(), caseOrder.end(), point.caseId);
+            if (position == caseOrder.end()) {
+                caseOrder.push_back(point.caseId);
+                position = caseOrder.end() - 1;
+            }
+            char name[48];
+            if (multiple) {
+                std::snprintf(name, sizeof name, "c%d_step_%05d.vtu", static_cast<int>(position - caseOrder.begin()), step);
+            } else {
+                std::snprintf(name, sizeof name, "step_%05d.vtu", step);
+            }
             std::string notes = input.model.meshRule.declaredBias.empty() ? "INDICATIVO: sem regra de malha" : "PROVISORIO: " + input.model.meshRule.declaredBias;
             if (!cbfem::writeVtu((job / "fields" / name).u8string(), input.model, fe, u, notes)) {
                 fieldsFailed = true;
                 return false;
             }
-            entries.push_back({point.loadFactor, std::string("fields/") + name});
+            entries[point.caseId].push_back({point.loadFactor, std::string("fields/") + name});
         }
         return true;
     });
@@ -125,11 +145,22 @@ int run(const fs::path &job)
         std::fprintf(stderr, "nao foi possivel gravar os campos\n");
         return Internal;
     }
-    std::string index;
-    if (!entries.empty() && cbfem::writePvd((job / "fields.pvd").u8string(), entries)) {
-        index = "fields.pvd";
+    Json fields;
+    if (!multiple && !caseOrder.empty()) {
+        if (cbfem::writePvd((job / "fields.pvd").u8string(), entries[caseOrder[0]])) {
+            fields = {{"index", "fields.pvd"}, {"schemaVersion", 1}};
+        }
+    } else if (multiple && !caseOrder.empty()) {
+        Json indices = Json::object();
+        for (std::size_t c = 0; c < caseOrder.size(); ++c) {
+            const std::string file = "fields_c" + std::to_string(c) + ".pvd";
+            if (cbfem::writePvd((job / file).u8string(), entries[caseOrder[c]])) {
+                indices[caseOrder[c]] = file;
+            }
+        }
+        fields = {{"indices", indices}, {"schemaVersion", 1}};
     }
-    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::toJson(input).dump()), index);
+    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::identityText(input)), fields);
     if (!writeAtomically(job / "result.json", out.dump(1))) {
         std::fprintf(stderr, "nao foi possivel gravar result.json\n");
         return Internal;

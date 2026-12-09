@@ -185,25 +185,38 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         unique(model.supports[i].id, at("supports", i));
         knownPlate(model.supports[i].plate, at("supports", i) + ".plate");
     }
-    if (model.loadCase.loads.empty()) {
-        add(Issue::Kind::Missing, "loadCase.loads", "FALTA INFORMAR: nenhum carregamento");
+    if (model.loadCases.empty()) {
+        add(Issue::Kind::Missing, "loadCases", "FALTA INFORMAR: nenhum caso de carga");
     }
-    if (model.loadCase.loads.size() > 1) {
-        add(Issue::Kind::MethodLimit, "loadCase.loads", "LIMITE DO METODO: uma carga por caso nesta fase");
-    }
-    for (std::size_t i = 0; i < model.loadCase.loads.size(); ++i) {
-        const auto &l = model.loadCase.loads[i];
-        const std::string p = at("loadCase.loads", i);
-        knownPlate(l.plate, p + ".plate");
-        int components = 0;
-        for (int d = 0; d < 3; ++d) {
-            components += l.force(d) != 0.0 ? 1 : 0;
+    std::set<std::string> caseIds;
+    for (std::size_t c = 0; c < model.loadCases.size(); ++c) {
+        const std::string cp = at("loadCases", c);
+        const auto &lc = model.loadCases[c];
+        if (lc.id.empty()) {
+            add(Issue::Kind::Missing, cp + ".id", "FALTA INFORMAR");
+        } else if (!caseIds.insert(lc.id).second) {
+            add(Issue::Kind::Invalid, cp + ".id", "DADO INVALIDO: identificador repetido");
         }
-        if (!l.force.allFinite() || (components == 0 && l.moment.isZero())) {
-            add(Issue::Kind::Invalid, p + ".force", "DADO INVALIDO: carga nula ou nao finita");
+        if (lc.loads.empty()) {
+            add(Issue::Kind::Missing, cp + ".loads", "FALTA INFORMAR: nenhum carregamento");
         }
-        if (components > 1 || !l.moment.isZero() || l.edge == Edge::All) {
-            add(Issue::Kind::MethodLimit, p, "LIMITE DO METODO: so forca num eixo global, numa borda; momento e forca inclinada nao implementados");
+        if (lc.loads.size() > 1) {
+            add(Issue::Kind::MethodLimit, cp + ".loads", "LIMITE DO METODO: uma carga por caso nesta fase");
+        }
+        for (std::size_t i = 0; i < lc.loads.size(); ++i) {
+            const auto &l = lc.loads[i];
+            const std::string p = cp + ".loads[" + std::to_string(i) + "]";
+            knownPlate(l.plate, p + ".plate");
+            int components = 0;
+            for (int d = 0; d < 3; ++d) {
+                components += l.force(d) != 0.0 ? 1 : 0;
+            }
+            if (!l.force.allFinite() || (components == 0 && l.moment.isZero())) {
+                add(Issue::Kind::Invalid, p + ".force", "DADO INVALIDO: carga nula ou nao finita");
+            }
+            if (components > 1 || !l.moment.isZero() || l.edge == Edge::All) {
+                add(Issue::Kind::MethodLimit, p, "LIMITE DO METODO: so forca num eixo global, numa borda; momento e forca inclinada nao implementados");
+            }
         }
     }
     const auto &c = model.criterion;

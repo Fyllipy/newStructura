@@ -167,6 +167,74 @@ void cancel()
     check(!fs::exists(job / "result.json"), "cancelado: sem result.json, logo sem resultado");
 }
 
+void contract()
+{
+    // versao do esquema desconhecida e entrada ausente: codigo 2, sem resultado
+    Json future = input(50, 512);
+    future["version"] = 2;
+    fs::path job = jobFolder("versao", future.dump());
+    Run r = run(job);
+    check(r.exit == 2 && !fs::exists(job / "result.json") && r.out.find("versao") != std::string::npos, "versao do esquema desconhecida: codigo 2 e motivo", r.exit, 2);
+    job = jobFolder("sem-entrada", "");
+    fs::remove(job / "input.json");
+    r = run(job);
+    check(r.exit == 2 && !fs::exists(job / "result.json"), "sem input.json: codigo 2", r.exit, 2);
+
+    // sem campos: resultado ok, sem indice de campos
+    job = jobFolder("sem-campos", input(50, 512, 0).dump());
+    r = run(job);
+    Json out = readResult(job);
+    check(r.exit == 0 && out.value("status", "") == "ok" && !out.contains("fields") && !fs::exists(job / "fields.pvd") && !fs::exists(job / "fields"),
+          "fields.every = 0: sem campos e sem indice", r.exit, 0);
+
+    // identidade do resultado: a mesma entrada de engenharia da o mesmo hash, e o hash NAO depende de limite de memoria nem de frequencia de campos
+    const auto hashOf = [&](const char *name, const Json &in) {
+        const fs::path j = jobFolder(name, in.dump());
+        run(j);
+        const Json o = readResult(j);
+        return o.is_object() && o.contains("engine") ? o["engine"].value("inputHash", "") : std::string();
+    };
+    const std::string base = hashOf("hash-a", input(50, 512, 1));
+    check(base.size() == 64 && base == hashOf("hash-b", input(50, 512, 1)), "mesma entrada, mesmo hash");
+    check(base == hashOf("hash-c", input(50, 1024, 0)), "limite de memoria e campos nao mudam o hash (identidade do resultado)");
+    Json force = input(50, 512, 1);
+    force["loadCases"][0]["loads"][0]["force"][2] = 12345.0;
+    check(base != hashOf("hash-d", force), "forca diferente, hash diferente");
+    Json steel = input(50, 512, 1);
+    steel["materials"][0]["fy"] = 355.0;
+    check(base != hashOf("hash-e", steel), "aco diferente, hash diferente");
+}
+
+
+void loadCasesHost()
+{
+    Json in = input(20, 512, 1);
+    Json second = in["loadCases"][0];
+    second["id"] = "metade";
+    second["loads"][0]["force"][2] = 0.5 * second["loads"][0]["force"][2].get<double>();
+    in["loadCases"].push_back(second);
+    const fs::path job = jobFolder("casos", in.dump());
+    const Run r = run(job);
+    const Json out = readResult(job);
+    check(r.exit == 0 && out.value("status", "") == "ok", "dois casos: ok (" + out.value("status", "?") + ")", r.exit, 0);
+    if (!out.is_object() || !out.contains("cases")) {
+        check(false, "result.json traz um resultado por caso");
+        return;
+    }
+    check(out["cases"].size() == 2 && out["cases"][0]["id"] == "tracao" && out["cases"][1]["id"] == "metade", "cases na ordem do modelo");
+    check(out.value("governingCase", "") == "tracao", "governa o caso de maior aproveitamento: " + out.value("governingCase", ""));
+    check(std::abs(out["cases"][1]["utilization"].get<double>() - 0.5 * out["cases"][0]["utilization"].get<double>()) < 1e-6, "aproveitamento proporcional a forca");
+    check(out["utilization"].get<double>() == out["cases"][0]["utilization"].get<double>(), "aproveitamento do topo = o do caso que governa");
+    check(out.contains("fields") && out["fields"].contains("indices") && out["fields"]["indices"].size() == 2, "um indice de campos por caso");
+    bool files = out.contains("fields") && out["fields"].contains("indices");
+    if (files) {
+        for (const auto &[caseId, file] : out["fields"]["indices"].items()) {
+            files = files && fs::exists(job / fs::u8path(file.get<std::string>()));
+        }
+    }
+    check(files, "os indices dos casos existem");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -176,6 +244,6 @@ int main(int argc, char **argv)
         return 2;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"contrato", contract}, {"casos", loadCasesHost}},
                      argc - 1, argv + 1);
 }

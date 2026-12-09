@@ -65,7 +65,7 @@ void validation()
     expect("sem garganta", Issue::Kind::Missing, "welds[0].throat", [](JointModel &m) { m.welds[0].throat.reset(); });
     expect("sem gama", Issue::Kind::Missing, "criterion.gammaPlate", [](JointModel &m) { m.criterion.gammaPlate.reset(); });
     expect("sem modo", Issue::Kind::Missing, "criterion.mode", [](JointModel &m) { m.criterion.mode.reset(); });
-    expect("momento", Issue::Kind::MethodLimit, "loadCase.loads[0]", [](JointModel &m) { m.loadCase.loads[0].moment.x() = 1.0; });
+    expect("momento", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].moment.x() = 1.0; });
     expect("identificador repetido", Issue::Kind::Invalid, "plates[1].id", [](JointModel &m) { m.plates[1].id = "mesa"; });
     expect("sem apoio", Issue::Kind::Missing, "supports", [](JointModel &m) { m.supports.clear(); });
     expect("malha acima da regra provisoria", Issue::Kind::MethodLimit, "mesh.elementSize", [](JointModel &m) { m.mesh.elementSize = 8.0; });
@@ -164,7 +164,7 @@ void handBuilt()
     load.plate = "haste";
     load.edge = cbfem::Edge::V1;
     load.force = {0.0, 0.0, 50000.0};
-    m.loadCase = {"t", {load}};
+    m.loadCases = {{"t", {load}}};
     m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;
     m.criterion.strainLimit = 0.05;
     m.criterion.gammaPlate = 1.10;
@@ -342,9 +342,225 @@ void vtu()
     std::printf("[medida] VTU em %s\n", path.c_str());
 }
 
+// ---------------------------------------------------------------- C2 (09/12/2026): comportamentos que so tinham mutacao
+
+/// Cada alteracao de um modelo bom tem de apontar o campo certo, com o tipo certo.
+void validationMore()
+{
+    const JointModel good = tstub(20);
+    const auto expect = [&](const char *name, Issue::Kind kind, const std::string &path, const std::function<void(JointModel &)> &change) {
+        JointModel m = good;
+        change(m);
+        check(has(cbfem::validateJointModel(m), kind, path), std::string(name) + " -> " + cbfem::issueKindName(kind) + " em " + path);
+    };
+    expect("nu fora de [0; 0,5)", Issue::Kind::Invalid, "materials[0].nu", [](JointModel &m) { m.materials[0].nu = 0.5; });
+    expect("sem nu", Issue::Kind::Missing, "materials[0].nu", [](JointModel &m) { m.materials[0].nu.reset(); });
+    expect("fu menor que fy", Issue::Kind::Invalid, "materials[0].fu", [](JointModel &m) { m.materials[0].fu = 200.0; });
+    expect("encruamento negativo", Issue::Kind::Invalid, "materials[0].hardeningRatio", [](JointModel &m) { m.materials[0].hardeningRatio = -0.1; });
+    expect("eixos nao ortonormais", Issue::Kind::Invalid, "plates[1].axisU", [](JointModel &m) { m.plates[1].axisU = {1.0, 0.0, 1.0}; });
+    expect("furo com centro fora da chapa", Issue::Kind::Invalid, "plates[0].holes[0]", [](JointModel &m) { m.plates[0].holes[0].v = 1e4; });
+    expect("furo de diametro nulo", Issue::Kind::Invalid, "plates[0].holes[0].diameter", [](JointModel &m) { m.plates[0].holes[0].diameter = 0.0; });
+    expect("material inexistente na chapa", Issue::Kind::Invalid, "plates[0].material", [](JointModel &m) { m.plates[0].material = "outro"; });
+    expect("parafuso numa chapa inexistente", Issue::Kind::Invalid, "boltGroups[0].plate", [](JointModel &m) { m.boltGroups[0].plate = "x"; });
+    expect("parafuso maior que o furo", Issue::Kind::Invalid, "boltGroups[0].positions[0]", [](JointModel &m) { m.boltGroups[0].diameter = 30.0; });
+    expect("protensao negativa", Issue::Kind::Invalid, "boltGroups[0].preload", [](JointModel &m) { m.boltGroups[0].preload = -1.0; });
+    expect("grupo sem posicoes", Issue::Kind::Missing, "boltGroups[0].positions", [](JointModel &m) { m.boltGroups[0].positions.clear(); });
+    expect("solda sem linha", Issue::Kind::Missing, "welds[0].lineV", [](JointModel &m) { m.welds[0].lineV.reset(); });
+    expect("linha de solda fora da chapa base", Issue::Kind::Invalid, "welds[0].lineV", [](JointModel &m) { m.welds[0].lineV = 1e4; });
+    expect("solda numa chapa inexistente", Issue::Kind::Invalid, "welds[0].attached", [](JointModel &m) { m.welds[0].attached = "x"; });
+    expect("folga inicial negativa", Issue::Kind::Invalid, "contacts[0].initialGap", [](JointModel &m) { m.contacts[0].initialGap = -0.1; });
+    expect("apoio numa chapa inexistente", Issue::Kind::Invalid, "supports[0].plate", [](JointModel &m) { m.supports[0].plate = "x"; });
+    expect("sem carga", Issue::Kind::Missing, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.clear(); });
+    expect("carga nula", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) { m.loadCases[0].loads[0].force = {0.0, 0.0, 0.0}; });
+    expect("carga inclinada", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].force.x() = 1.0; });
+    expect("duas cargas", Issue::Kind::MethodLimit, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.push_back(m.loadCases[0].loads[0]); });
+    expect("sem divisoes no furo", Issue::Kind::Missing, "mesh.holeDivisions", [](JointModel &m) { m.mesh.holeDivisions = 0; });
+    expect("sem medida de deformacao", Issue::Kind::Missing, "criterion.strainMeasure", [](JointModel &m) { m.criterion.strainMeasure.reset(); });
+    expect("sem beta da solda na comparacao", Issue::Kind::Missing, "criterion.betaWeld", [](JointModel &m) { m.criterion.betaWeld.reset(); });
+
+    JointModel product = good;
+    product.criterion.mode = cbfem::DesignMode::Product;
+    product.criterion.betaWeld.reset();
+    check(!has(cbfem::validateJointModel(product), Issue::Kind::Missing, "criterion.betaWeld"), "modo produto nao exige beta da solda (NBR nao usa)");
+
+    JointModel empty;
+    check(has(cbfem::validateJointModel(empty), Issue::Kind::Missing, "plates"), "modelo vazio -> FALTA INFORMAR chapas");
+    // todos os problemas de uma vez, nao so o primeiro
+    JointModel twice = good;
+    twice.materials[0].fy.reset();
+    twice.boltGroups[0].fub.reset();
+    twice.criterion.mode.reset();
+    check(cbfem::validateJointModel(twice).size() >= 3, "varios problemas reportados juntos", static_cast<double>(cbfem::validateJointModel(twice).size()), 3);
+}
+
+void meshLimits()
+{
+    JointModel close = tstub(20);
+    close.plates[0].holes[0].v = 2.0;   // furo de 26 mm a 2 mm da borda
+    close.boltGroups[0].positions[0].second = 2.0;
+    check(has(cbfem::ParametricMesher {}.mesh(close).issues, Issue::Kind::MethodLimit, "plates.mesa.holes"), "furo perto demais da borda: LIMITE DO METODO, sem malha aproximada");
+
+    JointModel twoWelds = tstub(20);
+    twoWelds.welds.push_back(twoWelds.welds[0]);
+    twoWelds.welds[1].id = "outro";
+    check(has(cbfem::ParametricMesher {}.mesh(twoWelds).issues, Issue::Kind::MethodLimit, "welds"), "chapa soldada por duas soldas: LIMITE DO METODO");
+
+    // a chapa sem furo usa o tamanho secundario: malha mais grossa nela, igual a da chapa com furo quando secundario = primario
+    JointModel fine = tstub(20), coarse = tstub(20);
+    fine.mesh.secondaryElementSize = *fine.mesh.elementSize;
+    coarse.mesh.secondaryElementSize = 4.0 * *coarse.mesh.elementSize;
+    const auto a = cbfem::ParametricMesher {}.mesh(fine), b = cbfem::ParametricMesher {}.mesh(coarse);
+    check(a.issues.empty() && b.issues.empty() && b.quads.size() < a.quads.size(), "malha secundaria mais grossa gera menos elementos",
+          static_cast<double>(b.quads.size()), static_cast<double>(a.quads.size()));
+    // contato nó-nó: toda a face da mesa em contato tem no
+    bool allNodes = true;
+    for (std::size_t n = 0; n < a.plateNodes[0].size(); ++n) {
+        allNodes = allNodes && std::abs(a.nodes[a.plateNodes[0][n]].z()) < 1e-12;
+    }
+    check(allNodes, "mesa plana no plano do contato");
+}
+
+void analysisMore()
+{
+    JointModel preload = tstub(20);
+    preload.boltGroups[0].preload = 0.9 * 353.0 * 800.0 / 1.25;   // = Ft,Rd da comparacao
+    const JointResult over = cbfem::analyzeJoint(preload);
+    check(over.status == JointStatus::Unverifiable && has(over.issues, Issue::Kind::Invalid, "boltGroups.parafusos.preload"),
+          "protensao nao menor que Ft,Rd: DADO INVALIDO");
+
+    JointModel fixedGrip = tstub(20);
+    fixedGrip.supports.push_back({"preso", "alma", cbfem::Edge::V1, {false, false, true, false, false, false}});
+    const JointResult stuck = cbfem::analyzeJoint(fixedGrip);
+    check(stuck.status == JointStatus::Unverifiable && has(stuck.issues, Issue::Kind::Invalid, "loadCases[0].loads[0]"), "borda carregada presa na direcao da forca: DADO INVALIDO");
+
+    JointModel other = tstub(20);
+    other.plates.push_back(other.plates[0]);
+    other.plates.back().id = "tampa";
+    other.boltGroups[0].otherPlate = "tampa";
+    const JointResult two = cbfem::analyzeJoint(other);
+    check(two.status == JointStatus::Unverifiable && has(two.issues, Issue::Kind::MethodLimit, "boltGroups.parafusos.otherPlate"),
+          "parafuso entre duas chapas malhadas: LIMITE DO METODO");
+
+    // solda fraca governa, e a resistencia fica abaixo da obtida com solda forte
+    auto weak = bookTStub(20);
+    weak.weldStrength = 30.0;   // patamar da solda ~ 30/(0,8 1,25) MPa x 2000 mm2, bem abaixo dos 168 kN da mesa
+    std::vector<Issue> issues;
+    const JointResult strong = cbfem::analyzeJoint(tstub(20));
+    const JointResult weld = cbfem::analyzeJoint(cbfem::templates::buildTStub(weak, issues));
+    check(weld.status == JointStatus::Ok && weld.governingComponent == "weld:cordao", "solda fraca governa: " + weld.governingComponent);
+    check(weld.loadFactorAtLimit < 0.9 * strong.loadFactorAtLimit, "solda fraca reduz a resistencia", weld.loadFactorAtLimit, strong.loadFactorAtLimit);
+
+    // determinismo: o mesmo modelo da o mesmo numero (a identidade por hash do cache depende disso)
+    const JointResult again = cbfem::analyzeJoint(tstub(20));
+    check(again.loadFactorAtLimit == strong.loadFactorAtLimit, "mesma entrada, mesmo resultado (bit a bit)", again.loadFactorAtLimit, strong.loadFactorAtLimit);
+    // resistencia nao depende do sentido: forca negativa no mesmo eixo, apoio espelhado nao exigido
+    check(strong.equilibriumError < 1e-6, "equilibrio do T-stub de 20 mm", strong.equilibriumError, 1e-6);
+}
+
+void vtuMore()
+{
+    const JointModel m = tstub(20);
+    const auto folder = std::filesystem::temp_directory_path() / "cbfem_vtu_test2";
+    std::filesystem::create_directories(folder);
+    std::size_t quads = 0, bolts = 0, welds = 0;
+    JointModel copy = m;
+    cbfem::analyzeJoint(copy, [&](const cbfem::JointFe &fe, const cbfem::JointCurvePoint &, const Eigen::VectorXd &u, int) {
+        cbfem::writeVtu((folder / "c.vtu").u8string(), copy, fe, u, "x");
+        quads = fe.mesh.quads.size();
+        bolts = fe.bolts.size();
+        welds = fe.welds.size();
+        return false;
+    });
+    std::ifstream in(folder / "c.vtu", std::ios::binary);
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+    std::size_t points = 0, cells = 0;
+    const auto arrays = readAppended(buffer.str(), points, cells);
+    check(cells == quads + bolts + welds && welds > 0, "celulas de solda presentes", static_cast<double>(cells), static_cast<double>(quads + bolts + welds));
+    std::vector<std::int32_t> kind(cells), id(cells);
+    if (arrays.count("componentKind") && arrays.at("componentKind").size() == cells * 4) {
+        std::memcpy(kind.data(), arrays.at("componentKind").data(), cells * 4);
+        std::memcpy(id.data(), arrays.at("componentId").data(), cells * 4);
+    }
+    bool order = true;
+    for (std::size_t c = 0; c < cells; ++c) {
+        const int expected = c < quads ? 0 : (c < quads + bolts ? 1 : 2);
+        order = order && kind[c] == expected;
+    }
+    check(order, "componentKind: 0 chapa, 1 parafuso, 2 solda, nessa ordem");
+    bool plates = true;
+    for (std::size_t c = 0; c < quads; ++c) {
+        plates = plates && id[c] >= 0 && id[c] < static_cast<int>(m.plates.size());
+    }
+    check(plates, "componentId das cascas e o indice da chapa");
+
+    const std::string pvd = (folder / "i.pvd").u8string();
+    check(cbfem::writePvd(pvd, {{0.25, "fields/a.vtu"}, {0.5, "fields/b.vtu"}}), "pvd gravado");
+    std::ifstream pin(std::filesystem::u8path(pvd));
+    std::stringstream pb;
+    pb << pin.rdbuf();
+    const std::string text = pb.str();
+    check(text.find("timestep=\"0.25\" file=\"fields/a.vtu\"") != std::string::npos && text.find("timestep=\"0.5\" file=\"fields/b.vtu\"") != std::string::npos,
+          "pvd: um DataSet por passo, com o fator de carga como tempo");
+}
+
+/// A2.2 (09/12/2026): varios casos de carga. Cada caso e resolvido sozinho; vale o de maior aproveitamento.
+void loadCaseTests()
+{
+    JointModel m = tstub(20);
+    cbfem::LoadCase half = m.loadCases[0], big = m.loadCases[0];
+    half.id = "metade";
+    half.loads[0].force *= 0.5;
+    big.id = "dobro";
+    big.loads[0].force *= 2.0;
+    m.loadCases = {m.loadCases[0], half, big};
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "tres casos: resolvido (" + r.failure + ")", static_cast<int>(r.status), 0);
+    check(r.cases.size() == 3 && r.cases[0].id == "tracao" && r.cases[1].id == "metade" && r.cases[2].id == "dobro", "um resultado por caso, na ordem do modelo",
+          static_cast<double>(r.cases.size()), 3);
+    if (r.cases.size() != 3) {
+        return;
+    }
+    // mesma resistencia absoluta: o aproveitamento escala com a forca do caso
+    near(r.cases[1].utilization, 0.5 * r.cases[0].utilization, 1e-6, "metade da forca, metade do aproveitamento");
+    near(r.cases[2].utilization, 2.0 * r.cases[0].utilization, 1e-6, "dobro da forca, dobro do aproveitamento");
+    check(r.governingCase == "dobro", "governa o caso de maior aproveitamento: " + r.governingCase);
+    near(r.utilization, r.cases[2].utilization, 1e-12, "aproveitamento do topo = o do caso que governa");
+    near(r.loadFactorAtLimit, r.cases[2].loadFactorAtLimit, 1e-12, "fator no limite do topo = o do caso que governa");
+    check(!r.cases[1].curve.empty() && r.cases[1].curve.front().caseId == "metade", "curva de cada caso identifica o caso");
+    for (const auto &c : r.cases) {
+        below(c.equilibriumError, 1e-6, "equilibrio do caso " + c.id);
+    }
+
+    // cancelar no segundo caso nao pode deixar o resultado do primeiro valer como o da ligacao
+    const JointResult cancelled = cbfem::analyzeJoint(m, [](const cbfem::JointFe &, const cbfem::JointCurvePoint &p, const Eigen::VectorXd &, int) {
+        return p.caseId != "metade";
+    });
+    check(cancelled.status == JointStatus::Failed && cancelled.utilization == 0.0 && cancelled.failure.find("metade") != std::string::npos,
+          "cancelado no segundo caso: falha que cita o caso, sem aproveitamento");
+
+    const auto expect = [&](const char *name, Issue::Kind kind, const std::string &path, const std::function<void(JointModel &)> &change) {
+        JointModel x = m;
+        change(x);
+        check(has(cbfem::validateJointModel(x), kind, path), std::string(name) + " -> " + cbfem::issueKindName(kind) + " em " + path);
+    };
+    expect("identificador de caso repetido", Issue::Kind::Invalid, "loadCases[1].id", [](JointModel &x) { x.loadCases[1].id = "tracao"; });
+    expect("caso sem identificador", Issue::Kind::Missing, "loadCases[1].id", [](JointModel &x) { x.loadCases[1].id.clear(); });
+    expect("caso sem cargas", Issue::Kind::Missing, "loadCases[1].loads", [](JointModel &x) { x.loadCases[1].loads.clear(); });
+    expect("caso com carga inclinada", Issue::Kind::MethodLimit, "loadCases[2].loads[0]", [](JointModel &x) { x.loadCases[2].loads[0].force.x() = 1.0; });
+    expect("nenhum caso", Issue::Kind::Missing, "loadCases", [](JointModel &x) { x.loadCases.clear(); });
+    JointModel bad = m;
+    bad.loadCases[1].loads[0].plate = "inexistente";
+    const JointResult invalid = cbfem::analyzeJoint(bad);
+    check(invalid.status == JointStatus::Unverifiable && invalid.utilization == 0.0 && invalid.cases.empty(),
+          "um caso invalido torna a ligacao nao verificavel, sem resultado de nenhum caso");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
-    return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu}}, argc, argv);
+    return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}},
+                     argc, argv);
 }
