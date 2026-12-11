@@ -1,0 +1,335 @@
+#include "connection_templates.h"
+
+#include "cbfem/elements.h"
+
+#include <cmath>
+
+namespace cbfem::templates {
+
+namespace {
+
+constexpr double kDefaultElementSize = 10.0;   // PROVISORIO: malha dos modelos novos (declarada em `assumptions`)
+
+class Checker {
+public:
+    Checker(std::vector<Issue> &issues, std::string prefix) : issues_(issues), prefix_(std::move(prefix)) {}
+
+    void need(const Real &value, const std::string &name)
+    {
+        if (!value) {
+            issues_.push_back({Issue::Kind::Missing, prefix_ + "." + name, "FALTA INFORMAR"});
+        } else if (!(*value > 0.0) || !std::isfinite(*value)) {
+            issues_.push_back({Issue::Kind::Invalid, prefix_ + "." + name, "DADO INVALIDO: deve ser positivo"});
+        }
+    }
+
+    void needCommon(const CommonParameters &c)
+    {
+        need(c.fy, "common.fy");
+        need(c.fu, "common.fu");
+        need(c.E, "common.E");
+        need(c.strainLimit, "common.strainLimit");
+        need(c.gammaPlate, "common.gammaPlate");
+        need(c.gammaConnector, "common.gammaConnector");
+        need(c.gammaWeld, "common.gammaWeld");
+        if (!c.nu) {
+            issues_.push_back({Issue::Kind::Missing, prefix_ + ".common.nu", "FALTA INFORMAR"});
+        }
+        if (!c.mode) {
+            issues_.push_back({Issue::Kind::Missing, prefix_ + ".common.mode", "FALTA INFORMAR"});
+        }
+    }
+
+    void needBolt(const ShearBoltParameters &b)
+    {
+        need(b.diameter, "bolt.diameter");
+        need(b.holeDiameter, "bolt.holeDiameter");
+        need(b.effectiveArea, "bolt.effectiveArea");
+        need(b.shearArea, "bolt.shearArea");
+        need(b.shearFactor, "bolt.shearFactor");
+        need(b.shearStiffness, "bolt.shearStiffness");
+        need(b.ultimate, "bolt.ultimate");
+        need(b.yield, "bolt.yield");
+        need(b.ultimateElongation, "bolt.ultimateElongation");
+    }
+
+    void limit(const std::string &name, const std::string &message) { issues_.push_back({Issue::Kind::MethodLimit, prefix_ + "." + name, "LIMITE DO METODO: " + message}); }
+
+    bool ok() const { return issues_.empty(); }
+
+private:
+    std::vector<Issue> &issues_;
+    std::string prefix_;
+};
+
+void fillCommon(JointModel &model, const CommonParameters &c)
+{
+    model.materials = {{"aco", c.fy, c.fu, c.E, c.nu, {}}};
+    model.criterion.strainMeasure = kDefaultStrainMeasure;
+    model.criterion.strainLimit = c.strainLimit;
+    model.criterion.provisional = true;
+    model.criterion.gammaPlate = c.gammaPlate;
+    model.criterion.gammaConnector = c.gammaConnector;
+    model.criterion.gammaWeld = c.gammaWeld;
+    model.criterion.betaWeld = c.betaWeld;
+    model.criterion.mode = c.mode;
+    const double size = c.elementSize ? *c.elementSize : kDefaultElementSize;
+    model.mesh.elementSize = size;
+    model.mesh.secondaryElementSize = size;
+    model.mesh.holeDivisions = 3;
+    model.mesh.radialDivisions = 3;
+}
+
+BoltGroup shearGroup(const std::string &plate, const std::string &other, const ShearBoltParameters &b, const CommonParameters &c, double thickness,
+                     std::vector<std::pair<double, double>> positions)
+{
+    BoltGroup g;
+    g.id = "parafusos";
+    g.plate = plate;
+    g.otherPlate = other;
+    g.positions = std::move(positions);
+    g.diameter = b.diameter;
+    g.effectiveArea = b.effectiveArea;
+    g.fub = b.ultimate;
+    g.gripLength = 2.0 * thickness;
+    double c1 = 0.0, c2 = 0.0;
+    boltDuctility(*b.yield, *b.ultimate, *b.ultimateElongation, *c.E, c1, c2);
+    g.c1 = c1;
+    g.c2 = c2;
+    g.shearArea = b.shearArea;
+    g.shearFactor = b.shearFactor;
+    g.shearStiffness = b.shearStiffness;
+    return g;
+}
+
+} // namespace
+
+JointModel buildSplice(const SpliceParameters &p, std::vector<Issue> &issues)
+{
+    JointModel model;
+    Checker check(issues, "splice");
+    check.need(p.plateLength, "plateLength");
+    check.need(p.plateWidth, "plateWidth");
+    check.need(p.thickness, "thickness");
+    check.need(p.overlap, "overlap");
+    check.need(p.boltCount, "boltCount");
+    check.need(p.boltEdge, "boltEdge");
+    check.need(p.force, "force");
+    check.needBolt(p.bolt);
+    check.needCommon(p.common);
+    if (!check.ok()) {
+        return model;
+    }
+    const int count = static_cast<int>(*p.boltCount);
+    if (count < 1 || std::abs(*p.boltCount - count) > 1e-9) {
+        check.limit("boltCount", "numero de parafusos deve ser inteiro positivo");
+        return model;
+    }
+    if (count > 1 && !p.boltPitch) {
+        issues.push_back({Issue::Kind::Missing, "splice.boltPitch", "FALTA INFORMAR"});
+        return model;
+    }
+    const double pitch = count > 1 ? *p.boltPitch : 0.0, d0 = *p.bolt.holeDiameter;
+    const double lastV = *p.boltEdge + (count - 1) * pitch;
+    if (!(*p.boltEdge > 0.5 * d0 && *p.plateWidth - lastV > 0.5 * d0 && *p.overlap > d0 && *p.overlap < *p.plateLength)) {
+        check.limit("boltEdge", "furo encosta na borda ou a sobreposicao nao comporta o furo");
+        return model;
+    }
+    const double t = *p.thickness, L = *p.plateLength, ov = *p.overlap;
+    fillCommon(model, p.common);
+    Plate a;
+    a.id = "A";
+    a.material = "aco";
+    a.width = L;
+    a.height = p.plateWidth;
+    a.thickness = t;
+    Plate b = a;
+    b.id = "B";
+    b.origin = {L - ov, 0.0, t};
+    std::vector<std::pair<double, double>> onA;
+    for (int i = 0; i < count; ++i) {
+        const double v = *p.boltEdge + i * pitch;
+        a.holes.push_back({L - 0.5 * ov, v, d0});
+        b.holes.push_back({0.5 * ov, v, d0});
+        onA.emplace_back(L - 0.5 * ov, v);
+    }
+    model.plates = {a, b};
+    model.boltGroups = {shearGroup("A", "B", p.bolt, p.common, t, onA)};
+    model.supports = {{"engaste", "A", Edge::U0, {true, true, true, true, true, true}},
+                      {"contida-A", "A", Edge::All, {false, false, true, false, false, false}},
+                      {"contida-B", "B", Edge::All, {false, false, true, false, false, false}}};
+    Load load;
+    load.id = "tracao";
+    load.plate = "B";
+    load.edge = Edge::U1;
+    load.force = {*p.force, 0.0, 0.0};
+    model.loadCases = {{"tracao", {load}}};
+    model.assumptions = {"emenda por sobreposicao: chapas contidas fora do plano (sem excentricidade de flexao), cisalhamento simples",
+                         "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    return model;
+}
+
+JointModel buildDoubleAngle(const DoubleAngleParameters &p, std::vector<Issue> &issues)
+{
+    JointModel model;
+    Checker check(issues, "doubleAngle");
+    check.need(p.legWidth, "legWidth");
+    check.need(p.legLength, "legLength");
+    check.need(p.thickness, "thickness");
+    check.need(p.webThickness, "webThickness");
+    check.need(p.boltCount, "boltCount");
+    check.need(p.boltEdge, "boltEdge");
+    check.need(p.boltGauge, "boltGauge");
+    check.need(p.shear, "shear");
+    check.needBolt(p.bolt);
+    check.needCommon(p.common);
+    if (!check.ok()) {
+        return model;
+    }
+    const int count = static_cast<int>(*p.boltCount);
+    if (count < 1 || std::abs(*p.boltCount - count) > 1e-9) {
+        check.limit("boltCount", "numero de parafusos deve ser inteiro positivo");
+        return model;
+    }
+    if (count > 1 && !p.boltPitch) {
+        issues.push_back({Issue::Kind::Missing, "doubleAngle.boltPitch", "FALTA INFORMAR"});
+        return model;
+    }
+    const double pitch = count > 1 ? *p.boltPitch : 0.0, d0 = *p.bolt.holeDiameter;
+    const double lastV = *p.boltEdge + (count - 1) * pitch;
+    const double edgeWeb = *p.legWidth - *p.boltGauge;   // distancia do parafuso a borda livre da perna e da alma (alma simetrica)
+    if (!(*p.boltEdge > 0.5 * d0 && *p.legLength - lastV > 0.5 * d0 && *p.boltGauge > 0.5 * d0 && edgeWeb > 0.5 * d0)) {
+        check.limit("boltGauge", "furo encosta na borda da perna ou da alma");
+        return model;
+    }
+    fillCommon(model, p.common);
+    Plate leg;
+    leg.id = "perna";
+    leg.material = "aco";
+    leg.width = p.legWidth;
+    leg.height = p.legLength;
+    leg.thickness = p.thickness;
+    Plate web;
+    web.id = "alma";
+    web.material = "aco";
+    web.origin = {*p.boltGauge - edgeWeb, 0.0, *p.thickness};
+    web.width = p.legWidth;
+    web.height = p.legLength;
+    web.thickness = p.webThickness;
+    std::vector<std::pair<double, double>> onLeg;
+    for (int i = 0; i < count; ++i) {
+        const double v = *p.boltEdge + i * pitch;
+        leg.holes.push_back({*p.boltGauge, v, d0});
+        web.holes.push_back({edgeWeb, v, d0});
+        onLeg.emplace_back(*p.boltGauge, v);
+    }
+    model.plates = {leg, web};
+    model.boltGroups = {shearGroup("perna", "alma", p.bolt, p.common, 0.5 * (*p.thickness + *p.webThickness), onLeg)};
+    model.supports = {{"lado-do-pilar", "perna", Edge::U0, {true, true, true, true, true, true}},
+                      {"contida-perna", "perna", Edge::All, {false, false, true, false, false, false}},
+                      {"contida-alma", "alma", Edge::All, {false, false, true, false, false, false}}};
+    Load load;
+    load.id = "cortante";
+    load.plate = "alma";
+    load.edge = Edge::V1;
+    load.force = {0.0, 0.5 * *p.shear, 0.0};   // uma cantoneira: metade do cortante
+    model.loadCases = {{"cortante", {load}}};
+    model.assumptions = {"cantoneira dupla por simetria: uma cantoneira, metade do cortante; cisalhamento simples por parafuso na interface perna-alma",
+                         "LIMITE DO METODO: a outra perna e considerada engastada no pilar; a flexao da cantoneira no canto nao e modelada",
+                         "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    return model;
+}
+
+JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues)
+{
+    JointModel model;
+    Checker check(issues, "endPlate");
+    check.need(p.plateThickness, "plateThickness");
+    check.need(p.plateWidth, "plateWidth");
+    check.need(p.gauge, "gauge");
+    check.need(p.beamWebThickness, "beamWebThickness");
+    check.need(p.effectiveLength, "effectiveLength");
+    check.need(p.weldThroat, "weldThroat");
+    check.need(p.webHeight, "webHeight");
+    if (!check.ok()) {
+        return model;
+    }
+    TStubParameters row = p.row;
+    row.flangeThickness = p.plateThickness;
+    row.flangeWidth = p.plateWidth;
+    row.boltSpacing = p.gauge;
+    row.webThickness = p.beamWebThickness;
+    row.length = p.effectiveLength;
+    row.weldThroat = p.weldThroat;
+    row.webHeight = p.webHeight;
+    model = buildTStub(row, issues);
+    if (issues.empty()) {
+        model.assumptions.push_back("chapa de extremidade: uma linha de parafusos tracionados como T-stub equivalente (EN 1993-1-8, 6.2.6.5); comprimento efetivo informado");
+    }
+    return model;
+}
+
+JointModel buildGusset(const GussetParameters &p, std::vector<Issue> &issues)
+{
+    JointModel model;
+    Checker check(issues, "gusset");
+    check.need(p.baseWidth, "baseWidth");
+    check.need(p.baseHeight, "baseHeight");
+    check.need(p.baseThickness, "baseThickness");
+    check.need(p.gussetWidth, "gussetWidth");
+    check.need(p.gussetHeight, "gussetHeight");
+    check.need(p.gussetThickness, "gussetThickness");
+    check.need(p.weldThroat, "weldThroat");
+    check.need(p.weldStrength, "weldStrength");
+    check.need(p.force, "force");
+    check.needCommon(p.common);
+    if (!p.gussetOffset) {
+        issues.push_back({Issue::Kind::Missing, "gusset.gussetOffset", "FALTA INFORMAR"});
+    }
+    if (!p.weldLine) {
+        issues.push_back({Issue::Kind::Missing, "gusset.weldLine", "FALTA INFORMAR"});
+    }
+    if (!p.angleDegrees) {
+        issues.push_back({Issue::Kind::Missing, "gusset.angleDegrees", "FALTA INFORMAR"});
+    }
+    if (!check.ok() || !issues.empty()) {
+        return model;
+    }
+    if (!(*p.gussetOffset >= 0.0 && *p.gussetOffset + *p.gussetWidth <= *p.baseWidth + 1e-9 && *p.weldLine > 0.0 && *p.weldLine < *p.baseHeight)) {
+        check.limit("gussetOffset", "o trecho de solda sai da chapa base");
+        return model;
+    }
+    fillCommon(model, p.common);
+    Plate base;
+    base.id = "base";
+    base.material = "aco";
+    base.width = p.baseWidth;
+    base.height = p.baseHeight;
+    base.thickness = p.baseThickness;
+    Plate gusset;
+    gusset.id = "gusset";
+    gusset.material = "aco";
+    gusset.origin = {*p.gussetOffset, *p.weldLine, 0.5 * *p.baseThickness};
+    gusset.axisV = fem::Vec3::UnitZ();
+    gusset.width = p.gussetWidth;
+    gusset.height = p.gussetHeight;
+    gusset.thickness = p.gussetThickness;
+    model.plates = {base, gusset};
+    model.welds = {{"cordao", "base", "gusset", p.weldLine, p.weldThroat, p.weldStrength, WeldType::SingleFillet}};
+    model.contacts = {{"apoio", "base", "", {}, {}}};
+    model.supports = {{"lado", "base", Edge::U0, {true, true, true, true, true, true}}};
+    const double a = *p.angleDegrees * 3.14159265358979323846 / 180.0;
+    Load load;
+    load.id = "diagonal";
+    load.plate = "gusset";
+    load.edge = Edge::V1;
+    // cos(90 graus) deixa ~1e-12 N de componente ao longo da solda e o solver deixa de convergir: componentes de ruido viram zero exato
+    const auto component = [&](double value) { return std::abs(value) < 1e-9 * *p.force ? 0.0 : value; };
+    load.force = {component(*p.force * std::cos(a)), 0.0, component(*p.force * std::sin(a))};
+    model.loadCases = {{"diagonal", {load}}};
+    model.assumptions = {"gusset: forca no plano do gusset a " + std::to_string(static_cast<int>(*p.angleDegrees)) + " graus da linha da solda, aplicada na borda livre",
+                         "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    return model;
+}
+
+} // namespace cbfem::templates

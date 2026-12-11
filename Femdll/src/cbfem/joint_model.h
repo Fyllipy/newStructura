@@ -112,6 +112,9 @@ struct LoadCase {
 
 /// PointPeak = (a), provisoria (D6). NonlocalMean = (b), media nao local com raio t/2. ElementMean = (c), media por elemento. (b) e (c) sao estudo.
 enum class StrainMeasureKind { PointPeak, NonlocalMean, ElementMean };
+/// PROVISORIO (Adendo 8, 2.2): a medida (b), media nao local de raio t/2, define o criterio de 5 % (a unica independente da malha; vies contra o
+/// calculo manual em docs/cbfem/CASOS_REFERENCIA.md). Configuravel; reverter e trocar esta constante (ou informar a medida (a) na entrada).
+constexpr StrainMeasureKind kDefaultStrainMeasure = StrainMeasureKind::NonlocalMean;
 enum class ThicknessIntegration { Lobatto5, Lobatto9, Simpson5 };   ///< ausente = Lobatto5 (padrao provisorio)
 
 struct NumericVariants {

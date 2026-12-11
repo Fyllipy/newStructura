@@ -88,8 +88,8 @@ JointModel buildTStub(const TStubParameters &p, std::vector<Issue> &issues)
     load.force = {0.0, 0.0, 0.25 * *p.tension};   // um quarto do T-stub
     model.loadCases = {{"tracao", {load}}};
 
-    model.criterion.strainMeasure = StrainMeasureKind::PointPeak;
     model.criterion.strainLimit = p.strainLimit;
+    model.criterion.strainMeasure = kDefaultStrainMeasure;
     model.criterion.provisional = true;
     model.criterion.gammaPlate = p.gammaPlate;
     model.criterion.gammaConnector = p.gammaConnector;

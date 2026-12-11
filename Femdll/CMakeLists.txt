@@ -97,7 +97,8 @@ if (MSVC)
 endif()
 
 # Templates: o unico lugar que conhece tipologia (o nucleo nao depende deles)
-add_library(cbfem_templates STATIC src/cbfem/templates/tstub_template.h src/cbfem/templates/tstub_template.cpp)
+add_library(cbfem_templates STATIC src/cbfem/templates/tstub_template.h src/cbfem/templates/tstub_template.cpp
+    src/cbfem/templates/connection_templates.h src/cbfem/templates/connection_templates.cpp)
 target_link_libraries(cbfem_templates PUBLIC cbfem_core)
 target_include_directories(cbfem_templates PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

@@ -1,0 +1,64 @@
+#pragma once
+
+#include "cbfem/joint_model.h"
+#include "tstub_template.h"
+
+/// Primeiro lote de modelos parametrizados alem do T-stub (Adendo 8, 2.3): emenda de viga em cisalhamento, chapa de extremidade (linha
+/// tracionada), cantoneira dupla e gusset. Cada funcao devolve um JointModel generico; falta de dado vira Issue (FALTA INFORMAR), nunca valor inferido.
+/// Base de pilar fica para depois (exige chumbadores e contato com concreto).
+namespace cbfem::templates {
+
+/// Aco, criterio e malha, comuns aos modelos novos.
+struct CommonParameters {
+    Real fy, fu, E, nu;
+    std::optional<DesignMode> mode;
+    Real strainLimit, gammaPlate, gammaConnector, gammaWeld, betaWeld;
+    Real elementSize;   ///< ausente = 10 mm (premissa declarada)
+};
+
+/// Parafusos entre duas chapas (cisalhamento), A3.1.
+struct ShearBoltParameters {
+    Real diameter, holeDiameter, effectiveArea, shearArea, shearFactor, shearStiffness, ultimate, yield, ultimateElongation;
+};
+
+/// Emenda por sobreposicao: duas chapas de mesma espessura, uma coluna de parafusos na sobreposicao, carga de tracao na chapa B.
+struct SpliceParameters {
+    Real plateLength, plateWidth, thickness, overlap;   ///< comprimento (na direcao da carga) de CADA chapa, largura, espessura
+    Real boltCount, boltEdge, boltPitch;                ///< parafusos em linha na largura; distancia da borda e passo
+    ShearBoltParameters bolt;
+    CommonParameters common;
+    Real force;   ///< N, tracao total
+};
+
+/// Cantoneira dupla na alma da viga, por simetria UMA cantoneira: a perna presa a viga e a chapa A (apoiada na borda do lado do pilar, a outra
+/// perna e considerada engastada: LIMITE DO METODO declarado) e a alma da viga e a chapa B. A forca do caso e a METADE do cortante (uma cantoneira).
+struct DoubleAngleParameters {
+    Real legWidth, legLength, thickness, webThickness;   ///< perna (largura, comprimento ao longo dos parafusos), espessuras
+    Real boltCount, boltEdge, boltPitch, boltGauge;      ///< parafusos em linha ao longo do comprimento; bitola (u) a partir da borda apoiada
+    ShearBoltParameters bolt;
+    CommonParameters common;
+    Real shear;   ///< N, cortante total da viga (as duas cantoneiras)
+};
+
+/// Chapa de extremidade, UMA linha de parafusos tracionados: T-stub equivalente (EN 1993-1-8, 6.2.6.5), com os parametros da chapa.
+struct EndPlateParameters {
+    Real plateThickness, plateWidth, gauge, beamWebThickness, effectiveLength, weldThroat, webHeight;
+    TStubParameters row;   ///< aco, parafusos, solda, criterio e esforco; a geometria acima prevalece sobre a de `row`
+};
+
+/// Gusset (diagonal): chapa soldada pela borda V0 a chapa base (mesa do pilar), carga no plano do gusset a um angulo da linha da solda.
+struct GussetParameters {
+    Real baseWidth, baseHeight, baseThickness;
+    Real gussetOffset, gussetWidth, gussetHeight, gussetThickness;   ///< posicao do gusset em u, largura (= trecho de solda), altura, espessura
+    Real weldLine, weldThroat, weldStrength;                         ///< v da linha na base
+    Real angleDegrees;                                               ///< 0 = paralela a solda (cisalhamento); 90 = perpendicular (tracao)
+    CommonParameters common;
+    Real force;
+};
+
+JointModel buildSplice(const SpliceParameters &p, std::vector<Issue> &issues);
+JointModel buildDoubleAngle(const DoubleAngleParameters &p, std::vector<Issue> &issues);
+JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues);
+JointModel buildGusset(const GussetParameters &p, std::vector<Issue> &issues);
+
+} // namespace cbfem::templates

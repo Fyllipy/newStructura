@@ -3,9 +3,11 @@
 #include "cbfem/rigidity.h"
 #include "cbfem/vtu.h"
 #include "cbfem/templates/tstub_template.h"
+#include "cbfem/templates/connection_templates.h"
 #include "cbfem_test_util.h"
 #include "tstub_book.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -45,7 +47,9 @@ bool contains(const std::vector<std::string> &list, const std::string &part)
 JointModel tstub(double tf)
 {
     std::vector<Issue> issues;
-    return cbfem::templates::buildTStub(bookTStub(tf), issues);
+    JointModel m = cbfem::templates::buildTStub(bookTStub(tf), issues);
+    m.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;   // os bancos antigos sao da medida (a); o padrao do template agora e (b) (Adendo 8, 2.2)
+    return m;
 }
 
 // ---------------------------------------------------------------- validacao
@@ -962,6 +966,392 @@ void rotationMeasure()
     check(axial.status == JointStatus::Ok && !axial.cases.empty() && !axial.cases[0].rigidity.valid && !axial.cases[0].curve.front().hasRotation, "rotacao: caso sem momento nao tem curva M-phi");
 }
 
+// ---------------------------------------------------------------- Adendo 8, 2.1 e 2.2: casos de referencia contra o calculo manual (docs/cbfem/CASOS_REFERENCIA.md)
+
+/// Tolerancias PROVISORIAS do criterio de aprovacao: ate `kValidated` = VALIDADO; ate `kAttention` = ATENCAO; acima = REPROVADO.
+constexpr double kValidated = 0.05;
+constexpr double kAttention = 0.10;
+
+const char *verdict(double difference, bool sameMode)
+{
+    const double a = std::abs(difference);
+    if (a <= kValidated && sameMode) {
+        return "VALIDADO";
+    }
+    return a <= kAttention ? "ATENCAO" : "REPROVADO";
+}
+
+/// Calculo manual do T-stub, EN 1993-1-8, 6.2.4 (leff = b), modo 1 pelo metodo 2 (arruela, ew = dw / 4); modo 3 = 2 Ft,Rd. Devolve N e o modo (1, 2 ou 3).
+struct ManualTStub {
+    double m, e, n, Mpl, FtRd, mode1, mode1Simple, mode2, mode3, resistance;
+    int mode;
+};
+
+ManualTStub manualTStub(const cbfem::templates::TStubParameters &p, double washer)
+{
+    ManualTStub r {};
+    const double tf = *p.flangeThickness, tw = *p.webThickness, bf = *p.flangeWidth, b = *p.length, w = *p.boltSpacing, a = *p.weldThroat;
+    r.m = 0.5 * (w - tw) - 0.8 * std::sqrt(2.0) * a;
+    r.e = 0.5 * (bf - w);
+    r.n = std::min(r.e, 1.25 * r.m);
+    r.Mpl = b * tf * tf * *p.fy / 4.0;   // gammaM0 = 1
+    r.FtRd = 2.0 * 0.9 * *p.boltUltimate * *p.boltEffectiveArea / 1.25;   // dois parafusos, gammaM2 = 1,25
+    const double ew = 0.25 * washer;
+    r.mode1Simple = 4.0 * r.Mpl / r.m;
+    r.mode1 = (8.0 * r.n - 2.0 * ew) * r.Mpl / (2.0 * r.m * r.n - ew * (r.m + r.n));
+    r.mode2 = (2.0 * r.Mpl + r.n * r.FtRd) / (r.m + r.n);
+    r.mode3 = r.FtRd;
+    r.resistance = std::min({r.mode1, r.mode2, r.mode3});
+    r.mode = r.resistance == r.mode3 ? 3 : (r.resistance == r.mode2 ? 2 : 1);
+    return r;
+}
+
+/// Chapa de extremidade, uma linha de parafusos tracionados (T-stub equivalente: chapa t = 16, alma da viga 8,5, M20 8.8, S355). PREMISSA: os
+/// coeficientes do diagrama do parafuso (C1, C2) do livro sao os do M24, mantidos; so afetam o resultado se o parafuso governar.
+cbfem::templates::TStubParameters endPlateRow()
+{
+    auto p = bookTStub(16.0);
+    p.webThickness = 8.5;
+    p.flangeWidth = 200.0;
+    p.length = 120.0;
+    p.boltSpacing = 100.0;
+    p.weldThroat = 6.0;
+    p.webHeight = 100.0;
+    p.holeDiameter = 22.0;
+    p.fy = 355.0;
+    p.fu = 490.0;
+    p.boltDiameter = 20.0;
+    p.boltEffectiveArea = 245.0;
+    p.boltGripLength = 2.0 * 16.0 + 25.0;
+    return p;
+}
+
+void referenceCasesOther();
+
+void referenceCases()
+{
+    referenceCasesOther();
+    const struct {
+        const char *name;
+        cbfem::templates::TStubParameters parameters;
+        double washer;
+        std::optional<double> elementSize;
+    } cases[] = {{"T-stub tf10", bookTStub(10.0), 44.0, std::nullopt}, {"T-stub tf20", bookTStub(20.0), 44.0, std::nullopt}, {"T-stub tf30", bookTStub(30.0), 44.0, std::nullopt},
+                 {"T-stub tf10 malha 3 mm", bookTStub(10.0), 44.0, 3.0}, {"T-stub tf20 malha 3 mm", bookTStub(20.0), 44.0, 3.0}, {"chapa de extremidade (linha tracionada)", endPlateRow(), 37.0, std::nullopt}};
+    const struct { const char *name; cbfem::StrainMeasureKind kind; } measures[] = {{"(a) ponto", cbfem::StrainMeasureKind::PointPeak},
+                                                                                  {"(b) nao local R=t/2", cbfem::StrainMeasureKind::NonlocalMean},
+                                                                                  {"(c) por elemento", cbfem::StrainMeasureKind::ElementMean}};
+    for (const auto &c : cases) {
+        auto parameters = c.parameters;
+        if (c.elementSize) {
+            parameters.elementSize = *c.elementSize;
+        }
+        const ManualTStub manual = manualTStub(parameters, c.washer);
+        std::vector<Issue> issues;
+        const JointModel base = cbfem::templates::buildTStub(parameters, issues);
+        std::printf("[ref] %s: manual %.2f kN (modo %d; m %.2f e %.2f n %.2f Mpl %.0f; modo1 %.2f modo1 sem arruela %.2f modo2 %.2f modo3 %.2f)\n", c.name, manual.resistance / 1e3, manual.mode, manual.m,
+                    manual.e, manual.n, manual.Mpl, manual.mode1 / 1e3, manual.mode1Simple / 1e3, manual.mode2 / 1e3, manual.mode3 / 1e3);
+        for (const auto &measure : measures) {
+            JointModel model = base;
+            model.criterion.strainMeasure = measure.kind;
+            const JointResult r = cbfem::analyzeJoint(model);
+            check(r.status == JointStatus::Ok, std::string("referencia ") + c.name + " " + measure.name + ": resolvido (" + r.failure + ")");
+            if (r.status != JointStatus::Ok) {
+                continue;
+            }
+            const double total = r.loadFactorAtLimit * *parameters.tension;
+            const double difference = (total - manual.resistance) / manual.resistance;
+            const bool boltGoverns = r.governingComponent.rfind("bolt", 0) == 0;
+            const bool sameMode = manual.mode == 2 ? true : (manual.mode == 3) == boltGoverns;
+            std::printf("[ref]   %s: CBFEM %.2f kN, diferenca %+.2f %%, governa %s, %s\n", measure.name, total / 1e3, 100.0 * difference, r.governingComponent.c_str(), verdict(difference, sameMode));
+            check(std::abs(difference) <= kAttention, std::string("referencia ") + c.name + " " + measure.name + ": nao reprovado (diferenca " + std::to_string(100.0 * difference) + " %)");
+        }
+    }
+}
+
+
+/// Solda em filete e emenda parafusada: calculo manual direto (NBR 8800:2024, Tabela 9 para a solda; EN 1993-1-8, Tab. 3.4 para o parafuso)
+void referenceCasesOther()
+{
+    const double weldManual = 0.6 * 485.0 * 8.0 * 30.0 / 1.35;   // N: 0,6 fw a L / gama w2, sem fator direcional (NBR, modo produto)
+    for (const double degrees : {0.0, 45.0, 90.0}) {
+        const JointResult r = cbfem::analyzeJoint(obliqueStem(degrees));
+        check(r.status == JointStatus::Ok, "referencia solda " + std::to_string(static_cast<int>(degrees)) + " graus: resolvida (" + r.failure + ")");
+        if (r.status != JointStatus::Ok) {
+            continue;
+        }
+        const double capacity = r.loadFactorAtLimit * 20000.0;
+        const double difference = (capacity - weldManual) / weldManual;
+        const bool weld = r.governingComponent.rfind("weld", 0) == 0;
+        std::printf("[ref] solda em filete a %g graus (NBR, 0,6 fw a L / 1,35 = %.2f kN): CBFEM %.2f kN, diferenca %+.2f %%, governa %s, %s\n", degrees, weldManual / 1e3, capacity / 1e3,
+                    100.0 * difference, r.governingComponent.c_str(), verdict(difference, weld));
+        check(std::abs(difference) <= kValidated && weld, "referencia solda " + std::to_string(static_cast<int>(degrees)) + " graus: VALIDADO");
+    }
+    const double boltManual = 2.0 * 0.6 * 800.0 * 157.0 / 1.25;
+    const JointResult s = cbfem::analyzeJoint(lapSplice(true, false));
+    check(s.status == JointStatus::Ok, "referencia emenda: resolvida (" + s.failure + ")");
+    if (s.status == JointStatus::Ok) {
+        const double capacity = s.loadFactorAtLimit * 100000.0;
+        const double difference = (capacity - boltManual) / boltManual;
+        std::printf("[ref] emenda 2 x M16 8.8 em cisalhamento (EN Tab. 3.4: %.2f kN): CBFEM %.2f kN, diferenca %+.2f %%, governa %s, %s\n", boltManual / 1e3, capacity / 1e3, 100.0 * difference,
+                    s.governingComponent.c_str(), verdict(difference, s.governingComponent.rfind("bolt", 0) == 0));
+        check(std::abs(difference) <= kValidated, "referencia emenda: VALIDADO");
+    }
+}
+
+// ---------------------------------------------------------------- Adendo 8, 2.3: modelos parametrizados do primeiro lote
+
+namespace tpl = cbfem::templates;
+
+tpl::CommonParameters commonSteel(double fy, double fu, cbfem::DesignMode mode)
+{
+    tpl::CommonParameters c;
+    c.fy = fy;
+    c.fu = fu;
+    c.E = 210000.0;
+    c.nu = 0.3;
+    c.mode = mode;
+    c.strainLimit = 0.05;
+    c.gammaPlate = mode == cbfem::DesignMode::Product ? 1.10 : 1.0;
+    c.gammaConnector = mode == cbfem::DesignMode::Product ? 1.35 : 1.25;
+    c.gammaWeld = mode == cbfem::DesignMode::Product ? 1.35 : 1.25;
+    c.betaWeld = 0.8;
+    c.elementSize = 10.0;
+    return c;
+}
+
+tpl::ShearBoltParameters m16Bolt()
+{
+    tpl::ShearBoltParameters b;
+    b.diameter = 16.0;
+    b.holeDiameter = 18.0;
+    b.effectiveArea = 157.0;
+    b.shearArea = 157.0;
+    b.shearFactor = 0.6;
+    b.shearStiffness = 2.0e5;
+    b.ultimate = 800.0;
+    b.yield = 640.0;
+    b.ultimateElongation = 0.12;
+    return b;
+}
+
+tpl::SpliceParameters spliceParameters()
+{
+    tpl::SpliceParameters s;
+    s.plateLength = 120.0;
+    s.plateWidth = 80.0;
+    s.thickness = 20.0;
+    s.overlap = 60.0;
+    s.boltCount = 2.0;
+    s.boltEdge = 20.0;
+    s.boltPitch = 40.0;
+    s.bolt = m16Bolt();
+    s.common = commonSteel(355.0, 490.0, cbfem::DesignMode::Comparison);
+    s.force = 100000.0;
+    return s;
+}
+
+tpl::DoubleAngleParameters angleParameters()
+{
+    tpl::DoubleAngleParameters a;
+    a.legWidth = 100.0;
+    a.legLength = 160.0;
+    a.thickness = 10.0;
+    a.webThickness = 8.0;
+    a.boltCount = 3.0;
+    a.boltEdge = 40.0;
+    a.boltPitch = 40.0;
+    a.boltGauge = 50.0;
+    a.bolt = m16Bolt();
+    a.common = commonSteel(355.0, 490.0, cbfem::DesignMode::Comparison);
+    a.shear = 150000.0;
+    return a;
+}
+
+tpl::GussetParameters gussetParameters(double angle)
+{
+    tpl::GussetParameters g;
+    g.baseWidth = 60.0;
+    g.baseHeight = 200.0;
+    g.baseThickness = 12.5;
+    g.gussetOffset = 15.0;
+    g.gussetWidth = 30.0;
+    g.gussetHeight = 80.0;
+    g.gussetThickness = 8.0;
+    g.weldLine = 100.0;
+    g.weldThroat = 8.0;
+    g.weldStrength = 485.0;
+    g.angleDegrees = angle;
+    g.common = commonSteel(250.0, 400.0, cbfem::DesignMode::Product);
+    g.force = 20000.0;
+    return g;
+}
+
+tpl::EndPlateParameters endPlateParameters()
+{
+    tpl::EndPlateParameters e;
+    e.row = bookTStub(16.0);
+    e.row.fy = 355.0;
+    e.row.fu = 490.0;
+    e.row.holeDiameter = 22.0;
+    e.row.boltDiameter = 20.0;
+    e.row.boltEffectiveArea = 245.0;
+    e.row.boltGripLength = 57.0;
+    e.plateThickness = 16.0;
+    e.plateWidth = 200.0;
+    e.gauge = 100.0;
+    e.beamWebThickness = 8.5;
+    e.effectiveLength = 120.0;
+    e.weldThroat = 6.0;
+    e.webHeight = 100.0;
+    return e;
+}
+
+bool hasIssue(const std::vector<Issue> &issues, Issue::Kind kind, const std::string &path)
+{
+    for (const auto &i : issues) {
+        if (i.kind == kind && i.path == path) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void newTemplates()
+{
+    // emenda: geracao exata
+    std::vector<Issue> issues;
+    const JointModel splice = tpl::buildSplice(spliceParameters(), issues);
+    check(issues.empty(), "emenda: modelo gerado sem pendencia");
+    check(splice.plates.size() == 2 && splice.plates[0].holes.size() == 2 && splice.plates[1].holes.size() == 2 && splice.boltGroups.size() == 1 && splice.boltGroups[0].positions.size() == 2,
+          "emenda: duas chapas, dois furos em cada, um grupo de dois parafusos");
+    near(*splice.plates[0].width * *splice.plates[0].height, 120.0 * 80.0, 1e-12, "emenda: area da chapa A");
+    near(splice.plates[1].origin.x(), 60.0, 1e-12, "emenda: a chapa B comeca em L - sobreposicao");
+    near(splice.plates[1].origin.z(), 20.0, 1e-12, "emenda: a chapa B fica sobre a A");
+    near(splice.plates[0].holes[1].u, 90.0, 1e-12, "emenda: furo da A no meio da sobreposicao (u)");
+    near(splice.plates[0].holes[1].v, 60.0, 1e-12, "emenda: segundo furo em v = borda + passo");
+    near(splice.plates[1].holes[0].u, 30.0, 1e-12, "emenda: furo da B no meio da sobreposicao (u local)");
+    check(cbfem::validateJointModel(splice).empty(), "emenda: o modelo gerado passa na validacao");
+    // emenda resolvida: n Fv,Rd (calculo manual, EN Tab. 3.4)
+    const JointResult rs = cbfem::analyzeJoint(splice);
+    check(rs.status == JointStatus::Ok, "emenda: resolvida (" + rs.failure + ")");
+    if (rs.status == JointStatus::Ok) {
+        near(rs.loadFactorAtLimit * 100000.0, 2.0 * 0.6 * 800.0 * 157.0 / 1.25, 0.03, "emenda gerada pelo template: capacidade = n Fv,Rd");
+    }
+    // emenda: dados faltando e limites
+    tpl::SpliceParameters missing = spliceParameters();
+    missing.common.fy.reset();
+    issues.clear();
+    tpl::buildSplice(missing, issues);
+    check(hasIssue(issues, Issue::Kind::Missing, "splice.common.fy"), "emenda sem fy: FALTA INFORMAR com o caminho");
+    tpl::SpliceParameters fractional = spliceParameters();
+    fractional.boltCount = 2.5;
+    issues.clear();
+    tpl::buildSplice(fractional, issues);
+    check(hasIssue(issues, Issue::Kind::MethodLimit, "splice.boltCount"), "emenda com 2,5 parafusos: LIMITE DO METODO");
+    tpl::SpliceParameters tight = spliceParameters();
+    tight.boltEdge = 8.0;
+    issues.clear();
+    tpl::buildSplice(tight, issues);
+    check(hasIssue(issues, Issue::Kind::MethodLimit, "splice.boltEdge"), "emenda com furo na borda: LIMITE DO METODO");
+    tpl::SpliceParameters noPitch = spliceParameters();
+    noPitch.boltPitch.reset();
+    issues.clear();
+    tpl::buildSplice(noPitch, issues);
+    check(hasIssue(issues, Issue::Kind::Missing, "splice.boltPitch"), "emenda com 2 parafusos sem passo: FALTA INFORMAR");
+    tpl::SpliceParameters single = spliceParameters();
+    single.boltCount = 1.0;
+    single.boltPitch.reset();
+    issues.clear();
+    const JointModel one = tpl::buildSplice(single, issues);
+    check(issues.empty() && one.boltGroups[0].positions.size() == 1, "emenda com um parafuso: passo dispensado");
+
+    // cantoneira dupla: geracao exata e capacidade entre o limite elastico do grupo e o plastico
+    issues.clear();
+    const JointModel angle = tpl::buildDoubleAngle(angleParameters(), issues);
+    check(issues.empty(), "cantoneira dupla: modelo gerado sem pendencia");
+    check(angle.plates.size() == 2 && angle.plates[0].holes.size() == 3 && angle.plates[1].holes.size() == 3 && angle.boltGroups[0].positions.size() == 3, "cantoneira dupla: tres furos em cada chapa");
+    near(angle.plates[0].holes[2].v, 120.0, 1e-12, "cantoneira dupla: terceiro furo em v = 40 + 2 x 40");
+    near(angle.plates[0].holes[0].u, 50.0, 1e-12, "cantoneira dupla: bitola dos furos na perna");
+    near(angle.plates[1].origin.x(), 0.0, 1e-12, "cantoneira dupla: a alma e simetrica em torno da linha de parafusos");
+    near(angle.loadCases[0].loads[0].force.y(), 75000.0, 1e-12, "cantoneira dupla: uma cantoneira recebe metade do cortante");
+    check(cbfem::validateJointModel(angle).empty(), "cantoneira dupla: o modelo gerado passa na validacao");
+    const JointResult ra = cbfem::analyzeJoint(angle);
+    check(ra.status == JointStatus::Ok, "cantoneira dupla: resolvida (" + ra.failure + ")");
+    if (ra.status == JointStatus::Ok) {
+        const double perBolt = 0.6 * 800.0 * 157.0 / 1.25;
+        const double shear = 2.0 * ra.loadFactorAtLimit * 75000.0;   // cortante total (duas cantoneiras)
+        std::printf("[medida] cantoneira dupla: cortante %.1f kN; 3 x M16 por cantoneira, limite plastico 2 x 3 Fv,Rd = %.1f kN (diferenca %+.2f %%); governa %s\n", shear / 1e3, 6.0 * perBolt / 1e3,
+                    100.0 * (shear / (6.0 * perBolt) - 1.0), ra.governingComponent.c_str());
+        check(shear <= 6.0 * perBolt * 1.06 && shear >= 6.0 * perBolt * 0.90, "cantoneira dupla: capacidade ate 10 % do limite plastico n Fv,Rd e nunca acima de 6 %", shear, 6.0 * perBolt);
+        check(ra.governingComponent.rfind("bolt", 0) == 0, "cantoneira dupla: governam os parafusos (" + ra.governingComponent + ")");
+    }
+    tpl::DoubleAngleParameters edge = angleParameters();
+    edge.boltGauge = 95.0;   // sobra 5 mm de borda na alma
+    issues.clear();
+    tpl::buildDoubleAngle(edge, issues);
+    check(hasIssue(issues, Issue::Kind::MethodLimit, "doubleAngle.boltGauge"), "cantoneira dupla com furo na borda da alma: LIMITE DO METODO");
+    tpl::DoubleAngleParameters missingAngle = angleParameters();
+    missingAngle.shear.reset();
+    issues.clear();
+    tpl::buildDoubleAngle(missingAngle, issues);
+    check(hasIssue(issues, Issue::Kind::Missing, "doubleAngle.shear"), "cantoneira dupla sem cortante: FALTA INFORMAR");
+
+    // gusset: geracao exata e solda em tracao (calculo manual da NBR, Tabela 9)
+    issues.clear();
+    const JointModel gusset = tpl::buildGusset(gussetParameters(90.0), issues);
+    check(issues.empty(), "gusset: modelo gerado sem pendencia");
+    check(gusset.plates.size() == 2 && gusset.welds.size() == 1 && gusset.supports.size() == 1, "gusset: duas chapas, uma solda, um apoio");
+    near(gusset.plates[1].origin.z(), 6.25, 1e-12, "gusset: nasce na face da base");
+    near(gusset.loadCases[0].loads[0].force.z(), 20000.0, 1e-9, "gusset a 90 graus: forca toda perpendicular a solda");
+    check(gusset.loadCases[0].loads[0].force.x() == 0.0, "gusset a 90 graus: componente de ruido do cosseno vira zero exato (o solver nao converge com 1e-12 N)");
+    const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(gusset);
+    double weldLength = 0.0;
+    for (const double x : mesh.weldLengths.empty() ? std::vector<double> {} : mesh.weldLengths[0]) {
+        weldLength += x;
+    }
+    near(weldLength, 30.0, 1e-9, "gusset: comprimentos tributarios somam a largura do gusset");
+    const JointResult rg = cbfem::analyzeJoint(gusset);
+    check(rg.status == JointStatus::Ok, "gusset: resolvido (" + rg.failure + ")");
+    if (rg.status == JointStatus::Ok) {
+        near(rg.loadFactorAtLimit * 20000.0, 0.6 * 485.0 * 8.0 * 30.0 / 1.35, 0.01, "gusset: capacidade = 0,6 fw a L / gama w2 (NBR 8800:2024, Tabela 9)");
+        check(rg.governingComponent.rfind("weld", 0) == 0, "gusset: governa a solda (" + rg.governingComponent + ")");
+    }
+    const JointModel inclined = tpl::buildGusset(gussetParameters(45.0), issues);
+    near(inclined.loadCases[0].loads[0].force.x(), 20000.0 * std::sqrt(0.5), 1e-6, "gusset a 45 graus: componente ao longo da solda");
+    near(inclined.loadCases[0].loads[0].force.z(), 20000.0 * std::sqrt(0.5), 1e-6, "gusset a 45 graus: componente perpendicular");
+    tpl::GussetParameters outside = gussetParameters(90.0);
+    outside.gussetOffset = 50.0;
+    issues.clear();
+    tpl::buildGusset(outside, issues);
+    check(hasIssue(issues, Issue::Kind::MethodLimit, "gusset.gussetOffset"), "gusset fora da base: LIMITE DO METODO");
+    tpl::GussetParameters noAngle = gussetParameters(90.0);
+    noAngle.angleDegrees.reset();
+    issues.clear();
+    tpl::buildGusset(noAngle, issues);
+    check(hasIssue(issues, Issue::Kind::Missing, "gusset.angleDegrees"), "gusset sem angulo: FALTA INFORMAR");
+
+    // chapa de extremidade: T-stub equivalente
+    issues.clear();
+    const JointModel endPlate = tpl::buildEndPlate(endPlateParameters(), issues);
+    check(issues.empty(), "chapa de extremidade: modelo gerado sem pendencia");
+    near(*endPlate.plates[0].thickness, 16.0, 1e-12, "chapa de extremidade: espessura da chapa na mesa do T-stub equivalente");
+    near(*endPlate.plates[0].width, 60.0, 1e-12, "chapa de extremidade: meio comprimento efetivo");
+    near(*endPlate.plates[0].height, 100.0, 1e-12, "chapa de extremidade: meia largura da chapa");
+    near(endPlate.plates[0].holes[0].v, 50.0, 1e-12, "chapa de extremidade: furo na meia bitola");
+    check(endPlate.welds.size() == 1 && endPlate.boltGroups.size() == 1, "chapa de extremidade: um cordao e um grupo de parafusos");
+    const JointResult re = cbfem::analyzeJoint(endPlate);
+    check(re.status == JointStatus::Ok, "chapa de extremidade: resolvida (" + re.failure + ")");
+    if (re.status == JointStatus::Ok) {
+        near(re.loadFactorAtLimit * *endPlateParameters().row.tension, 219.0e3, 0.05, "chapa de extremidade: capacidade = T-stub equivalente, EN 6.2.4 modo 2 (219,0 kN)");
+    }
+    tpl::EndPlateParameters missingPlate = endPlateParameters();
+    missingPlate.effectiveLength.reset();
+    issues.clear();
+    tpl::buildEndPlate(missingPlate, issues);
+    check(hasIssue(issues, Issue::Kind::Missing, "endPlate.effectiveLength"), "chapa de extremidade sem comprimento efetivo: FALTA INFORMAR");
+}
+
 // ---------------------------------------------------------------- template x banco de testes do G1c
 
 void templateResults()
@@ -1457,6 +1847,6 @@ void loadCaseTests()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}},
                      argc, argv);
 }

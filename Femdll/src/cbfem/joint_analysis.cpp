@@ -97,7 +97,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     const ThicknessIntegration integration = model.numerics.thickness.value_or(ThicknessIntegration::Lobatto5);
     const ThicknessRule sectionRule = integration == ThicknessIntegration::Simpson5 ? ThicknessRule::SimpsonHalves : ThicknessRule::Lobatto;
     const int sectionLayers = integration == ThicknessIntegration::Lobatto9 ? 9 : 5;
-    const StrainMeasureKind measure = criterion.strainMeasure.value_or(StrainMeasureKind::PointPeak);
+    const StrainMeasureKind measure = criterion.strainMeasure.value_or(kDefaultStrainMeasure);
     out.numerics.thicknessRule = integration == ThicknessIntegration::Lobatto9 ? "lobatto9" : (integration == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
     out.numerics.strainMeasure = measure == StrainMeasureKind::NonlocalMean ? "equivalentPlasticNonlocalMean"
                                  : (measure == StrainMeasureKind::ElementMean ? "equivalentPlasticElementMean" : "equivalentPlasticPointPeak");

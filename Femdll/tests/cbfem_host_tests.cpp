@@ -398,6 +398,8 @@ void variants()
     cbfem::json_io::Input in;
     std::vector<cbfem::Issue> issues;
     in.model = cbfem::templates::buildTStub(bookTStub(50), issues);
+    check(in.model.criterion.strainMeasure == cbfem::kDefaultStrainMeasure && cbfem::kDefaultStrainMeasure == cbfem::StrainMeasureKind::NonlocalMean, "padrao do template: medida (b), media nao local (Adendo 8, 2.2)");
+    in.model.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;   // arquivo da versao 1: a medida (a) explicita
     in.memoryMB = 512;
     const Json defaults = cbfem::json_io::toJson(in);
     check(defaults["version"] == 1 && !defaults.contains("numerics") && !defaults["plates"][0].contains("elementSize"), "padrao: versao 1 e nenhum campo novo na entrada");
