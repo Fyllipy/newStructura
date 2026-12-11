@@ -1,5 +1,7 @@
 # CBFEM — protocolo de comparação com o IDEA StatiCa (pré-registrado)
 
+> **A1 (IDEA StatiCa): CANCELADO por tempo indeterminado — SEM LICENÇA (decisão do dono, Adendo 8).** Nenhuma execução nem consulta ao IDEA. As ferramentas em `tools/validacao_idea/` ficam sem uso. A validação passa a ser pelo cálculo manual: ver `CASOS_REFERENCIA.md`.
+
 **Registrado em 09/12/2026, antes de qualquer resultado do IDEA ter sido lido.** O hash do commit que contém este arquivo prova a precedência. Mudanças posteriores só por decisão do dono e com nova data.
 
 ## 1. Distinção que governa tudo

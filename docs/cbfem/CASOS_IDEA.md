@@ -1,5 +1,7 @@
 # CBFEM — casos e entradas para rodar no IDEA StatiCa (preparação do M5)
 
+> **A1 (IDEA StatiCa): CANCELADO por tempo indeterminado — SEM LICENÇA (decisão do dono, Adendo 8).** Nenhuma execução nem consulta ao IDEA. As ferramentas em `tools/validacao_idea/` ficam sem uso. A validação passa a ser pelo cálculo manual: ver `CASOS_REFERENCIA.md`.
+
 Fonte de todas as entradas: Wald et al., *Component-based finite element design of steel connections* (2021), em `normas/`. As páginas citadas são as **impressas**; os valores foram transcritos olhando a página, não o texto extraído. Nada do livro é versionado além destes números.
 
 ## Regras

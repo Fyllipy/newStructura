@@ -1,5 +1,7 @@
 # CBFEM — plano de validação (proposta do M0)
 
+> **A1 (IDEA StatiCa): CANCELADO por tempo indeterminado — SEM LICENÇA (decisão do dono, Adendo 8).** Nenhuma execução nem consulta ao IDEA. As ferramentas em `tools/validacao_idea/` ficam sem uso. A validação passa a ser pelo cálculo manual: ver `CASOS_REFERENCIA.md`.
+
 Regras: a NBR prevalece; o livro e o IDEA StatiCa são réguas de comparação, nunca fonte de calibração; dado não impresso não é inferido.
 
 ## 1. Benchmarks do M1 (antes de qualquer ligação)
