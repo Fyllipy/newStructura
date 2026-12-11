@@ -111,4 +111,10 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 3. Contato chapa-chapa (A2.3): folga = distância entre superfícies médias − (tA + tB)/2 + folga inicial; penalidade E·A/t com a área média dos dois nós. Se o dono preferir outra definição de folga, muda só `joint_analysis.cpp` (um bloco).
 4. Recortes (A2.5): só retângulos alinhados aos eixos da chapa; bloco de furo, linha de solda e chapa soldada com recorte são LIMITE DO MÉTODO.
 5. Visualizador (A4): ferramenta de desenvolvimento fora do aplicativo (`-DSTRUCTURA_CBFEM_VIEWER`, padrão OFF). Integração com a interface fica para decisão do dono, porque `src/ui/` é compartilhado e tem alterações recentes de outro agente.
-6. Mrd/Mp = 1,0575: **não** é efeito do Lobatto 5 (corrigido no Adendo 7: igual nas três regras, flexão no plano); vem do encruamento E/1000 e do limite de 5 %. Escolher Lobatto 9 ou Simpson 5 não muda a razão; o teste (1,0 a 1,084) continua valendo.
+6. **ASSUNTO FECHADO (Adendo 8, 1.5).** Mrd/Mp = 1,0575: **não** é efeito do Lobatto 5 (corrigido no Adendo 7: igual nas três regras, flexão no plano); vem do encruamento E/1000 e do limite de 5 %. Escolher Lobatto 9 ou Simpson 5 não muda a razão; o teste (1,0 a 1,084) continua valendo.
+
+## Adendo 8 (10/12/2026): decisões PROVISÓRIAS
+
+1. **Medida de deformação do critério de 5 % (2.2): (b), média não local com R = t/2** (`kDefaultStrainMeasure`, `joint_model.h`). Viés contra o cálculo manual nos seis casos com chapa (`CASOS_REFERENCIA.md`, seção 3): (a) média −0,70 %, maior 7,01 %; (b) média +2,08 %, maior 5,08 %; (c) média +1,95 %, maior 5,51 %. Se revertida: troca de uma constante e das bases que usam o padrão do template; o T-stub volta à medida (a) (+1,5 % / −5,2 % / +3,0 %) e o tf20 em malha 3 mm passa de VALIDADO a ATENÇÃO. Arquivos de entrada que declaram a medida não mudam de significado.
+2. **Coeficiente η por tipologia (2.5):** EN 1993-1-8, Tabela 5.2, como padrão sobrescritível pelo chamador. Cantoneira de mesa fora de viga-pilar: célula ilegível na cópia da norma, sem valor (FALTA INFORMAR). Se revertido: sem `eta` informado a rigidez global deixa de ser calculada.
+3. **Status "validado contra cálculo manual":** só nas quatro tipologias de `CASOS_REFERENCIA.md`, seção 5. O resultado do host ainda marca `indicative` sempre verdadeiro (ligação com a tipologia NÃO FEITA).

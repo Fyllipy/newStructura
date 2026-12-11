@@ -935,6 +935,30 @@ void momentRotation()
     check(!noEta.hasGlobalStiffness && !noEta.notes.empty(), "EN: MEd > 2/3 Mj,Rd sem eta -> FALTA INFORMAR (sem rigidez global)");
     above.aboveTwoThirds = false;
     near(cbfem::classifyJoint(above, en).globalStiffness, 6.0e5, 1e-12, "EN: MEd <= 2/3 Mj,Rd -> Sj,ini");
+    // eta padrao por tipologia (EN 1993-1-8, Tab. 5.2; PROVISORIO): usado quando o chamador nao informa; o valor do chamador prevalece
+    check(cbfem::defaultEta(cbfem::ConnectionKind::Welded, true) == 2.0 && cbfem::defaultEta(cbfem::ConnectionKind::Welded, false) == 3.0, "eta: soldada 2 (viga-pilar) e 3 (outras)");
+    check(cbfem::defaultEta(cbfem::ConnectionKind::BoltedEndPlate, true) == 2.0 && cbfem::defaultEta(cbfem::ConnectionKind::BoltedEndPlate, false) == 3.0, "eta: chapa de extremidade 2 e 3");
+    check(cbfem::defaultEta(cbfem::ConnectionKind::BoltedAngleCleats, true) == 2.0, "eta: cantoneira de mesa viga-pilar 2");
+    check(!cbfem::defaultEta(cbfem::ConnectionKind::BoltedAngleCleats, false).has_value(), "eta: cantoneira em outras ligacoes: celula ilegivel na copia da norma, nao inferida");
+    check(cbfem::defaultEta(cbfem::ConnectionKind::BasePlate, false) == 3.0 && !cbfem::defaultEta(cbfem::ConnectionKind::BasePlate, true).has_value(), "eta: base de pilar 3; sem valor viga-pilar");
+    cbfem::ClassificationInput byKind = en;
+    byKind.eta = {};
+    byKind.connection = cbfem::ConnectionKind::Welded;
+    byKind.beamToColumn = true;
+    above.aboveTwoThirds = true;
+    const cbfem::Classification tabled = cbfem::classifyJoint(above, byKind);
+    check(tabled.hasGlobalStiffness && std::abs(tabled.globalStiffness - 3.0e5) < 1e-6, "EN: sem eta do chamador usa a tabela (soldada viga-pilar 2 => Sj,ini / 2)");
+    bool flagged = false;
+    for (const auto &note : tabled.notes) {
+        flagged = flagged || note.find("PROVISORIO") != std::string::npos;
+    }
+    check(flagged, "EN: eta da tabela vem marcado PROVISORIO");
+    byKind.eta = 4.0;
+    check(std::abs(cbfem::classifyJoint(above, byKind).globalStiffness - 1.5e5) < 1e-6, "EN: eta do chamador prevalece sobre a tabela");
+    byKind.eta = {};
+    byKind.connection = cbfem::ConnectionKind::BoltedAngleCleats;
+    byKind.beamToColumn = false;
+    check(!cbfem::classifyJoint(above, byKind).hasGlobalStiffness, "EN: tipologia sem valor na tabela e sem eta: FALTA INFORMAR");
     cbfem::ClassificationInput bad;
     bad.norm = cbfem::StiffnessNorm::Nbr8800;
     check(!cbfem::classifyJoint(r, bad).valid, "classificacao sem E Iv/Lv: invalida (FALTA INFORMAR)");

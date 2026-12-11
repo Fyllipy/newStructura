@@ -57,7 +57,7 @@ Legenda: **tem** = já no resultado v2; **falta** = campo novo a definir (propos
 | Classificação (rígida/semirrígida/articulada), limites S_j,R e S_j,P, nota | `rigidity.classification` (entrada `classification`) | **tem**; sempre `indicative: true` |
 | Esforço analisado (My, Mz, N) | um caso por esforço | **tem** para momento (a rotação é medida em torno do eixo do momento do caso); para **N** (rigidez axial) **falta** definir (hoje o caso sem momento não tem curva) |
 | Vão da viga e E I/L | entrada `classification.beamStiffness` | **tem** (E Iv/Lv em N·mm/rad; a UI calcula a partir do vão e da seção) |
-| Fim da curva (ruptura de parafuso, solda ou ε_pl da chapa) e φ_Cd com 15 % de ε_pl | `limit` do critério | **parcial**: o fim é o critério de capacidade do caso (hoje 5 % NBR); o fim por 15 % **falta** como segundo critério ⊘ |
+| Fim da curva e φ_Cd | critério de capacidade do caso | **tem** (decisão do dono, Adendo 8): a curva termina no MESMO critério que define M_j,Rd (hoje 5 % de deformação plástica, provisório) ou na ruptura de parafuso/solda, o que vier primeiro. **Não** se usa 15 % (o texto do protótipo "fim: ε_pl 15 %" deve ser trocado por "fim: critério de capacidade"). Opcional, não feito: segunda série "pós-limite, não usar no projeto" |
 | Exportar CSV / DXF | UI a partir de `points` | UI |
 | Aplicar rigidez ao nó (integração) | `classification.globalStiffness` | **tem** o valor; a escrita no Structura depende de D9 ⊘ |
 
@@ -78,7 +78,7 @@ Motivos: o módulo roda em processo separado (`cbfem_host`), tem ciclo próprio 
 
 Alternativa (aba dentro da janela principal): reaproveita a barra e o projeto abertos, mas mistura dois modelos de seleção e carrega o visualizador em todas as sessões. Não recomendada.
 
-⊘ Decisão do dono: confirmar a janela própria.
+Decisão do dono (Adendo 8): **janela própria** (confirmada).
 
 ## (c) Widgets
 
@@ -105,6 +105,5 @@ A criar (em `src/ui/cbfem/`, atrás de `STRUCTURA_CBFEM_UI`):
 7. **Manual guiado** (roteiro do dono): abrir ligação do projeto, calcular, ler ponto, exportar VTU, classificar, gerar relatório.
 
 ## Perguntas ao dono
-1. Janela própria (recomendada) ou aba na janela principal?
-2. Fim da curva M–φ: manter o critério de capacidade do caso (5 %) ou acrescentar o fim por 15 % de ε_pl do protótipo como segundo critério?
-3. Gusset e cantoneira dupla entram no primeiro lote de modelos parametrizados?
+2. (Respondida no Adendo 8) Fim da curva = critério de capacidade; sem 15 %.
+3. (Respondida no Adendo 8) Gusset e cantoneira dupla entram no primeiro lote. Janela própria confirmada.

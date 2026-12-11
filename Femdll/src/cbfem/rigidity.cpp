@@ -71,6 +71,21 @@ RigidityResult analyzeMomentRotation(const std::vector<RotationPoint> &points, d
     return r;
 }
 
+std::optional<double> defaultEta(ConnectionKind kind, bool beamToColumn)
+{
+    // EN 1993-1-8:2005, Tab. 5.2. A celula "cantoneira de mesa, outras ligacoes" nao e legivel na copia disponivel: sem valor.
+    switch (kind) {
+    case ConnectionKind::Welded:
+    case ConnectionKind::BoltedEndPlate:
+        return beamToColumn ? 2.0 : 3.0;
+    case ConnectionKind::BoltedAngleCleats:
+        return beamToColumn ? std::optional<double>(2.0) : std::nullopt;
+    case ConnectionKind::BasePlate:
+        return beamToColumn ? std::nullopt : std::optional<double>(3.0);
+    }
+    return std::nullopt;
+}
+
 const char *jointClassName(JointClass kind)
 {
     switch (kind) {
@@ -124,11 +139,22 @@ Classification classifyJoint(const RigidityResult &rigidity, const Classificatio
     } else if (!rigidity.aboveTwoThirds) {
         c.hasGlobalStiffness = true;
         c.globalStiffness = rigidity.sjIni;   // 5.1.2(3): MEd <= 2/3 Mj,Rd
-    } else if (input.eta && *input.eta > 0.0) {
-        c.hasGlobalStiffness = true;
-        c.globalStiffness = rigidity.sjIni / *input.eta;   // 5.1.2(4)
     } else {
-        c.notes.push_back("FALTA INFORMAR: eta (EN 1993-1-8, Tab. 5.2) para MEd acima de 2/3 de Mj,Rd");
+        std::optional<double> eta = input.eta;
+        bool fromTable = false;
+        if (!(eta && *eta > 0.0) && input.connection) {
+            eta = defaultEta(*input.connection, input.beamToColumn);
+            fromTable = eta.has_value();
+        }
+        if (eta && *eta > 0.0) {
+            c.hasGlobalStiffness = true;
+            c.globalStiffness = rigidity.sjIni / *eta;   // 5.1.2(4)
+            if (fromTable) {
+                c.notes.push_back("PROVISORIO: eta = " + std::to_string(*eta).substr(0, 4) + " da Tab. 5.2 da EN 1993-1-8 (tipologia informada); o eta do chamador prevalece");
+            }
+        } else {
+            c.notes.push_back("FALTA INFORMAR: eta (EN 1993-1-8, Tab. 5.2) para MEd acima de 2/3 de Mj,Rd");
+        }
     }
     return c;
 }

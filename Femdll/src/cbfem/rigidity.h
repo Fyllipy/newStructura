@@ -37,12 +37,20 @@ RigidityResult analyzeMomentRotation(const std::vector<RotationPoint> &points, d
 enum class StiffnessNorm { Nbr8800, En1993 };
 enum class JointClass { Pinned, SemiRigid, Rigid };
 
+/// Tipologia para o eta da EN 1993-1-8, Tab. 5.2 (PROVISORIO)
+enum class ConnectionKind { Welded, BoltedEndPlate, BoltedAngleCleats, BasePlate };
+
+/// Tab. 5.2: viga-pilar (`beamToColumn`) ou outras (viga-viga, emendas, bases). Vazio = a tabela nao traz valor (nao inferido).
+std::optional<double> defaultEta(ConnectionKind kind, bool beamToColumn);
+
 struct ClassificationInput {
     StiffnessNorm norm {StiffnessNorm::Nbr8800};
     double beamStiffness {0.0};        ///< E Iv / Lv da viga ligada, N mm / rad
     bool braced {false};               ///< so EN: sistema de contraventamento reduz o deslocamento horizontal em 80 % ou mais (kb = 8)
     bool storeyRatioOk {true};         ///< Kv / Kp >= 0,1 no andar (NBR 6.1.2.2; EN Fig. 5.4); falso => no maximo semirrigida
-    std::optional<double> eta;         ///< so EN: coeficiente de modificacao da rigidez, Tab. 5.2 (depende do tipo de ligacao)
+    std::optional<double> eta;         ///< so EN: coeficiente de modificacao da rigidez; prevalece sobre a tabela
+    std::optional<ConnectionKind> connection;   ///< so EN: sem `eta`, o padrao vem da Tab. 5.2 por tipologia (PROVISORIO)
+    bool beamToColumn {true};
 };
 
 struct Classification {

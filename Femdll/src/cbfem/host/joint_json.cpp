@@ -238,6 +238,11 @@ Json toJson(const Input &input)
     Json limits = Json::object();
     put(limits, "memoryMB", input.memoryMB);
     j["limits"] = limits;
+        if (c.connection) {
+            static const char *names[] = {"welded", "endPlate", "angleCleats", "basePlate"};
+            o["connection"] = names[static_cast<int>(*c.connection)];
+            o["beamToColumn"] = c.beamToColumn;
+        }
     j["fields"] = {{"every", input.fieldsEvery}};
     return j;
 }
@@ -424,7 +429,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.mesh.radialDivisions = integer(mesh, "radialDivisions", "mesh", 0);
         }
         if (j.contains("classification")) {
-            const Json &c = object(j["classification"], "classification", {"norm", "beamStiffness", "braced", "storeyRatioOk", "eta"});
+            const Json &c = object(j["classification"], "classification", {"norm", "beamStiffness", "braced", "storeyRatioOk", "eta", "connection", "beamToColumn"});
             ClassificationInput in;
             const std::string norm = string(c, "norm", "classification");
             if (norm != "nbr8800" && norm != "en1993") {
@@ -448,6 +453,21 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             }
             if (newer) {
                 fail("$.version", "campos de variante exigem a versao 2");
+            if (c.contains("connection")) {
+                const std::string kind = string(c, "connection", "classification");
+                if (kind == "welded") {
+                    in.connection = ConnectionKind::Welded;
+                } else if (kind == "endPlate") {
+                    in.connection = ConnectionKind::BoltedEndPlate;
+                } else if (kind == "angleCleats") {
+                    in.connection = ConnectionKind::BoltedAngleCleats;
+                } else if (kind == "basePlate") {
+                    in.connection = ConnectionKind::BasePlate;
+                } else {
+                    fail("classification.connection", "esperado welded, endPlate, angleCleats ou basePlate");
+                }
+            }
+            in.beamToColumn = c.value("beamToColumn", true);
             }
         }
         if (j.contains("meshRule")) {
