@@ -429,6 +429,21 @@ void variants()
     Json defaultsParsed = defaults;
     check(cbfem::json_io::fromJson(defaultsParsed, back, error) && !back.model.numerics.thickness && !back.model.plates[0].elementSize, "versao 1 continua aceita e sem variante");
 
+    // mola de rotacao das soldas (Adendo 8, 1.3): padrao nao aparece na entrada; falso e versao 2, ida e volta, recusa na versao 1
+    check(!defaults.contains("numerics"), "weldRotationSpring padrao: nao aparece na entrada (bit a bit)");
+    cbfem::json_io::Input noSpring = in;
+    noSpring.model.numerics.weldRotationSpring = false;
+    const Json springJson = cbfem::json_io::toJson(noSpring);
+    check(springJson["version"] == 2 && springJson["numerics"]["weldRotationSpring"] == false, "weldRotationSpring falso: versao 2 com o campo");
+    check(cbfem::json_io::fromJson(springJson, back, error) && !back.model.numerics.weldRotationSpring && cbfem::json_io::toJson(back) == springJson, "weldRotationSpring: ida e volta (" + error + ")");
+    Json springOld = springJson;
+    springOld["version"] = 1;
+    check(!cbfem::json_io::fromJson(springOld, back, error), "weldRotationSpring na versao 1: recusado");
+    Json springBad = springJson;
+    springBad["numerics"]["weldRotationSpring"] = "nao";
+    check(!cbfem::json_io::fromJson(springBad, back, error) && error.find("numerics.weldRotationSpring") != std::string::npos, "weldRotationSpring nao booleano: recusado com o caminho");
+    check(cbfem::json_io::identityText(noSpring) != defaultIdentity, "weldRotationSpring falso: a identidade muda");
+
     // classificacao pela rigidez (Adendo 7, 2.4): entrada versao 2, ida e volta, recusa na versao 1 e norma desconhecida
     cbfem::json_io::Input cls = in;
     cbfem::ClassificationInput ci;

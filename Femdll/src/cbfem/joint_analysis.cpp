@@ -98,6 +98,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     const ThicknessRule sectionRule = integration == ThicknessIntegration::Simpson5 ? ThicknessRule::SimpsonHalves : ThicknessRule::Lobatto;
     const int sectionLayers = integration == ThicknessIntegration::Lobatto9 ? 9 : 5;
     const StrainMeasureKind measure = criterion.strainMeasure.value_or(kDefaultStrainMeasure);
+    out.numerics.weldRotationSpring = model.numerics.weldRotationSpring;
     out.numerics.thicknessRule = integration == ThicknessIntegration::Lobatto9 ? "lobatto9" : (integration == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
     out.numerics.strainMeasure = measure == StrainMeasureKind::NonlocalMean ? "equivalentPlasticNonlocalMean"
                                  : (measure == StrainMeasureKind::ElementMean ? "equivalentPlasticElementMean" : "equivalentPlasticPointPeak");
@@ -266,6 +267,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     }
 
     // soldas
+    constexpr double kWeldHingeSpringFactor = 1e-5;   // rigidez da mola = fator x E t2 L
     for (std::size_t k = 0; k < model.welds.size(); ++k) {
         const Weld &w = model.welds[k];
         const Plate &base = model.plates[plateIndex(model, w.base)];
@@ -287,8 +289,10 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             auto element = std::make_unique<WeldElement>(a, b, point - mesh.nodes[a], point - mesh.nodes[b], side, other.axisU, mesh.weldLengths[k][i], law);
             if (obliqueWeld) {
                 element->ignoreRotationAbout(unitNormal);   // o braco no plano da base nao pode passar pelo dof de perfuracao
+            }
+            if (obliqueWeld || model.numerics.weldRotationSpring) {
                 // articulacao da linha de solda: mola de rotacao minuscula em torno do cordao (so numerica; ver RotationSpringElement)
-                const double spring = 1e-4 * *model.material(other.material)->E * *other.thickness * *other.thickness * mesh.weldLengths[k][i];
+                const double spring = kWeldHingeSpringFactor * *model.material(other.material)->E * *other.thickness * *other.thickness * mesh.weldLengths[k][i];
                 analysis.elements.push_back(std::make_unique<RotationSpringElement>(a, b, other.axisU, spring));
             }
             fe.welds.push_back(element.get());

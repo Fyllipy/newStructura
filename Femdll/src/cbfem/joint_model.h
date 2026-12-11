@@ -119,6 +119,9 @@ enum class ThicknessIntegration { Lobatto5, Lobatto9, Simpson5 };   ///< ausente
 
 struct NumericVariants {
     std::optional<ThicknessIntegration> thickness;
+    /// PROVISORIO (Adendo 8, 1.3): mola de rotacao minuscula em torno da linha de TODAS as soldas (estabiliza a rotula do cordao).
+    /// Falso volta ao comportamento anterior, em que so as soldas obliquas a tinham.
+    bool weldRotationSpring {true};
 };
 enum class DesignMode { Product, Comparison };   ///< NBR 8800 ou EN, sem misturar
 

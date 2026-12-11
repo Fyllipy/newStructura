@@ -114,7 +114,7 @@ Json toJson(const Input &input)
     const JointModel &m = input.model;
     Json j;
     j["schema"] = kInputSchema;
-    bool variants = m.numerics.thickness.has_value() || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
+    bool variants = m.numerics.thickness.has_value() || !m.numerics.weldRotationSpring || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
     for (const auto &p : m.plates) {
         variants = variants || p.elementSize.has_value();
     }
@@ -219,8 +219,14 @@ Json toJson(const Input &input)
     put(mesh, "elementSize", m.mesh.elementSize);
     put(mesh, "secondaryElementSize", m.mesh.secondaryElementSize);
     j["mesh"] = mesh;
-    if (m.numerics.thickness) {
-        j["numerics"] = {{"thicknessRule", *m.numerics.thickness == ThicknessIntegration::Lobatto9 ? "lobatto9" : (*m.numerics.thickness == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5")}};
+    if (m.numerics.thickness || !m.numerics.weldRotationSpring) {
+        j["numerics"] = Json::object();
+        if (m.numerics.thickness) {
+            j["numerics"]["thicknessRule"] = *m.numerics.thickness == ThicknessIntegration::Lobatto9 ? "lobatto9" : (*m.numerics.thickness == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
+        }
+        if (!m.numerics.weldRotationSpring) {
+            j["numerics"]["weldRotationSpring"] = false;
+        }
     }
     if (m.meshRule.maximumElementSize) {
         j["meshRule"] = {{"maximumElementSize", *m.meshRule.maximumElementSize}, {"declaredBias", m.meshRule.declaredBias},
@@ -232,17 +238,17 @@ Json toJson(const Input &input)
         if (c.eta) {
             o["eta"] = *c.eta;
         }
+        if (c.connection) {
+            static const char *names[] = {"welded", "endPlate", "angleCleats", "basePlate"};
+            o["connection"] = names[static_cast<int>(*c.connection)];
+            o["beamToColumn"] = c.beamToColumn;
+        }
         j["classification"] = o;
     }
     j["assumptions"] = m.assumptions;
     Json limits = Json::object();
     put(limits, "memoryMB", input.memoryMB);
     j["limits"] = limits;
-        if (c.connection) {
-            static const char *names[] = {"welded", "endPlate", "angleCleats", "basePlate"};
-            o["connection"] = names[static_cast<int>(*c.connection)];
-            o["beamToColumn"] = c.beamToColumn;
-        }
     j["fields"] = {{"every", input.fieldsEvery}};
     return j;
 }
@@ -408,7 +414,13 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.criterion.betaWeld = real(c, "betaWeld", "criterion");
         }
         if (j.contains("numerics")) {
-            const Json &n = object(j["numerics"], "numerics", {"thicknessRule"});
+            const Json &n = object(j["numerics"], "numerics", {"thicknessRule", "weldRotationSpring"});
+            if (n.contains("weldRotationSpring")) {
+                if (!n["weldRotationSpring"].is_boolean()) {
+                    fail("numerics.weldRotationSpring", "esperado booleano");
+                }
+                m.numerics.weldRotationSpring = n["weldRotationSpring"].get<bool>();
+            }
             if (n.contains("thicknessRule")) {
                 if (n["thicknessRule"] == "lobatto5") {
                     m.numerics.thickness = ThicknessIntegration::Lobatto5;
@@ -441,18 +453,6 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             in.braced = c.value("braced", false);
             in.storeyRatioOk = c.value("storeyRatioOk", true);
             in.eta = real(c, "eta", "classification");
-            input.classification = in;
-        }
-        if (version == 1) {
-            bool newer = j.contains("classification") || j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
-            for (const auto &p : m.plates) {
-                newer = newer || p.elementSize.has_value();
-            }
-            for (const auto &g : m.boltGroups) {
-                newer = newer || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;
-            }
-            if (newer) {
-                fail("$.version", "campos de variante exigem a versao 2");
             if (c.contains("connection")) {
                 const std::string kind = string(c, "connection", "classification");
                 if (kind == "welded") {
@@ -468,6 +468,18 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                 }
             }
             in.beamToColumn = c.value("beamToColumn", true);
+            input.classification = in;
+        }
+        if (version == 1) {
+            bool newer = j.contains("classification") || j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
+            for (const auto &p : m.plates) {
+                newer = newer || p.elementSize.has_value();
+            }
+            for (const auto &g : m.boltGroups) {
+                newer = newer || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;
+            }
+            if (newer) {
+                fail("$.version", "campos de variante exigem a versao 2");
             }
         }
         if (j.contains("meshRule")) {
@@ -566,7 +578,7 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     for (const auto &i : r.issues) {
         j["unverifiable"].push_back({{"kind", issueKindName(i.kind)}, {"path", i.path}, {"message", i.message}});
     }
-    j["variant"] = {{"thicknessRule", r.numerics.thicknessRule}, {"strainMeasure", r.numerics.strainMeasure}, {"strainLimit", r.numerics.strainLimit}};
+    j["variant"] = {{"thicknessRule", r.numerics.thicknessRule}, {"strainMeasure", r.numerics.strainMeasure}, {"strainLimit", r.numerics.strainLimit}, {"weldRotationSpring", r.numerics.weldRotationSpring}};
     j["variant"]["elementSizes"] = Json::array();
     for (const auto &[plate, size] : r.numerics.elementSizes) {
         j["variant"]["elementSizes"].push_back({{"plate", plate}, {"size", size}});

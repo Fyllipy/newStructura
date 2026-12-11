@@ -54,6 +54,7 @@ struct JointCaseResult {
 struct JointVariant {
     std::string thicknessRule, strainMeasure;
     double strainLimit {0.0};
+    bool weldRotationSpring {true};
     std::vector<std::pair<std::string, double>> elementSizes;   ///< so chapas com tamanho proprio
 };
 
