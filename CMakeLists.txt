@@ -947,3 +947,9 @@ option(STRUCTURA_CBFEM_VIEWER "Compila tools/cbfem_viewer (VTK)" OFF)
 if(STRUCTURA_CBFEM_VIEWER)
     add_subdirectory(tools/cbfem_viewer)
 endif()
+
+# Interface do modulo CBFEM (janela propria): esqueleto em src/ui/cbfem, desligado por padrao (o dono liga depois). Nao altera nenhum arquivo existente de src/ui.
+option(STRUCTURA_CBFEM_UI "Compila a interface do modulo CBFEM (src/ui/cbfem)" OFF)
+if(STRUCTURA_CBFEM_UI)
+    add_subdirectory(src/ui/cbfem)
+endif()
