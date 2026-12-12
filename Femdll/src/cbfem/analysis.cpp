@@ -28,6 +28,27 @@ public:
             return fail("modelo ou parametros invalidos");
         }
         std::vector<char> used(n, 0), fixed(n, 0);
+        dependentOf.assign(n, -1);
+        for (std::size_t i = 0; i < m.constraints.size(); ++i) {
+            const int dependent = m.constraints[i].dependent;
+            if (dependent < 0 || dependent >= n || m.constraints[i].terms.empty()) {
+                return fail("restricao linear invalida: dof fora do modelo ou sem termos");
+            }
+            if (dependentOf[dependent] >= 0) {
+                return fail("restricao linear invalida: o mesmo dof e dependente em mais de uma restricao");
+            }
+            dependentOf[dependent] = static_cast<int>(i);
+        }
+        for (const auto &constraint : m.constraints) {
+            for (const auto &[dof, weight] : constraint.terms) {
+                if (dof < 0 || dof >= n || !std::isfinite(weight)) {
+                    return fail("restricao linear invalida: termo fora do modelo ou peso nao finito");
+                }
+                if (dependentOf[dof] >= 0) {
+                    return fail("restricao linear invalida: um termo e dependente em outra restricao (sem cadeias)");
+                }
+            }
+        }
         symmetric = true;
         for (const auto &element : m.elements) {
             symmetric = symmetric && element->symmetricTangent();
@@ -38,22 +59,32 @@ public:
                 if (dof < 0 || dof >= n) {
                     return fail("elemento com grau de liberdade fora do modelo");
                 }
-                used[dof] = 1;
+                forEachIndependent(dof, [&](int target, double) { used[target] = 1; });
             }
         }
         for (const auto &[dof, value] : m.prescribed) {
             if (dof < 0 || dof >= n) {
                 return fail("restricao fora do modelo");
             }
+            if (dependentOf[dof] >= 0) {
+                return fail("restricao linear invalida: dof dependente tambem tem valor imposto");
+            }
             fixed[dof] = 1;
             if (s.control == Control::Displacement && value != 0.0) {
                 return fail("controle de deslocamento so aceita restricoes nulas");
             }
         }
+        applied = external;
+        for (const auto &constraint : m.constraints) {
+            for (const auto &[dof, weight] : constraint.terms) {
+                external(dof) += weight * applied(constraint.dependent);
+            }
+            external(constraint.dependent) = 0.0;
+        }
         map.assign(n, -1);
         free = 0;
         for (int i = 0; i < n; ++i) {
-            if (fixed[i]) {
+            if (fixed[i] || dependentOf[i] >= 0) {
                 continue;
             }
             if (!used[i]) {
@@ -116,20 +147,36 @@ public:
             for (int i = 0; i < size; ++i) {
                 internal(dofs[i]) += evaluation.force(i);
                 magnitude(dofs[i]) += std::abs(evaluation.force(i));
-                const int row = map[dofs[i]];
-                if (row < 0) {
-                    continue;
-                }
-                for (int j = 0; j < size; ++j) {
-                    const int column = map[dofs[j]];
-                    const double value = evaluation.tangent(i, j);
-                    if (column >= 0) {
-                        triplets.emplace_back(row, column, value);
-                    } else if (value != 0.0) {
-                        coupling.emplace_back(row, dofs[j], value);
+                forEachIndependent(dofs[i], [&](int rowDof, double rowWeight) {
+                    const int row = map[rowDof];
+                    if (row < 0) {
+                        return;
                     }
-                }
+                    for (int j = 0; j < size; ++j) {
+                        const double entry = evaluation.tangent(i, j);
+                        forEachIndependent(dofs[j], [&](int columnDof, double columnWeight) {
+                            const int column = map[columnDof];
+                            const double value = rowWeight * columnWeight * entry;
+                            if (column >= 0) {
+                                triplets.emplace_back(row, column, value);
+                            } else if (value != 0.0) {
+                                coupling.emplace_back(row, columnDof, value);
+                            }
+                        });
+                    }
+                });
             }
+        }
+        dependentInternal.setZero(n);
+        for (const auto &constraint : m.constraints) {
+            const int dependent = constraint.dependent;
+            dependentInternal(dependent) = internal(dependent);
+            for (const auto &[dof, weight] : constraint.terms) {
+                internal(dof) += weight * internal(dependent);
+                magnitude(dof) += std::abs(weight) * magnitude(dependent);
+            }
+            internal(dependent) = 0.0;
+            magnitude(dependent) = 0.0;
         }
         r.assemblySeconds += seconds(begin);
         return ok;
@@ -196,6 +243,20 @@ public:
             sum += value * value;
         }
         return std::sqrt(sum);
+    }
+
+    /// Chama `visit(dof independente, peso)`: o proprio dof, ou os termos da restricao de que ele depende.
+    template <class Visit>
+    void forEachIndependent(int dof, Visit &&visit) const
+    {
+        const int constraint = dependentOf[dof];
+        if (constraint < 0) {
+            visit(dof, 1.0);
+            return;
+        }
+        for (const auto &[target, weight] : m.constraints[constraint].terms) {
+            visit(target, weight);
+        }
     }
 
     double controlValue(const Eigen::VectorXd &u) const
@@ -308,6 +369,13 @@ public:
                 u(dof) = a.factor * value;
             }
             u += correction;
+            for (const auto &constraint : m.constraints) {
+                double value = 0.0;
+                for (const auto &[dof, weight] : constraint.terms) {
+                    value += weight * u(dof);
+                }
+                u(constraint.dependent) = value;
+            }
             a.factor += dFactor;
             if (!u.allFinite()) {
                 return a;
@@ -339,6 +407,10 @@ public:
                 r.u = u;
                 r.internal = internal;
                 r.factor = factor;
+                r.constraintForce.setZero(n);
+                for (const auto &constraint : m.constraints) {
+                    r.constraintForce(constraint.dependent) = factor * applied(constraint.dependent) - dependentInternal(constraint.dependent);
+                }
                 const StepRecord record {factor, preload, displacementControl ? controlValue(u) : 0.0, a.iterations, a.strainRatio, a.limitRatio};
                 r.steps.push_back(record);
                 if (onStep && !onStep(record, u, internal)) {
@@ -374,8 +446,8 @@ public:
     AnalysisResult &r;
     int n {0}, free {0};
     bool symmetric {true};
-    std::vector<int> map;
-    Eigen::VectorXd external, internal, magnitude, local;
+    std::vector<int> map, dependentOf;
+    Eigen::VectorXd external, applied, internal, dependentInternal, magnitude, local;
     std::vector<Eigen::Triplet<double>> triplets, coupling;   // coupling: (linha livre, dof restrito)
     ElementEvaluation evaluation;
     double strainRatio {0.0}, limitRatio {0.0};

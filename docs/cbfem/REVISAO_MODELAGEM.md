@@ -26,6 +26,13 @@ Cada item: pergunta, fonte pública, o que o código faz, sensibilidade, decisã
 **Caso dentro da NBR 6.7:** feito (`CASOS_REFERENCIA.md`, 1.9): gerador `buildColumnBase` e campo `otherPlates` na carga (uma resultante sobre a seção de várias chapas; opcional no JSON; o teste do JSON foi escrito junto com o código, sem fase vermelha própria). T1 +55,5 % e T2 +60,4 %: **REPROVADO pelo lado inseguro**.
 **Falta:** estudo de malha e dos coeficientes do chumbador A36 para esse caso; C3 e T3 (compressão com momento) entram na C1.
 
+## S1(a) — Restrições lineares condensadas (Adendo 14)
+
+**Fonte:** Cook et al., *Concepts and Applications of Finite Element Analysis* (transformação u = T q; K̃ = Tᵀ K T).
+**Código:** `analysis.h` (`LinearConstraint`) e `analysis.cpp` (`Driver::forEachIndependent`). Sem cadeias; um dof é dependente em no máximo uma restrição; dependente não aceita valor imposto; força de vínculo em `AnalysisResult::constraintForce`; `internal` devolvido já condensado.
+**Provas:** solução analítica com molas (erro < 1e-9); controle de deslocamento; contra elos rígidos por penalidade 1e8, diferença de 3,3e-5 no nó mestre. A protensão usa o mesmo caminho de montagem, mas não tem caso próprio com restrição.
+**Falta:** (b) RBE3, (c) solda por restrição (R2), (d) malhas não coincidentes, (e) introdução da carga.
+
 ## R9 — Classificação pela NBR
 
 **Pergunta:** qual rigidez e quais limites no modo NBR?

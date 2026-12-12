@@ -38,11 +38,18 @@ public:
     std::vector<int> dofs;
 };
 
+/// Restricao linear u_dep = soma peso * u_indep, condensada no sistema (sem penalidade). Adendo 14, S1a.
+struct LinearConstraint {
+    int dependent {-1};
+    std::vector<std::pair<int, double>> terms;   ///< (dof independente, peso)
+};
+
 struct AnalysisModel {
     int nodeCount {0};
     std::vector<std::unique_ptr<Element>> elements;
     std::vector<std::pair<int, double>> prescribed;   ///< (dof, valor no fator 1)
     Eigen::VectorXd load;                             ///< carga externa no fator 1 (vazio = nula)
+    std::vector<LinearConstraint> constraints;        ///< um dof e dependente em no maximo uma; termos sao independentes
 };
 
 enum class LinearSolver {
@@ -95,7 +102,8 @@ struct AnalysisResult {
     AnalysisStatus status {AnalysisStatus::InvalidInput};
     std::string message;
     Eigen::VectorXd u;          ///< ultimo estado convergido
-    Eigen::VectorXd internal;
+    Eigen::VectorXd internal;          ///< ja condensadas: a forca dos dependentes esta nos independentes
+    Eigen::VectorXd constraintForce;   ///< forca de vinculo em cada dof dependente (zero nos demais)
     std::vector<StepRecord> steps;
     double factor {0.0};
     int cutbacks {0};

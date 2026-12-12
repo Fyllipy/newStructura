@@ -577,9 +577,112 @@ void boltPreload()
 
 } // namespace
 
+// Adendo 14, S1a: mola entre dois dofs (rigidez k), com solucao analitica
+class TestSpring : public cbfem::Element {
+public:
+    TestSpring(int a, int b, double stiffness) : k(stiffness)
+    {
+        dofs = b < 0 ? std::vector<int> {a} : std::vector<int> {a, b};
+    }
+    void evaluate(const Eigen::VectorXd &u, const cbfem::Stage &, cbfem::ElementEvaluation &out) override
+    {
+        out.tangent = Eigen::MatrixXd::Zero(u.size(), u.size());
+        if (u.size() == 1) {
+            out.tangent(0, 0) = k;
+        } else {
+            out.tangent << k, -k, -k, k;
+        }
+        out.force = out.tangent * u;
+    }
+    double k;
+};
+
+void engineConstraints()
+{
+    // tres nos (dof 0 de cada): molas ao solo 100 (no 0), 300 (no 1) e 50 (no 2); restricao u2 = 0,25 u0 + 0,75 u1; carga 80 no no 2
+    const auto build = [] {
+        cbfem::AnalysisModel m;
+        m.nodeCount = 3;
+        m.elements.push_back(std::make_unique<TestSpring>(0, -1, 100.0));
+        m.elements.push_back(std::make_unique<TestSpring>(6, -1, 300.0));
+        m.elements.push_back(std::make_unique<TestSpring>(12, -1, 50.0));
+        m.load = Eigen::VectorXd::Zero(18);
+        m.load(12) = 80.0;
+        m.constraints = {{12, {{0, 0.25}, {6, 0.75}}}};
+        return m;
+    };
+    cbfem::AnalysisModel m = build();
+    const cbfem::AnalysisResult r = cbfem::analyze(m, cbfem::SolverSettings {});
+    check(r.status == cbfem::AnalysisStatus::Completed, "restricao: analise concluida");
+    // K = [[100 + 50/16, 50*3/16], [50*3/16, 300 + 50*9/16]], f = [20, 60]
+    const double a = 103.125, b = 9.375, d = 328.125, det = a * d - b * b;
+    const double u0 = (d * 20.0 - b * 60.0) / det, u1 = (a * 60.0 - b * 20.0) / det;
+    near(r.u.size() ? r.u(0) : 0.0, u0, 1e-9, "restricao: u0");
+    near(r.u.size() ? r.u(6) : 0.0, u1, 1e-9, "restricao: u1");
+    near(r.u.size() ? r.u(12) : 0.0, 0.25 * u0 + 0.75 * u1, 1e-9, "restricao: dependente segue os independentes");
+    near(r.constraintForce.size() ? r.constraintForce(12) : 0.0, 80.0 - 50.0 * (0.25 * u0 + 0.75 * u1), 1e-9, "restricao: forca de vinculo recupera o equilibrio do dependente");
+
+    // controle de deslocamento com a carga no dependente: o dof controlado e independente
+    cbfem::AnalysisModel moved = build();
+    cbfem::SolverSettings control;
+    control.control = cbfem::Control::Displacement;
+    control.controlDofs = {{6, 1.0}};
+    control.controlTarget = 2.0 * u1;
+    const cbfem::AnalysisResult c = cbfem::analyze(moved, control);
+    near(c.factor, 2.0, 1e-9, "restricao com controle de deslocamento: fator");
+
+    // contra os elos rigidos por penalidade: mestre carregado (forca e momento) e tres escravos com molas ao solo
+    const std::vector<fem::Vec3> arm = {{50.0, 0.0, 20.0}, {-30.0, 40.0, 0.0}, {10.0, -35.0, -15.0}};
+    const auto rigidBody = [&](double penalty) {
+        cbfem::AnalysisModel x;
+        x.nodeCount = 4;   // 0 = mestre; 1 a 3 = escravos
+        for (int node = 1; node <= 3; ++node) {
+            for (int d = 0; d < 3; ++d) {
+                x.elements.push_back(std::make_unique<TestSpring>(6 * node + d, -1, 1000.0 * (node + d)));
+            }
+            const fem::Vec3 &r = arm[node - 1];
+            if (penalty > 0.0) {
+                x.elements.push_back(std::make_unique<cbfem::RigidLinkElement>(0, node, r, penalty, penalty * 100.0));
+            } else {   // u_s = u_m + theta_m x r
+                const int m0 = 0, s0 = 6 * node;
+                x.constraints.push_back({s0 + 0, {{m0 + 0, 1.0}, {m0 + 4, r.z()}, {m0 + 5, -r.y()}}});
+                x.constraints.push_back({s0 + 1, {{m0 + 1, 1.0}, {m0 + 5, r.x()}, {m0 + 3, -r.z()}}});
+                x.constraints.push_back({s0 + 2, {{m0 + 2, 1.0}, {m0 + 3, r.y()}, {m0 + 4, -r.x()}}});
+            }
+        }
+        x.load = Eigen::VectorXd::Zero(24);
+        x.load.head<6>() << 100.0, -50.0, 200.0, 3000.0, 1000.0, -2000.0;
+        cbfem::SolverSettings settings;
+        settings.residualTolerance = 1e-9;
+        return cbfem::analyze(x, settings);
+    };
+    const cbfem::AnalysisResult exact = rigidBody(0.0), penalised = rigidBody(1e8);
+    check(exact.status == cbfem::AnalysisStatus::Completed && penalised.status == cbfem::AnalysisStatus::Completed, "corpo rigido: as duas formulacoes concluem");
+    if (exact.u.size() && penalised.u.size()) {
+        const double difference = (exact.u.head<6>() - penalised.u.head<6>()).norm() / exact.u.head<6>().norm();
+        std::printf("[medida] restricao exata x elos por penalidade 1e8: diferenca relativa no mestre %.3e\n", difference);
+        check(difference < 1e-3, "corpo rigido: condensacao reproduz os elos por penalidade", difference, 1e-3);
+    }
+
+    // recusas
+    const auto rejected = [&](std::vector<cbfem::LinearConstraint> list, const char *what) {
+        cbfem::AnalysisModel bad = build();
+        bad.constraints = std::move(list);
+        const cbfem::AnalysisResult x = cbfem::analyze(bad, cbfem::SolverSettings {});
+        check(x.status == cbfem::AnalysisStatus::InvalidInput && x.message.find("restricao") != std::string::npos, std::string("restricao recusada: ") + what + " (" + x.message + ")");
+    };
+    rejected({{12, {{0, 1.0}}}, {12, {{6, 1.0}}}}, "dof dependente em duas");
+    rejected({{12, {{0, 1.0}}}, {0, {{6, 1.0}}}}, "termo que e dependente");
+    rejected({{12, {{99, 1.0}}}}, "dof fora do modelo");
+    cbfem::AnalysisModel fixedDependent = build();
+    fixedDependent.prescribed = {{12, 0.0}};
+    check(cbfem::analyze(fixedDependent, cbfem::SolverSettings {}).status == cbfem::AnalysisStatus::InvalidInput, "restricao recusada: dependente tambem apoiado");
+}
+
 int main(int argc, char **argv)
 {
     std::vector<std::pair<const char *, void (*)()>> groups = {
+            {"restricoes", engineConstraints},
             {"carga", engineLoadControl},
             {"deslocamento", engineDisplacementControl},
             {"entrada", engineInvalidInput},

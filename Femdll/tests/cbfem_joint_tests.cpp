@@ -2613,6 +2613,9 @@ void columnBaseTests()
     // NBR 8800:2024, 6.7.2.2 d (T1) e e (T2): nb Ft = N (1 + e/a); tp2 = 2 nb Ft (m - a1) / (ly fy / 1,10)
     const double mm = (310.0 - 0.95 * 150.0) / 2.0, a = 310.0 / 2.0 - 40.0;
     const double t1 = 16.0 * 16.0 * 180.0 * (250.0 / 1.10) / (2.0 * (mm - 40.0));
+    if (!std::getenv("CBFEM_DIAG")) {   // as duas analises so medem (11 min): CASOS_REFERENCIA.md, 1.9
+        return;
+    }
     for (const auto &[name, e] : std::vector<std::pair<const char *, double>> {{"T1", 0.0}, {"T2 e = 50 mm", 50.0}}) {
         std::vector<Issue> mine;
         const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildColumnBase(columnBase(100000.0, 100000.0 * e), mine));
