@@ -26,7 +26,7 @@ O `.cbfem.json` v3 do Adendo 10 (2.3): entrada v2 do host mais `typology` (tstub
 
 | Dado | Onde |
 |---|---|
-| Ligação do nó: tipo, parafuso, valores, barra, extremidade (I/J) | `NodeConnection`, `src/app/ProjectDataTypes.h:705` (tipos `kShearTab`…`kEndPlate`, linhas 706 a 713; mapa `values` na linha 722; lista em `ProjectExtras::connections`, linha 860) |
+| Ligação do nó: tipo, parafuso, valores, barra, extremidade (I/J) | `NodeConnection`, `src/app/ProjectDataTypes.h:705` (tipos `kShearTab`…`kEndPlate`, linhas 706 a 713; mapa `values` na linha 721; lista em `ProjectExtras::connections`, linha 860) |
 | Molas de extremidade e rótulas da barra (rigidez do vínculo, 12 gdl) | `MemberConnectionSpec`, `src/app/ProjectDataTypes.h:151` (`springK`, linha 155) |
 | Seção (A, Iz, Iy, J, áreas de cisalhamento, empenamento) | `SolverBridge::SectionData`, `src/app/SolverBridge.h:39` |
 | Combinações de carga | `LoadCombination`, `src/app/ProjectDataTypes.h:312` |
