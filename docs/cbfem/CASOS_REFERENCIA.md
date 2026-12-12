@@ -148,10 +148,12 @@ Manual (6.7.2.2 d e e): m = (ℓx − 0,95 d) / 2 = 83,75; Ft,Sd = N/nb + M/(a n
 
 | Caso | NBR (kN) | CBFEM (kN) | Diferença | Governa no CBFEM | Veredito |
 |---|---|---|---|---|---|
-| T1 (e = 0) | 119,69 | 186,10 | +55,5 % | chumbador | **REPROVADO** |
-| T2 (e = 50 mm) | 83,42 | 133,78 | +60,4 % | chapa | **REPROVADO** |
+| T1 (e = 0) | 119,69 | 179,17 | +49,7 % | chapa | **REPROVADO** |
+| T2 (e = 50 mm) | 83,42 | 125,63 | +50,6 % | chapa | **REPROVADO** |
 
-**A diferença é para mais (lado inseguro).** A expressão da NBR é um balanço plástico de largura ℓy a partir da linha a 0,95 d, sem ação em duas direções; o CBFEM tem a chapa como placa, a solda no lugar e a alavanca. Em T1 o chumbador atinge o limite com carga total de 186 kN contra 252 kN de resistência, ou seja, força de alavanca da ordem de 1,35. Ressalvas não testadas: os coeficientes de deformação do chumbador (c1, c2) são os do parafuso 8.8 do livro, aplicados ao A36; um só tamanho de malha. Nenhum parâmetro foi ajustado. **Base de pilar segue INDICATIVA.**
+**A diferença é para mais (lado inseguro).** A expressão da NBR é um balanço plástico de largura ℓy a partir da linha a 0,95 d, sem ação em duas direções; o CBFEM tem a chapa como placa, a solda no lugar e a alavanca. Valores já com o chumbador de rigidez E As / Lb (R3); antes da correção: 186,10 e 133,78 kN, com o chumbador governando T1. Ressalvas não testadas: os coeficientes de deformação do chumbador (c1, c2) são os do parafuso 8.8 do livro, aplicados ao A36; um só tamanho de malha. Nenhum parâmetro foi ajustado. **Base de pilar segue INDICATIVA.**
+
+**Atualização (Adendo 13, R3):** as seções 1.5 a 1.7 foram medidas com o chumbador duas vezes mais rígido que E As / Lb (defeito corrigido). Com a correção o caso do 1.5 dá **254,18 kN (+56,68 %)** e, com o k13, 255,20 kN (+57,30 %; malha 3 mm: 241,71). O veredito não muda: REPROVADO.
 
 ## 2. Resultados
 
@@ -169,7 +171,7 @@ Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limit
 | Solda em filete 45° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
 | Solda em filete 90° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
 | Emenda 2 × M16 (cisalhamento) | 120,576 | 119,54 (−0,86 %) | — | — | parafuso / parafuso | VALIDADO |
-| Base de pilar tracionada tp30 (1.5 e 1.6) | 162,23 (sem alavanca, EN 6.2.6.11(2)) | — | 258,98 (+59,64 %) | — | — / mesa 1-2 | REPROVADO |
+| Base de pilar tracionada tp30 (1.5 e 1.6) | 162,23 (sem alavanca, EN 6.2.6.11(2)) | — | 254,18 (+56,68 %) | — | — / mesa 1-2 | REPROVADO |
 
 Soldas e emenda não dependem da medida de deformação do plano da chapa (governam a solda e o parafuso); as colunas (b) e (c) só se aplicam aos casos em que a chapa participa.
 

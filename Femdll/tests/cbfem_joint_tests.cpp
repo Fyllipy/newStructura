@@ -2626,6 +2626,25 @@ void columnBaseTests()
     }
 }
 
+// Adendo 13, R3: o chumbador alonga inteiro entre o apoio e a placa (k = E As / Lb); o T-stub simetrico ve meio comprimento (2 E As / L)
+void anchorStiffness()
+{
+    std::vector<Issue> issues;
+    const JointModel base = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues);
+    const JointModel stub = cbfem::templates::buildTStub(bookTStub(30.0), issues);
+    check(issues.empty() && base.boltGroups[0].anchor && !stub.boltGroups[0].anchor, "chumbador: a base marca ancoragem, o T-stub nao");
+    const JointModel column = cbfem::templates::buildColumnBase(columnBase(100000.0, 0.0), issues);
+    check(!column.boltGroups.empty() && column.boltGroups[0].anchor, "chumbador: o pilar H tambem");
+
+    // placa muito espessa e sem apoio atuante: a rigidez da ligacao e a dos parafusos
+    JointModel thick = cbfem::templates::buildBasePlate(basePlate(120.0, 100000.0), issues);
+    const JointResult anchored = cbfem::analyzeJoint(thick);
+    thick.boltGroups[0].anchor = false;
+    const JointResult doubled = cbfem::analyzeJoint(thick);
+    const double ratio = doubled.initialStiffness > 0.0 ? anchored.initialStiffness / doubled.initialStiffness : 0.0;
+    check(ratio > 0.45 && ratio < 0.62, "chumbador: rigidez inicial perto da metade da do parafuso de T-stub", ratio, 0.5);
+}
+
 void sealAnalysis()
 {
     for (const auto &c : sealCases()) {
@@ -2763,6 +2782,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

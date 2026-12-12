@@ -227,8 +227,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                 }
             }
             // com o plano rigido a meia distancia, a mesa ve metade do comprimento: rigidez 2 E As / Lb (duas chapas: E As / Lb)
+            // chumbador (anchor): uma so chapa, mas o alongamento e o do comprimento inteiro (Adendo 13, R3; EN 1993-1-8, Tab. 6.11, k16)
             BoltLaw law;
-            law.tensionStiffness = (twoPlates ? 1.0 : 2.0) * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
+            law.tensionStiffness = (twoPlates || g.anchor ? 1.0 : 2.0) * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
             std::vector<int> nut;
             if (twoPlates) {
                 // o furo da outra chapa esta no mesmo ponto global; a porca liga so aos nos do bordo desse furo

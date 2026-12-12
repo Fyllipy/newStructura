@@ -23,7 +23,7 @@ Cada item: pergunta, fonte pública, o que o código faz, sensibilidade, decisã
 **Decisão (PROVISÓRIA):** k13 como padrão.
 **Se revertida:** volta a exigir `h`; os casos com `h` informado não mudam.
 **Defeito corrigido no caminho:** `buildBasePlate` caía (violação de acesso) se a lista de problemas do chamador já tivesse itens.
-**Caso dentro da NBR 6.7:** feito (`CASOS_REFERENCIA.md`, 1.9): gerador `buildColumnBase` e campo `otherPlates` na carga (uma resultante sobre a seção de várias chapas; opcional no JSON; o teste do JSON foi escrito junto com o código, sem fase vermelha própria). T1 +55,5 % e T2 +60,4 %: **REPROVADO pelo lado inseguro**.
+**Caso dentro da NBR 6.7:** feito (`CASOS_REFERENCIA.md`, 1.9): gerador `buildColumnBase` e campo `otherPlates` na carga (uma resultante sobre a seção de várias chapas; opcional no JSON; o teste do JSON foi escrito junto com o código, sem fase vermelha própria). T1 +49,7 % e T2 +50,6 % (depois do R3): **REPROVADO pelo lado inseguro**.
 **Falta:** estudo de malha e dos coeficientes do chumbador A36 para esse caso; C3 e T3 (compressão com momento) entram na C1.
 
 ## S1(a) — Restrições lineares condensadas (Adendo 14)
@@ -32,6 +32,25 @@ Cada item: pergunta, fonte pública, o que o código faz, sensibilidade, decisã
 **Código:** `analysis.h` (`LinearConstraint`) e `analysis.cpp` (`Driver::forEachIndependent`). Sem cadeias; um dof é dependente em no máximo uma restrição; dependente não aceita valor imposto; força de vínculo em `AnalysisResult::constraintForce`; `internal` devolvido já condensado.
 **Provas:** solução analítica com molas (erro < 1e-9); controle de deslocamento; contra elos rígidos por penalidade 1e8, diferença de 3,3e-5 no nó mestre. A protensão usa o mesmo caminho de montagem, mas não tem caso próprio com restrição.
 **Falta:** (b) RBE3, (c) solda por restrição (R2), (d) malhas não coincidentes, (e) introdução da carga.
+
+## R3 — Alongamento e rigidez do chumbador em tração
+
+**Fonte:** EN 1993-1-8, Tab. 6.11: k10 = 1,6 As/Lb e k16 = 1,6 As/Lb (com alavanca) ou 2,0 As/Lb (sem), por fila de dois; Lb do parafuso = aperto + meia cabeça + meia porca; do chumbador = 8 d + argamassa + placa + arruela + meia porca. A alavanca no CBFEM é calculada pelo contato, então a rigidez física por haste é E As / Lb.
+**Código (defeito):** `joint_analysis.cpp` usava 2 E As / Lb para todo parafuso de uma só chapa. Está certo no T-stub (meio modelo de duas mesas simétricas: cada mesa vê meio alongamento), **errado na base**, em que o chumbador alonga inteiro: ficava duas vezes mais rígido.
+**Correção:** `BoltGroup::anchor` (opcional no JSON); `buildBasePlate` e `buildColumnBase` o ligam. T-stub, chapa de extremidade e emenda não mudam.
+
+E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
+
+| Haste | As (mm²) | Lb (mm) | E As / Lb (kN/mm) |
+|---|---|---|---|
+| M16 | 157 | 158 | 208,7 |
+| M20 | 245 | 190 | 270,8 |
+| M24 | 353 | 222 | 333,9 |
+| M27 | 459 | 246 | 391,8 |
+| M30 | 561 | 270 | 436,3 |
+
+**Efeito:** base tp = 30: 258,98 → 254,18 kN (+59,6 % → +56,7 %, segue REPROVADA; registro do selo atualizado). T-stub tf = 10: inalterado. Sensibilidade da base à malha passou de 1,5 % para 5,6 % (3 mm: 241,71; 4 mm: 255,20).
+**Se revertida:** volta o chumbador com o dobro da rigidez.
 
 ## R9 — Classificação pela NBR
 

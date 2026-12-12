@@ -301,6 +301,7 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
     if (issues.size() != before) {
         return model;
     }
+    model.boltGroups[0].anchor = true;   // k = E As / Lb
     // apoio elastico do concreto, so compressao: rigidez por area Ec / h; o nucleo usa fator x E / t da chapa
     // h da geometria: k13 da EN 1993-1-8, Tab. 6.11, k13 = Ec raiz(beff leff) / (1,275 E), sobre a area beff leff; c = 1,25 tp (Nota 1)
     const double beff = std::min(*p.stub.webThickness + 2.5 * *p.stub.flangeThickness, *p.stub.flangeWidth);
@@ -473,6 +474,7 @@ JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &is
     model.plates = {base, flange1, flange2, web};
     model.members = {{"pilar", {"placa", "mesa-1", "mesa-2", "alma"}}};
     model.boltGroups[0].id = "chumbadores";
+    model.boltGroups[0].anchor = true;
     model.boltGroups[0].plate = "placa";
     model.boltGroups[0].positions.clear();
     for (const auto &h : base.holes) {

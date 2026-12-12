@@ -106,6 +106,9 @@ std::string modelFingerprint(const JointModel &m)
         h.add(g.shearArea);
         h.add(g.shearFactor);
         h.add(g.shearStiffness);
+        if (g.anchor) {
+            h.add(std::string("anchor"));
+        }
     }
     h.add(std::string("welds"));
     for (const auto &w : m.welds) {

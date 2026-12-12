@@ -120,7 +120,7 @@ Json toJson(const Input &input)
     }
     variants = variants || input.classification.has_value();
     for (const auto &g : m.boltGroups) {
-        variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;   // parafuso entre duas chapas: versao 2
+        variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness || g.anchor;   // parafuso entre duas chapas: versao 2
     }
     const bool typed = m.typology != "custom" || m.origin != "new" || !m.originIds.empty() || !m.generatorSignature.empty();
     j["version"] = typed ? kSchemaVersion : (variants ? kVariantVersion : 1);   // versao 2 carrega variantes, 3 a tipologia e a origem: o padrao continua igual, bit a bit
@@ -170,6 +170,9 @@ Json toJson(const Input &input)
         put(o, "shearArea", x.shearArea);
         put(o, "shearFactor", x.shearFactor);
         put(o, "shearStiffness", x.shearStiffness);
+        if (x.anchor) {
+            o["anchor"] = true;
+        }
         put(o, "preload", x.preload);
         j["boltGroups"].push_back(o);
     }
@@ -328,7 +331,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         for (const auto &o : list(j, "boltGroups", "$")) {
             const char *w = "boltGroups";
             object(o, w, {"id", "plate", "otherPlate", "positions", "diameter", "effectiveArea", "fub", "gripLength", "c1", "c2",
-                          "headCouplingDiameter", "preload", "shearArea", "shearFactor", "shearStiffness"});
+                          "headCouplingDiameter", "preload", "shearArea", "shearFactor", "shearStiffness", "anchor"});
             BoltGroup g;
             g.id = string(o, "id", w);
             g.plate = string(o, "plate", w);
@@ -350,6 +353,12 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             g.shearFactor = real(o, "shearFactor", w);
             g.shearStiffness = real(o, "shearStiffness", w);
             g.preload = real(o, "preload", w);
+            if (o.contains("anchor")) {
+                if (!o["anchor"].is_boolean()) {
+                    fail("boltGroups.anchor", "esperado verdadeiro ou falso");
+                }
+                g.anchor = o["anchor"].get<bool>();
+            }
             m.boltGroups.push_back(g);
         }
         for (const auto &o : list(j, "welds", "$")) {
@@ -516,7 +525,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                 newer = newer || p.elementSize.has_value();
             }
             for (const auto &g : m.boltGroups) {
-                newer = newer || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;
+                newer = newer || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness || g.anchor;
             }
             if (newer) {
                 fail("$.version", "campos de variante exigem a versao 2");

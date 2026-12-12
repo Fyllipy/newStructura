@@ -56,6 +56,7 @@ struct Member {
 /// Parafusos de um mesmo tipo, nos furos da chapa `plate`. A outra ponta e `otherPlate` ou, vazio, o plano rigido
 /// (simetria). Parafuso sobre borda com apoio de simetria conta a metade, por borda.
 struct BoltGroup {
+    bool anchor {false};      ///< chumbador de uma so chapa: alonga o comprimento INTEIRO (k = E As / L), e nao meio (Adendo 13, R3)
     std::string id, plate, otherPlate;
     std::vector<std::pair<double, double>> positions;   ///< (u, v) na chapa `plate`
     Real diameter, effectiveArea, fub;
