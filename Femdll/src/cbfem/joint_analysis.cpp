@@ -643,6 +643,8 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
     }
     JointResult top = each[governing];
     top.governingCase = model.loadCases[governing].id;
+    top.reference = assessReference(model);
+    top.indicative = top.reference.status != "validated";
     for (std::size_t c = 0; c < each.size(); ++c) {
         JointCaseResult r;
         r.id = model.loadCases[c].id;

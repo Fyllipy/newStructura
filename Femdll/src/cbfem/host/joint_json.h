@@ -15,7 +15,8 @@ using Json = nlohmann::json;
 
 constexpr const char *kInputSchema = "structura.cbfem.input";
 constexpr const char *kResultSchema = "structura.cbfem.result";
-constexpr int kSchemaVersion = 2;   ///< resultado e entrada atual; a entrada versao 1 continua aceita (sem variantes)
+constexpr int kSchemaVersion = 3;   ///< resultado atual (v3: bloco `reference`); a entrada versao 3 carrega `typology`, `origin` e `generatorSignature`
+constexpr int kVariantVersion = 2;  ///< entrada que carrega variantes; a versao 1 continua aceita (sem variantes)
 constexpr const char *kEngineVersion = "0.2";
 
 /// Identidade do resultado: SHA-256 so da entrada de engenharia e da versao do motor. Limite de memoria e frequencia de campos

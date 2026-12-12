@@ -1,4 +1,5 @@
 #include "tstub_template.h"
+#include "generator_stamp.h"
 
 #include <cmath>
 
@@ -103,6 +104,7 @@ JointModel buildTStub(const TStubParameters &p, std::vector<Issue> &issues)
     model.mesh.holeDivisions = model.mesh.radialDivisions = 4;
     model.assumptions = {"T-stub: um quarto por simetria; a forca do caso e a de um quarto",
                          "T-stub: ponto do cordao a 0,8 raiz(2) a da face da alma"};
+    stampGenerated(model, "tstub");
     return model;
 }
 

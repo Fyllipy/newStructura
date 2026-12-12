@@ -190,7 +190,7 @@ void contract()
 {
     // versao do esquema desconhecida e entrada ausente: codigo 2, sem resultado
     Json future = input(50, 512);
-    future["version"] = 3;
+    future["version"] = 4;
     fs::path job = jobFolder("versao", future.dump());
     Run r = run(job);
     check(r.exit == 2 && !fs::exists(job / "result.json") && r.out.find("versao") != std::string::npos, "versao do esquema desconhecida: codigo 2 e motivo", r.exit, 2);
@@ -400,6 +400,8 @@ void variants()
     in.model = cbfem::templates::buildTStub(bookTStub(50), issues);
     check(in.model.criterion.strainMeasure == cbfem::kDefaultStrainMeasure && cbfem::kDefaultStrainMeasure == cbfem::StrainMeasureKind::NonlocalMean, "padrao do template: medida (b), media nao local (Adendo 8, 2.2)");
     in.model.criterion.strainMeasure = cbfem::StrainMeasureKind::PointPeak;   // arquivo da versao 1: a medida (a) explicita
+    in.model.typology = "custom";   // o arquivo da versao 1 nao tem tipologia
+    in.model.generatorSignature.clear();
     in.memoryMB = 512;
     const Json defaults = cbfem::json_io::toJson(in);
     check(defaults["version"] == 1 && !defaults.contains("numerics") && !defaults["plates"][0].contains("elementSize"), "padrao: versao 1 e nenhum campo novo na entrada");
@@ -444,6 +446,36 @@ void variants()
     check(!cbfem::json_io::fromJson(springBad, back, error) && error.find("numerics.weldRotationSpring") != std::string::npos, "weldRotationSpring nao booleano: recusado com o caminho");
     check(cbfem::json_io::identityText(noSpring) != defaultIdentity, "weldRotationSpring falso: a identidade muda");
 
+    // tipologia, origem e assinatura (Adendo 10, 1.2): entrada versao 3, ida e volta, recusa nas versoes 1 e 2
+    {
+        cbfem::json_io::Input typed = in;
+        std::vector<cbfem::Issue> typedIssues;
+        typed.model = cbfem::templates::buildTStub(bookTStub(50), typedIssues);   // como entregue pelo gerador (versao 3)
+        typed.model.origin = "node";
+        typed.model.originIds = {"no-12", "barra-7"};
+        const Json tj = cbfem::json_io::toJson(typed);
+        check(tj["version"] == 3 && tj["typology"] == "tstub" && tj["origin"]["kind"] == "node" && tj["origin"]["ids"][1] == "barra-7" && tj.contains("generatorSignature"),
+              "modelo de gerador: versao 3 com tipologia, origem e assinatura");
+        cbfem::json_io::Input again;
+        std::string err;
+        check(cbfem::json_io::fromJson(tj, again, err) && again.model.typology == "tstub" && again.model.origin == "node" && again.model.originIds.size() == 2
+                  && again.model.generatorSignature == typed.model.generatorSignature && cbfem::json_io::toJson(again) == tj, "tipologia e origem: ida e volta (" + err + ")");
+        check(cbfem::assessReference(again.model).fromGenerator, "a assinatura confere depois da ida e volta pelo JSON");
+        Json old2 = tj;
+        old2["version"] = 2;
+        check(!cbfem::json_io::fromJson(old2, again, err), "tipologia na versao 2: recusada");
+        Json badOrigin = tj;
+        badOrigin["origin"]["kind"] = "outro";
+        check(!cbfem::json_io::fromJson(badOrigin, again, err) && err.find("origin.kind") != std::string::npos, "origem desconhecida: recusada com o caminho");
+        Json edited = tj;
+        edited["plates"][0]["thickness"] = edited["plates"][0]["thickness"].get<double>() + 1.0;
+        check(cbfem::json_io::fromJson(edited, again, err) && !cbfem::assessReference(again.model).fromGenerator, "espessura editada no arquivo: a assinatura deixa de conferir (indicativo)");
+        const cbfem::JointResult res = cbfem::analyzeJoint(typed.model);
+        const Json rj = cbfem::json_io::resultToJson(res, "hash", Json(), std::nullopt);
+        check(rj["version"] == 3 && rj["reference"]["status"].is_string() && rj["reference"].contains("caseId") && rj["reference"].contains("inDomain") && rj["reference"].contains("distanceToDomain")
+                  && rj["reference"].contains("verdict") && rj["reference"]["text"].is_string(), "resultado v3: bloco reference completo");
+    }
+
     // classificacao pela rigidez (Adendo 7, 2.4): entrada versao 2, ida e volta, recusa na versao 1 e norma desconhecida
     cbfem::json_io::Input cls = in;
     cbfem::ClassificationInput ci;
@@ -480,7 +512,7 @@ void variants()
     fs::path job = jobFolder("variante-padrao", defaults.dump());
     Run r = run(job);
     Json out = readResult(job);
-    check(r.exit == 0 && out["version"] == 2 && out["variant"]["thicknessRule"] == "lobatto5" && out["variant"]["strainMeasure"] == "equivalentPlasticPointPeak"
+    check(r.exit == 0 && out["version"] == 3 && out["variant"]["thicknessRule"] == "lobatto5" && out["variant"]["strainMeasure"] == "equivalentPlasticPointPeak"
               && out["variant"]["strainLimit"] == 0.05, "resultado do padrao: variante lobatto5 / pico por ponto / 5 %");
     job = jobFolder("variante-escolhida", json.dump());
     r = run(job);

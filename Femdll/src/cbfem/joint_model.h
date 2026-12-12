@@ -164,6 +164,13 @@ struct JointModel {
     MeshSettings mesh;
     MeshRule meshRule;
     std::vector<std::string> assumptions;   ///< premissas de quem montou o modelo; seguem para a saida
+    /// Adendo 10, 1.2: id do template que gerou o modelo ("tstub", "endplate", "splice", "gusset", "doubleangle") ou "custom".
+    std::string typology {"custom"};
+    /// "project" | "node" | "new", com os ids do Structura quando houver. So rastro: nunca entra no calculo.
+    std::string origin {"new"};
+    std::vector<std::string> originIds;
+    /// Impressao digital (reference.h) do modelo no momento em que o gerador o entregou; vazia = nao veio de gerador.
+    std::string generatorSignature;
 
     const JointMaterial *material(const std::string &id) const;
     const Plate *plate(const std::string &id) const;

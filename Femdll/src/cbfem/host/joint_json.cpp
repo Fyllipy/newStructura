@@ -122,7 +122,8 @@ Json toJson(const Input &input)
     for (const auto &g : m.boltGroups) {
         variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness;   // parafuso entre duas chapas: versao 2
     }
-    j["version"] = variants ? kSchemaVersion : 1;   // so a versao 2 carrega variantes: o padrao continua igual, bit a bit
+    const bool typed = m.typology != "custom" || m.origin != "new" || !m.originIds.empty() || !m.generatorSignature.empty();
+    j["version"] = typed ? kSchemaVersion : (variants ? kVariantVersion : 1);   // versao 2 carrega variantes, 3 a tipologia e a origem: o padrao continua igual, bit a bit
     j["units"] = {{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}};
     for (const auto &x : m.materials) {
         Json o {{"id", x.id}};
@@ -246,6 +247,13 @@ Json toJson(const Input &input)
         j["classification"] = o;
     }
     j["assumptions"] = m.assumptions;
+    if (typed) {
+        j["typology"] = m.typology;
+        j["origin"] = {{"kind", m.origin}, {"ids", m.originIds}};
+        if (!m.generatorSignature.empty()) {
+            j["generatorSignature"] = m.generatorSignature;
+        }
+    }
     Json limits = Json::object();
     put(limits, "memoryMB", input.memoryMB);
     j["limits"] = limits;
@@ -259,9 +267,9 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         input = Input {};
         JointModel &m = input.model;
         const Json &j = object(document, "$", {"schema", "version", "units", "materials", "plates", "members", "boltGroups", "welds", "contacts",
-                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields", "numerics", "classification"});
+                                              "supports", "loadCases", "criterion", "mesh", "meshRule", "assumptions", "limits", "fields", "numerics", "classification", "typology", "origin", "generatorSignature"});
         const int version = integer(j, "version", "$", 0);
-        if (string(j, "schema", "$") != kInputSchema || (version != 1 && version != kSchemaVersion)) {
+        if (string(j, "schema", "$") != kInputSchema || (version != 1 && version != kVariantVersion && version != kSchemaVersion)) {
             fail("$.schema", "esquema ou versao nao suportados");
         }
         if (!j.contains("units") || j["units"] != Json({{"force", "N"}, {"length", "mm"}, {"stress", "MPa"}})) {
@@ -470,6 +478,25 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             in.beamToColumn = c.value("beamToColumn", true);
             input.classification = in;
         }
+        if (version < kSchemaVersion && (j.contains("typology") || j.contains("origin") || j.contains("generatorSignature"))) {
+            fail("$.version", "tipologia, origem e assinatura exigem a versao 3");
+        }
+        if (j.contains("typology")) {
+            m.typology = string(j, "typology", "$");
+        }
+        if (j.contains("origin")) {
+            const Json &o = object(j["origin"], "origin", {"kind", "ids"});
+            m.origin = string(o, "kind", "origin");
+            if (m.origin != "project" && m.origin != "node" && m.origin != "new") {
+                fail("origin.kind", "esperado project, node ou new");
+            }
+            for (const auto &id : list(o, "ids", "origin")) {
+                m.originIds.push_back(id.get<std::string>());
+            }
+        }
+        if (j.contains("generatorSignature")) {
+            m.generatorSignature = string(j, "generatorSignature", "$");
+        }
         if (version == 1) {
             bool newer = j.contains("classification") || j.contains("numerics") || (j.contains("criterion") && j["criterion"].value("strainMeasure", "equivalentPlasticPointPeak") != "equivalentPlasticPointPeak");
             for (const auto &p : m.plates) {
@@ -584,6 +611,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         j["variant"]["elementSizes"].push_back({{"plate", plate}, {"size", size}});
     }
     j["indicative"] = r.indicative;
+    j["reference"] = {{"caseId", r.reference.caseId}, {"verdict", r.reference.verdict}, {"inDomain", r.reference.inDomain}, {"distanceToDomain", r.reference.distanceToDomain},
+                      {"status", r.reference.status}, {"fromGenerator", r.reference.fromGenerator}, {"differencePercent", r.reference.differencePercent},
+                      {"reason", r.reference.reason}, {"outside", r.reference.outside}, {"text", referenceStatusText(r.reference)}};
     j["assumptions"] = r.assumptions;
     j["warnings"] = r.warnings;
     if (r.status == JointStatus::Failed) {

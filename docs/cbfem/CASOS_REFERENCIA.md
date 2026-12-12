@@ -32,6 +32,22 @@ T-stub equivalente: chapa t = 16, bf = 200, w = 100, alma da viga tw = 8,5, leff
 m = 38,96; e = 50,00; n = 48,70; Mpl = 2 726 400 N·mm; modo 1 = 339,06; modo 2 = 219,00; modo 3 = 282,24 → **219,00 kN, modo 2**.
 **Premissa:** os coeficientes C1, C2 do diagrama do parafuso são os do M24 do livro (não impressos para M20). Eles só afetam o resultado quando o parafuso governa (aqui o parafuso governa no CBFEM: ver a diferença).
 
+**Sensibilidade de C1 e C2 (Adendo 10, 1.3b; grupo `sensibilidade-parafuso`).** O modelo é o do gerador `buildEndPlate` (C1 = 0,030, C2 = 9,5, os do M24). Capacidade em kN e variação sobre a base (227,72 kN):
+
+| Variação | Capacidade (kN) | Sobre a base | Sobre o manual (219,00) | Governa |
+|---|---|---|---|---|
+| base | 227,72 | 0,00 % | +3,98 % | parafuso |
+| C1 −25 % | 227,89 | +0,07 % | +4,06 % | parafuso |
+| C1 −10 % | 227,96 | +0,11 % | +4,09 % | parafuso |
+| C1 +10 % | 227,78 | +0,03 % | +4,01 % | parafuso |
+| C1 +25 % | 227,59 | −0,06 % | +3,92 % | parafuso |
+| C2 −25 % | 227,52 | −0,09 % | +3,89 % | parafuso |
+| C2 −10 % | 227,71 | 0,00 % | +3,98 % | parafuso |
+| C2 +10 % | 227,86 | +0,06 % | +4,04 % | parafuso |
+| C2 +25 % | 227,94 | +0,10 % | +4,08 % | parafuso |
+
+**Conclusão:** a capacidade vem do Ft,Rd do parafuso (calculado pelo gerador, com a área do M20 e fub 800), não de C1 e C2; ±25 % em qualquer um muda a capacidade em no máximo 0,11 % e a rigidez inicial em nada (1,025e5 em todas as linhas); o modo de falha não muda. O caso continua VALIDADO (+3,98 %), com a premissa dos coeficientes do M24 declarada e sem efeito mensurável.
+
 ### 1.3 Solda em filete a 0°, 45° e 90° (NBR 8800:2024, Tabela 9, modo produto)
 Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator direcional: Rd = 0,6 fw a L / γw2 = 0,6 · 485 · 8 · 30 / 1,35 = **51,733 kN**, independente da direção da linha.
 
@@ -104,7 +120,42 @@ Sem fórmula de cálculo manual disponível (resultado continua INDICATIVO; nenh
 | Solda em filete (qualquer direção no plano da base) | 1.3 |
 | Emenda parafusada em cisalhamento | 1.4 |
 
-Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **NÃO FEITO:** o campo `indicative` do resultado ainda é sempre verdadeiro e a tela de Verificação mostra "INDICATIVO" em todos os casos; falta o modelo carregar a tipologia até o resultado.
+Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **FEITO (Adendo 10, 1.2):** o modelo e o JSON de entrada v3 carregam `typology`, `origin` e a assinatura do gerador; o resultado traz `reference` e `indicative` (falso só com estado `validated`). Estados exibidos: "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" e "INDICATIVO (motivo)". O T-stub tf10 na malha padrão sai como ATENÇÃO (+5,08 %). **NÃO FEITO ainda:** a tela de Verificação do `cbfem_app` (2.2) que exibe o selo.
+
+### 5.1 Domínio de validade por tipologia (Adendo 10, 1.2)
+O domínio de uma tipologia é a **caixa envolvente** (mínimo e máximo de cada um dos 58 parâmetros) dos seus casos de referência, em `Femdll/src/cbfem/reference_table.inc` (gerado por `cbfem_joint_tests referencia-selo-dados` e conferido por `referencia-selo`). Parâmetro igual em todos os casos é um ponto (o modelo precisa ter exatamente esse valor, com folga relativa de 1e-9). Entram também: número de chapas, parafusos e soldas, direção da força do caso, presença de momento, medida de deformação, limite de deformação, gamas, malha e regra de malha. **A carga não entra na assinatura do gerador, mas entra no domínio** (direção e momento).
+A distância ao domínio é o maior excesso relativo (excesso / valor do limite violado) entre os parâmetros fora da caixa; 0 = dentro. O caso mais próximo é o de menor distância euclidiana relativa entre os vetores de parâmetros. Estados: `validated` (gerado, não editado, dentro, veredito VALIDADO), `attention` (dentro, veredito ATENÇÃO) e `indicative` (qualquer outro caso, com o motivo). **A caixa é conservadora só em parte:** ela admite combinações entre dois casos que nunca foram calculadas (p. ex. espessura 25 mm com solda de 13,5 mm); isso é uma limitação declarada do critério provisório.
+
+**`tstub`** (5 caso(s)); faixas:
+
+| Parâmetro | Mínimo | Máximo |
+|---|---|---|
+| `plate0.thickness` | 10 | 30 |
+| `bolt.gripLength` | 45 | 85 |
+| `weld.throat` | 10 | 13.5 |
+| `weld.lineV` | 21.3137 | 25.2735 |
+| `criterion.meshSize` | 3 | 4 |
+| `criterion.meshSecondary` | 6 | 8 |
+
+Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 1, `holes` = 1, `boltPositions` = 1, `contacts` = 1, `supports` = 4, `loadCases` = 1, `loads` = 1, `forceDirX` = 0, `forceDirY` = 0, `forceDirZ` = 1, `momentApplied` = 0, `plate0.width` = 50, `plate0.height` = 150, `plate1.thickness` = 10, `plate1.width` = 50, `plate1.height` = 100, `material.fy` = 235, `material.fu` = 360, `material.E` = 210000, `material.nu` = 0.3, `bolt.diameter` = 24, `bolt.effectiveArea` = 353, `bolt.fub` = 800, `bolt.c1` = 0.03, `bolt.c2` = 9.5, `weld.strength` = 360, `criterion.strainMeasure` = 1, `criterion.strainLimit` = 0.05, `criterion.mode` = 1, `criterion.gammaPlate` = 1, `criterion.gammaConnector` = 1.25, `criterion.gammaWeld` = 1.25, `criterion.betaWeld` = 0.8, `criterion.weldRotationSpring` = 1, `criterion.holeDivisions` = 4, `criterion.radialDivisions` = 4, `criterion.meshRuleMax` = 4.
+
+**`endplate`** (1 caso(s)); faixas:
+
+| Parâmetro | Mínimo | Máximo |
+|---|---|---|
+| (nenhuma: todos os parâmetros são pontos) | | |
+
+Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 1, `holes` = 1, `boltPositions` = 1, `contacts` = 1, `supports` = 4, `loadCases` = 1, `loads` = 1, `forceDirX` = 0, `forceDirY` = 0, `forceDirZ` = 1, `momentApplied` = 0, `plate0.thickness` = 16, `plate0.width` = 60, `plate0.height` = 100, `plate1.thickness` = 4.25, `plate1.width` = 60, `plate1.height` = 100, `material.fy` = 355, `material.fu` = 490, `material.E` = 210000, `material.nu` = 0.3, `bolt.diameter` = 20, `bolt.effectiveArea` = 245, `bolt.fub` = 800, `bolt.gripLength` = 57, `bolt.c1` = 0.03, `bolt.c2` = 9.5, `weld.throat` = 6, `weld.strength` = 360, `weld.lineV` = 11.0382, `criterion.strainMeasure` = 1, `criterion.strainLimit` = 0.05, `criterion.mode` = 1, `criterion.gammaPlate` = 1, `criterion.gammaConnector` = 1.25, `criterion.gammaWeld` = 1.25, `criterion.betaWeld` = 0.8, `criterion.weldRotationSpring` = 1, `criterion.meshSize` = 4, `criterion.meshSecondary` = 8, `criterion.holeDivisions` = 4, `criterion.radialDivisions` = 4, `criterion.meshRuleMax` = 4.
+
+**`splice`** (1 caso(s)); faixas:
+
+| Parâmetro | Mínimo | Máximo |
+|---|---|---|
+| (nenhuma: todos os parâmetros são pontos) | | |
+
+Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 0, `holes` = 4, `boltPositions` = 2, `contacts` = 0, `supports` = 3, `loadCases` = 1, `loads` = 1, `forceDirX` = 1, `forceDirY` = 0, `forceDirZ` = 0, `momentApplied` = 0, `plate0.thickness` = 20, `plate0.width` = 120, `plate0.height` = 80, `plate1.thickness` = 20, `plate1.width` = 120, `plate1.height` = 80, `material.fy` = 355, `material.fu` = 490, `material.E` = 210000, `material.nu` = 0.3, `bolt.diameter` = 16, `bolt.effectiveArea` = 157, `bolt.fub` = 800, `bolt.gripLength` = 40, `bolt.c1` = 0.0282686, `bolt.c2` = 9.84375, `bolt.shearArea` = 157, `bolt.shearFactor` = 0.6, `bolt.shearStiffness` = 200000, `criterion.strainMeasure` = 1, `criterion.strainLimit` = 0.05, `criterion.mode` = 1, `criterion.gammaPlate` = 1, `criterion.gammaConnector` = 1.25, `criterion.gammaWeld` = 1.25, `criterion.betaWeld` = 0.8, `criterion.weldRotationSpring` = 1, `criterion.meshSize` = 10, `criterion.meshSecondary` = 10, `criterion.holeDivisions` = 3, `criterion.radialDivisions` = 3.
+
+**`gusset` e `doubleangle`:** sem caso de referência (SEM REFERÊNCIA): sempre INDICATIVO. **`custom`** e qualquer modelo editado depois do gerador (assinatura que não confere): sempre INDICATIVO. O `result.json` v3 devolve `reference` = {caseId, verdict (VALIDADO | ATENCAO | nenhum), inDomain, distanceToDomain, status, fromGenerator, differencePercent, reason, outside, text}; `indicative` = falso somente com `status` = `validated`.
 
 ## 6. O que muda se a medida (b) for revertida
 Troca de uma constante (`kDefaultStrainMeasure`, `joint_model.h`) e dos bancos que dependem do padrão do template: o T-stub do livro volta a +1,5 % / −5,2 % / +3,0 % (medida (a)), e o caso tf20 em malha 3 mm passa de VALIDADO a ATENÇÃO.

@@ -1460,7 +1460,7 @@ void templateResults()
         near(total, c.expected, c.tolerance, "T-stub tf10 pelo template = banco de testes montado a mao");
         below(r.equilibriumError, 1e-5, "T-stub: equilibrio");
         check(contains(r.assumptions, "PROVISORIO: regra de malha") && contains(r.assumptions, "+7 %"), "vies da malha declarado na saida");
-        check(r.indicative, "resultado marcado como indicativo enquanto a regra e provisoria");
+        check(r.indicative, "resultado marcado como indicativo (modelo editado na bancada: PointPeak, fora do selo)");
         check(r.governingComponent == "plate:mesa", "governa a mesa: " + r.governingComponent);
         std::printf("[medida] template tf%.0f: %.1f kN, k0 %.1f kN/mm, parafuso %.1f kN, solda eps %.4f, %zu elem, %zu gdl, montagem %.1f s, linear %.1f s\n",
                     c.tf, total, r.initialStiffness * 4.0 / 1e3, r.bolts.empty() ? 0.0 : r.bolts[0].force / 1e3,
@@ -2083,11 +2083,220 @@ void mutationSurvivors()
     }
 }
 
+// ---------------------------------------------------------------- Adendo 10, 1.2: selo "validado" com dominio de validade
+
+struct SealCase {
+    std::string id, typology, manual;
+    JointModel model;
+    double manualN {0.0}, loadN {0.0};
+    int manualMode {0};
+};
+
+std::vector<SealCase> sealCases()
+{
+    std::vector<SealCase> list;
+    for (const double tf : {10.0, 20.0, 30.0}) {
+        for (const bool fine : {false, true}) {
+            if (fine && tf == 30.0) {
+                continue;
+            }
+            auto parameters = bookTStub(tf);
+            if (fine) {
+                parameters.elementSize = 3.0;
+            }
+            std::vector<Issue> issues;
+            SealCase c;
+            c.id = "tstub-tf" + std::to_string(static_cast<int>(tf)) + (fine ? "-m3" : "-m4");
+            c.typology = "tstub";
+            c.manual = "EN 1993-1-8, 6.2.4 (T-stub, memoria em CASOS_REFERENCIA.md, 1.1)";
+            c.model = cbfem::templates::buildTStub(parameters, issues);
+            const ManualTStub manual = manualTStub(parameters, 44.0);
+            c.manualN = manual.resistance;
+            c.manualMode = manual.mode;
+            c.loadN = *parameters.tension;
+            list.push_back(std::move(c));
+        }
+    }
+    {
+        std::vector<Issue> issues;
+        SealCase c;
+        c.id = "endplate-1linha";
+        c.typology = "endplate";
+        c.manual = "EN 1993-1-8, 6.2.6.5 (T-stub equivalente, CASOS_REFERENCIA.md, 1.2)";
+        c.model = cbfem::templates::buildEndPlate(endPlateParameters(), issues);
+        const ManualTStub manual = manualTStub(endPlateRow(), 37.0);
+        c.manualN = manual.resistance;
+        c.manualMode = manual.mode;
+        c.loadN = *endPlateRow().tension;
+        list.push_back(std::move(c));
+    }
+    {
+        std::vector<Issue> issues;
+        SealCase c;
+        c.id = "splice-2xM16";
+        c.typology = "splice";
+        c.manual = "EN 1993-1-8, Tab. 3.4 (n Fv,Rd, CASOS_REFERENCIA.md, 1.4)";
+        c.model = cbfem::templates::buildSplice(spliceParameters(), issues);
+        c.manualN = 2.0 * 0.6 * 800.0 * 157.0 / 1.25;
+        c.manualMode = 3;
+        c.loadN = *spliceParameters().force;
+        list.push_back(std::move(c));
+    }
+    return list;
+}
+
+/// Diferenca (CBFEM - manual) / manual e veredito, com o mesmo criterio do grupo `referencia`.
+std::pair<double, std::string> sealMeasure(const SealCase &c)
+{
+    const JointResult r = cbfem::analyzeJoint(c.model);
+    if (r.status != JointStatus::Ok) {
+        return {1e9, "FALHOU"};
+    }
+    const double difference = (r.loadFactorAtLimit * c.loadN - c.manualN) / c.manualN;
+    const bool boltGoverns = r.governingComponent.rfind("bolt", 0) == 0;
+    const bool sameMode = c.manualMode == 2 ? true : (c.manualMode == 3) == boltGoverns;
+    return {difference, verdict(difference, sameMode)};
+}
+
+/// Gera as linhas de `reference_table.inc` (copiar a saida para o arquivo).
+void sealData()
+{
+    const auto names = cbfem::referenceFeatureNames();
+    for (const auto &c : sealCases()) {
+        const auto [difference, v] = sealMeasure(c);
+        std::printf("@@ {\"%s\", \"%s\", \"%s\", %.4f, \"%s\", {", c.id.c_str(), c.typology.c_str(), v.c_str(), 100.0 * difference, c.manual.c_str());
+        const auto f = cbfem::referenceFeatures(c.model);
+        for (std::size_t i = 0; i < f.size(); ++i) {
+            std::printf("%s%.17g", i ? ", " : "", f[i]);
+        }
+        std::printf("}},\n");
+        check(v != "FALHOU", "dados do selo: " + c.id + " resolvido");
+    }
+    std::printf("[medida] %zu parametros por caso\n", names.size());
+}
+
+void sealTests()
+{
+    const auto &registry = cbfem::referenceCases();
+    check(registry.size() == sealCases().size(), "registro: um caso por modelo de referencia", static_cast<double>(registry.size()), static_cast<double>(sealCases().size()));
+    for (const auto &c : sealCases()) {
+        const cbfem::ReferenceCase *entry = nullptr;
+        for (const auto &e : registry) {
+            if (e.id == c.id) {
+                entry = &e;
+            }
+        }
+        check(entry != nullptr, "registro tem o caso " + c.id);
+        if (!entry) {
+            continue;
+        }
+        const auto [difference, v] = sealMeasure(c);
+        check(entry->verdict == v, "veredito do registro = veredito medido (" + c.id + "): " + entry->verdict + " / " + v);
+        near(entry->differencePercent, 100.0 * difference, 1e-3, "diferenca do registro = a medida (" + c.id + ")");   // 0,1 % do valor: 4 casas impressas
+        const auto f = cbfem::referenceFeatures(c.model);
+        bool same = f.size() == entry->features.size();
+        for (std::size_t i = 0; same && i < f.size(); ++i) {
+            same = std::abs(f[i] - entry->features[i]) <= 1e-12 * std::max(1.0, std::abs(f[i]));
+        }
+        check(same, "parametros do registro = os do modelo gerado (" + c.id + ")");
+        check(entry->typology == c.model.typology, "tipologia do gerador = a do registro (" + c.id + ")");
+        const cbfem::ReferenceAssessment a = cbfem::assessReference(c.model);
+        check(a.fromGenerator && a.inDomain && a.distanceToDomain == 0.0 && a.caseId == c.id, "o proprio caso: gerado, dentro do dominio, distancia 0, caso " + c.id + " (" + a.caseId + ")");
+        check(a.status == (v == "VALIDADO" ? "validated" : "attention"), "estado do proprio caso (" + c.id + "): " + a.status);
+    }
+    // T-stub tf10, malha padrao: ATENCAO, indicativo, com o motivo
+    {
+        std::vector<Issue> issues;
+        const JointModel m = cbfem::templates::buildTStub(bookTStub(10.0), issues);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok && r.indicative && r.reference.status == "attention" && r.reference.verdict == "ATENCAO",
+              "T-stub tf10 na malha padrao: ATENCAO, indicativo (" + cbfem::referenceStatusText(r.reference) + ")");
+        check(cbfem::referenceStatusText(r.reference).rfind("ATENCAO (caso tstub-tf10-m4, diferenca +5.1 %)", 0) == 0, "texto: " + cbfem::referenceStatusText(r.reference));
+    }
+    // T-stub tf20 na malha padrao: validado, indicative = false
+    {
+        std::vector<Issue> issues;
+        const JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok && !r.indicative && r.reference.status == "validated" && r.reference.inDomain, "T-stub tf20: validado, nao indicativo");
+        check(cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m4)", "texto: " + cbfem::referenceStatusText(r.reference));
+        // dentro do dominio, entre dois casos (tf25): gerado, dentro
+        auto p25 = bookTStub(25.0);
+        const cbfem::ReferenceAssessment a25 = cbfem::assessReference(cbfem::templates::buildTStub(p25, issues));
+        check(a25.inDomain && a25.fromGenerator && a25.distanceToDomain == 0.0, "T-stub tf25: dentro do dominio (" + a25.reason + ")");
+        // fora: tf = 31 e tf = 9, aco 355
+        for (const double tf : {31.0, 9.0}) {
+            const cbfem::ReferenceAssessment out = cbfem::assessReference(cbfem::templates::buildTStub(bookTStub(tf), issues));
+            check(!out.inDomain && out.status == "indicative" && out.distanceToDomain > 0.0 && out.reason.find("fora do dominio") != std::string::npos,
+                  "T-stub tf" + std::to_string(static_cast<int>(tf)) + ": fora do dominio, indicativo (" + out.reason + ")");
+        }
+        auto steel = bookTStub(20.0);
+        steel.fy = 355.0;
+        const cbfem::ReferenceAssessment out = cbfem::assessReference(cbfem::templates::buildTStub(steel, issues));
+        check(!out.inDomain && contains(out.outside, "material.fy"), "T-stub com aco 355: fora do dominio em material.fy");
+        // modelo gerado e depois editado: a assinatura deixa de conferir
+        JointModel edited = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        edited.criterion.strainLimit = 0.04;
+        const cbfem::ReferenceAssessment ed = cbfem::assessReference(edited);
+        check(!ed.fromGenerator && ed.status == "indicative" && ed.reason.find("editado") != std::string::npos, "modelo editado depois do gerador: indicativo (" + ed.reason + ")");
+        // a carga (nao entra na assinatura) em outra direcao: sai do dominio
+        JointModel loaded = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        loaded.loadCases[0].loads[0].moment = {1.0e5, 0.0, 0.0};
+        check(!cbfem::assessReference(loaded).inDomain, "T-stub com momento aplicado: fora do dominio");
+        // custom, e tipologia sem caso
+        JointModel custom = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        custom.typology = "custom";
+        check(cbfem::assessReference(custom).status == "indicative" && cbfem::assessReference(custom).reason.find("custom") != std::string::npos, "typology custom: sempre indicativo");
+        for (const char *typology : {"gusset", "doubleangle"}) {
+            JointModel x = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+            x.typology = typology;
+            x.generatorSignature = cbfem::modelFingerprint(x);
+            const auto a = cbfem::assessReference(x);
+            check(a.status == "indicative" && a.reason.find("SEM REFERENCIA") != std::string::npos, std::string("tipologia ") + typology + ": SEM REFERENCIA, indicativo");
+        }
+    }
+    // geradores carimbam a tipologia
+    {
+        std::vector<Issue> issues;
+        check(cbfem::templates::buildGusset(gussetParameters(90.0), issues).typology == "gusset", "gerador do gusset carimba a tipologia");
+        check(cbfem::templates::buildDoubleAngle(angleParameters(), issues).typology == "doubleangle", "gerador da cantoneira dupla carimba a tipologia");
+        const JointModel g = cbfem::templates::buildGusset(gussetParameters(90.0), issues);
+        const JointResult r = cbfem::analyzeJoint(g);
+        check(r.indicative && r.reference.reason.find("SEM REFERENCIA") != std::string::npos, "gusset: indicativo, SEM REFERENCIA (" + r.reference.reason + ")");
+    }
+}
+
+// Adendo 10, 1.3b: sensibilidade da chapa de extremidade aos coeficientes C1 e C2 do diagrama do parafuso (os do M24, aplicados ao M20)
+void boltCoefficientSensitivity()
+{
+    std::vector<Issue> issues;
+    const JointModel base = tpl::buildEndPlate(endPlateParameters(), issues);
+    const double load = *endPlateRow().tension;
+    const double manual = manualTStub(endPlateRow(), 37.0).resistance;
+    double reference = 0.0;
+    const struct { const char *name; double c1, c2; } runs[] = {{"base", 1, 1}, {"C1 -25 %", 0.75, 1}, {"C1 -10 %", 0.9, 1}, {"C1 +10 %", 1.1, 1}, {"C1 +25 %", 1.25, 1},
+                                                              {"C2 -25 %", 1, 0.75}, {"C2 -10 %", 1, 0.9}, {"C2 +10 %", 1, 1.1}, {"C2 +25 %", 1, 1.25}};
+    for (const auto &r : runs) {
+        JointModel m = base;
+        *m.boltGroups[0].c1 *= r.c1;
+        *m.boltGroups[0].c2 *= r.c2;
+        const JointResult result = cbfem::analyzeJoint(m);
+        const double capacity = result.status == JointStatus::Ok ? result.loadFactorAtLimit * load : 0.0;
+        if (r.c1 == 1 && r.c2 == 1) {
+            reference = capacity;
+        }
+        std::printf("[medida] sensibilidade %s (C1 %.4f, C2 %.3f): %s, %.2f kN (%+.2f %% sobre a base; %+.2f %% sobre o manual), governa %s, rigidez inicial %.4g\n", r.name, *m.boltGroups[0].c1, *m.boltGroups[0].c2,
+                    result.status == JointStatus::Ok ? "ok" : "falhou", capacity / 1e3, reference > 0.0 ? 100.0 * (capacity / reference - 1.0) : 0.0, 100.0 * (capacity - manual) / manual,
+                    result.governingComponent.c_str(), result.initialStiffness);
+        check(result.status == JointStatus::Ok, std::string("sensibilidade ") + r.name + ": resolvido (" + result.failure + ")");
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

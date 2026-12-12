@@ -1,4 +1,5 @@
 #include "connection_templates.h"
+#include "generator_stamp.h"
 
 #include "cbfem/elements.h"
 
@@ -166,6 +167,7 @@ JointModel buildSplice(const SpliceParameters &p, std::vector<Issue> &issues)
     model.loadCases = {{"tracao", {load}}};
     model.assumptions = {"emenda por sobreposicao: chapas contidas fora do plano (sem excentricidade de flexao), cisalhamento simples",
                          "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    stampGenerated(model, "splice");
     return model;
 }
 
@@ -237,6 +239,7 @@ JointModel buildDoubleAngle(const DoubleAngleParameters &p, std::vector<Issue> &
     model.assumptions = {"cantoneira dupla por simetria: uma cantoneira, metade do cortante; cisalhamento simples por parafuso na interface perna-alma",
                          "LIMITE DO METODO: a outra perna e considerada engastada no pilar; a flexao da cantoneira no canto nao e modelada",
                          "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    stampGenerated(model, "doubleangle");
     return model;
 }
 
@@ -266,6 +269,7 @@ JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues
     if (issues.empty()) {
         model.assumptions.push_back("chapa de extremidade: uma linha de parafusos tracionados como T-stub equivalente (EN 1993-1-8, 6.2.6.5); comprimento efetivo informado");
     }
+    stampGenerated(model, "endplate");
     return model;
 }
 
@@ -329,6 +333,7 @@ JointModel buildGusset(const GussetParameters &p, std::vector<Issue> &issues)
     model.loadCases = {{"diagonal", {load}}};
     model.assumptions = {"gusset: forca no plano do gusset a " + std::to_string(static_cast<int>(*p.angleDegrees)) + " graus da linha da solda, aplicada na borda livre",
                          "PROVISORIO: malha de " + std::to_string(static_cast<int>(p.common.elementSize ? *p.common.elementSize : kDefaultElementSize)) + " mm nos modelos novos"};
+    stampGenerated(model, "gusset");
     return model;
 }
 

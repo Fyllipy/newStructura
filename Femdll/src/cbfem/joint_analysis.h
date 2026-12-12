@@ -3,6 +3,7 @@
 #include "analysis.h"
 #include "elements.h"
 #include "mesher.h"
+#include "reference.h"
 #include "rigidity.h"
 #include "weld.h"
 
@@ -62,7 +63,9 @@ struct JointResult {
     JointStatus status {JointStatus::Failed};
     std::vector<Issue> issues;            ///< motivo quando Unverifiable
     std::string failure;                  ///< motivo quando Failed
-    bool indicative {true};               ///< sem regra de malha validada, ou criterio provisorio
+    /// Adendo 10, 1.2: falso SOMENTE se o modelo veio de gerador, esta no dominio de um caso de referencia e o veredito desse caso e VALIDADO.
+    bool indicative {true};
+    ReferenceAssessment reference;        ///< caso de referencia mais proximo, dominio e motivo
     double loadFactorAtLimit {0.0};
     double utilization {0.0};             ///< 1 / loadFactorAtLimit; so com status Ok
     std::string governingComponent;       ///< "plate:<id>", "bolt:<grupo>#<n>", "weld:<id>"
