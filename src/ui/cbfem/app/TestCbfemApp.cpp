@@ -178,6 +178,27 @@ private slots:
         }
     }
 
+    // Adendo 13, R9: a tela mostra a classe em portugues, o motivo (Kv/Kp) e a rigidez para a analise global
+    void rigidityClassificationTexts()
+    {
+        QTemporaryDir dir;
+        QJsonObject result = baseResult("validated");
+        QJsonArray cases = result["cases"].toArray();
+        QJsonObject one = cases[0].toObject(), rigidity = one["rigidity"].toObject();
+        rigidity["classification"] = QJsonObject {{"valid", true}, {"indicative", true}, {"class", "semiRigid"}, {"rule", "NBR 8800:2024, 6.1.2.1"}, {"stiffnessUsed", 3.0e12},
+                                                  {"pinnedLimit", 5.0e10}, {"rigidLimit", 2.5e12}, {"globalStiffness", 3.0e12},
+                                                  {"notes", QJsonArray {"Kv/Kp < 0,1 no andar: ligacao com rigidez de rigida e considerada semirrigida"}}};
+        one["rigidity"] = rigidity;
+        cases[0] = one;
+        result["cases"] = cases;
+        CbfemMainWindow window(AppArgs {}, LicenseGate());
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("r"), result)));
+        const QString text = window.rigiditySummary()->text();
+        QVERIFY2(text.contains(QString::fromUtf8("Classificação: semirrígida")), qPrintable(text));
+        QVERIFY2(text.contains("Kv/Kp < 0,1"), qPrintable(text));
+        QVERIFY2(text.contains(QString::fromUtf8("Rigidez para a análise global: 3000000,0 kN·m/rad")), qPrintable(text));
+    }
+
     void rigidityTabAndCsv()
     {
         QTemporaryDir dir;

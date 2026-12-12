@@ -224,9 +224,18 @@ void CbfemMainWindow::showResult(const ResultData &result)
     QString text = QStringLiteral("Mj,Rd = %1 kN·m · Sj,ini = %2 kN·m/rad · φCd = %3 mrad · 2/3 Mj,Rd: S = %4 kN·m/rad · MEd = %5 kN·m")
                        .arg(comma(r.mjRd / 1e6, 2), comma(r.sjIni / 1e6, 1), comma(r.phiCd * 1e3, 3), comma(r.secantTwoThirds / 1e6, 1), comma(r.med / 1e6, 2));
     if (r.hasClassification) {
-        text += QStringLiteral("\nClassificação: %1 (%2)").arg(r.className, r.rule);
+        const QString name = r.className == QStringLiteral("pinned") ? QStringLiteral("rotulada")
+                             : r.className == QStringLiteral("rigid") ? QStringLiteral("rígida")
+                                                                      : QStringLiteral("semirrígida");
+        text += QStringLiteral("\nClassificação: %1 (%2)").arg(name, r.rule);
         if (r.pinnedLimit && r.rigidLimit) {
             text += QStringLiteral(" · Sj,P = %1 · Sj,R = %2 kN·m/rad").arg(comma(*r.pinnedLimit / 1e6, 1), comma(*r.rigidLimit / 1e6, 1));
+        }
+        if (r.globalStiffness) {
+            text += QStringLiteral("\nRigidez para a análise global: %1 kN·m/rad").arg(comma(*r.globalStiffness / 1e6, 1));
+        }
+        for (const QString &note : r.notes) {
+            text += QStringLiteral("\n• ") + note;
         }
     } else {
         text += QStringLiteral("\nClassificação: ⊘ falta informar E Iv/Lv da viga");

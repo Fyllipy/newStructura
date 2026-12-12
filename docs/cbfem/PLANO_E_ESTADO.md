@@ -59,7 +59,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | R6 penalidade do contato | a fazer | — | — | — |
 | R7 limite de 5 % e aços | a fazer | — | — | — |
 | R8 introdução da carga | a fazer | — | — | — |
-| R9 classificação NBR | a fazer | — | — | parece já atendido; conferir |
+| R9 classificação NBR | feito | (este commit) | FV da tela; regra já testada em rigidez-curva; UI 2/2 | parece já atendido; conferir |
 | R10 alavanca pela NBR | feito | (este commit) | manual e medição em CASOS_REFERENCIA 1.8; 2 ATENÇÃO, 2 REPROVADO (para menos) | — |
 
 ## Adendo 14 (depois do R2; antes de C3 e D)
