@@ -107,3 +107,38 @@ A criar (em `src/ui/cbfem/`, atrás de `STRUCTURA_CBFEM_UI`):
 ## Perguntas ao dono
 2. (Respondida no Adendo 8) Fim da curva = critério de capacidade; sem 15 %.
 3. (Respondida no Adendo 8) Gusset e cantoneira dupla entram no primeiro lote. Janela própria confirmada.
+
+## Arquivo de modelo `.cbfem.json` (Adendo 10, 2.3)
+
+O arquivo de modelo do `cbfem_app` é o JSON de entrada do `cbfem_host` (`input.json`), esquema `structura.cbfem.input`, **versão 3**, com extensão `.cbfem.json`. Nada vai para o `.dat` do Structura.
+
+| Versão | Carrega | Quem grava |
+|---|---|---|
+| 1 | modelo básico (sem variantes) | o padrão do `toJson` quando nada de v2 ou v3 é usado: a saída continua igual, bit a bit |
+| 2 | v1 + variantes (`numerics`, `classification`, medida de deformação, `elementSize` por chapa, parafuso entre chapas) | modelos com algum campo de variante |
+| 3 | v2 + `typology`, `origin`, `generatorSignature` | todo modelo vindo de gerador (`templates::build*`) ou com origem do Structura |
+
+Campos novos da v3 (todos opcionais; ausentes = `custom` e `new`):
+
+```json
+{
+  "schema": "structura.cbfem.input", "version": 3,
+  "typology": "tstub",
+  "origin": { "kind": "node", "ids": ["no-12", "barra-7"] },
+  "generatorSignature": "4f2a9c1e7b3d0a58",
+  "...": "demais campos da v1/v2 sem mudança"
+}
+```
+
+- `typology`: id do template (`tstub`, `endplate`, `splice`, `gusset`, `doubleangle`, `baseplate` quando existir) ou `custom`. `custom` é sempre INDICATIVO.
+- `origin.kind`: `project` (ligação do projeto), `node` (nó do modelo global) ou `new` (criado no próprio aplicativo); `ids` são os ids do Structura, só como rastro: nunca entram no cálculo nem na impressão digital.
+- `generatorSignature`: impressão digital (`modelFingerprint`, `Femdll/src/cbfem/reference.h`) do modelo no momento em que o gerador o entregou. Se o conteúdo mudar depois (editado à mão), a assinatura deixa de conferir e o selo cai para INDICATIVO. Não é proteção contra fraude: só distingue "gerado" de "editado". Os casos de carga e as premissas não entram na assinatura, mas a direção da carga e a presença de momento entram no domínio de validade.
+
+**Regras de migração**
+1. v1 → v2 → v3 são aditivas: uma v1 ou v2 válida continua válida e é lida sem `typology` (= `custom`, `origin` = `new`, sem assinatura): resultado sempre INDICATIVO.
+2. Os campos da v3 numa entrada v1 ou v2 são **recusados** ("tipologia, origem e assinatura exigem a versao 3"); os de variante numa v1, idem (já era assim).
+3. Versão acima de 3: recusada (código 2). Não há migração para baixo.
+4. Ao salvar, o aplicativo grava a menor versão que carrega os campos usados (v3 se houver tipologia ou origem).
+5. `limits.timeSeconds` e `limits.maxSteps` (opcionais) não são parte do modelo: pedem tempo limite e máximo de passos por caso ao host (Adendo 10, 1.4). Resultado v3: `failureCode` ∈ {`timeout`, `maxSteps`, `noConvergence`, `cancelled`, `failed`} quando `status` = `failed`.
+
+**Resultado `structura.cbfem.result` versão 3:** inclui `reference` ({`caseId`, `verdict`, `inDomain`, `distanceToDomain`, `status`, `fromGenerator`, `differencePercent`, `reason`, `outside`, `text`}) e `indicative` = falso somente com `reference.status` = `validated`. Ver CASOS_REFERENCIA.md, 5.1.
