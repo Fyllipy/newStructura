@@ -68,6 +68,20 @@ struct BasePlateParameters {
 };
 
 JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues);
+
+/// Pilar I/H sobre placa de base com 4 chumbadores fora das mesas (NBR 8800:2024, 6.7, base tipo 1). Modelo completo.
+struct ColumnBaseParameters {
+    BasePlateParameters base;      ///< stub: espessura da placa, furo, aco, chumbador, solda, criterio; axialForce: N (+ tracao)
+    Real columnDepth, columnFlangeWidth, columnFlangeThickness, columnWebThickness;
+    Real plateLength;              ///< lx, na direcao da altura do perfil
+    Real plateWidth;               ///< ly
+    Real anchorEdge;               ///< a1: centro do chumbador a borda, nas duas direcoes
+    Real anchorSpacing;            ///< a2: entre os chumbadores na direcao ly
+    Real stubHeight;               ///< altura do trecho de pilar modelado
+    Real moment;                   ///< M no plano da alma, N mm; positivo traciona o lado u = 0; ausente = 0
+};
+
+JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &issues);
 JointModel buildSplice(const SpliceParameters &p, std::vector<Issue> &issues);
 JointModel buildDoubleAngle(const DoubleAngleParameters &p, std::vector<Issue> &issues);
 JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues);

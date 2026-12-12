@@ -198,6 +198,9 @@ Json toJson(const Input &input)
             if (x.point) {
                 item["point"] = vec(*x.point);
             }
+            if (!x.otherPlates.empty()) {
+                item["otherPlates"] = x.otherPlates;
+            }
             loads.push_back(item);
         }
         j["loadCases"].push_back({{"id", lc.id}, {"loads", loads}});
@@ -382,7 +385,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             LoadCase loadCase;
             loadCase.id = string(lc, "id", "loadCases");
             for (const auto &o : list(lc, "loads", "loadCases")) {
-                object(o, "loadCases.loads", {"id", "plate", "edge", "force", "moment", "point"});
+                object(o, "loadCases.loads", {"id", "plate", "edge", "force", "moment", "point", "otherPlates"});
                 Load load;
                 load.id = string(o, "id", "loadCases.loads");
                 load.plate = string(o, "plate", "loadCases.loads");
@@ -391,6 +394,14 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                 load.moment = vector(o, "moment", "loadCases.loads", load.moment);
                 if (o.contains("point")) {
                     load.point = vector(o, "point", "loadCases.loads", fem::Vec3::Zero().eval());
+                }
+                if (o.contains("otherPlates")) {
+                    for (const auto &name : list(o, "otherPlates", "loadCases.loads")) {
+                        if (!name.is_string()) {
+                            fail("loadCases.loads.otherPlates", "esperada uma lista de nomes de chapas");
+                        }
+                        load.otherPlates.push_back(name.get<std::string>());
+                    }
                 }
                 loadCase.loads.push_back(load);
             }

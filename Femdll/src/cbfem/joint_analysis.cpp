@@ -322,10 +322,14 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     for (int d = 0; d < 3; ++d) {
         components += load.force(d) != 0.0 ? 1 : 0;
     }
-    const bool combined = components > 1 || !load.moment.isZero() || load.point.has_value();
+    const bool combined = components > 1 || !load.moment.isZero() || load.point.has_value() || !load.otherPlates.empty();
     fe.reference = combined ? std::sqrt(load.force.squaredNorm() + load.moment.squaredNorm()) : std::abs(load.force(direction));
     fe.loadSign = (!combined && load.force(direction) < 0.0) ? -1.0 : 1.0;
-    const std::vector<int> grip = edgeNodes(model, mesh, load.plate, load.edge);
+    std::vector<int> grip = edgeNodes(model, mesh, load.plate, load.edge);
+    for (const auto &other : load.otherPlates) {
+        const std::vector<int> more = edgeNodes(model, mesh, other, load.edge);
+        grip.insert(grip.end(), more.begin(), more.end());
+    }
     // deslocamento final imposto: escala da menor chapa carregada; o criterio encerra antes
     double span = 0.0;
     for (const auto &p : model.plates) {

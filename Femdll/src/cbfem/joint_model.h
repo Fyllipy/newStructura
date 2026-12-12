@@ -103,6 +103,8 @@ struct Load {
     fem::Vec3 moment {fem::Vec3::Zero()};
     /// Ponto (globais) onde atua a resultante; o momento e tomado em torno dele. Ausente = centro dos nos da borda carregada.
     std::optional<fem::Vec3> point;
+    /// Outras chapas cuja mesma borda recebe a MESMA resultante (secao de um membro feito de varias chapas).
+    std::vector<std::string> otherPlates;
 };
 
 struct LoadCase {

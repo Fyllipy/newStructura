@@ -188,6 +188,20 @@ void cancel()
 
 void contract()
 {
+    // Adendo 13, R1: carga sobre a secao de um membro de varias chapas (otherPlates): ida e volta; lista invalida recusada
+    {
+        cbfem::json_io::Input section;
+        std::string error;
+        check(cbfem::json_io::fromJson(input(50, 512), section, error), "secao carregada: entrada base lida (" + error + ")");
+        section.model.loadCases[0].loads[0].otherPlates = {"mesa"};
+        const Json json = cbfem::json_io::toJson(section);
+        cbfem::json_io::Input back;
+        check(cbfem::json_io::fromJson(json, back, error) && back.model.loadCases[0].loads[0].otherPlates == std::vector<std::string> {"mesa"}
+                  && cbfem::json_io::toJson(back) == json, "otherPlates: ida e volta (" + error + ")");
+        Json wrong = json;
+        wrong["loadCases"][0]["loads"][0]["otherPlates"] = Json::array({1});
+        check(!cbfem::json_io::fromJson(wrong, back, error), "otherPlates com item que nao e texto: recusado");
+    }
     // versao do esquema desconhecida e entrada ausente: codigo 2, sem resultado
     Json future = input(50, 512);
     future["version"] = 4;

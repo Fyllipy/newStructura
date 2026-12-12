@@ -386,4 +386,131 @@ JointModel buildGusset(const GussetParameters &p, std::vector<Issue> &issues)
     return model;
 }
 
+JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &issues)
+{
+    const BasePlateParameters &b = p.base;
+    const auto need = [&](const Real &value, const char *name) {
+        if (!value) {
+            issues.push_back({Issue::Kind::Missing, std::string("columnbase.") + name, "FALTA INFORMAR"});
+        } else if (!(*value > 0.0) || !std::isfinite(*value)) {
+            issues.push_back({Issue::Kind::Invalid, std::string("columnbase.") + name, "DADO INVALIDO: deve ser positivo"});
+        }
+    };
+    const std::size_t before = issues.size();
+    need(p.columnDepth, "columnDepth");
+    need(p.columnFlangeWidth, "columnFlangeWidth");
+    need(p.columnFlangeThickness, "columnFlangeThickness");
+    need(p.columnWebThickness, "columnWebThickness");
+    need(p.plateLength, "plateLength");
+    need(p.plateWidth, "plateWidth");
+    need(p.anchorEdge, "anchorEdge");
+    need(p.anchorSpacing, "anchorSpacing");
+    need(p.stubHeight, "stubHeight");
+    need(b.stub.flangeThickness, "plateThickness");
+    need(b.stub.weldThroat, "weldThroat");
+    need(b.stub.holeDiameter, "holeDiameter");
+    need(b.stub.E, "E");
+    need(b.anchorEffectiveLength, "anchorEffectiveLength");
+    need(b.concreteModulus, "concreteModulus");
+    if (b.concreteDepth) {
+        need(b.concreteDepth, "concreteDepth");
+    }
+    const double force = b.axialForce.value_or(0.0), moment = p.moment.value_or(0.0);
+    if (!std::isfinite(force) || !std::isfinite(moment) || (force == 0.0 && moment == 0.0)) {
+        issues.push_back({Issue::Kind::Invalid, "columnbase.axialForce", "DADO INVALIDO: informe N ou M diferente de zero"});
+    }
+    if (issues.size() != before) {
+        return {};
+    }
+    const double tp = *b.stub.flangeThickness, d = *p.columnDepth, bf = *p.columnFlangeWidth, tf = *p.columnFlangeThickness, tw = *p.columnWebThickness;
+    const double lx = *p.plateLength, ly = *p.plateWidth, a1 = *p.anchorEdge, a2 = *p.anchorSpacing, hole = *b.stub.holeDiameter;
+    const double mid = 0.5 * lx, arm = 0.5 * (d - tf);                             // eixo do pilar e distancia ate o plano medio da mesa
+    const double weldV = 0.5 * tw + 0.8 * std::sqrt(2.0) * *b.stub.weldThroat;     // como no T-stub (definicao de m)
+    if (!(d > 2.0 * tf && d <= lx && bf <= ly)) {
+        issues.push_back({Issue::Kind::MethodLimit, "columnbase.plateLength", "LIMITE DO METODO: o perfil precisa caber sobre a placa"});
+    } else if (!(mid - 0.5 * d - a1 > 0.5 * hole && a1 > 0.5 * hole && 0.5 * a2 - weldV > 0.5 * hole && 0.5 * ly - 0.5 * a2 > 0.5 * hole)) {
+        issues.push_back({Issue::Kind::MethodLimit, "columnbase.anchorEdge", "LIMITE DO METODO: chumbador sobre o perfil, a solda ou a borda (base tipo 1: fora das mesas)"});
+    }
+    if (issues.size() != before) {
+        return {};
+    }
+
+    // materiais, chumbador e criterio saem do mesmo gerador do T-stub; chapas, soldas, apoios e cargas sao os do pilar
+    TStubParameters row = b.stub;
+    row.webThickness = tw;
+    row.flangeWidth = ly;
+    row.length = lx;
+    row.boltSpacing = a2;
+    row.webHeight = p.stubHeight;
+    row.boltGripLength = b.anchorEffectiveLength;
+    row.tension = 1.0;
+    std::vector<Issue> mine;
+    JointModel model = buildTStub(row, mine);
+    issues.insert(issues.end(), mine.begin(), mine.end());
+    if (issues.size() != before) {
+        return {};
+    }
+
+    const double cy = 0.5 * ly;   // modelo completo, sem planos de simetria
+    Plate base = model.plates[0];
+    base.id = "placa";
+    base.width = lx;
+    base.height = ly;
+    base.holes = {{a1, cy - 0.5 * a2, hole}, {a1, cy + 0.5 * a2, hole}, {lx - a1, cy - 0.5 * a2, hole}, {lx - a1, cy + 0.5 * a2, hole}};
+    const auto column = [&](const std::string &id, double u, double v, const fem::Vec3 &axisU, double width, double thickness) {
+        Plate plate = model.plates[1];
+        plate.id = id;
+        plate.origin = {u, v, 0.5 * tp};
+        plate.axisU = axisU;
+        plate.axisV = fem::Vec3::UnitZ();
+        plate.width = width;
+        plate.thickness = thickness;
+        return plate;
+    };
+    const Plate flange1 = column("mesa-1", mid - arm, cy - 0.5 * bf, fem::Vec3::UnitY(), bf, tf);
+    const Plate flange2 = column("mesa-2", mid + arm, cy - 0.5 * bf, fem::Vec3::UnitY(), bf, tf);
+    const Plate web = column("alma", mid - arm, cy, fem::Vec3::UnitX(), 2.0 * arm, tw);
+    model.plates = {base, flange1, flange2, web};
+    model.members = {{"pilar", {"placa", "mesa-1", "mesa-2", "alma"}}};
+    model.boltGroups[0].id = "chumbadores";
+    model.boltGroups[0].plate = "placa";
+    model.boltGroups[0].positions.clear();
+    for (const auto &h : base.holes) {
+        model.boltGroups[0].positions.push_back({h.u, h.v});
+    }
+    const Real webThroat = 2.0 * *b.stub.weldThroat;   // os dois filetes da alma numa so linha, no plano medio
+    model.welds = {{"solda-mesa-1", "placa", "mesa-1", {}, b.stub.weldThroat, b.stub.weldStrength, WeldType::SingleFillet},
+                   {"solda-mesa-2", "placa", "mesa-2", {}, b.stub.weldThroat, b.stub.weldStrength, WeldType::SingleFillet},
+                   {"solda-alma", "placa", "alma", cy, webThroat, b.stub.weldStrength, WeldType::SingleFillet}};
+
+    // h do apoio pela geometria: T-stub sob a mesa (beff = tf + 2c, leff = bf + 2c), c = 1,25 tp (EN 1993-1-8, Tab. 6.11)
+    const double beff = std::min(tf + 2.5 * tp, lx), leff = std::min(bf + 2.5 * tp, ly);
+    const double depth = b.concreteDepth ? *b.concreteDepth : 1.275 * std::sqrt(beff * leff);
+    model.contacts = {{"apoio", "placa", "", {}, {}}};
+    if (!b.rigidSupport) {
+        model.contacts[0].penaltyFactor = *b.concreteModulus * tp / (*b.stub.E * depth);
+    }
+
+    model.supports = {
+        {"sem-cortante-x", "placa", Edge::U0, {true, false, false, false, false, false}},
+        {"sem-cortante-y", "placa", Edge::V0, {false, true, false, false, false, false}},
+    };
+    Load load;
+    load.id = "extremidade-do-pilar";
+    load.plate = "mesa-1";
+    load.otherPlates = {"mesa-2", "alma"};
+    load.edge = Edge::V1;
+    load.force = {0.0, 0.0, force};
+    load.moment = {0.0, moment, 0.0};                                            // +My traciona o lado u = 0
+    load.point = base.origin + fem::Vec3(mid, cy, 0.5 * tp + *p.stubHeight);
+    model.loadCases = {{"pilar", {load}}};
+    const std::string support = b.rigidSupport ? "plano rigido (opcao)"
+                                : b.concreteDepth ? "elastico, rigidez Ec/h com h informado"
+                                                  : "elastico, rigidez Ec/h com h = 1,275 raiz(beff leff) (EN 1993-1-8, Tab. 6.11, k13; c = 1,25 tp)";
+    model.assumptions.push_back("base de pilar I/H: mesas e alma soldadas na placa e unidas pela secao carregada (corpo rigido) no topo do trecho; alma com os dois filetes numa linha; chumbador so trabalha em tracao");
+    model.assumptions.push_back("base de pilar: apoio so-compressao " + support + "; SOMENTE O ACO e verificado: verificar o concreto a parte (esmagamento, arrancamento e ancoragem)");
+    stampGenerated(model, "baseplate");
+    return model;
+}
+
 } // namespace cbfem::templates

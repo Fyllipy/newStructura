@@ -51,7 +51,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 | Item | Estado | Commit | Prova | Observação |
 |---|---|---|---|---|
-| R1 apoio da base | em andamento | — | FV (queda e 5 falhas); falta o caso NBR 6.7 | o código já tem apoio só em compressão; falta derivar da geometria |
+| R1 apoio da base | feito | (este commit) | FV (queda, 5 + 10 falhas); T1/T2 REPROVADO (+55 %/+60 %), INDICATIVO | o código já tem apoio só em compressão; falta derivar da geometria |
 | R2 solda à malha | a fazer | — | — | definitivo pelo S1c |
 | R3 rigidez do chumbador | a fazer | — | — | — |
 | R4 Kv do parafuso | a fazer | — | — | — |

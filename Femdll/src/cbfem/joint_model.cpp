@@ -262,6 +262,9 @@ std::vector<Issue> validateJointModel(const JointModel &model)
             const auto &l = lc.loads[i];
             const std::string p = cp + ".loads[" + std::to_string(i) + "]";
             knownPlate(l.plate, p + ".plate");
+            for (const auto &other : l.otherPlates) {
+                knownPlate(other, p + ".otherPlates");
+            }
             int components = 0;
             for (int d = 0; d < 3; ++d) {
                 components += l.force(d) != 0.0 ? 1 : 0;

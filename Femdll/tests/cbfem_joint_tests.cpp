@@ -2542,6 +2542,87 @@ void baseSupport()
     check(!after.contacts.empty() && previous.size() == 1, "lista de problemas ja preenchida: a base e gerada", static_cast<double>(previous.size()), 1.0);
 }
 
+// Adendo 13, R1: caso DENTRO da NBR 6.7 (perfil H, 4 chumbadores ASTM A36 de 19 mm, a1 = 40, a2 = 100)
+cbfem::templates::ColumnBaseParameters columnBase(double force, double moment)
+{
+    cbfem::templates::ColumnBaseParameters p;
+    p.base = basePlate(16.0, force);
+    auto &s = p.base.stub;
+    s.holeDiameter = 33.0;                 // Tab. 18
+    s.fy = 250.0;
+    s.fu = 400.0;
+    s.boltDiameter = 19.0;
+    s.boltEffectiveArea = 0.75 * 3.14159265358979323846 * 19.0 * 19.0 / 4.0;
+    s.boltUltimate = 400.0;
+    s.weldThroat = 8.0;
+    s.weldStrength = 485.0;
+    s.mode = cbfem::DesignMode::Product;
+    s.gammaPlate = 1.10;
+    s.gammaConnector = 1.35;
+    s.gammaWeld = 1.35;
+    p.base.anchorEffectiveLength = 222.0;  // 8 db + argamassa + placa + arruela + meia porca
+    p.base.concreteDepth.reset();
+    p.columnDepth = 150.0;
+    p.columnFlangeWidth = 150.0;
+    p.columnFlangeThickness = 10.0;
+    p.columnWebThickness = 8.0;
+    p.plateLength = 310.0;                 // d + 4 a1
+    p.plateWidth = 180.0;                  // >= bf + 25
+    p.anchorEdge = 40.0;
+    p.anchorSpacing = 100.0;
+    p.stubHeight = 150.0;
+    if (moment != 0.0) {
+        p.moment = moment;
+    }
+    return p;
+}
+
+void columnBaseTests()
+{
+    std::vector<Issue> issues;
+    const JointModel m = cbfem::templates::buildColumnBase(columnBase(100000.0, 0.0), issues);
+    check(issues.empty() && !m.plates.empty() && cbfem::validateJointModel(m).empty(), "pilar H: modelo aceito", static_cast<double>(issues.size()), 0.0);
+    check(m.plates.size() == 4 && m.welds.size() == 3 && m.boltGroups.size() == 1 && m.boltGroups[0].positions.size() == 4, "pilar H: placa, 2 mesas, alma, 3 soldas, 4 chumbadores",
+          static_cast<double>(m.plates.size()), 4.0);
+    // apoio: T-stub da mesa, beff = tf + 2,5 tp = 50; leff = min(bf + 2,5 tp, ly) = 180
+    near(m.contacts.empty() ? 0.0 : m.contacts[0].penaltyFactor.value_or(0.0), 30000.0 * 16.0 / (210000.0 * 1.275 * std::sqrt(50.0 * 180.0)), 1e-9, "pilar H: apoio pelo k13 da mesa");
+    // uma so resultante, na secao do pilar (as tres chapas), no eixo do perfil
+    const bool one = m.loadCases.size() == 1 && m.loadCases[0].loads.size() == 1;
+    check(one && m.loadCases[0].loads[0].otherPlates.size() == 2, "pilar H: uma carga sobre a secao das tres chapas");
+    near(one ? m.loadCases[0].loads[0].force.z() : 0.0, 100000.0, 1e-9, "pilar H: N aplicado");
+    check(one && m.loadCases[0].loads[0].point && std::abs(m.loadCases[0].loads[0].point->x() - m.plates[0].origin.x() - 155.0) < 1e-9, "pilar H: resultante no eixo do pilar");
+    const JointModel moment = cbfem::templates::buildColumnBase(columnBase(100000.0, 5.0e6), issues);
+    near(moment.loadCases.empty() ? 0.0 : moment.loadCases[0].loads[0].moment.y(), 5.0e6, 1e-9, "pilar H: momento em torno do eixo y");
+    JointModel wrong = m;
+    if (!wrong.loadCases.empty()) {
+        wrong.loadCases[0].loads[0].otherPlates = {"nao-existe"};
+    }
+    check(!cbfem::validateJointModel(wrong).empty(), "pilar H: chapa desconhecida na carga e recusada");
+
+    std::vector<Issue> missing;
+    auto bad = columnBase(100000.0, 0.0);
+    bad.columnDepth.reset();
+    cbfem::templates::buildColumnBase(bad, missing);
+    check(has(missing, Issue::Kind::Missing, "columnbase.columnDepth"), "pilar H: falta a altura do perfil");
+    std::vector<Issue> narrow;
+    auto tight = columnBase(100000.0, 0.0);
+    tight.plateLength = 200.0;
+    cbfem::templates::buildColumnBase(tight, narrow);
+    check(!narrow.empty(), "pilar H: chumbador sobre a mesa e recusado");
+
+    // NBR 8800:2024, 6.7.2.2 d (T1) e e (T2): nb Ft = N (1 + e/a); tp2 = 2 nb Ft (m - a1) / (ly fy / 1,10)
+    const double mm = (310.0 - 0.95 * 150.0) / 2.0, a = 310.0 / 2.0 - 40.0;
+    const double t1 = 16.0 * 16.0 * 180.0 * (250.0 / 1.10) / (2.0 * (mm - 40.0));
+    for (const auto &[name, e] : std::vector<std::pair<const char *, double>> {{"T1", 0.0}, {"T2 e = 50 mm", 50.0}}) {
+        std::vector<Issue> mine;
+        const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildColumnBase(columnBase(100000.0, 100000.0 * e), mine));
+        const double manual = t1 / (1.0 + e / a), capacity = r.loadFactorAtLimit * 100000.0;
+        check(r.status == JointStatus::Ok, std::string("pilar H ") + name + ": analise concluida");
+        std::printf("[medida] pilar H %s | NBR %.2f kN | CBFEM %.2f kN | %+.2f %% | governa %s\n", name, manual / 1e3, capacity / 1e3, 100.0 * (capacity / manual - 1.0),
+                    r.governingComponent.c_str());
+    }
+}
+
 void sealAnalysis()
 {
     for (const auto &c : sealCases()) {
@@ -2679,6 +2760,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

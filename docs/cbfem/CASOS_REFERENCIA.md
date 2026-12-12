@@ -140,6 +140,19 @@ Manual: inversão da espessura mínima de 6.3.5.4 (ver `REVISAO_MODELAGEM.md`). 
 
 Todas as diferenças são para menos. Este quadro é do **modo produto pela NBR** e não substitui o quadro da seção 2 (modo comparação, EN).
 
+### 1.9 Base de pilar DENTRO do escopo da NBR 8800:2024, 6.7 (Adendo 13, R1)
+
+Base tipo 1: perfil d = 150, bf = 150, tf = 10, tw = 8; placa 310 × 180 × 16 (fy 250); 4 chumbadores ASTM A36 de 19 mm (fub 400), a1 = 40, a2 = 100, furo 33 (Tab. 18); solda 8 mm (fw 485); Ec = 30 000; γa1 = 1,10, γa2 = 1,35. Gerador `buildColumnBase` (modelo completo; carga única na seção do pilar); apoio pelo k13 sob a mesa; Lb = 222 mm (8 db + argamassa + placa + arruela + meia porca).
+
+Manual (6.7.2.2 d e e): m = (ℓx − 0,95 d) / 2 = 83,75; Ft,Sd = N/nb + M/(a nb), a = 115; tp² = 2 nb Ft,Sd (m − a1) / (ℓy fy/γa1). Logo nb Ft = tp² ℓy (fy/γa1) / (2 (m − a1)) = 119,69 kN e N = 119,69 / (1 + e/a). Chumbadores: 4 × 63,0 = 252 kN (não governam).
+
+| Caso | NBR (kN) | CBFEM (kN) | Diferença | Governa no CBFEM | Veredito |
+|---|---|---|---|---|---|
+| T1 (e = 0) | 119,69 | 186,10 | +55,5 % | chumbador | **REPROVADO** |
+| T2 (e = 50 mm) | 83,42 | 133,78 | +60,4 % | chapa | **REPROVADO** |
+
+**A diferença é para mais (lado inseguro).** A expressão da NBR é um balanço plástico de largura ℓy a partir da linha a 0,95 d, sem ação em duas direções; o CBFEM tem a chapa como placa, a solda no lugar e a alavanca. Em T1 o chumbador atinge o limite com carga total de 186 kN contra 252 kN de resistência, ou seja, força de alavanca da ordem de 1,35. Ressalvas não testadas: os coeficientes de deformação do chumbador (c1, c2) são os do parafuso 8.8 do livro, aplicados ao A36; um só tamanho de malha. Nenhum parâmetro foi ajustado. **Base de pilar segue INDICATIVA.**
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.

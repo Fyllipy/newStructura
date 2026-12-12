@@ -23,7 +23,8 @@ Cada item: pergunta, fonte pública, o que o código faz, sensibilidade, decisã
 **Decisão (PROVISÓRIA):** k13 como padrão.
 **Se revertida:** volta a exigir `h`; os casos com `h` informado não mudam.
 **Defeito corrigido no caminho:** `buildBasePlate` caía (violação de acesso) se a lista de problemas do chamador já tivesse itens.
-**Falta neste item:** caso DENTRO do escopo da NBR 6.7 (pilar H, 4 chumbadores A36, T1 e T2) com memória 6.7.2; depende de a malha soldar linhas nas duas direções.
+**Caso dentro da NBR 6.7:** feito (`CASOS_REFERENCIA.md`, 1.9): gerador `buildColumnBase` e campo `otherPlates` na carga (uma resultante sobre a seção de várias chapas; opcional no JSON; o teste do JSON foi escrito junto com o código, sem fase vermelha própria). T1 +55,5 % e T2 +60,4 %: **REPROVADO pelo lado inseguro**.
+**Falta:** estudo de malha e dos coeficientes do chumbador A36 para esse caso; C3 e T3 (compressão com momento) entram na C1.
 
 ## R9 — Classificação pela NBR
 
