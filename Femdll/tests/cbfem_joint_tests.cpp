@@ -2175,6 +2175,137 @@ void sealData()
     std::printf("[medida] %zu parametros por caso\n", names.size());
 }
 
+// Adendo 10, 1.1: a assinatura muda com CADA campo do modelo (sobreviventes da mutacao em reference.cpp) e os valores de distancia e de preenchimento
+void sealFingerprint()
+{
+    std::vector<Issue> issues;
+    JointModel base = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+    base.materials[0].hardeningRatio = 0.001;
+    base.plates[0].elementSize = 4.0;
+    base.plates[0].cutouts = {{1.0, 2.0, 3.0, 4.0}};
+    base.boltGroups[0].headCouplingDiameter = 40.0;
+    base.boltGroups[0].preload = 1000.0;
+    base.boltGroups[0].shearArea = 353.0;
+    base.boltGroups[0].shearFactor = 0.6;
+    base.boltGroups[0].shearStiffness = 1.0e5;
+    base.numerics.thickness = cbfem::ThicknessIntegration::Lobatto9;
+    base.contacts[0].initialGap = 0.1;
+    base.contacts[0].penaltyFactor = 1.0;
+    const std::string print = cbfem::modelFingerprint(base);
+    check(print.size() == 16 && print == cbfem::modelFingerprint(base), "assinatura: 16 digitos e deterministica");
+    const std::vector<std::pair<const char *, std::function<void(JointModel &)>>> changes = {
+        {"material.id", [](JointModel &m) { m.materials[0].id += "x"; }},
+        {"material.fy", [](JointModel &m) { *m.materials[0].fy += 1; }},
+        {"material.fu", [](JointModel &m) { *m.materials[0].fu += 1; }},
+        {"material.E", [](JointModel &m) { *m.materials[0].E += 1; }},
+        {"material.nu", [](JointModel &m) { *m.materials[0].nu += 0.01; }},
+        {"material.hardening", [](JointModel &m) { *m.materials[0].hardeningRatio += 0.001; }},
+        {"plate.id", [](JointModel &m) { m.plates[0].id += "x"; }},
+        {"plate.material", [](JointModel &m) { m.plates[0].material += "x"; }},
+        {"plate.origin.x", [](JointModel &m) { m.plates[0].origin.x() += 1; }},
+        {"plate.origin.y", [](JointModel &m) { m.plates[0].origin.y() += 1; }},
+        {"plate.origin.z", [](JointModel &m) { m.plates[0].origin.z() += 1; }},
+        {"plate.axisU", [](JointModel &m) { m.plates[0].axisU.y() += 0.1; }},
+        {"plate.axisV", [](JointModel &m) { m.plates[0].axisV.z() += 0.1; }},
+        {"plate.width", [](JointModel &m) { *m.plates[0].width += 1; }},
+        {"plate.height", [](JointModel &m) { *m.plates[0].height += 1; }},
+        {"plate.thickness", [](JointModel &m) { *m.plates[0].thickness += 1; }},
+        {"plate.elementSize", [](JointModel &m) { *m.plates[0].elementSize += 1; }},
+        {"hole.u", [](JointModel &m) { m.plates[0].holes[0].u += 1; }},
+        {"hole.v", [](JointModel &m) { m.plates[0].holes[0].v += 1; }},
+        {"hole.diameter", [](JointModel &m) { m.plates[0].holes[0].diameter += 1; }},
+        {"cutout.u0", [](JointModel &m) { m.plates[0].cutouts[0].u0 += 1; }},
+        {"cutout.v0", [](JointModel &m) { m.plates[0].cutouts[0].v0 += 1; }},
+        {"cutout.u1", [](JointModel &m) { m.plates[0].cutouts[0].u1 += 1; }},
+        {"cutout.v1", [](JointModel &m) { m.plates[0].cutouts[0].v1 += 1; }},
+        {"member", [](JointModel &m) { m.members.push_back({"m", {"mesa"}}); }},
+        {"bolt.id", [](JointModel &m) { m.boltGroups[0].id += "x"; }},
+        {"bolt.plate", [](JointModel &m) { m.boltGroups[0].plate += "x"; }},
+        {"bolt.otherPlate", [](JointModel &m) { m.boltGroups[0].otherPlate = "alma"; }},
+        {"bolt.position.u", [](JointModel &m) { m.boltGroups[0].positions[0].first += 1; }},
+        {"bolt.position.v", [](JointModel &m) { m.boltGroups[0].positions[0].second += 1; }},
+        {"bolt.diameter", [](JointModel &m) { *m.boltGroups[0].diameter += 1; }},
+        {"bolt.area", [](JointModel &m) { *m.boltGroups[0].effectiveArea += 1; }},
+        {"bolt.fub", [](JointModel &m) { *m.boltGroups[0].fub += 1; }},
+        {"bolt.grip", [](JointModel &m) { *m.boltGroups[0].gripLength += 1; }},
+        {"bolt.c1", [](JointModel &m) { *m.boltGroups[0].c1 += 0.001; }},
+        {"bolt.c2", [](JointModel &m) { *m.boltGroups[0].c2 += 1; }},
+        {"bolt.head", [](JointModel &m) { *m.boltGroups[0].headCouplingDiameter += 1; }},
+        {"bolt.preload", [](JointModel &m) { *m.boltGroups[0].preload += 1; }},
+        {"bolt.shearArea", [](JointModel &m) { *m.boltGroups[0].shearArea += 1; }},
+        {"bolt.shearFactor", [](JointModel &m) { *m.boltGroups[0].shearFactor += 0.1; }},
+        {"bolt.shearStiffness", [](JointModel &m) { *m.boltGroups[0].shearStiffness += 1; }},
+        {"weld.id", [](JointModel &m) { m.welds[0].id += "x"; }},
+        {"weld.base", [](JointModel &m) { m.welds[0].base += "x"; }},
+        {"weld.attached", [](JointModel &m) { m.welds[0].attached += "x"; }},
+        {"weld.lineV", [](JointModel &m) { *m.welds[0].lineV += 1; }},
+        {"weld.throat", [](JointModel &m) { *m.welds[0].throat += 1; }},
+        {"weld.strength", [](JointModel &m) { *m.welds[0].weldStrength += 1; }},
+        {"contact.id", [](JointModel &m) { m.contacts[0].id += "x"; }},
+        {"contact.plateA", [](JointModel &m) { m.contacts[0].plateA += "x"; }},
+        {"contact.plateB", [](JointModel &m) { m.contacts[0].plateB += "x"; }},
+        {"contact.gap", [](JointModel &m) { *m.contacts[0].initialGap += 0.1; }},
+        {"contact.penalty", [](JointModel &m) { *m.contacts[0].penaltyFactor += 1; }},
+        {"support.id", [](JointModel &m) { m.supports[0].id += "x"; }},
+        {"support.plate", [](JointModel &m) { m.supports[0].plate += "x"; }},
+        {"support.edge", [](JointModel &m) { m.supports[0].edge = m.supports[0].edge == cbfem::Edge::U0 ? cbfem::Edge::U1 : cbfem::Edge::U0; }},
+        {"support.fixed", [](JointModel &m) { m.supports[0].fixed[5] = !m.supports[0].fixed[5]; }},
+        {"criterion.measure", [](JointModel &m) { m.criterion.strainMeasure = cbfem::StrainMeasureKind::ElementMean; }},
+        {"criterion.strainLimit", [](JointModel &m) { *m.criterion.strainLimit += 0.01; }},
+        {"criterion.provisional", [](JointModel &m) { m.criterion.provisional = !m.criterion.provisional; }},
+        {"criterion.gammaPlate", [](JointModel &m) { *m.criterion.gammaPlate += 0.1; }},
+        {"criterion.gammaConnector", [](JointModel &m) { *m.criterion.gammaConnector += 0.1; }},
+        {"criterion.gammaWeld", [](JointModel &m) { *m.criterion.gammaWeld += 0.1; }},
+        {"criterion.mode", [](JointModel &m) { m.criterion.mode = cbfem::DesignMode::Product; }},
+        {"criterion.beta", [](JointModel &m) { m.criterion.betaWeld = m.criterion.betaWeld.value_or(0.0) + 0.1; }},
+        {"numerics.thickness", [](JointModel &m) { m.numerics.thickness = cbfem::ThicknessIntegration::Simpson5; }},
+        {"numerics.thickness ausente", [](JointModel &m) { m.numerics.thickness.reset(); }},
+        {"numerics.spring", [](JointModel &m) { m.numerics.weldRotationSpring = !m.numerics.weldRotationSpring; }},
+        {"mesh.size", [](JointModel &m) { *m.mesh.elementSize += 1; }},
+        {"mesh.secondary", [](JointModel &m) { m.mesh.secondaryElementSize = m.mesh.secondaryElementSize.value_or(0.0) + 1; }},
+        {"mesh.holeDivisions", [](JointModel &m) { m.mesh.holeDivisions += 1; }},
+        {"mesh.radialDivisions", [](JointModel &m) { m.mesh.radialDivisions += 1; }},
+        {"meshRule.max", [](JointModel &m) { *m.meshRule.maximumElementSize += 1; }},
+        {"meshRule.bias", [](JointModel &m) { m.meshRule.declaredBias += "x"; }},
+        {"meshRule.provisional", [](JointModel &m) { m.meshRule.provisional = !m.meshRule.provisional; }}};
+    for (const auto &[name, change] : changes) {
+        JointModel m = base;
+        change(m);
+        check(cbfem::modelFingerprint(m) != print, std::string("assinatura muda com ") + name);
+    }
+    for (const auto &[name, change] : std::vector<std::pair<const char *, std::function<void(JointModel &)>>> {{"casos de carga", [](JointModel &m) { m.loadCases.clear(); }},
+             {"premissas", [](JointModel &m) { m.assumptions.clear(); }}, {"tipologia", [](JointModel &m) { m.typology = "custom"; }}, {"origem", [](JointModel &m) { m.origin = "node"; }}}) {
+        JointModel m = base;
+        change(m);
+        check(cbfem::modelFingerprint(m) == print, std::string("assinatura NAO muda com ") + name);
+    }
+    // parametros ausentes sao -1, sempre no mesmo numero de posicoes
+    const std::size_t count = cbfem::referenceFeatureNames().size();
+    JointModel bare = base;
+    bare.boltGroups.clear();
+    bare.welds.clear();
+    bare.materials.clear();
+    bare.plates.resize(1);
+    bare.loadCases.clear();
+    bare.criterion.strainMeasure.reset();
+    bare.criterion.mode.reset();
+    const std::vector<double> f = cbfem::referenceFeatures(bare);
+    const auto names = cbfem::referenceFeatureNames();
+    check(f.size() == count && cbfem::referenceFeatures(base).size() == count, "parametros: mesmo tamanho dos nomes", static_cast<double>(f.size()), static_cast<double>(count));
+    for (std::size_t i = 0; i < std::min(f.size(), count); ++i) {
+        const std::string &n = names[i];
+        const bool absent = n.rfind("plate1.", 0) == 0 || n.rfind("plate2.", 0) == 0 || n.rfind("material.", 0) == 0 || n.rfind("bolt.", 0) == 0 || n.rfind("weld.", 0) == 0
+                            || n == "criterion.strainMeasure" || n == "criterion.mode";
+        if (absent) {
+            check(f[i] == -1.0, "parametro ausente vale -1: " + n, f[i], -1.0);
+        }
+    }
+    // distancia ao dominio: maior excesso relativo (tf36: espessura 6 acima de 30 = 0,2; aperto 97 acima de 85 = 0,141)
+    const cbfem::ReferenceAssessment far = cbfem::assessReference(cbfem::templates::buildTStub(bookTStub(36.0), issues));
+    check(!far.inDomain && contains(far.outside, "plate0.thickness") && contains(far.outside, "bolt.gripLength"), "tf36: espessura e aperto fora do dominio");
+    near(far.distanceToDomain, 0.2, 1e-9, "tf36: distancia = 6/30");
+}
+
 void sealAnalysis()
 {
     for (const auto &c : sealCases()) {
@@ -2312,6 +2443,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
