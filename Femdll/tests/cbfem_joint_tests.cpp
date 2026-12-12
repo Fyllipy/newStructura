@@ -1,6 +1,8 @@
 // M2: modelo generico, validacao, malha, template do T-stub, analise e campos VTU.
 #include "cbfem/joint_analysis.h"
 #include "cbfem/rigidity.h"
+#include "cbfem/elements.h"
+#include "cbfem/weld.h"
 #include "cbfem/vtu.h"
 #include "cbfem/templates/tstub_template.h"
 #include "cbfem/templates/connection_templates.h"
@@ -1007,7 +1009,7 @@ void weldParallelOffCenter()
         model.loadCases[0].loads[0].force = l.force;
         model.loadCases[0].loads[0].moment = l.moment;
         if (l.kind == 2 && (c.x0 == 15.0 || c.x0 == 30.0)) {
-            continue;   // achado aberto, fora do conjunto afirmado
+            continue;   // LIMITE CONHECIDO (Adendo 9, 3): medido com a mola 1e-5, nao converge (numero maximo de passos, ~8 min por caso); ver CASOS_REFERENCIA.md
         }
         const JointResult r = cbfem::analyzeJoint(model);
         const std::string id = std::string(l.name) + ", haste em u = " + std::to_string(static_cast<int>(c.x0)) + ", largura " + std::to_string(static_cast<int>(c.width));
@@ -1933,11 +1935,159 @@ void loadCaseTests()
           "um caso invalido torna a ligacao nao verificavel, sem resultado de nenhum caso");
 }
 
+// ---------------------------------------------------------------- Adendo 8, 1.1: testes dos sobreviventes da mutacao
+
+void mutationSurvivors()
+{
+    // rigidity.cpp: motivos, pontos e MEd do resultado; classificacao invalida
+    const std::vector<cbfem::RotationPoint> curve = {{0.0, 0.0}, {40.0, 0.0004}, {200.0 / 3.0, 200.0 / 3.0 / 1e5}, {80.0, 0.0010}, {100.0, 0.0020}, {105.0, 0.0030}};
+    const cbfem::RigidityResult r = cbfem::analyzeMomentRotation(curve, 100.0, 90.0);
+    check(r.points.size() == curve.size(), "resultado M-phi guarda os pontos da curva", static_cast<double>(r.points.size()), static_cast<double>(curve.size()));
+    near(r.med, 90.0, 1e-12, "resultado M-phi guarda o momento de calculo");
+    check(cbfem::analyzeMomentRotation({{0.0, 0.0}}, 100.0, 50.0).reason == "curva com menos de dois pontos", "curva invalida: motivo registrado");
+    const cbfem::Classification none = cbfem::classifyJoint(cbfem::RigidityResult {}, cbfem::ClassificationInput {});
+    check(!none.valid && none.reason == "sem curva momento-rotacao valida", "classificacao sem curva valida: invalida, com motivo");
+    cbfem::ClassificationInput in;
+    in.beamStiffness = 0.0;
+    const cbfem::Classification noBeam = cbfem::classifyJoint(r, in);
+    check(!noBeam.valid && noBeam.reason.find("FALTA INFORMAR: E Iv / Lv") == 0, "classificacao sem rigidez da viga: invalida, FALTA INFORMAR");
+    in.beamStiffness = 1.0e5;
+    in.norm = cbfem::StiffnessNorm::En1993;
+    const cbfem::RigidityResult low = cbfem::analyzeMomentRotation(curve, 100.0, 50.0);
+    const cbfem::Classification enLow = cbfem::classifyJoint(low, in);
+    check(enLow.hasGlobalStiffness, "EN, MEd <= 2/3 Mj,Rd: ha rigidez para a analise global");
+    near(enLow.globalStiffness, low.sjIni, 1e-12, "EN, MEd <= 2/3 Mj,Rd: rigidez global = Sj,ini");
+    in.norm = cbfem::StiffnessNorm::Nbr8800;
+    const cbfem::Classification nbr = cbfem::classifyJoint(r, in);
+    check(nbr.hasGlobalStiffness, "NBR: ha rigidez para a analise global");
+    near(nbr.globalStiffness, r.secantTwoThirds, 1e-12, "NBR: rigidez global = Si em 2/3 de Mj,Rd");
+    in.norm = cbfem::StiffnessNorm::En1993;
+    in.eta = 2.0;
+    const cbfem::Classification enEta = cbfem::classifyJoint(r, in);
+    check(enEta.hasGlobalStiffness, "EN, MEd > 2/3 Mj,Rd com eta: ha rigidez para a analise global");
+    near(enEta.globalStiffness, r.sjIni / 2.0, 1e-12, "EN, MEd > 2/3 Mj,Rd: rigidez global = Sj,ini / eta");
+
+    // elements.cpp: mola de rotacao (matriz: so a rotacao em torno do eixo) e tangente do parafuso com folga
+    {
+        cbfem::RotationSpringElement spring(0, 1, fem::Vec3(0.6, 0.0, 0.8), 7.0);
+        Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
+        cbfem::ElementEvaluation e;
+        spring.evaluate(u, cbfem::Stage {}, e);
+        near(e.tangent(5, 5), 7.0 * 0.64, 1e-12, "mola de rotacao: rigidez da rotacao do no A em torno do eixo");
+        near(e.tangent(5, 11), -7.0 * 0.64, 1e-12, "mola de rotacao: acoplamento A-B com sinal oposto");
+        near(e.tangent(3, 9), -7.0 * 0.36, 1e-12, "mola de rotacao: acoplamento A-B em x");
+        u(5) = 1e-3;
+        spring.evaluate(u, cbfem::Stage {}, e);
+        near(e.force(5), 7.0 * 0.64 * 1e-3, 1e-12, "mola de rotacao: forca no no A");
+        near(e.force(11), -7.0 * 0.64 * 1e-3, 1e-12, "mola de rotacao: reacao no no B");
+    }
+    {
+        cbfem::BoltLaw law;
+        law.tensionStiffness = 1.0e5;
+        law.tensionResistance = 5.0e4;
+        law.c1 = 0.05;
+        law.c2 = 5.0;
+        law.shearStiffness = 5.0e4;
+        law.shearResistance = 4.0e4;
+        law.slipGap = 1.0;
+        cbfem::BoltElement bolt({0}, {}, fem::Vec3(0, 0, 1), law);
+        for (const auto &ux : {std::pair<double, double> {1.3, 0.4}, std::pair<double, double> {0.3, 0.2}}) {
+            Eigen::VectorXd u = Eigen::VectorXd::Zero(3);
+            u(0) = ux.first;
+            u(1) = ux.second;
+            u(2) = 0.01;   // alongamento positivo: fora do vertice da lei
+            cbfem::ElementEvaluation e, plus, minus;
+            bolt.evaluate(u, cbfem::Stage {}, e);
+            Eigen::MatrixXd numeric(3, 3);
+            for (int j = 0; j < 3; ++j) {
+                Eigen::VectorXd a = u, b = u;
+                a(j) += 1e-6;
+                b(j) -= 1e-6;
+                bolt.evaluate(a, cbfem::Stage {}, plus);
+                bolt.evaluate(b, cbfem::Stage {}, minus);
+                numeric.col(j) = (plus.force - minus.force) / 2e-6;
+            }
+            bolt.evaluate(u, cbfem::Stage {}, e);
+            below((numeric - e.tangent).norm() / e.tangent.norm(), 1e-5, "parafuso com folga: tangente contra diferencas finitas (deslocamento " + std::to_string(ux.first) + ")");
+        }
+    }
+
+    // weld.cpp: ignoreRotationAbout tira a rotacao do no A em torno do eixo
+    {
+        const cbfem::WeldLaw law = cbfem::weldLaw(6.0, 200000.0, 0.3, 250.0, 1.0);
+        cbfem::WeldElement plain(0, 1, fem::Vec3(5, 0, 0), fem::Vec3::Zero(), fem::Vec3(0, 0, 1), fem::Vec3(1, 0, 0), 40.0, law);
+        cbfem::WeldElement ignoring(0, 1, fem::Vec3(5, 0, 0), fem::Vec3::Zero(), fem::Vec3(0, 0, 1), fem::Vec3(1, 0, 0), 40.0, law);
+        ignoring.ignoreRotationAbout(fem::Vec3(0, 0, 2.0));   // eixo nao unitario: o elemento normaliza
+        Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
+        u(5) = 1e-3;   // rotacao do no A em torno de z
+        cbfem::ElementEvaluation a, b;
+        plain.evaluate(u, cbfem::Stage {}, a);
+        ignoring.evaluate(u, cbfem::Stage {}, b);
+        check(a.force.norm() > 1e-3, "solda sem ignorar a rotacao: a rotacao do no A gera forca", a.force.norm(), 1e-3);
+        below(b.force.norm(), 1e-12, "solda ignorando a rotacao em torno de z: a rotacao do no A nao gera forca");
+    }
+
+    // joint_model.cpp: tamanho de elemento de chapa invalido
+    {
+        JointModel m = tstub(20);
+        m.plates[0].elementSize = -1.0;
+        bool flagged = false;
+        for (const auto &i : cbfem::validateJointModel(m)) {
+            flagged = flagged || (i.kind == Issue::Kind::Invalid && i.path.find("elementSize") != std::string::npos);
+        }
+        check(flagged, "elementSize negativo: Invalid em plates[].elementSize");
+    }
+
+    // mesher.cpp: solda a 90 graus: nos da base sobre a linha, coincidentes com os da chapa soldada
+    {
+        const JointModel m = obliqueStem(90.0);
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        double worst = 0.0;
+        for (const auto &pair : mesh.weldPairs[0]) {
+            const fem::Vec3 d = mesh.nodes[pair.first] - mesh.nodes[pair.second];
+            worst = std::max(worst, std::hypot(d.x(), d.y()));   // no plano da base (a chapa soldada fica a meia espessura acima)
+        }
+        below(worst, 1e-9, "solda a 90 graus: o no da base coincide com o da chapa soldada (linha imposta na base)");
+    }
+
+    // joint_analysis.cpp: a chapa citada na deformacao e os parafusos de cada caso
+    {
+        JointModel m = tstub(20);
+        cbfem::LoadCase half = m.loadCases[0];
+        half.id = "metade";
+        half.loads[0].force *= 0.5;
+        m.loadCases = {m.loadCases[0], half};
+        const JointResult single = cbfem::analyzeJoint(tstub(20));
+        const JointResult multi = cbfem::analyzeJoint(m);
+        std::printf("[medida] status unico %d, varios %d (%s), casos %zu\n", static_cast<int>(single.status), static_cast<int>(multi.status), multi.failure.c_str(), multi.cases.size());
+        std::printf("[medida] parafusos: unico %zu, topo %zu, caso0 %zu, caso1 %zu\n", single.bolts.size(), multi.bolts.size(), multi.cases[0].bolts.size(), multi.cases[1].bolts.size());
+        check(!single.bolts.empty(), "T-stub: resultado com parafusos", static_cast<double>(single.bolts.size()), 1.0);
+        check(multi.cases.size() == 2 && multi.cases[0].bolts.size() == single.bolts.size() && multi.cases[1].bolts.size() == single.bolts.size(),
+              "varios casos: cada caso traz os parafusos", multi.cases.empty() ? 0.0 : static_cast<double>(multi.cases[0].bolts.size()), static_cast<double>(single.bolts.size()));
+        JointModel strain = tstub(20);
+        strain.criterion.strainLimit = 1e-6;   // a deformacao da chapa governa
+        const JointResult s = cbfem::analyzeJoint(strain);
+        std::printf("[medida] componente que governa com limite de deformacao 1e-6: %s\n", s.governingComponent.c_str());
+        check(s.governingComponent.rfind("plate:", 0) == 0, "deformacao da chapa governa: componente = plate:<id>");
+        // a chapa citada e a de maior pico, nao a primeira: engrossa a mesa (indice 0) para o pico passar para outra chapa
+        JointModel other = strain;
+        for (const auto &pl : other.plates) {
+            std::printf("[medida] chapa %s espessura %g\n", pl.id.c_str(), *pl.thickness);
+        }
+        other.plates[0].thickness = 60.0;
+        other.plates[1].thickness = 3.0;
+        other.criterion.strainLimit = 1e-12;
+        const JointResult o = cbfem::analyzeJoint(other);
+        std::printf("[medida] mesa grossa: status %d, componente %s\n", static_cast<int>(o.status), o.governingComponent.c_str());
+        check(o.status == JointStatus::Ok && o.governingComponent == "plate:" + other.plates[1].id, "pico em outra chapa: componente cita a chapa do pico (" + o.governingComponent + ")");
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}},
                      argc, argv);
 }
