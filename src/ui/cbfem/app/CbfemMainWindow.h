@@ -1,0 +1,93 @@
+#pragma once
+// Janela propria do CBFEM (Adendo 10, 2.2): abas Inicio, Modelo, Verificacao e Rigidez; o calculo roda no cbfem_host (processo separado).
+// Identidade do Structura: azul #0d7fb9 / #0a6a9b, fundo #f2f5fa, cores de aproveitamento de DesignColors.h.
+#include "AppArgs.h"
+#include "CbfemVerificationPage.h"
+#include "HostRunner.h"
+#include "LicenseGate.h"
+
+#include <QDialog>
+#include <QLabel>
+#include <QMainWindow>
+#include <QPlainTextEdit>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QTabWidget>
+#include <QTableWidget>
+
+namespace Structura::Cbfem {
+
+/// Janela de progresso do calculo: passo, fator de carga e Cancelar (encerra o host na hora).
+class ProgressDialog final : public QDialog
+{
+    Q_OBJECT
+public:
+    explicit ProgressDialog(QWidget *parent = nullptr);
+    void setProgress(int step, double loadFactor);
+    [[nodiscard]] QPushButton *cancelButton() const { return m_cancel; }
+    [[nodiscard]] QString text() const { return m_text->text(); }
+
+private:
+    QLabel *m_text;
+    QProgressBar *m_bar;
+    QPushButton *m_cancel;
+};
+
+class CbfemMainWindow final : public QMainWindow
+{
+    Q_OBJECT
+public:
+    CbfemMainWindow(const AppArgs &args, const LicenseGate &license, QWidget *parent = nullptr);
+
+    /// Abre uma pasta com result.json (e .vtu). Falso se nao puder ser lido.
+    bool openResultFolder(const QString &folder);
+    /// Abre um .cbfem.json (entrada v3). So guarda o caminho e mostra o resumo; o calculo e o botao Calcular.
+    bool openModel(const QString &path);
+    void setHostExecutable(const QString &path) { m_hostExecutable = path; }
+    void setCalculationLimits(int timeoutSeconds, int maxSteps) { m_timeoutSeconds = timeoutSeconds; m_maxSteps = maxSteps; }
+    /// Roda o host sobre o modelo aberto (so com direito de uso).
+    bool calculate();
+    bool exportRigidityCsv(const QString &path) const;
+
+    [[nodiscard]] QTabWidget *tabs() const { return m_tabs; }
+    [[nodiscard]] CbfemVerificationPage *verification() const { return m_verification; }
+    [[nodiscard]] QTabWidget *detailTabs() const { return m_details; }
+    [[nodiscard]] QTableWidget *rigidityTable() const { return m_rigidityTable; }
+    [[nodiscard]] QPushButton *calculateButton() const { return m_calculate; }
+    [[nodiscard]] QLabel *banner() const { return m_banner; }
+    [[nodiscard]] QLabel *rigiditySummary() const { return m_rigiditySummary; }
+    [[nodiscard]] QLabel *statusLine() const { return m_status; }
+    [[nodiscard]] HostRunner *runner() const { return m_runner; }
+    [[nodiscard]] ProgressDialog *progressDialog() const { return m_progress; }
+    [[nodiscard]] QList<QPushButton *> fieldButtons() const { return m_fieldButtons; }
+    [[nodiscard]] QString modelPath() const { return m_modelPath; }
+    [[nodiscard]] bool readOnly() const { return !m_license.canCalculate(); }
+    /// Como o botao de campo chamaria o visualizador (testes): argumentos para o cbfem_viewer.
+    [[nodiscard]] QStringList viewerArguments(const QString &arrayName, double deformationScale) const;
+
+private:
+    void buildHome();
+    void buildModel();
+    void buildVerification();
+    void buildRigidity();
+    void showResult(const ResultData &result);
+    void showDetails(const ResultData &result);
+    void launchViewer(const QString &arrayName, double deformationScale);
+    void onHostFinished(HostRunner::Outcome outcome, int exitCode);
+
+    AppArgs m_args;
+    LicenseGate m_license;
+    QTabWidget *m_tabs {nullptr}, *m_details {nullptr};
+    QLabel *m_banner {nullptr}, *m_status {nullptr}, *m_modelInfo {nullptr}, *m_rigiditySummary {nullptr};
+    QPushButton *m_calculate {nullptr};
+    CbfemVerificationPage *m_verification {nullptr};
+    QTableWidget *m_rigidityTable {nullptr};
+    QList<QPushButton *> m_fieldButtons;
+    HostRunner *m_runner {nullptr};
+    ProgressDialog *m_progress {nullptr};
+    QString m_modelPath, m_resultFolder, m_hostExecutable;
+    std::optional<RigidityData> m_rigidity;
+    int m_timeoutSeconds {1800}, m_maxSteps {0};
+};
+
+} // namespace Structura::Cbfem

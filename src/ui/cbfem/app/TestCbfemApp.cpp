@@ -1,0 +1,366 @@
+// Testes do cbfem_app fora da tela (QT_QPA_PLATFORM=offscreen), Adendo 10, 2.2 e Adendo 10-B: argumentos, direito de uso (somente leitura),
+// selo, rigidez e CSV, falhas com codigo, HostRunner com Job Object (cancelar, tempo limite, token so por stdin) e captura de imagem com tolerancia.
+#include "AppArgs.h"
+#include "CbfemMainWindow.h"
+#include "HostRunner.h"
+#include "LicenseGate.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QDirIterator>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+using namespace Structura::Cbfem;
+
+namespace {
+
+const char *const kToken = "SYNTHETIC-TOKEN-0123456789-NAO-E-CHAVE-REAL";
+
+QByteArray tokenJson()
+{
+    return QJsonDocument(QJsonObject {{"token", kToken}, {"publicKey", "00ff"}, {"fingerprint", "11ee"}}).toJson(QJsonDocument::Compact);
+}
+
+QJsonObject point(double m, double r) { return QJsonObject {{"moment", m}, {"rotation", r}}; }
+
+QJsonObject baseResult(const QString &statusKind)
+{
+    QJsonObject rigidity {{"mjRd", 100.0e6}, {"sjIni", 1.0e11}, {"phiCd", 0.002}, {"secantTwoThirds", 1.0e11}, {"med", 90.0e6}, {"medReached", true}, {"aboveTwoThirds", true}};
+    rigidity["points"] = QJsonArray {point(0.0, 0.0), point(40.0e6, 4.0e-4), point(100.0e6, 2.0e-3)};
+    QJsonObject c {{"id", "ELU"}, {"status", "ok"}, {"utilization", 0.87}, {"loadFactorAtLimit", 1.15}, {"governing", QJsonObject {{"component", "plate:mesa"}}}, {"equilibriumError", 1e-6}};
+    c["bolts"] = QJsonArray {};
+    c["rigidity"] = rigidity;
+    QJsonObject root {{"schema", "structura.cbfem.result"}, {"version", 3}, {"status", "ok"}, {"indicative", statusKind != "validated"}, {"utilization", 0.87}, {"loadFactorAtLimit", 1.15},
+                      {"governing", QJsonObject {{"component", "plate:mesa"}}}, {"governingCase", "ELU"}, {"engine", QJsonObject {{"core", "0.9"}, {"inputHash", "x"}}},
+                      {"variant", QJsonObject {{"thicknessRule", "lobatto5"}, {"strainMeasure", "equivalentPlasticNonlocalMean"}, {"strainLimit", 0.05}}}};
+    root["assumptions"] = QJsonArray {};
+    root["warnings"] = QJsonArray {};
+    root["unverifiable"] = QJsonArray {};
+    root["welds"] = QJsonArray {};
+    root["cases"] = QJsonArray {c};
+    QJsonObject ref {{"status", statusKind}, {"inDomain", statusKind != "indicative"}, {"distanceToDomain", 0.0}, {"fromGenerator", true}, {"reason", ""}, {"outside", QJsonArray {}}};
+    if (statusKind == "validated") {
+        ref["caseId"] = "tstub-tf20-m4";
+        ref["verdict"] = "VALIDADO";
+        ref["differencePercent"] = -2.44;
+    } else if (statusKind == "attention") {
+        ref["caseId"] = "tstub-tf10-m4";
+        ref["verdict"] = "ATENCAO";
+        ref["differencePercent"] = 5.0839;
+    } else {
+        ref["caseId"] = "tstub-tf20-m4";
+        ref["verdict"] = "VALIDADO";
+        ref["differencePercent"] = -2.44;
+        ref["reason"] = "fora do dominio de validacao (plate0.thickness)";
+    }
+    root["reference"] = ref;
+    return root;
+}
+
+QString writeJson(const QString &folder, const QJsonObject &o, const QString &name = QStringLiteral("result.json"))
+{
+    QDir().mkpath(folder);
+    QFile f(folder + QLatin1Char('/') + name);
+    f.open(QIODevice::WriteOnly);
+    f.write(QJsonDocument(o).toJson());
+    return folder;
+}
+
+bool processAlive(DWORD pid)
+{
+    HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) {
+        return false;
+    }
+    const bool alive = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+    CloseHandle(h);
+    return alive;
+}
+
+QString fakeHost() { return QCoreApplication::applicationDirPath() + QStringLiteral("/FakeHost.exe"); }
+
+void writeMode(const QString &job, const char *mode)
+{
+    QDir().mkpath(job);
+    QFile f(job + QStringLiteral("/mode.txt"));
+    f.open(QIODevice::WriteOnly);
+    f.write(mode);
+}
+
+} // namespace
+
+class TestCbfemApp : public QObject
+{
+    Q_OBJECT
+private slots:
+    void arguments()
+    {
+        AppArgs a = parseAppArgs({"--model", "a.cbfem.json", "--result", "pasta", "--token-stdin"});
+        QVERIFY(a.error.isEmpty());
+        QCOMPARE(a.modelPath, QStringLiteral("a.cbfem.json"));
+        QCOMPARE(a.resultFolder, QStringLiteral("pasta"));
+        QVERIFY(a.tokenStdin);
+        QVERIFY(parseAppArgs({}).error.isEmpty());
+        QVERIFY(!parseAppArgs({"--model"}).error.isEmpty());
+        QVERIFY(!parseAppArgs({"--model", "--result", "x"}).error.isEmpty());
+        QVERIFY(!parseAppArgs({"--token", "abc"}).error.isEmpty());   // o token NUNCA vai em argumento: nao existe a opcao
+        QVERIFY(parseAppArgs({"--token", "abc"}).error.contains("desconhecido"));
+    }
+
+    void license()
+    {
+        const LicenseGate ok = LicenseGate::fromStdinText(tokenJson());
+        QVERIFY(ok.canCalculate());
+        QVERIFY(ok.readOnlyReason().isEmpty());
+        QVERIFY(!LicenseGate().canCalculate());
+        QVERIFY(!LicenseGate::fromStdinText("nao e json").canCalculate());
+        QVERIFY(LicenseGate::fromStdinText("nao e json").readOnlyReason().contains("somente leitura"));
+        QVERIFY(!LicenseGate::fromStdinText(R"({"token":"x","publicKey":"y"})").canCalculate());
+        LicenseGate revoked = ok;
+        revoked.revoke(QStringLiteral("recusado"));
+        QVERIFY(!revoked.canCalculate() && revoked.readOnlyReason() == QStringLiteral("recusado"));
+    }
+
+    void readOnlyWithoutToken()
+    {
+        QTemporaryDir dir;
+        const QString model = dir.filePath("m.cbfem.json");
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}, {"typology", "tstub"}, {"origin", QJsonObject {{"kind", "node"}}}}, "m.cbfem.json");
+        writeJson(dir.filePath("res"), baseResult("validated"));
+        CbfemMainWindow window(AppArgs {model, dir.filePath("res"), false, {}}, LicenseGate());
+        QVERIFY(window.readOnly());
+        QVERIFY(!window.banner()->isHidden());
+        QVERIFY(window.banner()->text().contains("somente leitura"));
+        QVERIFY(window.banner()->text().contains("token"));
+        QVERIFY(!window.calculateButton()->isEnabled());
+        QVERIFY(!window.calculate());
+        QVERIFY(!window.runner()->running());
+        QVERIFY(window.verification()->statusBadge().contains("validado contra cálculo manual (caso tstub-tf20-m4)"));   // abre resultado calculado
+    }
+
+    void sealStates()
+    {
+        QTemporaryDir dir;
+        for (const auto &c : {std::make_pair("validated", "validado contra cálculo manual (caso tstub-tf20-m4)"), std::make_pair("attention", "ATENÇÃO (caso tstub-tf10-m4, diferença +5,1 %)"),
+                              std::make_pair("indicative", "INDICATIVO (fora do domínio de validação)")}) {
+            const QString folder = writeJson(dir.filePath(c.first), baseResult(c.first));
+            CbfemMainWindow window(AppArgs {}, LicenseGate::fromStdinText(tokenJson()));
+            QVERIFY(window.openResultFolder(folder));
+            QVERIFY2(window.verification()->statusBadge().contains(QString::fromUtf8(c.second)), qPrintable(window.verification()->statusBadge()));
+        }
+    }
+
+    void failuresWithCode()
+    {
+        QTemporaryDir dir;
+        for (const auto &c : {std::make_pair("timeout", "tempo esgotado"), std::make_pair("maxSteps", "máximo de passos"), std::make_pair("noConvergence", "não convergiu")}) {
+            QJsonObject o {{"schema", "structura.cbfem.result"}, {"version", 3}, {"status", "failed"}, {"failure", "caso t: x"}, {"failureCode", c.first}, {"indicative", true}};
+            CbfemMainWindow window(AppArgs {}, LicenseGate());
+            QVERIFY(window.openResultFolder(writeJson(dir.filePath(c.first), o)));
+            const auto *item = window.verification()->table()->item(0, 2);
+            QVERIFY(item && item->text().contains(QString::fromUtf8(c.second)));
+        }
+    }
+
+    void rigidityTabAndCsv()
+    {
+        QTemporaryDir dir;
+        CbfemMainWindow window(AppArgs {}, LicenseGate());
+        QVERIFY(window.rigiditySummary()->text().contains("⊘"));
+        QVERIFY(!window.exportRigidityCsv(dir.filePath("x.csv")));   // sem curva: nada exportado
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("r"), baseResult("validated"))));
+        QCOMPARE(window.rigidityTable()->rowCount(), 3);
+        QVERIFY(window.rigiditySummary()->text().contains("Mj,Rd = 100,00 kN·m"));
+        QVERIFY(window.rigiditySummary()->text().contains("validado contra cálculo manual"));
+        QVERIFY(window.exportRigidityCsv(dir.filePath("x.csv")));
+        QFile csv(dir.filePath("x.csv"));
+        QVERIFY(csv.open(QIODevice::ReadOnly));
+        const QList<QByteArray> lines = csv.readAll().trimmed().split('\n');
+        QCOMPARE(lines.size(), 4);
+        QCOMPARE(lines[0].trimmed(), QByteArray("momento_Nmm;rotacao_rad"));
+        QCOMPARE(lines[2].trimmed(), QByteArray("40000000;0,0004"));   // virgula decimal
+        QVERIFY(lines[3].startsWith("100000000;"));
+        QCOMPARE(window.viewerArguments("vonMisesMax", 0.0), QStringList({dir.filePath("r"), "--array", "vonMisesMax"}));
+        QCOMPARE(window.viewerArguments("", 10.0), QStringList({dir.filePath("r"), "--scale", "10"}));
+        QCOMPARE(window.fieldButtons().size(), 5);
+    }
+
+    void detailTabs()
+    {
+        QTemporaryDir dir;
+        QJsonObject o = baseResult("validated");
+        QJsonObject c = o["cases"].toArray()[0].toObject();
+        c["bolts"] = QJsonArray {QJsonObject {{"group", "g1"}, {"position", 1}, {"force", 46900.0}, {"ratio", 0.71}}};
+        o["cases"] = QJsonArray {c};
+        o["welds"] = QJsonArray {QJsonObject {{"id", "s1"}, {"maxEquivalentPlasticStrain", 0.01}}};
+        o["variant"] = QJsonObject {{"thicknessRule", "lobatto5"}, {"strainMeasure", "x"}, {"strainLimit", 0.02}};
+        CbfemMainWindow window(AppArgs {}, LicenseGate());
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("r"), o)));
+        auto *tabs = window.detailTabs();
+        QCOMPARE(tabs->count(), 4);
+        QCOMPARE(tabs->tabText(0), QStringLiteral("Chapas"));
+        QCOMPARE(tabs->tabText(1), QStringLiteral("Parafusos"));
+        QCOMPARE(tabs->tabText(2), QStringLiteral("Soldas"));
+        QCOMPARE(tabs->tabText(3), QStringLiteral("Contato"));
+        const auto cell = [&](int tab, int row, int column) {
+            const auto *table = qobject_cast<QTableWidget *>(tabs->widget(tab));
+            return table && table->item(row, column) ? table->item(row, column)->text() : QString();
+        };
+        QCOMPARE(cell(0, 0, 0), QStringLiteral("mesa"));
+        QCOMPARE(cell(0, 0, 1), QStringLiteral("87,0 %"));
+        QCOMPARE(cell(1, 0, 0), QStringLiteral("ELU"));
+        QCOMPARE(cell(1, 0, 1), QStringLiteral("g1 #1"));
+        QCOMPARE(cell(1, 0, 2), QStringLiteral("46,9"));
+        QCOMPARE(cell(1, 0, 3), QStringLiteral("71,0 %"));
+        QCOMPARE(cell(2, 0, 0), QStringLiteral("s1"));
+        QCOMPARE(cell(2, 0, 2), QStringLiteral("50,0 %"));   // 0,01 / limite 0,02 do proprio resultado, nao 0,05 fixo
+        QVERIFY(cell(3, 0, 0).contains(QStringLiteral("⊘")));
+        const QString details = window.verification()->findChild<QPlainTextEdit *>()->toPlainText();
+        QVERIFY2(details.contains("limite 2 %") && !details.contains("%%"), qPrintable(details));
+        QVERIFY(cell(2, 0, 2) != QString());
+        bool weldRow = false;
+        const auto *main = window.verification()->table();
+        for (int row = 0; row < main->rowCount(); ++row) {
+            weldRow = weldRow || (main->item(row, 0)->text() == QStringLiteral("Solda s1") && main->item(row, 1)->text() == QStringLiteral("50,0 %"));
+        }
+        QVERIFY(weldRow);
+    }
+
+    void screenshotWithTolerance()
+    {
+        QTemporaryDir dir;
+        CbfemMainWindow window(AppArgs {}, LicenseGate());
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("r"), baseResult("attention"))));
+        window.resize(1000, 700);
+        window.show();
+        const QImage a = window.grab().toImage(), b = window.grab().toImage();
+        QVERIFY(!a.isNull() && a.size() == b.size());
+        if (qEnvironmentVariableIsSet("CBFEM_APP_SHOT")) {
+            a.save(qEnvironmentVariable("CBFEM_APP_SHOT"));
+        }
+        long long different = 0;
+        bool hasBlue = false;
+        for (int y = 0; y < a.height(); ++y) {
+            for (int x = 0; x < a.width(); ++x) {
+                const QColor ca = a.pixelColor(x, y), cb = b.pixelColor(x, y);
+                different += std::abs(ca.red() - cb.red()) + std::abs(ca.green() - cb.green()) + std::abs(ca.blue() - cb.blue()) > 24;
+                hasBlue = hasBlue || (ca.blue() > ca.red() + 60 && ca.blue() > 150);   // o azul do Structura (#0d7fb9) dos botoes
+            }
+        }
+        QVERIFY2(different <= a.width() * a.height() / 200, "duas capturas seguidas diferem alem da tolerancia (0,5 % dos pixels)");
+        QVERIFY(hasBlue);
+    }
+
+    void cancelKillsHostAndChild()
+    {
+        QTemporaryDir dir;
+        writeMode(dir.path(), "sleep");
+        HostRunner runner;
+        QSignalSpy finished(&runner, &HostRunner::finished);
+        QVERIFY(runner.start(fakeHost(), dir.path(), false, {}, 0));
+        QTRY_VERIFY_WITH_TIMEOUT(runner.lastStep() >= 2, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("child.pid")), 3000);
+        QFile pidFile(dir.filePath("child.pid"));
+        QVERIFY(pidFile.open(QIODevice::ReadOnly));
+        const DWORD child = pidFile.readAll().trimmed().toUInt();
+        QVERIFY(child != 0 && processAlive(child));
+        QElapsedTimer timer;
+        timer.start();
+        runner.cancel();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 3000);
+        QVERIFY2(timer.elapsed() < 2500, "cancelar tem de ser imediato");
+        QCOMPARE(runner.outcome(), HostRunner::Outcome::Cancelled);
+        QTRY_VERIFY_WITH_TIMEOUT(!processAlive(child), 3000);   // o filho do host morreu junto (Job Object)
+        QVERIFY(!QFile::exists(dir.filePath("result.json")));
+    }
+
+    void timeLimit()
+    {
+        QTemporaryDir dir;
+        writeMode(dir.path(), "sleep");
+        HostRunner runner;
+        QSignalSpy finished(&runner, &HostRunner::finished);
+        QVERIFY(runner.start(fakeHost(), dir.path(), false, {}, 700));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 6000);
+        QCOMPARE(runner.outcome(), HostRunner::Outcome::TimedOut);
+    }
+
+    void exitCodes()
+    {
+        QTemporaryDir dir;
+        writeMode(dir.filePath("a"), "license");
+        HostRunner runner;
+        QSignalSpy finished(&runner, &HostRunner::finished);
+        QVERIFY(runner.start(fakeHost(), dir.filePath("a"), true, tokenJson() + "\n", 0));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 6000);
+        QCOMPARE(runner.outcome(), HostRunner::Outcome::NotLicensed);
+        writeMode(dir.filePath("b"), "ok");
+        QVERIFY(runner.start(fakeHost(), dir.filePath("b"), false, {}, 0));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 6000);
+        QCOMPARE(runner.outcome(), HostRunner::Outcome::Done);
+        QVERIFY(QFile::exists(dir.filePath("b/result.json")));
+        QVERIFY(!runner.start(QStringLiteral("C:/nao/existe/host.exe"), dir.filePath("b"), false, {}, 0));
+    }
+
+    void tokenOnlyThroughStdin()
+    {
+        QTemporaryDir dir;
+        const QString model = dir.filePath("m.cbfem.json");
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}, {"typology", "tstub"}}, "m.cbfem.json");
+        writeMode(model + ".job", "ok");
+        CbfemMainWindow window(AppArgs {model, {}, true, {}}, LicenseGate::fromStdinText(tokenJson()));
+        window.setHostExecutable(fakeHost());
+        QVERIFY(!window.readOnly());
+        QVERIFY(window.calculateButton()->isEnabled());
+        QSignalSpy finished(window.runner(), &HostRunner::finished);
+        QVERIFY(window.calculate());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 8000);
+        // o host recebeu o token pelo stdin (tamanho conferido), e o valor nao esta em nenhum arquivo criado
+        QFile bytes(model + ".job/stdin_bytes.txt");
+        QVERIFY(bytes.open(QIODevice::ReadOnly));
+        QCOMPARE(bytes.readAll().trimmed().toInt(), tokenJson().size() + 1);
+        int scanned = 0;
+        QDirIterator it(dir.path(), QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QFile f(it.next());
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QVERIFY2(!f.readAll().contains(kToken), qPrintable("token encontrado em " + f.fileName()));
+            ++scanned;
+        }
+        QVERIFY(scanned >= 3);
+        QVERIFY(!window.statusLine()->text().contains(kToken));
+        QVERIFY(!window.banner()->text().contains(kToken));
+    }
+
+    void hostRefusesToken()
+    {
+        QTemporaryDir dir;
+        const QString model = dir.filePath("m.cbfem.json");
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}}, "m.cbfem.json");
+        writeMode(model + ".job", "license");
+        CbfemMainWindow window(AppArgs {model, {}, true, {}}, LicenseGate::fromStdinText(tokenJson()));
+        window.setHostExecutable(fakeHost());
+        QSignalSpy finished(window.runner(), &HostRunner::finished);
+        QVERIFY(window.calculate());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 8000);
+        QVERIFY(window.readOnly());   // o host recusou o direito: volta ao modo somente leitura, com o motivo
+        QVERIFY(window.banner()->text().contains("recusou"));
+        QVERIFY(!window.calculateButton()->isEnabled());
+    }
+};
+
+QTEST_MAIN(TestCbfemApp)
+#include "TestCbfemApp.moc"

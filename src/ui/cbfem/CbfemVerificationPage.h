@@ -30,6 +30,10 @@ public:
     [[nodiscard]] CbfemMomentRotationWidget *curve() const { return m_curve; }
 
     static QString absent() { return QStringLiteral("⊘ falta informar"); }
+    /// Texto do selo (Adendo 10, 1.2c): "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" ou "INDICATIVO (motivo)".
+    static QString sealText(const ResultData &result);
+    /// Texto de uma falha com codigo (Adendo 10, 1.4b): "não convergiu", "tempo esgotado", "máximo de passos"...
+    static QString failureText(const ResultData &result);
 
 private:
     QLabel *m_headline, *m_badge, *m_vtu;

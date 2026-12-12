@@ -139,9 +139,9 @@ void CbfemMomentRotationWidget::paintEvent(QPaintEvent *)
     text(QStringLiteral("Sj,ini = ") + number(r.sjIni * 1.0e-9) + QStringLiteral(" kN·m/mrad"), QPointF(m_plot.right() - 190.0, m_plot.bottom() - 30.0));
     text(QStringLiteral("φCd = ") + number(toMrad(r.phiCd)) + QStringLiteral(" mrad (fim: critério de capacidade)"), QPointF(m_plot.right() - 270.0, m_plot.bottom() - 14.0));
     if (r.hasClassification) {
-        text(QStringLiteral("INDICATIVO · ") + r.className, QPointF(m_plot.left() + 6.0, m_plot.top() + 16.0));
+        text(QStringLiteral("INDICATIVO · ") + r.className, QPointF(m_plot.left() + 6.0, m_plot.top() + 34.0));
     } else {
-        text(QStringLiteral("INDICATIVO"), QPointF(m_plot.left() + 6.0, m_plot.top() + 16.0));
+        text(QStringLiteral("INDICATIVO"), QPointF(m_plot.left() + 6.0, m_plot.top() + 34.0));
     }
 }
 

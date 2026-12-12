@@ -67,7 +67,8 @@ ResultData parseResult(const QJsonObject &root)
         r.error = QStringLiteral("esquema desconhecido (esperado structura.cbfem.result)");
         return r;
     }
-    if (root.value("version").toInt() != 2) {
+    const int version = root.value("version").toInt();
+    if (version != 2 && version != 3) {
         r.error = QStringLiteral("versao do resultado nao suportada: %1").arg(root.value("version").toInt());
         return r;
     }
@@ -89,6 +90,18 @@ ResultData parseResult(const QJsonObject &root)
     r.governing = root.value("governing").toObject().value("component").toString();
     r.governingCase = root.value("governingCase").toString();
     r.engine = root.value("engine").toObject().value("core").toString();
+    r.failureCode = root.value("failureCode").toString();
+    if (root.contains("reference")) {
+        const QJsonObject ref = root.value("reference").toObject();
+        r.hasReference = true;
+        r.referenceStatus = ref.value("status").toString();
+        r.referenceCaseId = ref.value("caseId").toString();
+        r.referenceVerdict = ref.value("verdict").toString();
+        r.referenceReason = ref.value("reason").toString();
+        r.referenceInDomain = ref.value("inDomain").toBool();
+        r.referenceDifferencePercent = ref.value("differencePercent").toDouble();
+        r.referenceDistance = ref.value("distanceToDomain").toDouble();
+    }
     for (const QJsonValue &w : root.value("welds").toArray()) {
         r.weldIds.push_back(w.toObject().value("id").toString());
         r.weldStrains.push_back(w.toObject().value("maxEquivalentPlasticStrain").toDouble());

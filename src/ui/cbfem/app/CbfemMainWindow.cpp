@@ -1,0 +1,397 @@
+#include "CbfemMainWindow.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QListWidget>
+#include <QProcess>
+#include <QTextStream>
+#include <QVBoxLayout>
+
+namespace Structura::Cbfem {
+
+namespace {
+
+const char *const kStyle = "QMainWindow,QWidget#page{background:#f2f5fa;} QPushButton{background:#0d7fb9;color:white;border:0;padding:6px 14px;border-radius:3px;}"
+                           "QPushButton:disabled{background:#a9bccb;} QPushButton:hover:!disabled{background:#0a6a9b;} QLabel{color:#1b2430;}";
+
+QString comma(double v, int digits) { return QString::number(v, 'f', digits).replace('.', ','); }
+
+} // namespace
+
+ProgressDialog::ProgressDialog(QWidget *parent) : QDialog(parent)
+{
+    setWindowTitle(QStringLiteral("Calculando…"));
+    setModal(true);
+    auto *layout = new QVBoxLayout(this);
+    m_text = new QLabel(QStringLiteral("Preparando o cálculo…"));
+    m_bar = new QProgressBar;
+    m_bar->setRange(0, 0);   // sem total conhecido: a barra corre
+    m_cancel = new QPushButton(QStringLiteral("Cancelar"));
+    layout->addWidget(m_text);
+    layout->addWidget(m_bar);
+    layout->addWidget(m_cancel);
+}
+
+void ProgressDialog::setProgress(int step, double loadFactor)
+{
+    m_text->setText(QStringLiteral("Passo %1 · fator de carga %2").arg(step).arg(comma(loadFactor, 4)));
+}
+
+CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license, QWidget *parent)
+    : QMainWindow(parent), m_args(args), m_license(license)
+{
+    setWindowTitle(QStringLiteral("Structura CBFEM"));
+    setStyleSheet(QLatin1String(kStyle));
+    m_hostExecutable = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_host.exe");
+    m_runner = new HostRunner(this);
+    m_progress = new ProgressDialog(this);
+    connect(m_runner, &HostRunner::progress, m_progress, &ProgressDialog::setProgress);
+    connect(m_runner, &HostRunner::finished, this, &CbfemMainWindow::onHostFinished);
+    connect(m_progress->cancelButton(), &QPushButton::clicked, m_runner, &HostRunner::cancel);
+
+    auto *central = new QWidget;
+    auto *layout = new QVBoxLayout(central);
+    m_banner = new QLabel;
+    m_banner->setWordWrap(true);
+    m_banner->setStyleSheet(QStringLiteral("background:#fff4d6;color:#6b4e00;padding:6px;"));
+    m_tabs = new QTabWidget;
+    m_status = new QLabel;
+    layout->addWidget(m_banner);
+    layout->addWidget(m_tabs, 1);
+    layout->addWidget(m_status);
+    setCentralWidget(central);
+    buildHome();
+    buildModel();
+    buildVerification();
+    buildRigidity();
+    // modo somente leitura: o aviso diz o motivo; nao calcula
+    m_banner->setVisible(readOnly());
+    if (readOnly()) {
+        m_banner->setText(QStringLiteral("Modo somente leitura: ") + m_license.readOnlyReason() + QStringLiteral(". Abre resultados já calculados, mas não calcula."));
+    }
+    m_calculate->setEnabled(false);
+    if (!m_args.modelPath.isEmpty()) {
+        openModel(m_args.modelPath);
+    }
+    if (!m_args.resultFolder.isEmpty()) {
+        openResultFolder(m_args.resultFolder);
+    }
+}
+
+void CbfemMainWindow::buildHome()
+{
+    auto *page = new QWidget;
+    page->setObjectName(QStringLiteral("page"));
+    auto *layout = new QVBoxLayout(page);
+    auto *title = new QLabel(QStringLiteral("Structura CBFEM"));
+    title->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#0a6a9b;"));
+    layout->addWidget(title);
+    layout->addWidget(new QLabel(QStringLiteral("Verificação de ligações por elementos finitos (INDICATIVO enquanto o selo do resultado não disser o contrário).")));
+    layout->addWidget(new QLabel(QStringLiteral("Abra um modelo (.cbfem.json) para calcular ou uma pasta de resultados para ver a verificação e a rigidez.")));
+    layout->addStretch(1);
+    m_tabs->addTab(page, QStringLiteral("Início"));
+}
+
+void CbfemMainWindow::buildModel()
+{
+    auto *page = new QWidget;
+    page->setObjectName(QStringLiteral("page"));
+    auto *layout = new QVBoxLayout(page);
+    layout->addWidget(new QLabel(QStringLiteral("Modelos parametrizados (geradores): T-stub, chapa de extremidade, emenda, gusset, cantoneira dupla.")));
+    auto *list = new QListWidget;
+    for (const char *name : {"T-stub (tração)", "Chapa de extremidade (linha tracionada)", "Emenda de viga em cisalhamento", "Gusset soldado", "Cantoneira dupla"}) {
+        list->addItem(QString::fromUtf8(name));
+    }
+    list->setEnabled(false);   // casca navegável: a geração pelos templates é ligada quando o gerador entrar no aplicativo
+    layout->addWidget(list);
+    m_modelInfo = new QLabel(QStringLiteral("Nenhum modelo aberto."));
+    m_modelInfo->setWordWrap(true);
+    layout->addWidget(m_modelInfo);
+    m_calculate = new QPushButton(QStringLiteral("Calcular"));
+    connect(m_calculate, &QPushButton::clicked, this, [this] { calculate(); });
+    layout->addWidget(m_calculate);
+    layout->addStretch(1);
+    m_tabs->addTab(page, QStringLiteral("Modelo"));
+}
+
+void CbfemMainWindow::buildVerification()
+{
+    auto *page = new QWidget;
+    page->setObjectName(QStringLiteral("page"));
+    auto *layout = new QVBoxLayout(page);
+    m_verification = new CbfemVerificationPage;
+    layout->addWidget(m_verification, 1);
+    m_details = new QTabWidget;
+    const auto addTable = [this](const QString &title, const QStringList &headers) {
+        auto *table = new QTableWidget(0, static_cast<int>(headers.size()));
+        table->setHorizontalHeaderLabels(headers);
+        table->horizontalHeader()->setStretchLastSection(true);
+        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_details->addTab(table, title);
+    };
+    addTable(QStringLiteral("Chapas"), {QStringLiteral("Chapa"), QStringLiteral("Aproveitamento"), QStringLiteral("Observação")});
+    addTable(QStringLiteral("Parafusos"), {QStringLiteral("Caso"), QStringLiteral("Parafuso"), QStringLiteral("Força (kN)"), QStringLiteral("Aproveitamento")});
+    addTable(QStringLiteral("Soldas"), {QStringLiteral("Solda"), QStringLiteral("ε pl máx."), QStringLiteral("Aproveitamento")});
+    addTable(QStringLiteral("Contato"), {QStringLiteral("Contato")});
+    layout->addWidget(m_details);
+    auto *row = new QHBoxLayout;
+    struct Field { const char *label, *array; double scale; };
+    const Field fields[] = {{"Tensão equivalente", "vonMisesMax", 0.0}, {"Deformação plástica", "equivalentPlasticStrain", 0.0}, {"Malha", "", 0.0},
+                            {"Deformada", "", 10.0}, {"Forças nos parafusos", "connectorForce", 0.0}};
+    const QString viewer = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_viewer.exe");
+    for (const Field &f : fields) {
+        auto *button = new QPushButton(QString::fromUtf8(f.label));
+        const QString array = QString::fromLatin1(f.array);
+        const double scale = f.scale;
+        connect(button, &QPushButton::clicked, this, [this, array, scale] { launchViewer(array, scale); });
+        button->setProperty("array", array);
+        button->setProperty("scale", scale);
+        if (!QFileInfo::exists(viewer)) {
+            button->setToolTip(QStringLiteral("o visualizador de campos (cbfem_viewer) não está ao lado do aplicativo"));
+        }
+        m_fieldButtons.append(button);
+        row->addWidget(button);
+    }
+    row->addStretch(1);
+    layout->addLayout(row);
+    m_tabs->addTab(page, QStringLiteral("Verificação"));
+}
+
+void CbfemMainWindow::buildRigidity()
+{
+    auto *page = new QWidget;
+    page->setObjectName(QStringLiteral("page"));
+    auto *layout = new QVBoxLayout(page);
+    m_rigiditySummary = new QLabel(QStringLiteral("Rigidez: ⊘ sem resultado aberto"));
+    m_rigiditySummary->setWordWrap(true);
+    m_rigidityTable = new QTableWidget(0, 2);
+    m_rigidityTable->setHorizontalHeaderLabels({QStringLiteral("Momento (kN·m)"), QStringLiteral("Rotação (mrad)")});
+    m_rigidityTable->horizontalHeader()->setStretchLastSection(true);
+    m_rigidityTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    auto *export_ = new QPushButton(QStringLiteral("Exportar CSV"));
+    connect(export_, &QPushButton::clicked, this, [this] {
+        const QString target = (m_resultFolder.isEmpty() ? QDir::currentPath() : m_resultFolder) + QStringLiteral("/momento_rotacao.csv");
+        m_status->setText(exportRigidityCsv(target) ? QStringLiteral("CSV gravado em ") + target : QStringLiteral("⊘ sem curva momento-rotação para exportar"));
+    });
+    layout->addWidget(m_rigiditySummary);
+    layout->addWidget(m_rigidityTable, 1);
+    layout->addWidget(export_);
+    m_tabs->addTab(page, QStringLiteral("Rigidez"));
+}
+
+bool CbfemMainWindow::openResultFolder(const QString &folder)
+{
+    m_resultFolder = folder;
+    const bool ok = m_verification->loadFolder(folder);
+    showResult(readResultFile(QDir(folder).filePath(QStringLiteral("result.json"))));
+    m_status->setText(ok ? QStringLiteral("Resultado aberto: ") + folder : QStringLiteral("⊘ resultado não lido: ") + folder);
+    if (ok) {
+        m_tabs->setCurrentIndex(2);
+    }
+    return ok;
+}
+
+void CbfemMainWindow::showResult(const ResultData &result)
+{
+    showDetails(result);
+    m_rigidityTable->setRowCount(0);
+    m_rigidity.reset();
+    if (!result.valid) {
+        m_rigiditySummary->setText(QStringLiteral("Rigidez: ⊘ ") + result.error);
+        return;
+    }
+    for (const CaseData &c : result.cases) {
+        if (c.rigidity && (!m_rigidity || c.id == result.governingCase)) {
+            m_rigidity = c.rigidity;
+        }
+    }
+    if (!m_rigidity) {
+        m_rigiditySummary->setText(QStringLiteral("Rigidez: ⊘ nenhum caso do resultado tem momento aplicado"));
+        return;
+    }
+    const RigidityData &r = *m_rigidity;
+    QString text = QStringLiteral("Mj,Rd = %1 kN·m · Sj,ini = %2 kN·m/rad · φCd = %3 mrad · 2/3 Mj,Rd: S = %4 kN·m/rad · MEd = %5 kN·m")
+                       .arg(comma(r.mjRd / 1e6, 2), comma(r.sjIni / 1e6, 1), comma(r.phiCd * 1e3, 3), comma(r.secantTwoThirds / 1e6, 1), comma(r.med / 1e6, 2));
+    if (r.hasClassification) {
+        text += QStringLiteral("\nClassificação: %1 (%2)").arg(r.className, r.rule);
+        if (r.pinnedLimit && r.rigidLimit) {
+            text += QStringLiteral(" · Sj,P = %1 · Sj,R = %2 kN·m/rad").arg(comma(*r.pinnedLimit / 1e6, 1), comma(*r.rigidLimit / 1e6, 1));
+        }
+    } else {
+        text += QStringLiteral("\nClassificação: ⊘ falta informar E Iv/Lv da viga");
+    }
+    text += QStringLiteral("\nStatus do critério: ") + CbfemVerificationPage::sealText(result);
+    m_rigiditySummary->setText(text);
+    for (const MomentPoint &p : r.points) {
+        const int row = m_rigidityTable->rowCount();
+        m_rigidityTable->insertRow(row);
+        m_rigidityTable->setItem(row, 0, new QTableWidgetItem(comma(p.moment / 1e6, 3)));
+        m_rigidityTable->setItem(row, 1, new QTableWidgetItem(comma(p.rotation * 1e3, 4)));
+    }
+}
+
+void CbfemMainWindow::showDetails(const ResultData &result)
+{
+    const auto table = [this](int tab) { return qobject_cast<QTableWidget *>(m_details->widget(tab)); };
+    for (int i = 0; i < m_details->count(); ++i) {
+        table(i)->setRowCount(0);
+    }
+    const auto add = [&table](int tab, const QStringList &cells) {
+        QTableWidget *t = table(tab);
+        const int row = t->rowCount();
+        t->insertRow(row);
+        for (int column = 0; column < cells.size(); ++column) {
+            t->setItem(row, column, new QTableWidgetItem(cells[column]));
+        }
+    };
+    const QString absent = QStringLiteral("⊘");
+    const auto percent = [&absent](std::optional<double> v) { return v ? comma(100.0 * *v, 1) + QStringLiteral(" %") : absent; };
+    if (result.valid && result.status == QLatin1String("ok")) {
+        // o result.json so informa a chapa quando ela governa
+        if (result.governing.startsWith(QLatin1String("plate:"))) {
+            add(0, {result.governing.mid(6), percent(result.utilization), QStringLiteral("chapa governante, caso ") + result.governingCase});
+        }
+        for (const CaseData &c : result.cases) {
+            for (const BoltData &b : c.bolts) {
+                add(1, {c.id, QStringLiteral("%1 #%2").arg(b.group).arg(b.position), comma(b.force / 1.0e3, 1), percent(b.ratio)});
+            }
+        }
+        for (std::size_t i = 0; i < result.weldIds.size(); ++i) {
+            add(2, {result.weldIds[i], comma(result.weldStrains[i], 5),
+                    percent(result.strainLimit > 0.0 ? std::optional<double>(result.weldStrains[i] / result.strainLimit) : std::nullopt)});
+        }
+    }
+    if (table(0)->rowCount() == 0) {
+        add(0, {absent + QStringLiteral(" o result.json não traz aproveitamento por chapa (só da governante)")});
+    }
+    if (table(1)->rowCount() == 0) {
+        add(1, {absent + QStringLiteral(" sem parafusos no resultado")});
+    }
+    if (table(2)->rowCount() == 0) {
+        add(2, {absent + QStringLiteral(" sem soldas no resultado")});
+    }
+    add(3, {absent + QStringLiteral(" o result.json não traz dados de contato; ver os campos no visualizador")});
+}
+
+bool CbfemMainWindow::exportRigidityCsv(const QString &path) const
+{
+    if (!m_rigidity || m_rigidity->points.empty()) {
+        return false;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        return false;
+    }
+    QTextStream out(&file);
+    out << "momento_Nmm;rotacao_rad\n";
+    for (const MomentPoint &p : m_rigidity->points) {
+        // ';' entre colunas e virgula decimal: o Excel em portugues le sem ajuste
+        out << QString::number(p.moment, 'g', 12).replace('.', ',') << ';' << QString::number(p.rotation, 'g', 12).replace('.', ',') << '\n';
+    }
+    return true;
+}
+
+bool CbfemMainWindow::openModel(const QString &path)
+{
+    QFile file(path);
+    QJsonParseError error;
+    const QJsonDocument doc = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll(), &error) : QJsonDocument();
+    if (!doc.isObject() || doc.object().value(QLatin1String("schema")).toString() != QLatin1String("structura.cbfem.input")) {
+        m_modelInfo->setText(QStringLiteral("⊘ modelo não lido: ") + path);
+        return false;
+    }
+    const QJsonObject o = doc.object();
+    m_modelPath = path;
+    m_modelInfo->setText(QStringLiteral("Modelo: %1 · versão %2 · tipologia %3 · origem %4").arg(QFileInfo(path).fileName()).arg(o.value(QLatin1String("version")).toInt())
+                             .arg(o.value(QLatin1String("typology")).toString(QStringLiteral("custom")), o.value(QLatin1String("origin")).toObject().value(QLatin1String("kind")).toString(QStringLiteral("new"))));
+    m_calculate->setEnabled(!readOnly());
+    m_calculate->setToolTip(readOnly() ? m_license.readOnlyReason() : QString());
+    return true;
+}
+
+bool CbfemMainWindow::calculate()
+{
+    if (readOnly() || m_modelPath.isEmpty()) {
+        return false;
+    }
+    QFile in(m_modelPath);
+    if (!in.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    QJsonObject model = QJsonDocument::fromJson(in.readAll()).object();
+    QJsonObject limits = model.value(QLatin1String("limits")).toObject();
+    if (!limits.contains(QLatin1String("memoryMB"))) {
+        limits.insert(QLatin1String("memoryMB"), 2048);
+    }
+    if (m_timeoutSeconds > 0 && !limits.contains(QLatin1String("timeSeconds"))) {
+        limits.insert(QLatin1String("timeSeconds"), m_timeoutSeconds);
+    }
+    if (m_maxSteps > 0 && !limits.contains(QLatin1String("maxSteps"))) {
+        limits.insert(QLatin1String("maxSteps"), m_maxSteps);
+    }
+    model.insert(QLatin1String("limits"), limits);
+    const QString job = m_modelPath + QStringLiteral(".job");
+    QDir().mkpath(job);
+    QFile out(job + QStringLiteral("/input.json"));
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(QJsonDocument(model).toJson(QJsonDocument::Compact)) < 0) {
+        m_status->setText(QStringLiteral("⊘ não foi possível preparar a pasta do cálculo"));
+        return false;
+    }
+    out.close();
+    m_resultFolder = job;
+    if (!m_runner->start(m_hostExecutable, job, true, m_license.hostInput(), m_timeoutSeconds > 0 ? (m_timeoutSeconds + 30) * 1000 : 0)) {
+        m_status->setText(HostRunner::outcomeText(HostRunner::Outcome::StartFailed));
+        return false;
+    }
+    m_progress->setProgress(0, 0.0);
+    m_progress->show();
+    return true;
+}
+
+void CbfemMainWindow::onHostFinished(HostRunner::Outcome outcome, int)
+{
+    m_progress->hide();
+    if (outcome == HostRunner::Outcome::NotLicensed) {
+        m_license.revoke(QStringLiteral("o módulo recusou o token de direito"));
+        m_banner->setText(QStringLiteral("Modo somente leitura: ") + m_license.readOnlyReason());
+        m_banner->setVisible(true);
+        m_calculate->setEnabled(false);
+    }
+    if (outcome == HostRunner::Outcome::Done) {
+        openResultFolder(m_resultFolder);
+        return;
+    }
+    // sem result.json desta execucao: o motivo vem do processo (cancelado, tempo esgotado, entrada invalida...)
+    m_status->setText(QStringLiteral("Cálculo não concluído: ") + HostRunner::outcomeText(outcome));
+}
+
+QStringList CbfemMainWindow::viewerArguments(const QString &arrayName, double deformationScale) const
+{
+    QStringList a {m_resultFolder};
+    if (!arrayName.isEmpty()) {
+        a << QStringLiteral("--array") << arrayName;
+    }
+    if (deformationScale > 0.0) {
+        a << QStringLiteral("--scale") << QString::number(deformationScale);
+    }
+    return a;
+}
+
+void CbfemMainWindow::launchViewer(const QString &arrayName, double deformationScale)
+{
+    const QString viewer = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_viewer.exe");
+    if (!QFileInfo::exists(viewer) || m_resultFolder.isEmpty()) {
+        m_status->setText(QStringLiteral("⊘ visualizador de campos indisponível (cbfem_viewer) ou nenhum resultado aberto"));
+        return;
+    }
+    QProcess::startDetached(viewer, viewerArguments(arrayName, deformationScale));
+}
+
+} // namespace Structura::Cbfem

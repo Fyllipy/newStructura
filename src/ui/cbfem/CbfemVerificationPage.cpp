@@ -66,6 +66,41 @@ bool CbfemVerificationPage::loadFolder(const QString &folder)
     return result.valid;
 }
 
+QString CbfemVerificationPage::sealText(const ResultData &r)
+{
+    if (!r.hasReference) {
+        return r.indicative ? QStringLiteral("INDICATIVO") : QStringLiteral("validado contra cálculo manual");
+    }
+    if (r.referenceStatus == QLatin1String("validated")) {
+        return QStringLiteral("validado contra cálculo manual (caso %1)").arg(r.referenceCaseId);
+    }
+    if (r.referenceStatus == QLatin1String("attention")) {
+        const QString sign = r.referenceDifferencePercent >= 0.0 ? QStringLiteral("+") : QString();
+        return QStringLiteral("ATENÇÃO (caso %1, diferença %2%3 %)").arg(r.referenceCaseId, sign, QString::number(r.referenceDifferencePercent, 'f', 1).replace('.', ','));
+    }
+    if (!r.referenceInDomain && !r.referenceCaseId.isEmpty()) {
+        return QStringLiteral("INDICATIVO (fora do domínio de validação)");
+    }
+    return QStringLiteral("INDICATIVO (%1)").arg(r.referenceReason.isEmpty() ? QStringLiteral("sem caso de referência") : r.referenceReason);
+}
+
+QString CbfemVerificationPage::failureText(const ResultData &r)
+{
+    if (r.failureCode == QLatin1String("timeout")) {
+        return QStringLiteral("tempo esgotado: o cálculo foi interrompido pelo limite de tempo");
+    }
+    if (r.failureCode == QLatin1String("maxSteps")) {
+        return QStringLiteral("máximo de passos atingido: o cálculo foi interrompido pelo limite de passos");
+    }
+    if (r.failureCode == QLatin1String("noConvergence")) {
+        return QStringLiteral("não convergiu: ") + r.failure;
+    }
+    if (r.failureCode == QLatin1String("cancelled")) {
+        return QStringLiteral("cancelado: ") + r.failure;
+    }
+    return r.failure;
+}
+
 void CbfemVerificationPage::setData(const ResultData &result, const VtuSummary &vtu)
 {
     m_table->setRowCount(0);
@@ -79,9 +114,9 @@ void CbfemVerificationPage::setData(const ResultData &result, const VtuSummary &
     }
     m_headline->setText(QStringLiteral("Verificação · ") + (result.status == QLatin1String("ok") ? QStringLiteral("resultado") : result.status));
     // INDICATIVO enquanto o resultado disser (a tipologia validada contra calculo manual ainda nao e informada pelo host)
-    m_badge->setText(result.indicative ? QStringLiteral("Status do critério: INDICATIVO") : QStringLiteral("Status do critério: validado contra cálculo manual"));
+    m_badge->setText(QStringLiteral("Status do critério: ") + sealText(result));
     if (result.status == QLatin1String("failed")) {
-        addRow(m_table, QStringLiteral("Análise"), std::nullopt, QStringLiteral("FALHOU: ") + result.failure);
+        addRow(m_table, QStringLiteral("Análise"), std::nullopt, QStringLiteral("FALHOU: ") + failureText(result));
     } else if (result.status == QLatin1String("unverifiable")) {
         for (const QString &u : result.unverifiable) {
             addRow(m_table, QStringLiteral("Não verificável"), std::nullopt, u);
@@ -96,14 +131,14 @@ void CbfemVerificationPage::setData(const ResultData &result, const VtuSummary &
             }
         }
         for (std::size_t i = 0; i < result.weldIds.size(); ++i) {
-            addRow(m_table, QStringLiteral("Solda ") + result.weldIds[i], result.strainLimit > 0.0 ? std::optional<double>(result.weldStrains[i] / 0.05) : std::nullopt,
+            addRow(m_table, QStringLiteral("Solda ") + result.weldIds[i], result.strainLimit > 0.0 ? std::optional<double>(result.weldStrains[i] / result.strainLimit) : std::nullopt,
                    QStringLiteral("ε pl máx. %1").arg(result.weldStrains[i], 0, 'g', 3).replace('.', ','));
         }
     }
     m_vtu->setText(vtu.valid ? QStringLiteral("Campos (VTU): %1 pontos, %2 células; pontos: %3; células: %4")
                                    .arg(vtu.points).arg(vtu.cells).arg(vtu.pointArrays.join(QStringLiteral(", ")), vtu.cellArrays.join(QStringLiteral(", ")))
                              : QStringLiteral("Campos (VTU): ⊘ ") + vtu.error);
-    QString details = QStringLiteral("Variante: %1 / %2 / limite %3 %%\n").arg(result.thicknessRule, result.strainMeasure).arg(100.0 * result.strainLimit, 0, 'g', 3);
+    QString details = QStringLiteral("Variante: %1 / %2 / limite %3 %\n").arg(result.thicknessRule, result.strainMeasure).arg(100.0 * result.strainLimit, 0, 'g', 3);
     details += result.assumptions.join(QLatin1Char('\n'));
     if (!result.warnings.isEmpty()) {
         details += QStringLiteral("\nAvisos: ") + result.warnings.join(QStringLiteral("; "));

@@ -31,3 +31,24 @@ set_target_properties(TestCbfemUi PROPERTIES AUTOMOC ON)
 target_link_libraries(TestCbfemUi PRIVATE StructuraCbfemUi Qt6::Test)
 add_test(NAME TestCbfemUi COMMAND TestCbfemUi)
 set_tests_properties(TestCbfemUi PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+
+# Executavel proprio da interface (Adendo 10, 2.2): cbfem_app. Roda o cbfem_host como processo separado (Job Object). Nao toca no Structura.
+if(WIN32)
+    add_library(StructuraCbfemApp STATIC
+        app/AppArgs.h app/AppArgs.cpp app/LicenseGate.h app/LicenseGate.cpp
+        app/HostRunner.h app/HostRunner.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
+    set_target_properties(StructuraCbfemApp PROPERTIES AUTOMOC ON)
+    target_link_libraries(StructuraCbfemApp PUBLIC StructuraCbfemUi Qt6::Widgets)
+    target_include_directories(StructuraCbfemApp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
+
+    add_executable(cbfem_app app/main.cpp)
+    target_link_libraries(cbfem_app PRIVATE StructuraCbfemApp)
+
+    add_executable(FakeHost app/FakeHost.cpp)   # so para os testes
+    add_executable(TestCbfemApp app/TestCbfemApp.cpp)
+    set_target_properties(TestCbfemApp PROPERTIES AUTOMOC ON)
+    target_link_libraries(TestCbfemApp PRIVATE StructuraCbfemApp Qt6::Test)
+    add_dependencies(TestCbfemApp FakeHost)
+    add_test(NAME TestCbfemApp COMMAND TestCbfemApp)
+    set_tests_properties(TestCbfemApp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 180)
+endif()

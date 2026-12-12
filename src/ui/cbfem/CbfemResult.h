@@ -58,6 +58,12 @@ struct ResultData {
     std::vector<QString> weldIds;
     std::vector<double> weldStrains;
     QString engine;
+    QString failureCode;   ///< v3: timeout | maxSteps | noConvergence | cancelled | failed (so com status failed)
+    // v3: selo de validacao (Adendo 10, 1.2)
+    bool hasReference {false};
+    QString referenceStatus, referenceCaseId, referenceVerdict, referenceReason;   ///< status: validated | attention | indicative
+    bool referenceInDomain {false};
+    double referenceDifferencePercent {0.0}, referenceDistance {0.0};
 };
 
 ResultData parseResult(const QJsonObject &root);
