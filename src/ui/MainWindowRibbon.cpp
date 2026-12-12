@@ -9,6 +9,10 @@
 
 #include "viz/postprocessor/PostProcessorRenderer.h"
 
+#if defined(STRUCTURA_CBFEM_UI)
+#include "cbfem/CbfemLauncher.h"
+#endif
+
 #include <QAction>
 #include <QApplication>
 #include <QHBoxLayout>
@@ -631,12 +635,20 @@ void MainWindow::createRibbon()
                                                item(m_optimizeDesignAction, tr("Dimensionar perfis"), true)});
         // U6 (A6): Gerenciador, Nova, Replicar e Verificar todas; "Comportamento do no" e "Grafico momento-rotacao"
         // seguem mantidos no codigo para automacao, mas saem da ribbon por estarem unificados na tela do no (U1) e na ficha (U3/U5).
+#if defined(STRUCTURA_CBFEM_UI)
+        QAction *cbfemAction = Structura::Cbfem::createLauncherAction(this, QCoreApplication::applicationDirPath());
+        cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
+#endif
         calc->addGroup(tr("Ligações e mistas"), {item(m_connectionManagerAction, tr("Gerenciador"), true),
                                                  item(m_newConnectionAction, tr("Nova"), true),
                                                  item(m_analyzeNodeAction, tr("Analisar nó"), true),
                                                  item(m_copyConnectionsAction, tr("Replicar"), true),
                                                  item(m_verifyAllConnectionsAction, tr("Verificar todas"), true),
-                                                 item(m_compositeAction, tr("Vigas e lajes mistas"), true)});
+                                                 item(m_compositeAction, tr("Vigas e lajes mistas"), true)
+#if defined(STRUCTURA_CBFEM_UI)
+                                                 , item(cbfemAction, tr("CBFEM"), true)
+#endif
+                                                 });
     }
     calc->addGroup(tr("Resultados"), {item(m_showDiagramsAction, tr("Mostrar diagramas"), true),
                                       item(m_compareAction, tr("Comparar combinações"), true)});

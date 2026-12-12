@@ -25,6 +25,10 @@ int wmain(int argc, wchar_t **argv)
             entitlement = true;
         }
     }
+    if (argc == 1) {   // aberto como "cbfem_app.exe" pelo teste do lancador: marca que foi aberto, sem argumentos
+        std::ofstream("launched.txt") << argc;
+        return 0;
+    }
     if (job.empty()) {
         return 2;
     }

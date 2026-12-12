@@ -1,10 +1,12 @@
 // Testes do cbfem_app fora da tela (QT_QPA_PLATFORM=offscreen), Adendo 10, 2.2 e Adendo 10-B: argumentos, direito de uso (somente leitura),
 // selo, rigidez e CSV, falhas com codigo, HostRunner com Job Object (cancelar, tempo limite, token so por stdin) e captura de imagem com tolerancia.
 #include "AppArgs.h"
+#include "CbfemLauncher.h"
 #include "CbfemMainWindow.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -255,6 +257,26 @@ private slots:
             window.show();
             window.grab().toImage().save(qEnvironmentVariable("CBFEM_APP_SHOT"));
         }
+    }
+
+    void launcher()
+    {
+        QTemporaryDir dir;
+        std::unique_ptr<QAction> absent(createLauncherAction(nullptr, dir.path()));
+        QCOMPARE(absent->objectName(), QStringLiteral("cbfemOpenAction"));
+        QVERIFY(!absent->isEnabled());
+        QVERIFY(absent->toolTip().contains(QStringLiteral("módulo CBFEM não instalado")));
+        absent->trigger();
+        QVERIFY(QFile::copy(fakeHost(), dir.filePath("cbfem_app.exe")));
+        std::unique_ptr<QAction> present(createLauncherAction(nullptr, dir.path()));
+        QVERIFY(present->isEnabled());
+        present->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("launched.txt")), 5000);
+        QFile mark(dir.filePath("launched.txt"));
+        QVERIFY(mark.open(QIODevice::ReadOnly));
+        QCOMPARE(mark.readAll().trimmed(), QByteArray("1"));   // so o executavel, nenhum argumento
+        mark.close();
+        QTest::qWait(300);   // o processo falso sai antes de a pasta temporaria ser apagada
     }
 
     void screenshotWithTolerance()

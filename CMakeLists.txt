@@ -952,4 +952,28 @@ endif()
 option(STRUCTURA_CBFEM_UI "Compila a interface do modulo CBFEM (src/ui/cbfem)" OFF)
 if(STRUCTURA_CBFEM_UI)
     add_subdirectory(src/ui/cbfem)
+    # Botao no Structura (Adendo 10-B): so abre o cbfem_app ao lado do Structura.exe. Com a opcao desligada nada disto entra no build.
+    target_sources(StructuraCore PRIVATE src/ui/cbfem/CbfemLauncher.h src/ui/cbfem/CbfemLauncher.cpp)
+    set_source_files_properties(src/ui/MainWindowRibbon.cpp TARGET_DIRECTORY StructuraCore PROPERTIES COMPILE_DEFINITIONS STRUCTURA_CBFEM_UI)
+endif()
+
+# Teste do botao CBFEM. Com a opcao desligada fica fora do "build tudo" e do ctest (compila-se a pedido para provar que o botao nao existe).
+find_package(Qt6 REQUIRED COMPONENTS Test)
+add_executable(TestCbfemButton EXCLUDE_FROM_ALL src/ui/cbfem/TestCbfemButton.cpp)
+set_target_properties(TestCbfemButton PROPERTIES AUTOMOC ON)
+target_link_libraries(TestCbfemButton PRIVATE StructuraLib Qt6::Test ${VTK_LIBRARIES})
+target_include_directories(TestCbfemButton PRIVATE ${CMAKE_SOURCE_DIR}/src)
+vtk_module_autoinit(TARGETS TestCbfemButton MODULES ${VTK_LIBRARIES})
+if(MSVC)   # Qt e VTK ao lado do teste, como nos demais (add_structura_test)
+    add_custom_command(TARGET TestCbfemButton POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:TestCbfemButton> $<TARGET_FILE_DIR:TestCbfemButton>
+        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:TestCbfemButton>/platforms
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforms/qoffscreen.dll" $<TARGET_FILE_DIR:TestCbfemButton>/platforms/qoffscreen.dll
+        COMMAND_EXPAND_LISTS)
+endif()
+if(STRUCTURA_CBFEM_UI)
+    target_compile_definitions(TestCbfemButton PRIVATE CBFEM_BUTTON_EXPECTED)
+    set_target_properties(TestCbfemButton PROPERTIES EXCLUDE_FROM_ALL FALSE)
+    add_test(NAME TestCbfemButton COMMAND TestCbfemButton)
+    set_tests_properties(TestCbfemButton PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endif()
