@@ -256,6 +256,8 @@ Json toJson(const Input &input)
     }
     Json limits = Json::object();
     put(limits, "memoryMB", input.memoryMB);
+    put(limits, "timeSeconds", input.timeSeconds);
+    put(limits, "maxSteps", input.maxSteps);
     j["limits"] = limits;
     j["fields"] = {{"every", input.fieldsEvery}};
     return j;
@@ -519,8 +521,13 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.assumptions.push_back(a.get<std::string>());
         }
         if (j.contains("limits")) {
-            const Json &limits = object(j["limits"], "limits", {"memoryMB"});
+            const Json &limits = object(j["limits"], "limits", {"memoryMB", "timeSeconds", "maxSteps"});
             input.memoryMB = real(limits, "memoryMB", "limits");
+            input.timeSeconds = real(limits, "timeSeconds", "limits");
+            input.maxSteps = real(limits, "maxSteps", "limits");
+            if ((input.timeSeconds && !(*input.timeSeconds > 0.0)) || (input.maxSteps && !(*input.maxSteps >= 1.0))) {
+                fail("limits", "timeSeconds deve ser positivo e maxSteps >= 1");
+            }
         }
         if (j.contains("fields")) {
             const Json &fields = object(j["fields"], "fields", {"every"});
@@ -594,7 +601,7 @@ Json rigidityJson(const RigidityResult &r, const std::optional<ClassificationInp
 
 } // namespace
 
-Json resultToJson(const JointResult &r, const std::string &inputHash, const Json &fields, const std::optional<ClassificationInput> &classification)
+Json resultToJson(const JointResult &r, const std::string &inputHash, const Json &fields, const std::optional<ClassificationInput> &classification, const std::string &stopReason)
 {
     Json j;
     j["schema"] = kResultSchema;
@@ -618,6 +625,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     j["warnings"] = r.warnings;
     if (r.status == JointStatus::Failed) {
         j["failure"] = r.failure;   // sem resistencia nem aproveitamento: o ultimo passo NAO e resultado
+        // codigo estavel para a interface (Adendo 10, 1.4): timeout | maxSteps | noConvergence | cancelled | failed
+        j["failureCode"] = !stopReason.empty() ? stopReason
+                           : (r.solver.status == AnalysisStatus::StoppedNoConvergence ? "noConvergence" : (r.solver.status == AnalysisStatus::StoppedByCallback ? "cancelled" : "failed"));
         return j;
     }
     if (r.status != JointStatus::Ok) {

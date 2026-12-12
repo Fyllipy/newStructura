@@ -7,6 +7,7 @@
 #include "entitlement.h"
 #include "joint_json.h"
 
+#include <chrono>
 #include <cstdio>
 #include <algorithm>
 #include <filesystem>
@@ -147,9 +148,19 @@ int run(const fs::path &job, bool requireEntitlement)
     std::vector<std::string> caseOrder;
     std::map<std::string, std::vector<cbfem::PvdEntry>> entries;
     bool fieldsFailed = false;
+    std::string stopReason;   // "timeout" | "maxSteps": o hospedeiro mandou parar (Adendo 10, 1.4)
+    const auto began = std::chrono::steady_clock::now();
     cbfem::JointResult result = cbfem::analyzeJoint(input.model, [&](const cbfem::JointFe &fe, const cbfem::JointCurvePoint &point,
                                                                       const Eigen::VectorXd &u, int step) {
         progress({{"phase", "solve"}, {"step", step}, {"loadFactor", point.loadFactor}});
+        if (input.timeSeconds && std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > *input.timeSeconds) {
+            stopReason = "timeout";
+            return false;
+        }
+        if (input.maxSteps && static_cast<double>(step) >= *input.maxSteps) {
+            stopReason = "maxSteps";
+            return false;
+        }
         if (input.fieldsEvery > 0 && step % input.fieldsEvery == 0) {
             fs::create_directories(job / "fields");
             auto position = std::find(caseOrder.begin(), caseOrder.end(), point.caseId);
@@ -191,7 +202,7 @@ int run(const fs::path &job, bool requireEntitlement)
         }
         fields = {{"indices", indices}, {"schemaVersion", 1}};
     }
-    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::identityText(input)), fields, input.classification);
+    const Json out = cbfem::json_io::resultToJson(result, sha256(cbfem::json_io::identityText(input)), fields, input.classification, stopReason);
     if (!writeAtomically(job / "result.json", out.dump(1))) {
         std::fprintf(stderr, "nao foi possivel gravar result.json\n");
         return Internal;

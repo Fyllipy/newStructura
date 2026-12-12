@@ -27,6 +27,8 @@ struct Input {
     JointModel model;
     std::optional<ClassificationInput> classification;   ///< classificacao da ligacao pela rigidez (Adendo 7, 2.4); so versao 2
     Real memoryMB;
+    Real timeSeconds;   ///< limite de tempo de parede da analise (Adendo 10, 1.4); ausente = sem limite
+    Real maxSteps;      ///< limite de passos de carga por caso, contado pelo hospedeiro; ausente = o do solver
     int fieldsEvery {1};   ///< 0 = sem campos
 };
 
@@ -37,6 +39,6 @@ bool fromJson(const Json &document, Input &input, std::string &error);
 
 /// `fields`: objeto de indices de campos, ou nulo quando nao ha campos.
 Json resultToJson(const JointResult &result, const std::string &inputHash, const Json &fields,
-                  const std::optional<ClassificationInput> &classification = {});
+                  const std::optional<ClassificationInput> &classification = {}, const std::string &stopReason = {});
 
 } // namespace cbfem::json_io

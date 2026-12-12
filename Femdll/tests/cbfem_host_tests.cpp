@@ -393,6 +393,36 @@ void loadCasesHost()
 
 } // namespace
 
+// Adendo 10, 1.4: tempo limite e maximo de passos pedidos pela interface; motivo claro, sem travar
+void runLimits()
+{
+    const auto exec = [](const char *name, const Json &in) {
+        const fs::path job = jobFolder(name, in.dump());
+        const Run r = run(job);
+        return std::make_pair(r, readResult(job));
+    };
+    Json timed = input(50, 512);
+    timed["limits"]["timeSeconds"] = 1e-9;
+    auto [t, tr] = exec("limite-tempo", timed);
+    check(t.exit == 0 && tr["status"] == "failed" && tr["failureCode"] == "timeout" && !tr.contains("utilization"), "tempo limite: falha com failureCode timeout, sem aproveitamento (" + tr.value("failure", "") + ")");
+    Json steps = input(50, 512);
+    steps["limits"]["maxSteps"] = 1;
+    auto [s, sr] = exec("limite-passos", steps);
+    check(s.exit == 0 && sr["status"] == "failed" && sr["failureCode"] == "maxSteps" && !sr.contains("utilization"), "maximo de passos: falha com failureCode maxSteps, sem aproveitamento (" + sr.value("failure", "") + ")");
+    Json generous = input(50, 512);
+    generous["limits"]["timeSeconds"] = 3600;
+    generous["limits"]["maxSteps"] = 100000;
+    auto [g, gr] = exec("limite-folgado", generous);
+    check(g.exit == 0 && gr["status"] == "ok" && !gr.contains("failureCode"), "limites folgados: resultado normal, sem failureCode");
+    for (const char *bad : {"timeSeconds", "maxSteps"}) {
+        Json invalid = input(50, 512);
+        invalid["limits"][bad] = 0;
+        const fs::path job = jobFolder(bad[0] == 't' ? "limite-invalido-tempo" : "limite-invalido-passos", invalid.dump());
+        const Run r = run(job);
+        check(r.exit == 2 && !fs::exists(job / "result.json"), std::string("limits.") + bad + " = 0: entrada invalida, codigo 2", r.exit, 2);
+    }
+}
+
 void variants()
 {
     cbfem::json_io::Input in;
@@ -532,6 +562,6 @@ int main(int argc, char **argv)
         return 0;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"limites", runLimits}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
                      argc - 1, argv + 1);
 }
