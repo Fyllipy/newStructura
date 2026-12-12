@@ -75,6 +75,36 @@ Leitura: a diferença vem principalmente do efeito alavanca, que o modelo desenv
 
 **Fora do escopo:** resistência do concreto, arrancamento e ancoragem (o modelo declara "verificar o concreto à parte"); pilar H completo (o núcleo não tem solda alma–mesa); momento na base; chumbador em cisalhamento.
 
+### 1.6 Base de pilar tracionada: os dois ramos, o ramo do caso e a NBR (Adendo 11, A2)
+Escrita **antes** das execuções da B2. Todos os valores saem de um script só de aritmética sobre os dados de 1.5 (γM0 = 1,0; γM2 = 1,25).
+
+**Grandezas** (EN 1993-1-8, 6.2.4 e Tabela 6.2): m = 65,19; e = 67,5; n = min(e; 1,25 m) = 67,5; Mpl,1 = Mpl,2 = 0,25 leff tp² fy / γM0 = 5 287 500 N·mm; Ft,Rd = 0,9 fub As / γM2 = 203,33 kN (Tabela 3.4), ΣFt,Rd = 406,66 kN; alma: leff tw fy / γM0 = 282,00 kN.
+
+**(a) Critério do ramo** (Tabela 6.2 e nota da Tabela 6.11): há forças de alavanca se Lb ≤ Lb* = 8,8 m³ As nb / (Σleff,1 tp³). Aqui nb = 1 e Lb* = 318,7 mm. Para chumbador, a EN define Lb = 8 d + graute + placa + arruela + metade da porca (legenda da Tabela 6.2).
+
+| Ramo (Tabela 6.2) | Fórmula | Valor (kN) |
+|---|---|---|
+| Sem alavanca, modo 1-2 | 2 Mpl,1 / m | **162,23** |
+| Sem alavanca, modo 3 | ΣFt,Rd | 406,66 |
+| Com alavanca, modo 1, método 1 | 4 Mpl,1 / m | 324,45 |
+| Com alavanca, modo 1, método 2 (ew = 11) | (8n − 2ew) Mpl,1 / (2mn − ew (m + n)) | 373,12 |
+| Com alavanca, modo 2 | (2 Mpl,2 + n ΣFt,Rd) / (m + n) | 286,57 |
+| Com alavanca, modo 3 | ΣFt,Rd | 406,66 |
+
+Resistência do conjunto, limitada pela alma: **sem alavanca 162,23 kN; com alavanca 282,00 kN** (governa a alma; a mesa sozinha daria 286,57, modo 2).
+
+**(b) Ramo usado pelo caso e por quê.** O ramo sem alavanca, porque Lb = 450 > Lb* = 318,7 (chumbador **longo**, não curto). Há uma segunda razão, mais forte: a EN 1993-1-8, **6.2.6.11(2)**, diz que em placas de base as forças de alavanca **não** devem ser consideradas na determinação da espessura da placa, e **devem** ser consideradas no dimensionamento dos chumbadores. Portanto 162,23 kN é a resistência normativa da placa para qualquer Lb, e a comparação de 1.5 usa o ramo certo: CBFEM 258,98 = **+59,64 %**. O CBFEM desenvolve o efeito alavanca (2 F_chumbador / F = 1,29) e tira dele resistência de placa que a norma manda desprezar. Que ele fique a −8,16 % do ramo com alavanca é uma informação sobre o mecanismo, **não** uma referência para aprovar o caso.
+
+**Ressalva sobre o Lb = 450.** É um dado informado pelo caso, não derivado. Pela definição da EN, M24 e placa de 30 dão 222 mm mais graute, arruela e meia porca, que o caso não informa (⊘). Com o Lb real abaixo de 318,7 a Tabela 6.2 admitiria alavanca, mas 6.2.6.11(2) continua valendo para a placa.
+
+**(c) NBR 8800:2024.**
+- **6.7 (bases de pilares)** cobre pilar I ou H com placa retangular soldada e 4 a 8 chumbadores (tipo 2: 4) de barra rosqueada **ASTM A36** (6.7.1.1, 6.7.1.2, 6.7.1.5-c, Tabela 18): compressão (C1 a C3), tração (T1 a T3), momento no eixo de maior inércia, cortante e pressão no concreto. Para a placa e para o chumbador tracionados, as equações de 6.7.2.2 (d, e, f) **não usam** força de alavanca: Ft,Sd vem só do equilíbrio (N/nb, mais M/(a nb)).
+- **O caso 1.5 está fora do domínio** de 6.7 (uma alma, 2 chumbadores, chumbador de fub = 800). Por analogia com a base tipo 2, caso T1 (6.7.2.2-d, tp² = nb Ft,Sd (a2 − tw) / (ℓ0 fy/γa1), ℓ0 = leff): F = 138,24 kN (γa1 = 1,0) ou 125,67 kN (γa1 = 1,10). Também ignora a alavanca, e fica abaixo da EN porque usa o vão inteiro entre os chumbadores, sem descontar a solda. Sobre esses valores o CBFEM daria +87 % e +106 %. **Informativo**, não é o veredito.
+- **6.3.5 (alavanca em parafusos e barras rosqueadas)** é regra geral e manda considerar o efeito na força do parafuso. Pela 6.3.5.3 (placa rígida, b = 76,5), a placa de 30 é rígida para a carga de 162,23 kN (t ≥ 25,3 mm com γa1 = 1,10).
+- **Usa da EN:** 6.7 não traz T-stub. A NBR remete à EN 1993-1-8 para a rigidez inicial (6.1.2) e aceita outros métodos que atendam a 6.1.1.3 (6.7.1.1). Onde a 6.7 cobrir (pilar H com 4 chumbadores A36, segunda etapa da base), ela prevalece.
+
+**Rigidez de apoio com fonte, fixada para a B2 antes de medir** (EN 1993-1-8, Tabela 6.11, k13 = Ec √(beff leff) / (1,275 E), com c = 1,25 tp pela Nota 1): beff = tw + 2c = 87, leff = 100, rigidez k13·E = 2 194 677 N/mm, ou 252,26 N/mm³ por área. Equivale a h = 118,9 mm no parâmetro Ec/h, ou 1,682 vez a rigidez do caso 1.5 (h = 200).
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
@@ -91,6 +121,7 @@ Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limit
 | Solda em filete 45° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
 | Solda em filete 90° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
 | Emenda 2 × M16 (cisalhamento) | 120,576 | 119,54 (−0,86 %) | — | — | parafuso / parafuso | VALIDADO |
+| Base de pilar tracionada tp30 (1.5 e 1.6) | 162,23 (sem alavanca, EN 6.2.6.11(2)) | — | 258,98 (+59,64 %) | — | — / mesa 1-2 | REPROVADO |
 
 Soldas e emenda não dependem da medida de deformação do plano da chapa (governam a solda e o parafuso); as colunas (b) e (c) só se aplicam aos casos em que a chapa participa.
 
