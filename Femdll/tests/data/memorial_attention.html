@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Memorial CBFEM</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:60em;margin:2em auto;color:#1b2430}h1,h2{color:#0a6a9b}table{border-collapse:collapse;margin:.6em 0}th,td{border:1px solid #c4d0da;padding:3px 8px;text-align:left}th{background:#f2f5fa}</style></head><body>
+<h1>Memorial de cálculo da ligação (CBFEM)</h1>
+<h2>Resumo</h2>
+<table><tr><th>Item</th><th>Valor</th></tr><tr><td>Situação da análise</td><td>concluído</td></tr><tr><td>Selo</td><td>ATENÇÃO (caso tstub-tf10-m4, diferença +5,1 %)</td></tr><tr><td>Aproveitamento</td><td>57,6 %</td></tr><tr><td>Fator de carga no limite</td><td>1,735</td></tr><tr><td>Componente governante</td><td>plate:mesa|1</td></tr><tr><td>Caso governante</td><td>ELU</td></tr><tr><td>Motor (versão do núcleo)</td><td>0.2</td></tr><tr><td>Resumo da entrada (hash)</td><td>abc123</td></tr></table>
+<h2>Entradas</h2>
+<table><tr><th>Material</th><th>fy (MPa)</th><th>fu (MPa)</th><th>E (MPa)</th></tr><tr><td>aco&lt;x&gt;</td><td>250</td><td>400</td><td>200000</td></tr></table>
+<table><tr><th>Chapa</th><th>Material</th><th>Largura (mm)</th><th>Altura (mm)</th><th>Espessura (mm)</th><th>Furos</th></tr><tr><td>mesa|1</td><td>aco&lt;x&gt;</td><td>200,0</td><td>100,0</td><td>10,00</td><td>1</td></tr></table>
+<table><tr><th>Caso</th><th>Chapa</th><th>Força x/y/z (kN)</th><th>Momento x/y/z (kN·m)</th></tr><tr><td>ELU</td><td>alma</td><td>0,00 / 0,00 / 1,00</td><td>0,00 / 0,00 / 0,00</td></tr></table>
+<h2>Malha e medida</h2>
+<table><tr><th>Item</th><th>Valor</th></tr><tr><td>Tamanho de elemento (mm)</td><td>10,00</td></tr><tr><td>Divisões no furo</td><td>16</td></tr><tr><td>Elementos</td><td>703</td></tr><tr><td>Graus de liberdade</td><td>4770</td></tr><tr><td>Regra na espessura</td><td>lobatto5</td></tr><tr><td>Medida de deformação</td><td>equivalentPlasticNonlocalMean</td></tr><tr><td>Limite de deformação plástica</td><td>5,0 %</td></tr></table>
+<h2>Chapas</h2>
+<table><tr><th>Chapa governante</th><th>Aproveitamento</th></tr><tr><td>mesa|1</td><td>57,6 %</td></tr></table>
+<h2>Parafusos</h2>
+<table><tr><th>Caso</th><th>Parafuso</th><th>Força (kN)</th><th>Aproveitamento</th></tr><tr><td>ELU</td><td>g1 #0</td><td>46,9</td><td>71,0 %</td></tr></table>
+<h2>Soldas</h2>
+<table><tr><th>Solda</th><th>ε pl máx.</th><th>Aproveitamento</th></tr><tr><td>s1</td><td>0,01000</td><td>20,0 %</td></tr></table>
+<h2>Momento-rotação (INDICATIVO)</h2>
+<p>Caso ELU: Mj,Rd = 100,00 kN·m; Sj,ini = 100000,0 kN·m/rad; φCd = 2,000 mrad</p>
+<table><tr><th>Momento (kN·m)</th><th>Rotação (mrad)</th></tr><tr><td>0,00</td><td>0,000</td></tr><tr><td>100,00</td><td>2,000</td></tr></table>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" width="600" role="img" aria-label="Momento-rotação"><path d="M40 20V280H590" fill="none" stroke="#555"/><polyline fill="none" stroke="#0d7fb9" stroke-width="2" points="40.0,280.0 580.0,30.0 "/><text x="44" y="18" font-size="12">M máx. 100,00 kN·m</text><text x="440" y="300" font-size="12">φ máx. 2,000 mrad</text></svg>
+<h2>Lista de materiais (peças do modelo)</h2>
+<table><tr><th>Peça</th><th>Qtd.</th><th>Descrição</th><th>Massa (kg)</th></tr><tr><td>Chapa mesa|1</td><td>1</td><td>aco&lt;x&gt;, t = 10,00 mm</td><td>1,545</td></tr><tr><td>Parafuso g1</td><td>2</td><td>d = 16,0 mm, fub = 800 MPa, aperto 30,0 mm</td><td>⊘</td></tr><tr><td>Solda s1</td><td>1</td><td>garganta 5,0 mm, comprimento ⊘</td><td>⊘</td></tr><tr><td>Total das chapas</td><td></td><td></td><td>1,545</td></tr></table>
+<p>Massa calculada com 7850 kg/m³, já descontados furos e recortes. Com simetria, a lista traz só a parte modelada (ver premissas).</p>
+<h2>Premissas e avisos</h2>
+<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
+</body></html>

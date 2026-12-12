@@ -1,7 +1,11 @@
 // Memorial (Adendo 10, 2.4): conteudo obrigatorio, lista de materiais conferida a mao, escape de texto e campo ausente como "⊘".
 #include "memorial.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 using Json = nlohmann::json;
@@ -19,6 +23,26 @@ void check(bool ok, const std::string &what)
 }
 
 bool has(const std::string &text, const std::string &part) { return text.find(part) != std::string::npos; }
+
+/// Arquivo de referencia (Adendo 11, B5): a saida inteira, byte a byte (sem o '\r' do checkout). Valores SINTETICOS.
+/// MEMORIAL_GOLDEN_WRITE=1 regrava os arquivos: so depois de conferir a diferenca.
+void golden(const std::string &name, const std::string &text)
+{
+    const std::string path = std::string(GOLDEN_DIR) + "/" + name;
+    if (std::getenv("MEMORIAL_GOLDEN_WRITE")) {
+        std::ofstream(path, std::ios::binary) << text;
+    }
+    std::ifstream in(path, std::ios::binary);
+    std::stringstream stored;
+    stored << in.rdbuf();
+    std::string expected = stored.str();
+    expected.erase(std::remove(expected.begin(), expected.end(), '\r'), expected.end());
+    std::size_t at = 0;
+    while (at < expected.size() && at < text.size() && expected[at] == text[at]) {
+        ++at;
+    }
+    check(in && expected == text, "referencia " + name + " difere a partir do byte " + std::to_string(at) + ": \"" + text.substr(at, 60) + "\"");
+}
 
 } // namespace
 
@@ -66,6 +90,24 @@ int main()
     check(has(failed.markdown, "tempo esgotado") && has(failed.markdown, "⊘"), "resultado com falha diz o motivo");
     check(!has(failed.markdown, "0,0 %") && !has(failed.markdown, "0,000 kg"), "ausente nao vira zero");
     check(has(failed.markdown, "INDICATIVO"), "sem selo e INDICATIVO");
+
+    golden("memorial_attention.md", m.markdown);
+    golden("memorial_attention.html", m.html);
+    golden("memorial_failed.md", failed.markdown);
+    Json validated = result;
+    validated["indicative"] = false;
+    validated["reference"] = {{"status", "validated"}, {"caseId", "tstub-tf20-m4"}, {"differencePercent", -2.4}};
+    golden("memorial_validated.md", cbfem::report::buildMemorial(input, validated).markdown);
+    Json outside = result;
+    outside["reference"] = {{"status", "indicative"}, {"reason", "fora do dominio de validacao (plate0.thickness)"}};
+    golden("memorial_indicative.md", cbfem::report::buildMemorial(input, outside).markdown);
+    Json rich = input;
+    rich["plates"][0]["cutouts"] = Json::parse(R"([{"u0":10,"v0":10,"u1":30,"v1":40}])");
+    Json negative = result;
+    negative["reference"]["differencePercent"] = -5.5;
+    negative["warnings"] = Json::array({"aviso sintetico"});
+    negative["unverifiable"] = Json::parse(R"([{"path":"weld","message":"sintetico"}])");
+    golden("memorial_rich.md", cbfem::report::buildMemorial(rich, negative).markdown);
 
     std::printf("\n%d falha(s)\n", failures);
     return failures ? 1 : 0;

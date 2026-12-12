@@ -133,6 +133,7 @@ target_link_libraries(cbfem_memorial PRIVATE cbfem_json)
 add_executable(cbfem_memorial_tests tests/cbfem_memorial_tests.cpp src/cbfem/host/memorial.cpp)
 target_include_directories(cbfem_memorial_tests PRIVATE src/cbfem/host)
 target_link_libraries(cbfem_memorial_tests PRIVATE cbfem_json)
+target_compile_definitions(cbfem_memorial_tests PRIVATE GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 add_test(NAME cbfem_memorial_tests COMMAND cbfem_memorial_tests)
 
 add_executable(cbfem_tests tests/cbfem_tests.cpp)
