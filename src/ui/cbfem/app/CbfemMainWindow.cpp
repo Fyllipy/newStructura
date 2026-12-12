@@ -1,5 +1,6 @@
 #include "CbfemMainWindow.h"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -181,7 +182,10 @@ void CbfemMainWindow::buildRigidity()
         m_status->setText(exportRigidityCsv(target) ? QStringLiteral("CSV gravado em ") + target : QStringLiteral("⊘ sem curva momento-rotação para exportar"));
     });
     layout->addWidget(m_rigiditySummary);
+    auto *point = new QCheckBox(QStringLiteral("CSV com ponto decimal e vírgula entre colunas"));
+    point->setObjectName(QStringLiteral("csvPointOption"));
     layout->addWidget(m_rigidityTable, 1);
+    layout->addWidget(point);
     layout->addWidget(export_);
     m_tabs->addTab(page, QStringLiteral("Rigidez"));
 }
@@ -289,11 +293,19 @@ bool CbfemMainWindow::exportRigidityCsv(const QString &path) const
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return false;
     }
+    // padrao: ';' entre colunas e virgula decimal (o Excel em portugues le sem ajuste); opcao: ponto decimal e ',' entre colunas
+    const QCheckBox *option = findChild<QCheckBox *>(QStringLiteral("csvPointOption"));
+    const bool point = option && option->isChecked();
+    const QChar column = point ? QLatin1Char(',') : QLatin1Char(';');
+    const auto number = [point](double value) {
+        const QString text = QString::number(value, 'g', 12);
+        return point ? text : QString(text).replace('.', ',');
+    };
     QTextStream out(&file);
-    out << "momento_Nmm;rotacao_rad\n";
+    out.setGenerateByteOrderMark(true);   // UTF-8 com BOM
+    out << "momento_Nmm" << column << "rotacao_rad\n";
     for (const MomentPoint &p : m_rigidity->points) {
-        // ';' entre colunas e virgula decimal: o Excel em portugues le sem ajuste
-        out << QString::number(p.moment, 'g', 12).replace('.', ',') << ';' << QString::number(p.rotation, 'g', 12).replace('.', ',') << '\n';
+        out << number(p.moment) << column << number(p.rotation) << '\n';
     }
     return true;
 }

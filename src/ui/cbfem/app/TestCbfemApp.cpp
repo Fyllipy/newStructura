@@ -6,6 +6,7 @@
 #include "HostRunner.h"
 #include "LicenseGate.h"
 
+#include <QCheckBox>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
@@ -190,11 +191,24 @@ private slots:
         QVERIFY(window.exportRigidityCsv(dir.filePath("x.csv")));
         QFile csv(dir.filePath("x.csv"));
         QVERIFY(csv.open(QIODevice::ReadOnly));
-        const QList<QByteArray> lines = csv.readAll().trimmed().split('\n');
+        QByteArray bytes = csv.readAll();
+        QVERIFY(bytes.startsWith("\xEF\xBB\xBF"));   // UTF-8 com BOM
+        bytes.remove(0, 3);
+        const QList<QByteArray> lines = bytes.trimmed().split('\n');
         QCOMPARE(lines.size(), 4);
         QCOMPARE(lines[0].trimmed(), QByteArray("momento_Nmm;rotacao_rad"));
         QCOMPARE(lines[2].trimmed(), QByteArray("40000000;0,0004"));   // virgula decimal
         QVERIFY(lines[3].startsWith("100000000;"));
+        // opcao do usuario: ponto decimal e ',' entre colunas
+        auto *point = window.findChild<QCheckBox *>(QStringLiteral("csvPointOption"));
+        QVERIFY(point && !point->isChecked());
+        point->setChecked(true);
+        QVERIFY(window.exportRigidityCsv(dir.filePath("y.csv")));
+        QFile other(dir.filePath("y.csv"));
+        QVERIFY(other.open(QIODevice::ReadOnly));
+        const QList<QByteArray> dotted = other.readAll().mid(3).trimmed().split('\n');
+        QCOMPARE(dotted[0].trimmed(), QByteArray("momento_Nmm,rotacao_rad"));
+        QCOMPARE(dotted[2].trimmed(), QByteArray("40000000,0.0004"));
         QCOMPARE(window.viewerArguments("vonMisesMax", 0.0), QStringList({dir.filePath("r"), "--array", "vonMisesMax"}));
         QCOMPARE(window.viewerArguments("", 10.0), QStringList({dir.filePath("r"), "--scale", "10"}));
         QCOMPARE(window.fieldButtons().size(), 5);
