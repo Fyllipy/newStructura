@@ -31,7 +31,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | A4 plano da ponte | feito | `747c677` (12/12) | documento | `custom` sem gerador fiel | aceitar `custom` |
 | 11-C Passo 0 (limpeza, linha de base) | feito | (este commit) | `git diff` de `Femdll/src` vazio; `ctest` ON 71/71, OFF 72/72 (9 pulados), golden 2/2; `DIVIDA_MUTACAO.md` | — | — |
 | B1 (mutação antiga) | substituído pelo 11-C | — | — | — | — |
-| B2 base: sensibilidade | em andamento | — | diagnóstico escrito | k13 como rigidez de referência | — |
+| B2 base: sensibilidade | feito | (este commit) | sensibilidade em CASOS_REFERENCIA 1.7; REPROVADO mantido | k13 como rigidez de referência | — |
 | B3 limites: fase vermelha | feito | (este commit) | FV em 12/12 (2 falhas sem os limites; feita depois do código) | — | — |
 | B4 CSV com BOM e opção | feito | (este commit) | FV (sem BOM, TestCbfemApp.cpp:195); UI 2/2 | — | — |
 | B5 memorial: arquivo de referência | feito | (este commit) | FV (6 arquivos ausentes); 10 de 10 alterações no memorial derrubam | — | — |

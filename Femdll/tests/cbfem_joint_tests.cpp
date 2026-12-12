@@ -11,6 +11,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -891,6 +892,30 @@ void momentRotation()
     check(!cbfem::analyzeMomentRotation({{0.0, 0.0}}, 100.0, 50.0).valid, "curva M-phi com um ponto: invalida");
     check(!cbfem::analyzeMomentRotation({{0.0, 0.0}, {10.0, 0.0}, {20.0, 0.0}}, 20.0, 5.0).valid, "curva M-phi sem rotacao: invalida");
     check(!cbfem::analyzeMomentRotation(curve, 1000.0, 50.0).valid, "curva M-phi que nao chega ao limite: invalida");
+
+    // fronteiras e curvas degeneradas (Adendo 11, B1: sobreviventes da mutacao em rigidity.cpp)
+    {
+        const std::vector<cbfem::RotationPoint> flat = {{0.0, 0.0}, {0.0, 0.001}, {100.0, 0.002}};
+        const cbfem::RigidityResult zero = cbfem::analyzeMomentRotation(flat, 100.0, 0.0);
+        check(zero.valid, "curva com momento repetido e MEd = 0: valida (" + zero.reason + ")");
+        near(zero.phiEd, 0.001, 1e-12, "momento repetido: a rotacao e a do fim do trecho, sem extrapolar");
+        near(zero.sjIni, 100.0 / 0.002, 1e-6, "ponto com rotacao e momento zero nao da a rigidez inicial");
+        check(!cbfem::analyzeMomentRotation(curve, 0.0, 50.0).valid && cbfem::analyzeMomentRotation(curve, 0.0, 50.0).reason.find("invalido") != std::string::npos,
+              "Mj,Rd = 0: momento invalido");
+        check(cbfem::analyzeMomentRotation(curve, 100.0, 0.5).valid, "MEd entre 0 e 1 e valido");
+        check(cbfem::analyzeMomentRotation(curve, 100.0, 100.0 * (1.0 + 1e-12)).medReached, "MEd na tolerancia de Mj,Rd: atingido");
+        check(!cbfem::analyzeMomentRotation(curve, 100.0, (100.0 * 2.0 / 3.0) * (1.0 + 5e-13)).aboveTwoThirds, "MEd dentro da tolerancia de 2/3: nao esta acima");
+        cbfem::ClassificationInput e;
+        e.norm = cbfem::StiffnessNorm::En1993;
+        e.beamStiffness = 1.0e5;
+        e.eta = 0.0;
+        const cbfem::Classification none = cbfem::classifyJoint(r, e);
+        check(!none.hasGlobalStiffness, "eta = 0 sem tipologia: nao informado (nao divide por zero)");
+        e.connection = cbfem::ConnectionKind::BoltedEndPlate;
+        const cbfem::Classification table = cbfem::classifyJoint(r, e);
+        check(table.hasGlobalStiffness, "eta = 0 com tipologia: usa a tabela");
+        near(table.globalStiffness, r.sjIni / 2.0, 1e-9, "eta = 0 com chapa de extremidade viga-pilar: Sj,ini / 2");
+    }
 
     // classificacao: NBR 8800:2024, 6.1.2.1 (0,5 e 25 E Iv/Lv, com Si em 2/3 de Mj,Rd) e EN 1993-1-8, 5.2.2.5 (0,5 e kb = 8 ou 25, com Sj,ini)
     const double beam = 1.0e5;   // E Iv / Lv
@@ -2331,6 +2356,16 @@ void sealFingerprint()
             check(f[i] == -1.0, "parametro ausente vale -1: " + n, f[i], -1.0);
         }
     }
+    // folga do dominio: 1e-9 relativa ao limite, fronteira inclusive (Adendo 11, B1)
+    const auto inside = [&](double strainLimit) {
+        JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        m.criterion.strainLimit = strainLimit;
+        m.generatorSignature = cbfem::modelFingerprint(m);
+        return cbfem::assessReference(m).inDomain;
+    };
+    check(inside(0.05 + 5e-10 * 0.05), "dominio: meia folga acima do limite ainda esta dentro");
+    check(inside(0.05 + 1e-9 * 0.05), "dominio: exatamente na folga esta dentro");
+    check(!inside(0.05 + 2e-9 * 0.05), "dominio: duas folgas acima esta fora");
     // distancia ao dominio: maior excesso relativo (tf36: espessura 6 acima de 30 = 0,2; aperto 97 acima de 85 = 0,141)
     const cbfem::ReferenceAssessment far = cbfem::assessReference(cbfem::templates::buildTStub(bookTStub(36.0), issues));
     check(!far.inDomain && contains(far.outside, "plate0.thickness") && contains(far.outside, "bolt.gripLength"), "tf36: espessura e aperto fora do dominio");
@@ -2398,6 +2433,72 @@ void basePlateTests()
         anchorPush += b.force;
     }
     check(push.status == JointStatus::Ok && std::abs(anchorPush) < 1.0 && push.equilibriumError < 1e-6, "base: compressao vai pelo apoio, chumbador sem forca", anchorPush, 0.0);
+}
+
+// Adendo 11, B2: sensibilidade da base tracionada a rigidez do apoio e a malha. So mede (nao afirma nada): roda com CBFEM_DIAG=1.
+void baseSensitivity()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    // rigidez com fonte (EN 1993-1-8, Tab. 6.11, k13, c = 1,25 tp): h equivalente = 1,275 raiz(beff leff)
+    const double documented = 1.275 * std::sqrt((12.0 + 2.0 * 1.25 * 30.0) * 100.0);
+    const double noPrying = 162233.0, prying = 282000.0;   // CASOS_REFERENCIA.md, 1.6
+    const auto run = [&](const std::string &name, const JointModel &m) {
+        const JointResult r = cbfem::analyzeJoint(m);
+        if (r.status != JointStatus::Ok) {
+            std::printf("[b2] %s | nao convergiu: %s\n", name.c_str(), r.failure.c_str());
+            return;
+        }
+        const double capacity = r.loadFactorAtLimit * 100000.0, anchors = r.bolts.empty() ? 0.0 : 2.0 * r.bolts[0].force / capacity;
+        std::printf("[b2] %s | %.2f kN | %+.2f %% sem alavanca | %+.2f %% com alavanca | chumbadores/carga %.3f | governa %s\n", name.c_str(), capacity / 1e3,
+                    100.0 * (capacity / noPrying - 1.0), 100.0 * (capacity / prying - 1.0), anchors, r.governingComponent.c_str());
+        std::fflush(stdout);
+    };
+    std::vector<Issue> issues;
+    for (const auto &[name, stiffness] : std::vector<std::pair<const char *, double>> {{"k13 x 0,5", 0.5}, {"k13 x 1", 1.0}, {"k13 x 2", 2.0}, {"k13 x 10", 10.0}}) {
+        auto p = basePlate(30.0, 100000.0);
+        p.concreteDepth = documented / stiffness;
+        run(std::string("apoio ") + name, cbfem::templates::buildBasePlate(p, issues));
+    }
+    run("apoio Ec/200 (caso 1.5)", cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues));
+    JointModel rigid = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues);
+    rigid.contacts[0].penaltyFactor.reset();
+    run("apoio rigido (penalidade de aco)", rigid);
+    for (const double size : {3.0, 4.0, 6.0, 8.0}) {
+        auto p = basePlate(30.0, 100000.0);
+        p.concreteDepth = documented;
+        p.stub.elementSize = size;
+        std::vector<Issue> mine;
+        const JointModel m = cbfem::templates::buildBasePlate(p, mine);
+        if (mine.empty()) {
+            run("malha " + std::to_string(static_cast<int>(size)) + " mm, k13", m);
+        } else {
+            std::printf("[b2] malha %.0f mm | recusada: %s %s\n", size, mine[0].path.c_str(), mine[0].message.c_str());
+        }
+    }
+}
+
+// Adendo 13, R10: o mesmo T-stub e a mesma chapa de extremidade em MODO PRODUTO (NBR: Abe = 0,75 Ab, gamas 1,10 / 1,35), para o calculo da NBR 6.3.5.
+void productMeasure()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    std::vector<std::pair<std::string, cbfem::templates::TStubParameters>> rows = {
+        {"tstub tf10", bookTStub(10.0)}, {"tstub tf20", bookTStub(20.0)}, {"tstub tf30", bookTStub(30.0)}, {"endplate", endPlateRow()}};
+    for (auto &[name, p] : rows) {
+        p.mode = cbfem::DesignMode::Product;
+        p.boltEffectiveArea = 0.75 * 3.14159265358979323846 * *p.boltDiameter * *p.boltDiameter / 4.0;
+        p.gammaPlate = 1.10;
+        p.gammaConnector = 1.35;
+        p.gammaWeld = 1.35;
+        std::vector<Issue> issues;
+        const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildTStub(p, issues));
+        std::printf("[r10] %s produto | %s | %.2f kN | governa %s\n", name.c_str(), r.status == JointStatus::Ok ? "ok" : r.failure.c_str(),
+                    r.loadFactorAtLimit * *p.tension / 1e3, r.governingComponent.c_str());
+        std::fflush(stdout);
+    }
 }
 
 void sealAnalysis()
@@ -2537,6 +2638,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

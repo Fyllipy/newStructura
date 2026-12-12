@@ -105,6 +105,28 @@ Resistência do conjunto, limitada pela alma: **sem alavanca 162,23 kN; com alav
 
 **Rigidez de apoio com fonte, fixada para a B2 antes de medir** (EN 1993-1-8, Tabela 6.11, k13 = Ec √(beff leff) / (1,275 E), com c = 1,25 tp pela Nota 1): beff = tw + 2c = 87, leff = 100, rigidez k13·E = 2 194 677 N/mm, ou 252,26 N/mm³ por área. Equivale a h = 118,9 mm no parâmetro Ec/h, ou 1,682 vez a rigidez do caso 1.5 (h = 200).
 
+### 1.7 Base tracionada: sensibilidade ao apoio e à malha (Adendo 11, B2)
+
+Teste `cbfem_joint_tests base-sensibilidade` com `CBFEM_DIAG=1` (só mede). Caso tp = 30 mm do 1.5. Rigidez de referência: k13 da EN 1993-1-8, Tab. 6.11, com c = 1,25 tp (h equivalente 118,9 mm; pré-registrada no 1.6 antes de medir).
+
+| Apoio (malha 4 mm) | Resistência (kN) | Contra sem alavanca (162,23) | Contra com alavanca (282,00) | Força nos chumbadores / carga |
+|---|---|---|---|---|
+| k13 × 0,5 | 258,41 | +59,28 % | −8,37 % | 1,294 |
+| Ec/200 (caso do 1.5) | 258,98 | +59,64 % | −8,16 % | 1,293 |
+| k13 | 260,42 | +60,52 % | −7,65 % | 1,291 |
+| k13 × 2 | 261,87 | +61,41 % | −7,14 % | 1,289 |
+| k13 × 10 | 264,11 | +62,80 % | −6,34 % | 1,284 |
+| plano rígido (penalidade do aço) | 264,68 | +63,15 % | −6,14 % | 1,285 |
+
+| Malha (apoio k13) | Resistência (kN) |
+|---|---|
+| 3 mm | 256,49 |
+| 4 mm | 260,42 |
+| 6 mm | não convergiu |
+| 8 mm | não convergiu |
+
+Modo: plastificação da chapa em todos. A rigidez do apoio, em faixa de vinte vezes, muda 2 %; a malha de 3 para 4 mm, 1,5 %. **Veredito contra o ramo do caso: REPROVADO (+60,5 % com a rigidez documentada), INDICATIVO.** O modelo desenvolve alavanca (chumbadores recebem 1,29 vez a carga), que o ramo sem alavanca da EN ignora. Os parâmetros não foram ajustados. Malhas de 6 e 8 mm não convergem: registrar no estudo de perfis de malha (14, S5).
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
