@@ -239,6 +239,24 @@ private slots:
         QVERIFY(weldRow);
     }
 
+    void realHostOutput()
+    {
+        // pasta com result.json e input.json gravados pelo cbfem_host real; pulado sem a variavel
+        const QString folder = qEnvironmentVariable("CBFEM_APP_REAL_JOB");
+        if (folder.isEmpty()) {
+            QSKIP("CBFEM_APP_REAL_JOB nao definida");
+        }
+        CbfemMainWindow window(AppArgs {folder + "/input.json", folder, false, {}}, LicenseGate());
+        QVERIFY(window.statusLine()->text().startsWith("Resultado aberto"));
+        QVERIFY(!window.modelPath().isEmpty());
+        QVERIFY(window.verification()->table()->rowCount() >= 2);
+        if (qEnvironmentVariableIsSet("CBFEM_APP_SHOT")) {
+            window.resize(1000, 750);
+            window.show();
+            window.grab().toImage().save(qEnvironmentVariable("CBFEM_APP_SHOT"));
+        }
+    }
+
     void screenshotWithTolerance()
     {
         QTemporaryDir dir;
