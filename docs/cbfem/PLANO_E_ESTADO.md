@@ -1,0 +1,87 @@
+# CBFEM — plano e estado (Adendo 14-B)
+
+Uma linha por item. Atualizado no mesmo commit de cada item. A data é a do commit. **Prova:** `FV` = fase vermelha registrada; `mut` = mutação; `ctest` = bateria completa; "não verificado" = sem prova localizada ao montar esta tabela.
+
+Estados: feito, em andamento, a fazer, bloqueado.
+
+## Já entregue (Adendos 8 a 10-B)
+
+| Item | Estado | Commit (data) | Prova | Decisão provisória | Pendência do dono |
+|---|---|---|---|---|---|
+| 8: mola, fim da curva M–φ, η por tipologia | feito | `b0fca8b`, `3bf5052` (11/12) | não verificado | mola 1e-5; η da Tab. 5.2 | — |
+| 8: casos de referência, medida (b), modelos | feito | `49b5e45` (11/12) | não verificado | medida (b); critério 5/10 % | — |
+| 8: interface em janela própria (esqueleto) | feito | `5b784f5` (11/12) | não verificado | — | — |
+| 8-B | não verificado | — | não verificado | — | — |
+| 9: My fora do centro registrado | feito | `d2128b7`, `1feaa44` (11/12) | não verificado | — | — |
+| 10 1.2/1.3b: selo e domínio | feito | `45deeff` (12/12) | FV depois do código; mut parcial (ver dívida) | caixa envolvente; folga 1e-9 | — |
+| 10 1.3a: ponte e referência | feito | `e121097`, `0ffdea3` (11/12) | documento | — | — |
+| 10 1.4: limites de tempo e passos | feito | `4dc1121` (12/12) | ctest; FV a fazer (11-B3) | — | — |
+| 10 2.2: `cbfem_app` | feito em parte | `072a88e`, `1ea023f` (12/12) | FV; ctest | abre visualizador externo | — |
+| 10 2.3: JSON v3 | feito | `87146b2` (12/12) | ctest | — | — |
+| 10 2.1/2.4: base de pilar e memorial | feito em parte | `ea00643` (12/12) | FV; ctest | Ec/h informado | critério da base |
+| 10-B: botão | feito | `6ec4e2c`, `6122a40` (12/12) | FV; ON/OFF; ctest | desabilitado na Demo | distribuição do app |
+
+## Adendo 11 e 11-C
+
+| Item | Estado | Commit (data) | Prova | Decisão provisória | Pendência do dono |
+|---|---|---|---|---|---|
+| A1 contorno livre (estudo) | feito | `747c677` (12/12) | documento | M1 ortogonal | — |
+| A2 base: dois ramos e NBR 6.7 | feito | `747c677` (12/12) | script de aritmética | ramo sem alavanca | — |
+| A3 PDF/DOC (proposta) | feito | `747c677` (12/12) | documento | Qt e `DocxWriter` | — |
+| A4 plano da ponte | feito | `747c677` (12/12) | documento | `custom` sem gerador fiel | aceitar `custom` |
+| 11-C Passo 0 (limpeza, linha de base) | feito | (este commit) | `git diff` de `Femdll/src` vazio; `ctest` ON 71/71, OFF 72/72 (9 pulados), golden 2/2; `DIVIDA_MUTACAO.md` | — | — |
+| B1 (mutação antiga) | substituído pelo 11-C | — | — | — | — |
+| B2 base: sensibilidade | em andamento | — | diagnóstico escrito | k13 como rigidez de referência | — |
+| B3 limites: fase vermelha | a fazer | — | — | — | — |
+| B4 CSV com BOM e opção | em andamento | — | teste escrito | — | — |
+| B5 memorial: arquivo de referência | em andamento | — | teste escrito | — | — |
+| C1 base: pilar H, momento, compressão | a fazer (depois do R1) | — | — | — | — |
+| C2 app: mapa de cor, DXF, modelo, relatório | a fazer | — | — | — | — |
+| C3 contorno livre, marco 1 | a fazer (depois do 14) | — | — | — | — |
+| D1 a D4 ponte | a fazer (depois do 14) | — | — | — | — |
+| D5 devolver rigidez | bloqueado | — | — | — | **autorização** |
+
+## Adendo 12
+
+| Item | Estado | Observação |
+|---|---|---|
+| E0 a E5 token do módulo | a fazer na **rodada seguinte** (ordem do dono) | só local, nada publicado |
+
+## Adendo 13 (depois do B, antes da C1)
+
+| Item | Estado | Commit | Prova | Observação |
+|---|---|---|---|---|
+| R1 apoio da base | a fazer | — | — | o código já tem apoio só em compressão; falta derivar da geometria |
+| R2 solda à malha | a fazer | — | — | definitivo pelo S1c |
+| R3 rigidez do chumbador | a fazer | — | — | — |
+| R4 Kv do parafuso | a fazer | — | — | — |
+| R5 tensão normal na solda | a fazer | — | — | só modo comparação |
+| R6 penalidade do contato | a fazer | — | — | — |
+| R7 limite de 5 % e aços | a fazer | — | — | — |
+| R8 introdução da carga | a fazer | — | — | — |
+| R9 classificação NBR | a fazer | — | — | parece já atendido; conferir |
+| R10 alavanca pela NBR | em andamento | — | cálculo manual feito; CBFEM em modo produto a medir | — |
+
+## Adendo 14 (depois do R2; antes de C3 e D)
+
+| Item | Estado | Commit | Prova |
+|---|---|---|---|
+| S1 restrições multiponto, RBE3 | a fazer | — | — |
+| S2 flambagem linear | a fazer | — | — |
+| S3 testes de validação faltantes | a fazer | — | — |
+| S4 triângulo (só estudo) | a fazer | — | — |
+| S5 perfis de malha | a fazer | — | — |
+| Arco de comprimento (registrar que não) | a fazer | — | — |
+| 14-B este rastreador | feito | (este commit) | — |
+
+## Pendências conhecidas
+
+| Pendência | Estado | Onde |
+|---|---|---|
+| Dívida de mutação (selo primeiro) | aberta | `DIVIDA_MUTACAO.md` |
+| My fora do centro não converge | aberta (R2) | `CASOS_REFERENCIA.md`, 4 |
+| Base de pilar REPROVADA (+59,6 %) | aberta (B2, R1) | `CASOS_REFERENCIA.md`, 1.5 e 1.6 |
+| Contorno livre | aberta (C3) | `CONTORNO_LIVRE.md` |
+| PDF/DOC | aberta (C2-d) | `PDF_DOC.md` |
+| D5 | bloqueada | dono |
+| Structura sem token do módulo (app só leitura) | aberta (Fase E) | `PONTE_STRUCTURA.md` |
