@@ -62,8 +62,9 @@ struct BasePlateParameters {
     TStubParameters stub;          ///< geometria, aco, chumbador (diametro, As, fub, c1, c2), solda e criterio; grip e esforco vem abaixo
     Real anchorEffectiveLength;    ///< Lb do chumbador (EN 1993-1-8, Tab. 6.2)
     Real concreteModulus;          ///< Ec, MPa
-    Real concreteDepth;            ///< profundidade equivalente do apoio elastico, mm
+    Real concreteDepth;            ///< profundidade equivalente do apoio elastico, mm; ausente = 1,275 raiz(beff leff) (EN 1993-1-8, Tab. 6.11, k13)
     Real axialForce;               ///< N: positivo = arrancamento, negativo = compressao
+    bool rigidSupport {false};     ///< opcao: plano rigido (penalidade do aco), como antes do Adendo 13
 };
 
 JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues);

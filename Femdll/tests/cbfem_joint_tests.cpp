@@ -2377,7 +2377,7 @@ void basePlateTests()
     std::vector<Issue> issues;
     for (const auto &[name, clear] : std::vector<std::pair<const char *, std::function<void(cbfem::templates::BasePlateParameters &)>>> {
              {"anchorEffectiveLength", [](auto &p) { p.anchorEffectiveLength.reset(); }}, {"concreteModulus", [](auto &p) { p.concreteModulus.reset(); }},
-             {"concreteDepth", [](auto &p) { p.concreteDepth.reset(); }}, {"axialForce", [](auto &p) { p.axialForce.reset(); }}}) {
+             {"axialForce", [](auto &p) { p.axialForce.reset(); }}}) {
         auto p = basePlate(30.0, 100000.0);
         clear(p);
         std::vector<Issue> missing;
@@ -2499,6 +2499,47 @@ void productMeasure()
                     r.loadFactorAtLimit * *p.tension / 1e3, r.governingComponent.c_str());
         std::fflush(stdout);
     }
+}
+
+// Adendo 13, R1: rigidez do apoio derivada do concreto e da geometria (EN 1993-1-8, Tab. 6.11, k13; c = 1,25 tp)
+void baseSupport()
+{
+    std::vector<Issue> issues;
+    auto p = basePlate(30.0, 100000.0);
+    p.concreteDepth.reset();
+    const JointModel derived = cbfem::templates::buildBasePlate(p, issues);
+    check(issues.empty() && !derived.contacts.empty(), "apoio derivado: a profundidade nao e mais exigida", static_cast<double>(issues.size()), 0.0);
+    // beff = tw + 2 c = 12 + 75 = 87; leff = 100; h = 1,275 raiz(8700) = 118,92 mm
+    const double h = 1.275 * std::sqrt(87.0 * 100.0);
+    near(derived.contacts.empty() ? 0.0 : derived.contacts[0].penaltyFactor.value_or(0.0), 30000.0 * 30.0 / (210000.0 * h), 1e-9, "apoio derivado: fator = Ec tp / (E h) com h do k13");
+    bool declared = false;
+    for (const std::string &a : derived.assumptions) {
+        declared = declared || a.find("k13") != std::string::npos;
+    }
+    check(declared, "apoio derivado: premissa cita o k13");
+
+    auto narrow = basePlate(30.0, 100000.0);
+    narrow.concreteDepth.reset();
+    narrow.stub.flangeThickness = 130.0;   // tw + 2,5 tp passa da largura de 300: beff = 300
+    std::vector<Issue> wideIssues;
+    const JointModel wide = cbfem::templates::buildBasePlate(narrow, wideIssues);
+    near(wide.contacts.empty() ? 0.0 : wide.contacts[0].penaltyFactor.value_or(0.0), 30000.0 * 130.0 / (210000.0 * 1.275 * std::sqrt(300.0 * 100.0)), 1e-9,
+         "apoio derivado: beff limitado a largura da placa");
+
+    auto informed = basePlate(30.0, 100000.0);
+    std::vector<Issue> givenIssues;
+    const JointModel given = cbfem::templates::buildBasePlate(informed, givenIssues);
+    near(given.contacts.empty() ? 0.0 : given.contacts[0].penaltyFactor.value_or(0.0), 30000.0 * 30.0 / (210000.0 * 200.0), 1e-9, "profundidade informada prevalece");
+
+    informed.rigidSupport = true;
+    std::vector<Issue> rigidIssues;
+    const JointModel rigid = cbfem::templates::buildBasePlate(informed, rigidIssues);
+    check(!rigid.contacts.empty() && !rigid.contacts[0].penaltyFactor, "opcao de plano rigido: sem fator de penalidade");
+
+    // lista de problemas ja preenchida pelo chamador: nao pode cair nem perder o modelo
+    std::vector<Issue> previous = {{Issue::Kind::Invalid, "outro.campo", "problema anterior"}};
+    const JointModel after = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), previous);
+    check(!after.contacts.empty() && previous.size() == 1, "lista de problemas ja preenchida: a base e gerada", static_cast<double>(previous.size()), 1.0);
 }
 
 void sealAnalysis()
@@ -2638,6 +2679,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

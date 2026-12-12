@@ -285,7 +285,9 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
     const std::size_t before = issues.size();
     need(p.anchorEffectiveLength, "anchorEffectiveLength", true);
     need(p.concreteModulus, "concreteModulus", true);
-    need(p.concreteDepth, "concreteDepth", true);
+    if (p.concreteDepth) {
+        need(p.concreteDepth, "concreteDepth", true);
+    }
     need(p.axialForce, "axialForce", false);
     if (issues.size() != before) {
         return {};
@@ -293,19 +295,29 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
     TStubParameters row = p.stub;
     row.boltGripLength = p.anchorEffectiveLength;
     row.tension = std::abs(*p.axialForce);
-    JointModel model = buildTStub(row, issues);
+    std::vector<Issue> mine;   // o T-stub devolve modelo vazio quando a lista ja vem preenchida
+    JointModel model = buildTStub(row, mine);
+    issues.insert(issues.end(), mine.begin(), mine.end());
     if (issues.size() != before) {
         return model;
     }
-    // apoio elastico do concreto: rigidez por area Ec / h; o nucleo usa fator x E / t da chapa
-    model.contacts[0].penaltyFactor = *p.concreteModulus * *p.stub.flangeThickness / (*p.stub.E * *p.concreteDepth);
+    // apoio elastico do concreto, so compressao: rigidez por area Ec / h; o nucleo usa fator x E / t da chapa
+    // h da geometria: k13 da EN 1993-1-8, Tab. 6.11, k13 = Ec raiz(beff leff) / (1,275 E), sobre a area beff leff; c = 1,25 tp (Nota 1)
+    const double beff = std::min(*p.stub.webThickness + 2.5 * *p.stub.flangeThickness, *p.stub.flangeWidth);
+    const double depth = p.concreteDepth ? *p.concreteDepth : 1.275 * std::sqrt(beff * *p.stub.length);
+    if (!p.rigidSupport) {
+        model.contacts[0].penaltyFactor = *p.concreteModulus * *p.stub.flangeThickness / (*p.stub.E * depth);
+    }
     if (*p.axialForce < 0.0) {
         model.loadCases[0].id = "compressao";
         model.loadCases[0].loads[0].id = "compressao";
         model.loadCases[0].loads[0].force = -model.loadCases[0].loads[0].force;
     }
     model.assumptions.push_back("base de pilar: uma alma sobre a placa (T-stub equivalente, EN 1993-1-8, 6.2.4 e 6.2.6); chumbador so trabalha em tracao");
-    model.assumptions.push_back("base de pilar: apoio so-compressao com a rigidez Ec/h informada; SOMENTE O ACO e verificado: verificar o concreto a parte (esmagamento, arrancamento e ancoragem)");
+    const std::string support = p.rigidSupport ? "plano rigido (opcao)"
+                                : p.concreteDepth ? "elastico, rigidez Ec/h com h informado"
+                                                  : "elastico, rigidez Ec/h com h = 1,275 raiz(beff leff) (EN 1993-1-8, Tab. 6.11, k13; c = 1,25 tp)";
+    model.assumptions.push_back("base de pilar: apoio so-compressao " + support + "; SOMENTE O ACO e verificado: verificar o concreto a parte (esmagamento, arrancamento e ancoragem)");
     stampGenerated(model, "baseplate");
     return model;
 }

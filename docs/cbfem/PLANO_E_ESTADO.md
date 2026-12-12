@@ -51,7 +51,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 | Item | Estado | Commit | Prova | Observação |
 |---|---|---|---|---|
-| R1 apoio da base | a fazer | — | — | o código já tem apoio só em compressão; falta derivar da geometria |
+| R1 apoio da base | em andamento | — | FV (queda e 5 falhas); falta o caso NBR 6.7 | o código já tem apoio só em compressão; falta derivar da geometria |
 | R2 solda à malha | a fazer | — | — | definitivo pelo S1c |
 | R3 rigidez do chumbador | a fazer | — | — | — |
 | R4 Kv do parafuso | a fazer | — | — | — |
@@ -60,7 +60,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | R7 limite de 5 % e aços | a fazer | — | — | — |
 | R8 introdução da carga | a fazer | — | — | — |
 | R9 classificação NBR | a fazer | — | — | parece já atendido; conferir |
-| R10 alavanca pela NBR | em andamento | — | cálculo manual feito; CBFEM em modo produto a medir | — |
+| R10 alavanca pela NBR | feito | (este commit) | manual e medição em CASOS_REFERENCIA 1.8; 2 ATENÇÃO, 2 REPROVADO (para menos) | — |
 
 ## Adendo 14 (depois do R2; antes de C3 e D)
 

@@ -127,6 +127,19 @@ Teste `cbfem_joint_tests base-sensibilidade` com `CBFEM_DIAG=1` (só mede). Caso
 
 Modo: plastificação da chapa em todos. A rigidez do apoio, em faixa de vinte vezes, muda 2 %; a malha de 3 para 4 mm, 1,5 %. **Veredito contra o ramo do caso: REPROVADO (+60,5 % com a rigidez documentada), INDICATIVO.** O modelo desenvolve alavanca (chumbadores recebem 1,29 vez a carga), que o ramo sem alavanca da EN ignora. Os parâmetros não foram ajustados. Malhas de 6 e 8 mm não convergem: registrar no estudo de perfis de malha (14, S5).
 
+### 1.8 NBR 8800:2024, 6.3.5, contra o CBFEM em modo produto (Adendo 13, R10)
+
+Manual: inversão da espessura mínima de 6.3.5.4 (ver `REVISAO_MODELAGEM.md`). Solda: 0,6 fw / 1,35 sobre os dois filetes, sem acréscimo direcional. CBFEM: `cbfem_joint_tests nbr-alavanca` com `CBFEM_DIAG=1` (mede; γ = 1,10 e 1,35, Abe = 0,75 Ab). Critério 5/10 %.
+
+| Caso | NBR placa/parafuso (kN) | NBR solda (kN) | Manual que governa (kN) | CBFEM produto (kN) | Diferença | Veredito |
+|---|---|---|---|---|---|---|
+| T-stub tf = 10 | 47,06 | 320 | 47,06 | 42,66 | −9,3 % | ATENÇÃO |
+| T-stub tf = 20 | 188,25 | 320 | 188,25 | 159,96 | −15,0 % | REPROVADO |
+| T-stub tf = 30 | 333,54 | 432 | 333,54 | 306,75 (parafuso) | −8,0 % | ATENÇÃO |
+| Chapa de extremidade | 246,45 | 230,4 | 230,4 | 201,20 (solda) | −12,7 % | REPROVADO |
+
+Todas as diferenças são para menos. Este quadro é do **modo produto pela NBR** e não substitui o quadro da seção 2 (modo comparação, EN).
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
