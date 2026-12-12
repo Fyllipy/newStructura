@@ -2175,6 +2175,39 @@ void sealData()
     std::printf("[medida] %zu parametros por caso\n", names.size());
 }
 
+void sealAnalysis()
+{
+    for (const auto &c : sealCases()) {
+        const auto [difference, v] = sealMeasure(c);
+        for (const auto &e : cbfem::referenceCases()) {
+            if (e.id == c.id) {
+                check(e.verdict == v, "veredito do registro = veredito medido (" + c.id + "): " + e.verdict + " / " + v);
+                near(e.differencePercent, 100.0 * difference, 1e-3, "diferenca do registro = a medida (" + c.id + ")");   // 4 casas impressas
+            }
+        }
+    }
+    std::vector<Issue> issues;
+    // T-stub tf10, malha padrao: ATENCAO, indicativo, com o motivo
+    {
+        const JointModel m = cbfem::templates::buildTStub(bookTStub(10.0), issues);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok && r.indicative && r.reference.status == "attention" && r.reference.verdict == "ATENCAO",
+              "T-stub tf10 na malha padrao: ATENCAO, indicativo (" + cbfem::referenceStatusText(r.reference) + ")");
+        check(cbfem::referenceStatusText(r.reference).rfind("ATENCAO (caso tstub-tf10-m4, diferenca +5.1 %)", 0) == 0, "texto: " + cbfem::referenceStatusText(r.reference));
+    }
+    {
+        const JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok && !r.indicative && r.reference.status == "validated" && r.reference.inDomain, "T-stub tf20: validado, nao indicativo");
+        check(cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m4)", "texto: " + cbfem::referenceStatusText(r.reference));
+    }
+    {
+        const JointModel g = cbfem::templates::buildGusset(gussetParameters(90.0), issues);
+        const JointResult r = cbfem::analyzeJoint(g);
+        check(r.indicative && r.reference.reason.find("SEM REFERENCIA") != std::string::npos, "gusset: indicativo, SEM REFERENCIA (" + r.reference.reason + ")");
+    }
+}
+
 void sealTests()
 {
     const auto &registry = cbfem::referenceCases();
@@ -2190,9 +2223,6 @@ void sealTests()
         if (!entry) {
             continue;
         }
-        const auto [difference, v] = sealMeasure(c);
-        check(entry->verdict == v, "veredito do registro = veredito medido (" + c.id + "): " + entry->verdict + " / " + v);
-        near(entry->differencePercent, 100.0 * difference, 1e-3, "diferenca do registro = a medida (" + c.id + ")");   // 0,1 % do valor: 4 casas impressas
         const auto f = cbfem::referenceFeatures(c.model);
         bool same = f.size() == entry->features.size();
         for (std::size_t i = 0; same && i < f.size(); ++i) {
@@ -2202,24 +2232,12 @@ void sealTests()
         check(entry->typology == c.model.typology, "tipologia do gerador = a do registro (" + c.id + ")");
         const cbfem::ReferenceAssessment a = cbfem::assessReference(c.model);
         check(a.fromGenerator && a.inDomain && a.distanceToDomain == 0.0 && a.caseId == c.id, "o proprio caso: gerado, dentro do dominio, distancia 0, caso " + c.id + " (" + a.caseId + ")");
-        check(a.status == (v == "VALIDADO" ? "validated" : "attention"), "estado do proprio caso (" + c.id + "): " + a.status);
-    }
-    // T-stub tf10, malha padrao: ATENCAO, indicativo, com o motivo
-    {
-        std::vector<Issue> issues;
-        const JointModel m = cbfem::templates::buildTStub(bookTStub(10.0), issues);
-        const JointResult r = cbfem::analyzeJoint(m);
-        check(r.status == JointStatus::Ok && r.indicative && r.reference.status == "attention" && r.reference.verdict == "ATENCAO",
-              "T-stub tf10 na malha padrao: ATENCAO, indicativo (" + cbfem::referenceStatusText(r.reference) + ")");
-        check(cbfem::referenceStatusText(r.reference).rfind("ATENCAO (caso tstub-tf10-m4, diferenca +5.1 %)", 0) == 0, "texto: " + cbfem::referenceStatusText(r.reference));
+        check(a.status == (entry->verdict == "VALIDADO" ? "validated" : "attention"), "estado do proprio caso (" + c.id + "): " + a.status);
     }
     // T-stub tf20 na malha padrao: validado, indicative = false
     {
         std::vector<Issue> issues;
         const JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
-        const JointResult r = cbfem::analyzeJoint(m);
-        check(r.status == JointStatus::Ok && !r.indicative && r.reference.status == "validated" && r.reference.inDomain, "T-stub tf20: validado, nao indicativo");
-        check(cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m4)", "texto: " + cbfem::referenceStatusText(r.reference));
         // dentro do dominio, entre dois casos (tf25): gerado, dentro
         auto p25 = bookTStub(25.0);
         const cbfem::ReferenceAssessment a25 = cbfem::assessReference(cbfem::templates::buildTStub(p25, issues));
@@ -2260,9 +2278,6 @@ void sealTests()
         std::vector<Issue> issues;
         check(cbfem::templates::buildGusset(gussetParameters(90.0), issues).typology == "gusset", "gerador do gusset carimba a tipologia");
         check(cbfem::templates::buildDoubleAngle(angleParameters(), issues).typology == "doubleangle", "gerador da cantoneira dupla carimba a tipologia");
-        const JointModel g = cbfem::templates::buildGusset(gussetParameters(90.0), issues);
-        const JointResult r = cbfem::analyzeJoint(g);
-        check(r.indicative && r.reference.reason.find("SEM REFERENCIA") != std::string::npos, "gusset: indicativo, SEM REFERENCIA (" + r.reference.reason + ")");
     }
 }
 
@@ -2297,6 +2312,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
