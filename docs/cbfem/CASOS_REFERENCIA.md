@@ -35,6 +35,8 @@ m = 38,96; e = 50,00; n = 48,70; Mpl = 2 726 400 N·mm; modo 1 = 339,06; modo 2 
 ### 1.3 Solda em filete a 0°, 45° e 90° (NBR 8800:2024, Tabela 9, modo produto)
 Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator direcional: Rd = 0,6 fw a L / γw2 = 0,6 · 485 · 8 · 30 / 1,35 = **51,733 kN**, independente da direção da linha.
 
+**O que este caso valida e o que não valida (Adendo 10, 1.3a).** A capacidade do elemento de solda é calibrada pela MESMA fórmula do cálculo manual (Y = 0,6 fw / γw2 na garganta). Por isso a diferença de 0,00 % NÃO é independência e NÃO valida a resistência do material da solda. O caso valida só (i) a distribuição dos comprimentos tributários (soma exata do trecho, em qualquer ângulo) e (ii) o caminho de carga da chapa soldada até o cordão, sem perda nem ganho de resistência pela malha ou pela ligação ao nó da base.
+
 ### 1.4 Emenda parafusada em cisalhamento (EN 1993-1-8, Tab. 3.4)
 2 × M16 8.8 em cisalhamento simples, As = 157: Fv,Rd = 0,6 fub As / γM2 = 60,288 kN por parafuso → **120,576 kN**. A NBR 8800:2024 não foi usada porque o caso é de comparação (EN) com as mesmas entradas do teste existente.
 
@@ -78,6 +80,11 @@ Diferença (CBFEM − manual) nos seis casos com chapa (T-stub e chapa de extrem
 Sem fórmula de cálculo manual disponível (resultado continua INDICATIVO; nenhuma referência foi inventada): chapas com contorno livre (recortes, arcos), gusset e cantoneira dupla com geometria arbitrária, flexão fora do plano de chapas soldadas (mecanismo declarado), cargas combinadas além do momento puro (A2.1, só a solução fechada do balanço), contato chapa-chapa em geometrias sem fórmula, e a tipologia "emenda de viga" com excentricidade (só capacidade igual ao cisalhamento puro).
 
 **Limite conhecido, medido (Adendo 9, item 3): My em haste soldada fora do centro (u = 15 e u = 30, largura 30 mm, base de 60 mm).** Com a mola de rotação de 1e-5 de E·t²·L (a adotada), a análise NÃO converge: "numero maximo de passos atingido", sem fator no limite, equilíbrio no último passo 2,2e-10 (u = 15) e 1,8e-8 (u = 30), cerca de 8 min por caso. A mola não foi alterada por causa disso (regra do revisor). O grupo `solda-paralela` não afirma esses dois casos; os demais esforços (Fz, Fx, Mz) convergem em todas as posições, e Fy e Mx são mecanismo declarado.
+
+**Hipóteses para a correção numérica do My fora do centro (Adendo 10, 1.4; NÃO implementadas, ficam para a próxima rodada):**
+1. Mola de rotação: o eixo da mola é o da linha de solda; com My (giro em torno de um eixo no plano da base, não paralelo à linha) a rigidez de 1e-5 E·t²·L pode ser pequena demais frente à rigidez de flexão da haste, e o passo fica no patamar. Teste: medir a sensibilidade do patamar à mola (1e-5, 1e-4) só nesses dois casos, sem mudar o padrão.
+2. Passo adaptativo: "numero maximo de passos atingido" com equilíbrio já em 1e-8 a 1e-10 indica passos muito pequenos perto de um mecanismo parcial. Teste: critério de parada por trabalho plástico acumulado ou por fator de carga estacionário, em vez de contagem de passos.
+3. Mecanismo parcial: se a flexão da haste em torno de um eixo no plano da base for de fato um mecanismo sem contato com a base (como Fy e Mx), o caso deveria ser declarado mecanismo, e não ficar no patamar. Teste: detectar o patamar (fator de carga estacionário com deslocamento crescendo) e reportar "mecanismo" no mesmo ponto em que Fy e Mx são reportados.
 
 ### 4.1 Modelos paramétricos (2.3), teste `cbfem_joint_tests modelos-novos`
 
