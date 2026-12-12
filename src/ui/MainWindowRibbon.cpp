@@ -638,6 +638,7 @@ void MainWindow::createRibbon()
 #if defined(STRUCTURA_CBFEM_UI)
         QAction *cbfemAction = Structura::Cbfem::createLauncherAction(this, QCoreApplication::applicationDirPath());
         cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
+        cbfemAction->setEnabled(cbfemAction->isEnabled() && Structura::App::Edition::kCommercial);   // o modulo e so da Comercial (D9)
 #endif
         calc->addGroup(tr("Ligações e mistas"), {item(m_connectionManagerAction, tr("Gerenciador"), true),
                                                  item(m_newConnectionAction, tr("Nova"), true),
