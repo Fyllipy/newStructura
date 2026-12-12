@@ -77,6 +77,8 @@ Diferença (CBFEM − manual) nos seis casos com chapa (T-stub e chapa de extrem
 
 Sem fórmula de cálculo manual disponível (resultado continua INDICATIVO; nenhuma referência foi inventada): chapas com contorno livre (recortes, arcos), gusset e cantoneira dupla com geometria arbitrária, flexão fora do plano de chapas soldadas (mecanismo declarado), cargas combinadas além do momento puro (A2.1, só a solução fechada do balanço), contato chapa-chapa em geometrias sem fórmula, e a tipologia "emenda de viga" com excentricidade (só capacidade igual ao cisalhamento puro).
 
+**Limite conhecido, medido (Adendo 9, item 3): My em haste soldada fora do centro (u = 15 e u = 30, largura 30 mm, base de 60 mm).** Com a mola de rotação de 1e-5 de E·t²·L (a adotada), a análise NÃO converge: "numero maximo de passos atingido", sem fator no limite, equilíbrio no último passo 2,2e-10 (u = 15) e 1,8e-8 (u = 30), cerca de 8 min por caso. A mola não foi alterada por causa disso (regra do revisor). O grupo `solda-paralela` não afirma esses dois casos; os demais esforços (Fz, Fx, Mz) convergem em todas as posições, e Fy e Mx são mecanismo declarado.
+
 ### 4.1 Modelos paramétricos (2.3), teste `cbfem_joint_tests modelos-novos`
 
 | Modelo | Comparação | Tolerância do teste | Situação |
