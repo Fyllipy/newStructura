@@ -142,3 +142,8 @@ Campos novos da v3 (todos opcionais; ausentes = `custom` e `new`):
 5. `limits.timeSeconds` e `limits.maxSteps` (opcionais) não são parte do modelo: pedem tempo limite e máximo de passos por caso ao host (Adendo 10, 1.4). Resultado v3: `failureCode` ∈ {`timeout`, `maxSteps`, `noConvergence`, `cancelled`, `failed`} quando `status` = `failed`.
 
 **Resultado `structura.cbfem.result` versão 3:** inclui `reference` ({`caseId`, `verdict`, `inDomain`, `distanceToDomain`, `status`, `fromGenerator`, `differencePercent`, `reason`, `outside`, `text`}) e `indicative` = falso somente com `reference.status` = `validated`. Ver CASOS_REFERENCIA.md, 5.1.
+
+## Memorial do lado do motor (Adendo 10, 2.4)
+`cbfem_memorial <pasta>` lê `input.json` e `result.json` e grava `memorial.md` e `memorial.html` na mesma pasta (saída 0; 2 = arquivo ausente ou inválido). Não calcula e não exige direito de uso. Conteúdo: resumo e selo, entradas, malha e medida, tabelas por componente, momento-rotação (tabela; no HTML também o gráfico), lista de materiais das peças do modelo e premissas. Campo ausente sai como ⊘; todo texto dos arquivos é escapado. Massa: 7850 kg/m³, só das chapas; parafusos e soldas sem massa.
+
+**PDF e DOC: não implementados.** Candidatas, só avaliadas pelo que se conhece das licenças (nada instalado; conferir o texto antes de adotar): HTML impresso em PDF pelo próprio Qt (`QTextDocument` + `QPdfWriter`, LGPL, já no projeto, sem SVG completo); libharu (zlib/libpng, só PDF, desenho manual); DuckX (MIT, DOCX simples). Caminho sugerido: Qt para PDF, sem dependência nova; para Word, avaliar o exportador `.docx` que o Structura já usa no memorial dele.

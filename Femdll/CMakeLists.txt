@@ -127,6 +127,14 @@ target_link_libraries(cbfem_host_tests PRIVATE cbfem_json cbfem_templates cbfem_
 add_dependencies(cbfem_host_tests cbfem_host)
 add_test(NAME cbfem_host_tests COMMAND cbfem_host_tests $<TARGET_FILE:cbfem_host>)
 
+# memorial do lado do motor (Adendo 10, 2.4): so le input.json e result.json
+add_executable(cbfem_memorial src/cbfem/host/cbfem_memorial.cpp src/cbfem/host/memorial.cpp src/cbfem/host/memorial.h)
+target_link_libraries(cbfem_memorial PRIVATE cbfem_json)
+add_executable(cbfem_memorial_tests tests/cbfem_memorial_tests.cpp src/cbfem/host/memorial.cpp)
+target_include_directories(cbfem_memorial_tests PRIVATE src/cbfem/host)
+target_link_libraries(cbfem_memorial_tests PRIVATE cbfem_json)
+add_test(NAME cbfem_memorial_tests COMMAND cbfem_memorial_tests)
+
 add_executable(cbfem_tests tests/cbfem_tests.cpp)
 target_link_libraries(cbfem_tests PRIVATE cbfem_core)
 add_test(NAME cbfem_tests COMMAND cbfem_tests)

@@ -273,6 +273,43 @@ JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues
     return model;
 }
 
+JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues)
+{
+    const auto need = [&](const Real &value, const char *name, bool positive) {
+        if (!value) {
+            issues.push_back({Issue::Kind::Missing, std::string("baseplate.") + name, "FALTA INFORMAR"});
+        } else if (!std::isfinite(*value) || (positive ? !(*value > 0.0) : *value == 0.0)) {
+            issues.push_back({Issue::Kind::Invalid, std::string("baseplate.") + name, positive ? "DADO INVALIDO: deve ser positivo" : "DADO INVALIDO: nao pode ser zero"});
+        }
+    };
+    const std::size_t before = issues.size();
+    need(p.anchorEffectiveLength, "anchorEffectiveLength", true);
+    need(p.concreteModulus, "concreteModulus", true);
+    need(p.concreteDepth, "concreteDepth", true);
+    need(p.axialForce, "axialForce", false);
+    if (issues.size() != before) {
+        return {};
+    }
+    TStubParameters row = p.stub;
+    row.boltGripLength = p.anchorEffectiveLength;
+    row.tension = std::abs(*p.axialForce);
+    JointModel model = buildTStub(row, issues);
+    if (issues.size() != before) {
+        return model;
+    }
+    // apoio elastico do concreto: rigidez por area Ec / h; o nucleo usa fator x E / t da chapa
+    model.contacts[0].penaltyFactor = *p.concreteModulus * *p.stub.flangeThickness / (*p.stub.E * *p.concreteDepth);
+    if (*p.axialForce < 0.0) {
+        model.loadCases[0].id = "compressao";
+        model.loadCases[0].loads[0].id = "compressao";
+        model.loadCases[0].loads[0].force = -model.loadCases[0].loads[0].force;
+    }
+    model.assumptions.push_back("base de pilar: uma alma sobre a placa (T-stub equivalente, EN 1993-1-8, 6.2.4 e 6.2.6); chumbador so trabalha em tracao");
+    model.assumptions.push_back("base de pilar: apoio so-compressao com a rigidez Ec/h informada; SOMENTE O ACO e verificado: verificar o concreto a parte (esmagamento, arrancamento e ancoragem)");
+    stampGenerated(model, "baseplate");
+    return model;
+}
+
 JointModel buildGusset(const GussetParameters &p, std::vector<Issue> &issues)
 {
     JointModel model;

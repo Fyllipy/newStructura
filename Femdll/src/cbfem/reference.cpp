@@ -178,6 +178,7 @@ std::vector<std::string> referenceFeatureNames()
                           "meshSecondary", "holeDivisions", "radialDivisions", "meshRuleMax"}) {
         n.push_back(std::string("criterion.") + k);
     }
+    n.push_back("contact.penaltyFactor");   // rigidez do apoio (base de pilar)
     return n;
 }
 
@@ -234,6 +235,7 @@ std::vector<double> referenceFeatures(const JointModel &m)
                        opt(m.criterion.gammaWeld), opt(m.criterion.betaWeld), m.numerics.thickness ? static_cast<double>(*m.numerics.thickness) : -1.0,
                        m.numerics.weldRotationSpring ? 1.0 : 0.0, opt(m.mesh.elementSize), opt(m.mesh.secondaryElementSize), static_cast<double>(m.mesh.holeDivisions),
                        static_cast<double>(m.mesh.radialDivisions), opt(m.meshRule.maximumElementSize)});
+    f.push_back(m.contacts.empty() ? -1.0 : opt(m.contacts[0].penaltyFactor));
     return f;
 }
 
@@ -309,6 +311,11 @@ ReferenceAssessment assessReference(const JointModel &m)
     a.differencePercent = best->differencePercent;
     if (!a.inDomain) {
         a.reason = "fora do dominio de validacao (" + a.outside.front() + (a.outside.size() > 1 ? " e outros" : "") + ")";
+    } else if (a.verdict == "REPROVADO") {
+        // diferenca grande demais: nao e "atencao", o resultado segue indicativo
+        char text[96];
+        std::snprintf(text, sizeof text, "caso %s REPROVADO (diferenca %+.1f %%)", a.caseId.c_str(), a.differencePercent);
+        a.reason = text;
     } else if (a.verdict != "VALIDADO") {
         a.status = "attention";
         char text[96];

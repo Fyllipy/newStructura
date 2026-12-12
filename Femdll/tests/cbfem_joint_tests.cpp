@@ -2085,6 +2085,22 @@ void mutationSurvivors()
 
 // ---------------------------------------------------------------- Adendo 10, 1.2: selo "validado" com dominio de validade
 
+// Base de pilar (Adendo 10, 2.1): gerador, apoio so-compressao, chumbador so em tracao, caso manual sem efeito alavanca
+cbfem::templates::BasePlateParameters basePlate(double tp, double force)
+{
+    cbfem::templates::BasePlateParameters p;
+    p.stub = bookTStub(tp);
+    p.stub.webThickness = 12.0;
+    p.stub.weldThroat = 10.0;
+    p.stub.boltGripLength.reset();
+    p.stub.tension.reset();
+    p.anchorEffectiveLength = 450.0;
+    p.concreteModulus = 30000.0;
+    p.concreteDepth = 200.0;
+    p.axialForce = force;
+    return p;
+}
+
 struct SealCase {
     std::string id, typology, manual;
     JointModel model;
@@ -2140,6 +2156,21 @@ std::vector<SealCase> sealCases()
         c.manualN = 2.0 * 0.6 * 800.0 * 157.0 / 1.25;
         c.manualMode = 3;
         c.loadN = *spliceParameters().force;
+        list.push_back(std::move(c));
+    }
+    for (const double tp : {30.0}) {
+        // base tracionada, chumbador longo (Lb > Lb*, sem alavanca): min(2 Mpl/m; 2 Ft,Rd)
+        std::vector<Issue> issues;
+        SealCase c;
+        c.id = "baseplate-tf" + std::to_string(static_cast<int>(tp));
+        c.typology = "baseplate";
+        c.manual = "EN 1993-1-8, Tab. 6.2, modo 1-2 (base sem alavanca, CASOS_REFERENCIA.md, 1.5)";
+        c.model = cbfem::templates::buildBasePlate(basePlate(tp, 100000.0), issues);
+        const double m = 0.5 * (165.0 - 12.0) - 0.8 * std::sqrt(2.0) * 10.0;
+        const double plate = 2.0 * (100.0 * tp * tp * 235.0 / 4.0) / m, anchors = 2.0 * 0.9 * 800.0 * 353.0 / 1.25;
+        c.manualN = std::min(plate, anchors);
+        c.manualMode = plate < anchors ? 1 : 3;
+        c.loadN = 100000.0;
         list.push_back(std::move(c));
     }
     return list;
@@ -2306,6 +2337,69 @@ void sealFingerprint()
     near(far.distanceToDomain, 0.2, 1e-9, "tf36: distancia = 6/30");
 }
 
+void basePlateTests()
+{
+    std::vector<Issue> issues;
+    for (const auto &[name, clear] : std::vector<std::pair<const char *, std::function<void(cbfem::templates::BasePlateParameters &)>>> {
+             {"anchorEffectiveLength", [](auto &p) { p.anchorEffectiveLength.reset(); }}, {"concreteModulus", [](auto &p) { p.concreteModulus.reset(); }},
+             {"concreteDepth", [](auto &p) { p.concreteDepth.reset(); }}, {"axialForce", [](auto &p) { p.axialForce.reset(); }}}) {
+        auto p = basePlate(30.0, 100000.0);
+        clear(p);
+        std::vector<Issue> missing;
+        cbfem::templates::buildBasePlate(p, missing);
+        check(has(missing, Issue::Kind::Missing, std::string("baseplate.") + name), std::string("base: falta ") + name);
+    }
+    for (const double bad : {0.0, -5.0}) {
+        auto p = basePlate(30.0, 100000.0);
+        p.concreteDepth = bad;
+        std::vector<Issue> invalid;
+        cbfem::templates::buildBasePlate(p, invalid);
+        check(has(invalid, Issue::Kind::Invalid, "baseplate.concreteDepth"), "base: profundidade nao positiva e invalida");
+    }
+    const JointModel m = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues);
+    check(issues.empty() && cbfem::validateJointModel(m).empty(), "base: modelo aceito");
+    if (m.boltGroups.size() != 1 || m.contacts.size() != 1 || m.loadCases.size() != 1) {
+        check(false, "base: um grupo de chumbadores, um contato e um caso");
+        return;
+    }
+    check(m.typology == "baseplate" && !m.generatorSignature.empty(), "base: tipologia e assinatura");
+    near(*m.boltGroups[0].gripLength, 450.0, 1e-9, "base: grip = Lb");
+    near(m.contacts[0].penaltyFactor.value_or(0.0), 30000.0 * 30.0 / (210000.0 * 200.0), 1e-12, "base: rigidez do apoio = Ec/h");
+    near(m.loadCases[0].loads[0].force.z(), 25000.0, 1e-9, "base: um quarto do arrancamento");
+    check(std::any_of(m.assumptions.begin(), m.assumptions.end(), [](const std::string &a) { return a.find("verificar o concreto a parte") != std::string::npos; }),
+          "base: aviso do concreto");
+    // o caso de referencia da base foi REPROVADO (+59,6 %): a tela nao pode mostrar so "atencao"
+    const cbfem::ReferenceAssessment seal = cbfem::assessReference(m);
+    check(seal.inDomain && seal.caseId == "baseplate-tf30" && seal.status == "indicative" && seal.reason.find("REPROVADO") != std::string::npos,
+          "base: caso reprovado aparece como indicativo, com o motivo (" + seal.status + ": " + seal.reason + ")");
+
+    const JointResult pull = cbfem::analyzeJoint(m);
+    double anchor = 0.0;
+    for (const auto &b : pull.bolts) {
+        anchor += b.force;
+    }
+    check(pull.status == JointStatus::Ok && anchor > 0.0 && pull.equilibriumError < 1e-6, "base: arrancamento resolve e traciona o chumbador");
+    // manual (EN 1993-1-8, 6.2.4, sem alavanca): m = 0,5 (165 - 12) - 0,8 raiz(2) 10; Mpl = 100 x 30^2 x 235 / 4; F = 2 Mpl / m
+    const double manual = 2.0 * (100.0 * 900.0 * 235.0 / 4.0) / (0.5 * (165.0 - 12.0) - 0.8 * std::sqrt(2.0) * 10.0);
+    const double capacity = pull.loadFactorAtLimit * 100000.0;
+    const double difference = 100.0 * (capacity / manual - 1.0);
+    std::printf("[base] manual %.2f kN, CBFEM %.2f kN, diferenca %+.2f %%, chumbador/aplicado %.3f\n", manual / 1e3, capacity / 1e3, difference, 2.0 * anchor / capacity);
+    // o manual despreza a alavanca (Lb > Lb*): e o limite inferior. O superior e o modo 1 com alavanca, ~4 Mpl / m
+    check(capacity > 0.98 * manual && capacity < 2.0 * manual, "base: capacidade entre os limites sem e com alavanca", capacity / 1e3, manual / 1e3);
+    auto slender = basePlate(30.0, 100000.0);
+    slender.anchorEffectiveLength = 10000.0;   // chumbador muito flexivel: a alavanca some
+    const JointResult free_ = cbfem::analyzeJoint(cbfem::templates::buildBasePlate(slender, issues));
+    const double freeCapacity = free_.loadFactorAtLimit * 100000.0, prying = free_.bolts.empty() ? 0.0 : 2.0 * free_.bolts[0].force / freeCapacity;
+    check(std::abs(prying - 1.0) < 0.02 && std::abs(freeCapacity / manual - 1.0) < 0.15, "base: sem alavanca fica proximo de 2 Mpl/m", freeCapacity / 1e3, manual / 1e3);
+
+    const JointResult push = cbfem::analyzeJoint(cbfem::templates::buildBasePlate(basePlate(30.0, -100000.0), issues));
+    double anchorPush = 0.0;
+    for (const auto &b : push.bolts) {
+        anchorPush += b.force;
+    }
+    check(push.status == JointStatus::Ok && std::abs(anchorPush) < 1.0 && push.equilibriumError < 1e-6, "base: compressao vai pelo apoio, chumbador sem forca", anchorPush, 0.0);
+}
+
 void sealAnalysis()
 {
     for (const auto &c : sealCases()) {
@@ -2363,7 +2457,7 @@ void sealTests()
         check(entry->typology == c.model.typology, "tipologia do gerador = a do registro (" + c.id + ")");
         const cbfem::ReferenceAssessment a = cbfem::assessReference(c.model);
         check(a.fromGenerator && a.inDomain && a.distanceToDomain == 0.0 && a.caseId == c.id, "o proprio caso: gerado, dentro do dominio, distancia 0, caso " + c.id + " (" + a.caseId + ")");
-        check(a.status == (entry->verdict == "VALIDADO" ? "validated" : "attention"), "estado do proprio caso (" + c.id + "): " + a.status);
+        check(a.status == (entry->verdict == "VALIDADO" ? "validated" : (entry->verdict == "REPROVADO" ? "indicative" : "attention")), "estado do proprio caso (" + c.id + "): " + a.status);
     }
     // T-stub tf20 na malha padrao: validado, indicative = false
     {
@@ -2443,6 +2537,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

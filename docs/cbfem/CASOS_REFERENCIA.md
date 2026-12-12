@@ -56,6 +56,25 @@ Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator d
 ### 1.4 Emenda parafusada em cisalhamento (EN 1993-1-8, Tab. 3.4)
 2 × M16 8.8 em cisalhamento simples, As = 157: Fv,Rd = 0,6 fub As / γM2 = 60,288 kN por parafuso → **120,576 kN**. A NBR 8800:2024 não foi usada porque o caso é de comparação (EN) com as mesmas entradas do teste existente.
 
+### 1.5 Base de pilar tracionada, sem efeito alavanca (EN 1993-1-8, 6.2.4 e Tab. 6.2; gerador `buildBasePlate`)
+Uma alma (tw = 12) sobre placa de base tp = 30, bf = 300, leff = 100, chumbadores M24 (As = 353, fub = 800) a 165 mm, Lb = 450 mm, filete a = 10, fy = 235, apoio com Ec = 30000 e profundidade 200 mm. m = 0,5 (165 − 12) − 0,8 √2 · 10 = 65,19 mm; Mpl = 5 287 500 N·mm; Lb* = 8,8 m³ As / (leff tp³) = 319 mm < Lb, logo a norma dispensa a alavanca: F = min(2 Mpl/m; 2 Ft,Rd; N da alma) = min(**162,23**; 406,66; 282,00) kN, modo 1-2.
+
+**CBFEM (medida b): 258,98 kN, +59,64 %, veredito REPROVADO.** A tela mostra INDICATIVO com o motivo (um caso REPROVADO não aparece como ATENÇÃO).
+
+Diagnóstico (chumbador e apoio variados; não são casos de referência):
+
+| tp | Lb (mm) | h do apoio (mm) | CBFEM (kN) | Sobre 2 Mpl/m | 2 F_chumbador / F |
+|---|---|---|---|---|---|
+| 30 | 450 | 200 | 258,98 | +59,6 % | 1,293 |
+| 30 | 2000 | 200 | 196,83 | +21,3 % | 1,070 |
+| 30 | 10000 | 200 | 183,86 | +13,3 % | 1,001 |
+| 30 | 450 | 2000 | 238,11 | +46,8 % | 1,275 |
+| 40 | 450 | 200 | 293,11 | +1,6 % (governa a alma; +3,9 % sobre N da alma) | 1,000 |
+
+Leitura: a diferença vem principalmente do efeito alavanca, que o modelo desenvolve mesmo com Lb > Lb* (a fórmula da norma o despreza); sem alavanca restam +13 %, ainda fora da tolerância. A placa de 40 mm não valida a flexão da placa (quem governa é a alma) e por isso **não** foi registrada como caso validado. O teste `base-pilar` checa que o resultado fica entre 2 Mpl/m e 4 Mpl/m e que, com chumbador muito longo, a alavanca some (diferença < 15 %); esses limites foram escolhidos **depois** de ver os números.
+
+**Fora do escopo:** resistência do concreto, arrancamento e ancoragem (o modelo declara "verificar o concreto à parte"); pilar H completo (o núcleo não tem solda alma–mesa); momento na base; chumbador em cisalhamento.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
@@ -120,10 +139,10 @@ Sem fórmula de cálculo manual disponível (resultado continua INDICATIVO; nenh
 | Solda em filete (qualquer direção no plano da base) | 1.3 |
 | Emenda parafusada em cisalhamento | 1.4 |
 
-Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **FEITO (Adendo 10, 1.2):** o modelo e o JSON de entrada v3 carregam `typology`, `origin` e a assinatura do gerador; o resultado traz `reference` e `indicative` (falso só com estado `validated`). Estados exibidos: "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" e "INDICATIVO (motivo)". O T-stub tf10 na malha padrão sai como ATENÇÃO (+5,08 %). **NÃO FEITO ainda:** a tela de Verificação do `cbfem_app` (2.2) que exibe o selo.
+Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **FEITO (Adendo 10, 1.2):** o modelo e o JSON de entrada v3 carregam `typology`, `origin` e a assinatura do gerador; o resultado traz `reference` e `indicative` (falso só com estado `validated`). Estados exibidos: "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" e "INDICATIVO (motivo)". O T-stub tf10 na malha padrão sai como ATENÇÃO (+5,08 %). A tela de Verificação do `cbfem_app` exibe o selo (2.2, feito).
 
 ### 5.1 Domínio de validade por tipologia (Adendo 10, 1.2)
-O domínio de uma tipologia é a **caixa envolvente** (mínimo e máximo de cada um dos 58 parâmetros) dos seus casos de referência, em `Femdll/src/cbfem/reference_table.inc` (gerado por `cbfem_joint_tests referencia-selo-dados` e conferido por `referencia-selo`). Parâmetro igual em todos os casos é um ponto (o modelo precisa ter exatamente esse valor, com folga relativa de 1e-9). Entram também: número de chapas, parafusos e soldas, direção da força do caso, presença de momento, medida de deformação, limite de deformação, gamas, malha e regra de malha. **A carga não entra na assinatura do gerador, mas entra no domínio** (direção e momento).
+O domínio de uma tipologia é a **caixa envolvente** (mínimo e máximo de cada um dos 59 parâmetros; o 59º é a rigidez do apoio) dos seus casos de referência, em `Femdll/src/cbfem/reference_table.inc` (gerado por `cbfem_joint_tests referencia-selo-dados` e conferido por `referencia-selo`). Parâmetro igual em todos os casos é um ponto (o modelo precisa ter exatamente esse valor, com folga relativa de 1e-9). Entram também: número de chapas, parafusos e soldas, direção da força do caso, presença de momento, medida de deformação, limite de deformação, gamas, malha e regra de malha. **A carga não entra na assinatura do gerador, mas entra no domínio** (direção e momento).
 A distância ao domínio é o maior excesso relativo (excesso / valor do limite violado) entre os parâmetros fora da caixa; 0 = dentro. O caso mais próximo é o de menor distância euclidiana relativa entre os vetores de parâmetros. Estados: `validated` (gerado, não editado, dentro, veredito VALIDADO), `attention` (dentro, veredito ATENÇÃO) e `indicative` (qualquer outro caso, com o motivo). **A caixa é conservadora só em parte:** ela admite combinações entre dois casos que nunca foram calculadas (p. ex. espessura 25 mm com solda de 13,5 mm); isso é uma limitação declarada do critério provisório.
 
 **`tstub`** (5 caso(s)); faixas:
@@ -154,6 +173,8 @@ Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 1, `holes` = 1, `boltPositions`
 | (nenhuma: todos os parâmetros são pontos) | | |
 
 Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 0, `holes` = 4, `boltPositions` = 2, `contacts` = 0, `supports` = 3, `loadCases` = 1, `loads` = 1, `forceDirX` = 1, `forceDirY` = 0, `forceDirZ` = 0, `momentApplied` = 0, `plate0.thickness` = 20, `plate0.width` = 120, `plate0.height` = 80, `plate1.thickness` = 20, `plate1.width` = 120, `plate1.height` = 80, `material.fy` = 355, `material.fu` = 490, `material.E` = 210000, `material.nu` = 0.3, `bolt.diameter` = 16, `bolt.effectiveArea` = 157, `bolt.fub` = 800, `bolt.gripLength` = 40, `bolt.c1` = 0.0282686, `bolt.c2` = 9.84375, `bolt.shearArea` = 157, `bolt.shearFactor` = 0.6, `bolt.shearStiffness` = 200000, `criterion.strainMeasure` = 1, `criterion.strainLimit` = 0.05, `criterion.mode` = 1, `criterion.gammaPlate` = 1, `criterion.gammaConnector` = 1.25, `criterion.gammaWeld` = 1.25, `criterion.betaWeld` = 0.8, `criterion.weldRotationSpring` = 1, `criterion.meshSize` = 10, `criterion.meshSecondary` = 10, `criterion.holeDivisions` = 3, `criterion.radialDivisions` = 3.
+
+**`baseplate`** (1 caso, 1.5): domínio de um só ponto, veredito REPROVADO, portanto sempre INDICATIVO.
 
 **`gusset` e `doubleangle`:** sem caso de referência (SEM REFERÊNCIA): sempre INDICATIVO. **`custom`** e qualquer modelo editado depois do gerador (assinatura que não confere): sempre INDICATIVO. O `result.json` v3 devolve `reference` = {caseId, verdict (VALIDADO | ATENCAO | nenhum), inDomain, distanceToDomain, status, fromGenerator, differencePercent, reason, outside, text}; `indicative` = falso somente com `status` = `validated`.
 

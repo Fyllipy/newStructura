@@ -5,7 +5,7 @@
 
 /// Primeiro lote de modelos parametrizados alem do T-stub (Adendo 8, 2.3): emenda de viga em cisalhamento, chapa de extremidade (linha
 /// tracionada), cantoneira dupla e gusset. Cada funcao devolve um JointModel generico; falta de dado vira Issue (FALTA INFORMAR), nunca valor inferido.
-/// Base de pilar fica para depois (exige chumbadores e contato com concreto).
+/// Base de pilar: so a configuracao de uma alma sobre a placa (T-stub equivalente); pilar H completo ainda nao (nao ha solda alma-mesa).
 namespace cbfem::templates {
 
 /// Aco, criterio e malha, comuns aos modelos novos.
@@ -56,6 +56,17 @@ struct GussetParameters {
     Real force;
 };
 
+/// Base de pilar (Adendo 10, 2.1): uma alma soldada na placa de base, dois chumbadores, apoio so-compressao (Winkler) com a rigidez do
+/// concreto informada. So o ACO e verificado; o concreto e verificado a parte.
+struct BasePlateParameters {
+    TStubParameters stub;          ///< geometria, aco, chumbador (diametro, As, fub, c1, c2), solda e criterio; grip e esforco vem abaixo
+    Real anchorEffectiveLength;    ///< Lb do chumbador (EN 1993-1-8, Tab. 6.2)
+    Real concreteModulus;          ///< Ec, MPa
+    Real concreteDepth;            ///< profundidade equivalente do apoio elastico, mm
+    Real axialForce;               ///< N: positivo = arrancamento, negativo = compressao
+};
+
+JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues);
 JointModel buildSplice(const SpliceParameters &p, std::vector<Issue> &issues);
 JointModel buildDoubleAngle(const DoubleAngleParameters &p, std::vector<Issue> &issues);
 JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues);
