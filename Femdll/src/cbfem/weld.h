@@ -20,6 +20,7 @@ struct WeldLaw {
     double shearFactor {1.0};        ///< b
     double hardening {0.0};          ///< dY / d(deformacao plastica equivalente)
     double strainLimit {0.05};       ///< deformacao plastica equivalente limite (D6, PROVISORIO)
+    double normalLimit {0.0};        ///< > 0: |sigma| <= este valor, alem da superficie (EN 1993-1-8, 4.5.3.2); 0 = sem
 };
 
 /// Rigidez PROVISORIA da interface: o cordao deforma-se numa altura igual a garganta (E/a normal e G/a em cisalhamento).

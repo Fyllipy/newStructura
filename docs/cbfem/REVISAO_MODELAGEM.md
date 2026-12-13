@@ -59,6 +59,14 @@ E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
 **Sensibilidade (emenda 2 × M16 8.8, manual 120,58 kN):** informado 200 kN/mm: 119,54 kN (inalterado); padrão k11: 117,63 kN (−2,4 %).
 **Se revertida:** o campo volta a ser obrigatório.
 
+## R5 — Tensão normal na garganta (modo comparação)
+
+**Fonte:** EN 1993-1-8, 4.5.3.2(6): além da resultante, σ⊥ ≤ 0,9 fu / γM2, fu da parte mais fraca ligada.
+**Código:** `weld.cpp`: segunda superfície |σ| ≤ 0,9 fu / γM2, com projeção exata (só o limite, só a resultante, ou o canto); `joint_analysis.cpp` a liga no modo comparação. Modo produto (NBR, Tabela 9) não muda.
+**Provas:** no elemento: tração e compressão puras param em 259,2 MPa (fu 360, γ 1,25); cisalhamento puro inalterado; canto atende as duas.
+**Sensibilidade:** os oito casos de referência do selo não mudaram (nenhum é governado pela tensão normal da solda).
+**Se revertida:** só a resultante, como antes.
+
 ## R9 — Classificação pela NBR
 
 **Pergunta:** qual rigidez e quais limites no modo NBR?

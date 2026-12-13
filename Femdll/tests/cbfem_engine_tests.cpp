@@ -2,6 +2,7 @@
 #include "cbfem/analysis.h"
 #include "cbfem/elements.h"
 #include "cbfem/plate_mesh.h"
+#include "cbfem/weld.h"
 #include "cbfem_test_util.h"
 
 #include <algorithm>
@@ -577,6 +578,33 @@ void boltPreload()
 
 } // namespace
 
+// Adendo 13, R5: modo comparacao limita a tensao normal ao plano da garganta em separado (EN 1993-1-8, 4.5.3.2: 0,9 fu / gama M2)
+void weldNormalLimit()
+{
+    const double Y = 360.0, Yn = 259.2;
+    cbfem::WeldLaw law = cbfem::weldLaw(5.0, 210000.0, 0.3, Y, 3.0);
+    law.normalLimit = Yn;
+    // apoio rigido + um no; normal = z, cordao ao longo de x
+    const auto stress = [&](const cbfem::WeldLaw &used, double normal, double shear) {
+        cbfem::WeldElement element(-1, 0, fem::Vec3::Zero(), fem::Vec3::Zero(), fem::Vec3::UnitZ(), fem::Vec3::UnitX(), 100.0, used);
+        Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
+        u(2) = normal;
+        u(0) = shear;   // ao longo do cordao
+        cbfem::ElementEvaluation out;
+        element.evaluate(u, cbfem::Stage {}, out);
+        return element.stress();
+    };
+    near(std::abs(stress(law, 0.05, 0.0)(0)), Yn, 1e-9, "solda em tracao pura: sigma para em 0,9 fu / gama M2");
+    near(std::abs(stress(law, -0.05, 0.0)(0)), Yn, 1e-9, "solda em compressao pura: mesmo limite");
+    near(std::abs(stress(law, 0.0, 0.05)(2)), Y / std::sqrt(3.0), 1e-9, "solda em cisalhamento puro: o limite normal nao interfere");
+    const Eigen::Vector3d both = stress(law, 0.05, 0.05);
+    near(std::abs(both(0)), Yn, 1e-9, "solda no canto: sigma no limite normal");
+    near(std::sqrt(both(0) * both(0) + 3.0 * both(2) * both(2)), Y, 1e-9, "solda no canto: e a superficie resultante atendida");
+    cbfem::WeldLaw free_ = law;
+    free_.normalLimit = 0.0;
+    near(std::abs(stress(free_, 0.05, 0.0)(0)), Y, 1e-9, "sem limite normal (modo produto): como antes");
+}
+
 // Adendo 14, S1a: mola entre dois dofs (rigidez k), com solucao analitica
 class TestSpring : public cbfem::Element {
 public:
@@ -682,6 +710,7 @@ void engineConstraints()
 int main(int argc, char **argv)
 {
     std::vector<std::pair<const char *, void (*)()>> groups = {
+            {"solda-normal", weldNormalLimit},
             {"restricoes", engineConstraints},
             {"carga", engineLoadControl},
             {"deslocamento", engineDisplacementControl},

@@ -80,7 +80,20 @@ void WeldElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvalu
     m_trialEquivalent = m_equivalent;
     m_stress = trial;
     out.converged = true;
-    if (equivalentStress(trial) > yield * (1.0 + 1e-12)) {
+    // segunda superficie (EN 1993-1-8, 4.5.3.2): |sigma| <= normalLimit. Metrica elastica diagonal: a projecao sai por casos
+    const double cap = m_law.normalLimit;
+    const bool overCap = cap > 0.0 && std::abs(trial(0)) > cap;
+    const auto plasticPart = [&](const Eigen::Vector3d &stress) {
+        const Eigen::Vector3d increment = (trial - stress).cwiseQuotient(k);
+        m_stress = stress;
+        m_trialPlastic = m_plastic + increment;
+        m_trialEquivalent = m_equivalent + std::sqrt(increment.cwiseProduct(increment).dot(p.cwiseInverse())) / m_law.throat;
+    };
+    const Eigen::Vector3d clipped(overCap ? std::copysign(cap, trial(0)) : trial(0), trial(1), trial(2));
+    if (overCap && equivalentStress(clipped) <= yield) {   // so o limite normal ativo
+        plasticPart(clipped);
+        tangent(0, 0) = 0.0;
+    } else if (equivalentStress(trial) > yield * (1.0 + 1e-12)) {
         // projecao: t_i = t_i^tentativa / (1 + dg k_i p_i); encruamento linear em dg Y / a
         const auto stressAt = [&](double dg) {
             return Eigen::Vector3d(trial.cwiseQuotient(Eigen::Vector3d::Ones() + dg * k.cwiseProduct(p)));
@@ -111,6 +124,17 @@ void WeldElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvalu
         const double extra = h * q * q / std::max(1.0 - h * dg, 1e-12);
         tangent = Eigen::Matrix3d(a.asDiagonal()) - an * an.transpose() / (flow.dot(an) + extra);
         out.converged = std::isfinite(dg);
+        if (cap > 0.0 && std::abs(m_stress(0)) > cap) {   // canto: as duas superficies ativas
+            const Eigen::Vector2d shear(trial(1), trial(2));
+            const double radius = std::sqrt(std::max(yield * yield - cap * cap, 0.0) / m_law.shearFactor);
+            const Eigen::Vector2d direction = shear.normalized();
+            const Eigen::Vector2d returned = radius * direction;
+            plasticPart({std::copysign(cap, trial(0)), returned.x(), returned.y()});
+            tangent.setZero();
+            if (shear.norm() > 0.0) {
+                tangent.block<2, 2>(1, 1) = k(1) * radius / shear.norm() * (Eigen::Matrix2d::Identity() - direction * direction.transpose());
+            }
+        }
     }
     out.force = m_area * m_b.transpose() * m_stress;
     out.tangent = m_area * m_b.transpose() * tangent * m_b;

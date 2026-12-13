@@ -282,7 +282,12 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         const JointMaterial &m = *model.material(base.material);
         // produto: NBR 8800:2024, Tabela 9 (0,6 fw / gama w2, sem fator direcional). comparacao: EN 1993-1-8, fu / (beta gama M2)
         const double limit = product ? 0.6 * *w.weldStrength / *criterion.gammaWeld : *w.weldStrength / (*criterion.betaWeld * *criterion.gammaWeld);
-        const WeldLaw law = weldLaw(*w.throat, *m.E, *m.nu, limit, product ? 1.0 : 3.0);
+        WeldLaw law = weldLaw(*w.throat, *m.E, *m.nu, limit, product ? 1.0 : 3.0);
+        if (!product) {   // fu da parte mais fraca ligada
+            const JointMaterial &attachedMaterial = *model.material(other.material);
+            law.normalLimit = 0.9 * std::min(*m.fu, *attachedMaterial.fu) / *criterion.gammaWeld;
+            out.assumptions.push_back("solda " + w.id + " (comparacao): alem da resultante, |sigma| normal a garganta <= 0,9 fu / gama M2 (EN 1993-1-8, 4.5.3.2)");
+        }
         for (std::size_t i = 0; i < mesh.weldPairs[k].size(); ++i) {
             const auto [a, b] = mesh.weldPairs[k][i];
             // ponto do cordao: na face da base, sobre a linha de solda
