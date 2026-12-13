@@ -72,7 +72,7 @@ std::string modelFingerprint(const JointModel &m)
             h.add(o.diameter);
         }
         h.add(std::string("cut"));
-        for (const auto &c : p.cutouts) {
+        for (const auto &c : plateCutouts(p)) {
             h.add(c.u0);
             h.add(c.v0);
             h.add(c.u1);

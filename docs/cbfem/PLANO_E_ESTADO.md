@@ -37,7 +37,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | B5 memorial: arquivo de referência | feito | (este commit) | FV (6 arquivos ausentes); 10 de 10 alterações no memorial derrubam | — | — |
 | C1 base de pilar H com momento e compressão | **feito** (medido; base INDICATIVA) | 88fd1d0 e este commit | CASOS_REFERENCIA.md, 1.12 | contato de topo na compressão |
 | C2 app: mapa de cor, DXF, modelo, relatório | **feito** | 324c48d, d173652, 66f3d15, (este commit) | FV por item; TestCbfemApp 22/22 | — | o app precisa de `cbfem_generate`, `cbfem_memorial` e das DLLs do VTK ao lado |
-| C3 contorno livre, marco 1 | a fazer (depois do 14) | — | — | — | — |
+| C3 contorno livre M1 (ortogonal) | **feito** | (este commit) | 16 falhas -> 0 | — | sem caso de referencia; M2/M3 em estudo |
 | D1 a D4 ponte | a fazer (depois do 14) | — | — | — | — |
 | D5 devolver rigidez | bloqueado | — | — | — | **autorização** |
 

@@ -150,6 +150,10 @@ private slots:
         QJsonObject window = second;
         window["cutouts"] = QJsonArray {QJsonObject {{"u0", 20.0}, {"v0", 10.0}, {"u1", 40.0}, {"v1", 30.0}}};
         QCOMPARE(buildPlateDxf(QJsonObject {{"plates", QJsonArray {window}}}).count("\nLINE\n"), 8);
+        // contorno ortogonal em L: 6 lados
+        const QJsonObject shaped {{"id", "l"}, {"width", 60.0}, {"height", 60.0}, {"thickness", 8.0},
+                                  {"outline", QJsonDocument::fromJson("[[0,0],[60,0],[60,30],[30,30],[30,60],[0,60]]").array()}};
+        QCOMPARE(buildPlateDxf(QJsonObject {{"plates", QJsonArray {shaped}}}).count("\nLINE\n"), 6);
     }
 
     void dxfFromWindow()

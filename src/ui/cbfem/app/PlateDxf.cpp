@@ -83,6 +83,37 @@ void outline(QString &out, const QString &layer, double offset, double width, do
     }
 }
 
+/// Celulas da grade dos vertices que ficam fora do contorno ortogonal (mesma regra do calculo).
+void removeOutside(const QJsonArray &shape, std::vector<Rect> &removed)
+{
+    std::vector<std::pair<double, double>> o;
+    std::vector<double> x, y;
+    for (const QJsonValue &v : shape) {
+        o.emplace_back(v.toArray().at(0).toDouble(), v.toArray().at(1).toDouble());
+        x.push_back(o.back().first);
+        y.push_back(o.back().second);
+    }
+    for (auto *l : {&x, &y}) {
+        std::sort(l->begin(), l->end());
+        l->erase(std::unique(l->begin(), l->end()), l->end());
+    }
+    for (std::size_t j = 0; j + 1 < y.size(); ++j) {
+        for (std::size_t i = 0; i + 1 < x.size(); ++i) {
+            const double u = 0.5 * (x[i] + x[i + 1]), v = 0.5 * (y[j] + y[j + 1]);
+            bool inside = false;
+            for (std::size_t k = 0; k < o.size(); ++k) {
+                const auto &a = o[k], &b = o[(k + 1) % o.size()];
+                if (a.first == b.first && a.first > u && (a.second > v) != (b.second > v)) {
+                    inside = !inside;
+                }
+            }
+            if (!inside) {
+                removed.push_back({x[i], y[j], x[i + 1], y[j + 1]});
+            }
+        }
+    }
+}
+
 QString layerName(const QString &id)
 {
     QString out;
@@ -114,6 +145,7 @@ QString buildPlateDxf(const QJsonObject &model, QStringList *skipped)
             const QJsonObject r = c.toObject();
             removed.push_back({r.value(QLatin1String("u0")).toDouble(), r.value(QLatin1String("v0")).toDouble(), r.value(QLatin1String("u1")).toDouble(), r.value(QLatin1String("v1")).toDouble()});
         }
+        removeOutside(p.value(QLatin1String("outline")).toArray(), removed);
         outline(entities, layer, offset, width, height, removed);
         for (const QJsonValue &h : p.value(QLatin1String("holes")).toArray()) {
             const QJsonObject hole = h.toObject();

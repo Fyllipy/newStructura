@@ -414,6 +414,16 @@ void generateTemplates()
     check(!io::generateInput({{"template", "xyz"}, {"parameters", io::Json::object()}}, input, problems) && !problems.empty(), "gerador: modelo desconhecido");
     problems.clear();
     check(!io::generateInput(io::Json::array(), input, problems) && !problems.empty(), "gerador: pedido que nao e objeto");
+
+    // contorno ortogonal (Adendo 11, C3): o campo vai e volta no arquivo
+    const io::Json outline = io::Json::parse(R"({"schema":"structura.cbfem.input","version":3,"units":{"length":"mm","force":"N","stress":"MPa"},
+        "materials":[{"id":"a","fy":235,"fu":360,"E":210000,"nu":0.3}],
+        "plates":[{"id":"p","material":"a","width":60,"height":60,"thickness":8,"outline":[[0,0],[60,0],[60,30],[30,30],[30,60],[0,60]]}]})");
+    io::Input parsed;
+    std::string error;
+    const bool read = io::fromJson(outline, parsed, error);
+    check(read && parsed.model.plates[0].outline.size() == 6, "contorno: lido do arquivo (" + error + ")");
+    check(read && io::toJson(parsed)["plates"][0].contains("outline") && io::toJson(parsed)["plates"][0]["outline"] == outline["plates"][0]["outline"], "contorno: gravado sem perda");
 }
 
 void loadCasesHost()

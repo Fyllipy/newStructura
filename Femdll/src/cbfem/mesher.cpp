@@ -8,6 +8,45 @@ namespace cbfem {
 
 namespace {
 
+/// Menor largura continua de material, em u ou em v, na grade dos vertices do contorno (envolvente menos recortes efetivos).
+double narrowestStrip(const Plate &plate)
+{
+    const std::vector<JointCutout> removed = plateCutouts(plate);
+    double narrowest = 1e300;
+    for (int axis = 0; axis < 2; ++axis) {
+        std::vector<double> lines[2] = {{0.0, *plate.width}, {0.0, *plate.height}};
+        for (const auto &c : removed) {
+            lines[0].insert(lines[0].end(), {c.u0, c.u1});
+            lines[1].insert(lines[1].end(), {c.v0, c.v1});
+        }
+        for (auto &l : lines) {
+            std::sort(l.begin(), l.end());
+            l.erase(std::unique(l.begin(), l.end()), l.end());
+        }
+        const auto &along = lines[axis], &across = lines[1 - axis];
+        for (std::size_t j = 0; j + 1 < across.size(); ++j) {
+            double run = 0.0;
+            for (std::size_t i = 0; i + 1 < along.size(); ++i) {
+                const double c[2] = {0.5 * (along[i] + along[i + 1]), 0.5 * (across[j] + across[j + 1])};
+                const double u = c[axis], v = c[1 - axis];
+                const bool solid = std::none_of(removed.begin(), removed.end(), [&](const JointCutout &r) { return u > r.u0 && u < r.u1 && v > r.v0 && v < r.v1; });
+                if (solid) {
+                    run += along[i + 1] - along[i];
+                }
+                if ((!solid || i + 2 == along.size()) && run > 0.0) {
+                    narrowest = std::min(narrowest, run);
+                    run = 0.0;
+                }
+            }
+        }
+    }
+    return narrowest;
+}
+
+} // namespace
+
+namespace {
+
 /// Semilado do bloco em volta do furo: ate o raio + 4 mm ou o diametro, sem invadir bordas, linhas de solda ou outros blocos.
 double blockSize(const Plate &plate, const JointHole &hole, const std::vector<double> &lines, double coupling)
 {
@@ -142,6 +181,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
                 linesU.push_back(weldEnd[k]);
             }
         }
+        const std::vector<JointCutout> removed = plateCutouts(plate);
         std::vector<PlateHole> holes;
         for (const auto &hole : plate.holes) {
             double coupling = 0.0;
@@ -155,7 +195,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
                 limit("plates." + plate.id + ".holes", "furo perto demais de borda, solda ou outro furo para a malha em anel");
                 return out;
             }
-            for (const auto &c : plate.cutouts) {
+            for (const auto &c : removed) {
                 if (hole.u + half > c.u0 + 1e-9 && hole.u - half < c.u1 - 1e-9 && hole.v + half > c.v0 + 1e-9 && hole.v - half < c.v1 - 1e-9) {
                     limit("plates." + plate.id + ".cutouts", "o bloco de um furo toca o recorte");
                     return out;
@@ -165,7 +205,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         }
         for (std::size_t k = 0; k < model.welds.size(); ++k) {
             const Weld &w = model.welds[k];
-            for (const auto &c : plate.cutouts) {
+            for (const auto &c : removed) {
                 if (w.base == plate.id && !oblique[k] && *w.lineV > c.v0 + 1e-9 && *w.lineV < c.v1 - 1e-9 && weldStart[k] < c.u1 - 1e-9 && weldEnd[k] > c.u0 + 1e-9) {
                     limit("welds." + w.id, "a linha de solda atravessa um recorte da chapa base");
                     return out;
@@ -173,10 +213,14 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
             }
         }
         std::vector<std::array<double, 4>> cuts;
-        for (const auto &c : plate.cutouts) {
+        for (const auto &c : removed) {
             cuts.push_back({c.u0, c.v0, c.u1, c.v1});
         }
         const double target = plate.elementSize ? *plate.elementSize : (plate.holes.empty() ? secondary : size);
+        if (!plate.outline.empty() && narrowestStrip(plate) < target - 1e-9) {
+            limit("plates." + plate.id + ".outline", "faixa do contorno mais estreita que um elemento");
+            return out;
+        }
         const PlateMesh m = meshPlate(*plate.width, *plate.height, holes, {target, model.mesh.holeDivisions, model.mesh.radialDivisions, lines, cuts, linesU});
         if (!m.error.empty()) {
             limit("plates." + plate.id, m.error);
@@ -198,7 +242,7 @@ MeshResult ParametricMesher::mesh(const JointModel &model) const
         const std::size_t b = indexOf(w.base), a = indexOf(w.attached);
         const Plate &base = model.plates[b];
         const Plate &plate = model.plates[a];
-        if (!plate.cutouts.empty()) {
+        if (!plateCutouts(plate).empty()) {
             limit("plates." + plate.id, "chapa soldada com recortes");
             return out;
         }

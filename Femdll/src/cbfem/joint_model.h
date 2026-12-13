@@ -2,6 +2,7 @@
 
 #include "fem_types.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,8 +46,12 @@ struct Plate {
     Real width, height, thickness;
     std::vector<JointHole> holes;
     std::vector<JointCutout> cutouts;   ///< so chapas nao soldadas por borda; sem furos com o bloco sobre o recorte
+    std::vector<std::array<double, 2>> outline;   ///< contorno ortogonal (u, v), envolvente [0, width] x [0, height]; vazio = retangulo
     Real elementSize;                   ///< ausente = tamanho global da malha (mesh); com valor, vale so nesta chapa
 };
+
+/// Recortes efetivos: os declarados mais os que o contorno tira do retangulo envolvente.
+std::vector<JointCutout> plateCutouts(const Plate &plate);
 
 struct Member {
     std::string id;

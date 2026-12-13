@@ -149,6 +149,12 @@ Json toJson(const Input &input)
         for (const auto &h : x.holes) {
             o["holes"].push_back({{"u", h.u}, {"v", h.v}, {"diameter", h.diameter}});
         }
+        if (!x.outline.empty()) {
+            o["outline"] = Json::array();
+            for (const auto &point : x.outline) {
+                o["outline"].push_back({point[0], point[1]});
+            }
+        }
         if (!x.cutouts.empty()) {
             o["cutouts"] = Json::array();
             for (const auto &c : x.cutouts) {
@@ -305,7 +311,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                                    real(o, "nu", "materials"), real(o, "hardeningRatio", "materials")});
         }
         for (const auto &o : list(j, "plates", "$")) {
-            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts", "elementSize"});
+            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts", "outline", "elementSize"});
             Plate p;
             p.id = string(o, "id", "plates");
             p.material = string(o, "material", "plates");
@@ -323,6 +329,14 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                     fail("plates.holes", "furo precisa de u, v e diameter");
                 }
                 p.holes.push_back({*u, *v, *d});
+            }
+            if (o.contains("outline")) {
+                for (const auto &point : list(o, "outline", "plates")) {
+                    if (!point.is_array() || point.size() != 2 || !point[0].is_number() || !point[1].is_number()) {
+                        fail("plates.outline", "cada vertice e um par [u, v]");
+                    }
+                    p.outline.push_back({point[0].get<double>(), point[1].get<double>()});
+                }
             }
             if (o.contains("cutouts")) {
                 for (const auto &c : list(o, "cutouts", "plates")) {

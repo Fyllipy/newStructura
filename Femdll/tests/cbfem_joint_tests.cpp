@@ -511,6 +511,71 @@ void cutouts()
     check(has(cbfem::ParametricMesher {}.mesh(attachedCut).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com recorte: LIMITE DO METODO");
 }
 
+// ---------------------------------------------------------------- Adendo 11, C3 (M1): contorno ortogonal
+
+void outlines()
+{
+    const auto withOutline = [](std::vector<std::array<double, 2>> outline) {
+        JointModel m = stackedPlates(false, -5000.0, 0.0);
+        m.plates[0].outline = std::move(outline);
+        return m;
+    };
+    const auto meshOf = [](const JointModel &m) { return cbfem::ParametricMesher {}.mesh(m); };
+    const auto same = [](const cbfem::MeshResult &a, const cbfem::MeshResult &b) {
+        if (a.nodes.size() != b.nodes.size() || a.quads != b.quads) {
+            return false;
+        }
+        for (std::size_t i = 0; i < a.nodes.size(); ++i) {
+            if ((a.nodes[i] - b.nodes[i]).norm() > 1e-9) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const cbfem::MeshResult plain = meshOf(stackedPlates(false, -5000.0, 0.0));
+    const cbfem::MeshResult rectangle = meshOf(withOutline({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}, {0.0, 60.0}}));
+    check(rectangle.issues.empty() && same(plain, rectangle), "contorno retangular: mesma malha de hoje, no a no");
+
+    // L: a mesma malha do recorte de canto equivalente, nos dois sentidos de percurso
+    JointModel cut = stackedPlates(false, -5000.0, 0.0);
+    cut.plates[0].cutouts.push_back({30.0, 30.0, 60.0, 60.0});
+    const std::vector<std::array<double, 2>> shape {{0.0, 0.0}, {60.0, 0.0}, {60.0, 30.0}, {30.0, 30.0}, {30.0, 60.0}, {0.0, 60.0}};
+    const cbfem::MeshResult l = meshOf(withOutline(shape)), reversed = meshOf(withOutline({shape.rbegin(), shape.rend()}));
+    check(l.issues.empty() && reversed.issues.empty(), "contorno em L: malha gerada nos dois sentidos");
+    if (l.issues.empty() && reversed.issues.empty()) {
+        near(meshArea(l, 0), 2700.0, 1e-9, "contorno em L: area da malha = area do poligono");
+        check(same(l, meshOf(cut)) && same(reversed, meshOf(cut)), "contorno em L: igual ao recorte equivalente");
+    }
+    const cbfem::MeshResult u = meshOf(withOutline({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}, {40.0, 60.0}, {40.0, 20.0}, {20.0, 20.0}, {20.0, 60.0}, {0.0, 60.0}}));
+    check(u.issues.empty(), "contorno em U: malha gerada");
+    if (u.issues.empty()) {
+        near(meshArea(u, 0), 3600.0 - 800.0, 1e-9, "contorno em U: area");
+        check(!nodeInside(u, 0, 20.0, 20.0, 40.0, 60.0), "contorno em U: nenhum no no vao");
+    }
+
+    // recusas declaradas
+    const auto refused = [&](std::vector<std::array<double, 2>> o, Issue::Kind kind, const char *what) {
+        check(has(cbfem::validateJointModel(withOutline(std::move(o))), kind, "plates[0].outline"), what);
+    };
+    refused({{0.0, 0.0}, {60.0, 0.0}, {30.0, 60.0}, {0.0, 60.0}}, Issue::Kind::MethodLimit, "contorno com aresta inclinada: LIMITE DO METODO");
+    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}}, Issue::Kind::Invalid, "contorno com menos de 4 vertices: DADO INVALIDO");
+    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 70.0}, {0.0, 70.0}}, Issue::Kind::Invalid, "contorno fora da envolvente: DADO INVALIDO");
+    refused({{0.0, 0.0}, {50.0, 0.0}, {50.0, 60.0}, {0.0, 60.0}}, Issue::Kind::Invalid, "envolvente do contorno diferente de width x height: DADO INVALIDO");
+    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 40.0}, {20.0, 40.0}, {20.0, 60.0}, {40.0, 60.0}, {40.0, 20.0}, {0.0, 20.0}}, Issue::Kind::Invalid, "contorno que se cruza: DADO INVALIDO");
+    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}, {0.0, 60.0}}, Issue::Kind::Invalid, "aresta de comprimento zero: DADO INVALIDO");
+    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}, {0.0, 60.0}, {0.0, 30.0}, {0.0, 45.0}}, Issue::Kind::Invalid, "aresta que volta sobre si: DADO INVALIDO");
+
+    JointModel reentrant = withOutline(shape);
+    reentrant.plates[0].holes.push_back({28.0, 28.0, 10.0});
+    check(has(meshOf(reentrant).issues, Issue::Kind::MethodLimit, "plates.b.cutouts"), "furo junto da reentrancia: LIMITE DO METODO");
+    JointModel outside = withOutline(shape);
+    outside.plates[0].holes.push_back({45.0, 45.0, 10.0});
+    check(has(meshOf(outside).issues, Issue::Kind::MethodLimit, "plates.b.cutouts"), "furo fora do contorno: LIMITE DO METODO");
+    check(has(meshOf(withOutline({{0.0, 0.0}, {60.0, 0.0}, {60.0, 2.0}, {30.0, 2.0}, {30.0, 60.0}, {0.0, 60.0}})).issues, Issue::Kind::MethodLimit, "plates.b.outline"),
+          "faixa mais estreita que um elemento: LIMITE DO METODO");
+}
+
 // ---------------------------------------------------------------- C2: lacunas de validacao apontadas por mutacao de linha (joint_model.cpp)
 
 void validationGaps()
@@ -3176,6 +3241,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

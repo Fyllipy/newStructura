@@ -1,5 +1,6 @@
 #include "joint_model.h"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 
@@ -109,6 +110,55 @@ std::vector<Issue> validateJointModel(const JointModel &model)
             }
             if (plate.width && plate.height && !(hole.u >= 0.0 && hole.u <= *plate.width && hole.v >= 0.0 && hole.v <= *plate.height)) {
                 add(Issue::Kind::Invalid, q, "DADO INVALIDO: centro do furo fora da chapa");
+            }
+        }
+        if (!plate.outline.empty()) {
+            const std::string q = p + ".outline";
+            const auto &o = plate.outline;
+            const std::size_t n = o.size();
+            const char *invalid = n < 4 ? "DADO INVALIDO: contorno com menos de 4 vertices" : nullptr;
+            bool inclined = false;
+            double low[2] = {1e300, 1e300}, high[2] = {-1e300, -1e300};
+            for (std::size_t a = 0; !invalid && a < n; ++a) {
+                const auto &from = o[a], &to = o[(a + 1) % n];
+                if (!std::isfinite(from[0]) || !std::isfinite(from[1])) {
+                    invalid = "DADO INVALIDO: vertice nao numerico";
+                } else if (from == to) {
+                    invalid = "DADO INVALIDO: aresta de comprimento zero";
+                }
+                inclined = inclined || (from[0] != to[0] && from[1] != to[1]);
+                for (int axis = 0; axis < 2; ++axis) {
+                    low[axis] = std::min(low[axis], from[axis]);
+                    high[axis] = std::max(high[axis], from[axis]);
+                }
+            }
+            if (!invalid && inclined) {
+                add(Issue::Kind::MethodLimit, q, "LIMITE DO METODO: so arestas em u ou em v (contorno ortogonal)");
+            } else if (!invalid && plate.width && plate.height && (low[0] != 0.0 || low[1] != 0.0 || high[0] != *plate.width || high[1] != *plate.height)) {
+                invalid = "DADO INVALIDO: a envolvente do contorno tem de ser [0, width] x [0, height]";
+            }
+            // arestas alinhadas aos eixos: tocam-se quando os retangulos envolventes se tocam
+            for (std::size_t a = 0; !invalid && !inclined && a < n; ++a) {
+                for (std::size_t b = a + 1; !invalid && b < n; ++b) {
+                    const auto &a0 = o[a], &a1 = o[(a + 1) % n], &b0 = o[b], &b1 = o[(b + 1) % n];
+                    if (b == a + 1 || (a == 0 && b == n - 1)) {
+                        const auto &from = b == a + 1 ? a0 : b0, &corner = b == a + 1 ? a1 : a0, &to = b == a + 1 ? b1 : a1;
+                        if ((corner[0] - from[0]) * (to[0] - corner[0]) + (corner[1] - from[1]) * (to[1] - corner[1]) < 0.0) {
+                            invalid = "DADO INVALIDO: aresta que volta sobre a anterior";
+                        }
+                        continue;
+                    }
+                    bool touch = true;
+                    for (int axis = 0; axis < 2; ++axis) {
+                        touch = touch && std::max(std::min(a0[axis], a1[axis]), std::min(b0[axis], b1[axis])) <= std::min(std::max(a0[axis], a1[axis]), std::max(b0[axis], b1[axis]));
+                    }
+                    if (touch) {
+                        invalid = "DADO INVALIDO: contorno que se cruza ou se toca";
+                    }
+                }
+            }
+            if (invalid) {
+                add(Issue::Kind::Invalid, q, invalid);
             }
         }
         for (std::size_t k = 0; k < plate.cutouts.size(); ++k) {
@@ -311,6 +361,58 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         add(Issue::Kind::MethodLimit, "mesh.elementSize", "LIMITE DO METODO: malha mais grossa que a regra validada para esta geometria");
     }
     return issues;
+}
+
+namespace {
+
+/// Ponto estritamente dentro do contorno ortogonal (conta as arestas verticais a direita).
+bool insideOutline(const std::vector<std::array<double, 2>> &o, double u, double v)
+{
+    bool inside = false;
+    for (std::size_t i = 0; i < o.size(); ++i) {
+        const auto &a = o[i], &b = o[(i + 1) % o.size()];
+        if (a[0] == b[0] && a[0] > u && (a[1] > v) != (b[1] > v)) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+std::vector<double> outlineLines(const std::vector<std::array<double, 2>> &o, int axis)
+{
+    std::vector<double> x;
+    for (const auto &p : o) {
+        x.push_back(p[axis]);
+    }
+    std::sort(x.begin(), x.end());
+    x.erase(std::unique(x.begin(), x.end()), x.end());
+    return x;
+}
+
+} // namespace
+
+std::vector<JointCutout> plateCutouts(const Plate &plate)
+{
+    std::vector<JointCutout> out = plate.cutouts;
+    if (plate.outline.size() < 4) {
+        return out;
+    }
+    const std::vector<double> xs = outlineLines(plate.outline, 0), ys = outlineLines(plate.outline, 1);
+    for (std::size_t j = 0; j + 1 < ys.size(); ++j) {
+        const double v = 0.5 * (ys[j] + ys[j + 1]);
+        bool open = false;
+        for (std::size_t i = 0; i + 1 < xs.size(); ++i) {
+            if (insideOutline(plate.outline, 0.5 * (xs[i] + xs[i + 1]), v)) {
+                open = false;
+            } else if (open) {
+                out.back().u1 = xs[i + 1];   // celulas vazias vizinhas na mesma faixa viram um recorte so
+            } else {
+                out.push_back({xs[i], ys[j], xs[i + 1], ys[j + 1]});
+                open = true;
+            }
+        }
+    }
+    return out;
 }
 
 } // namespace cbfem

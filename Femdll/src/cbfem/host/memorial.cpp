@@ -76,6 +76,15 @@ bool plateArea(const Json &p, double &area)
         return false;
     }
     area = w.get<double>() * h.get<double>();
+    const auto outline = list(p, "outline");
+    if (!outline.empty()) {   // poligono (formula do cadarco)
+        double twice = 0.0;
+        for (std::size_t i = 0; i < outline.size(); ++i) {
+            const Json &a = outline[i], &b = outline[(i + 1) % outline.size()];
+            twice += a[0].get<double>() * b[1].get<double>() - b[0].get<double>() * a[1].get<double>();
+        }
+        area = 0.5 * std::abs(twice);
+    }
     for (const Json &c : list(p, "cutouts")) {
         area -= std::abs((c.value("u1", 0.0) - c.value("u0", 0.0)) * (c.value("v1", 0.0) - c.value("v0", 0.0)));
     }

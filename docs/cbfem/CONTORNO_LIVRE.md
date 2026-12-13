@@ -1,6 +1,6 @@
 # CBFEM — chapas de contorno livre (Adendo 11, A1)
 
-**Estado:** estudo. Nada implementado, nada instalado. Exigência do dono: polígono qualquer com furos e recortes em arco, como no IDEA.
+**Estado:** M1 implementado (contorno ortogonal, caminho A). M2 e M3: estudo. Nada instalado. Exigência do dono: polígono qualquer com furos e recortes em arco, como no IDEA.
 
 ## O que já existe
 
@@ -44,6 +44,8 @@ Licença conferida por busca em 12/12/2026; o texto do `LICENSE` de cada uma dev
 - Recusas declaradas: aresta inclinada, polígono que se cruza, furo fora do contorno ou com o bloco sobre a borda reentrante, faixa mais estreita que um elemento.
 - Testes: área da malha igual à do polígono; malha conforme; polígono retangular gera a mesma malha de hoje, nó a nó; barra em L com solução fechada de tração; furo junto de reentrância recusado.
 - Selo: sempre INDICATIVO (sem caso de referência).
+
+**Feito (13/12/2026):** campo `outline` (lista de pares [u, v]); convertido em `plateCutouts`; recusas e testes do grupo `contorno`; DXF e prévia seguem o contorno. Vermelho 16 falhas, verde 0. **Não feito:** o teste da barra em L com solução fechada de tração (a equivalência testada é nó a nó com o recorte, que já tem teste de resposta); condições de apoio ou carga nas bordas reentrantes (só as quatro bordas da envolvente).
 
 **M2** = arestas inclinadas (caminho B), o que o gusset real precisa. **M3** = arcos. M1 não atende "como o IDEA": atende só a parte ortogonal.
 
