@@ -446,6 +446,26 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     double previousRatio = 0.0, previousFactor = 0.0;
     bool reached = false, cancelled = false;
     int step = 0;
+    // estado dos parafusos e soldas no passo anterior e no fator de carga limite (mesma interpolacao da carga)
+    std::vector<JointBoltResult> previousBolts, limitBolts;
+    std::vector<double> previousWelds, limitWelds;
+    double previousPlateStrain = 0.0;
+    const auto boltState = [&] {
+        std::vector<JointBoltResult> state;
+        for (const auto &bolt : fe.bolts) {
+            state.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio,
+                             bolt.element->response().shear / bolt.share});
+        }
+        return state;
+    };
+    const auto weldState = [&] {
+        std::vector<double> state(model.welds.size(), 0.0);
+        for (std::size_t i = 0; i < fe.welds.size(); ++i) {
+            double &strain = state[static_cast<std::size_t>(fe.weldIndex[i])];
+            strain = std::max(strain, fe.welds[i]->equivalentPlasticStrain());
+        }
+        return state;
+    };
     out.solver = analyze(analysis, settings, [&](const StepRecord &record, const Eigen::VectorXd &u, const Eigen::VectorXd &internal) {
         double reaction = 0.0;
         for (const int dof : fe.loadedDofs) {
@@ -494,12 +514,30 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
         out.curve.push_back(point);
         out.maxPlateStrain = plateStrain;
+        std::vector<JointBoltResult> bolts = boltState();
+        std::vector<double> welds = weldState();
         if (record.factor > 0.0 && ratio >= 1.0) {
             const double f = (1.0 - previousRatio) / std::max(ratio - previousRatio, 1e-12);
             out.loadFactorAtLimit = previousFactor + f * (factor - previousFactor);
             out.governingComponent = component;
             reached = true;
+            const auto at = [f](double before, double now) { return before + f * (now - before); };
+            out.maxPlateStrain = at(previousPlateStrain, plateStrain);
+            limitBolts = bolts;
+            for (std::size_t i = 0; i < limitBolts.size(); ++i) {
+                const bool before = i < previousBolts.size();
+                limitBolts[i].force = at(before ? previousBolts[i].force : 0.0, bolts[i].force);
+                limitBolts[i].ratio = at(before ? previousBolts[i].ratio : 0.0, bolts[i].ratio);
+                limitBolts[i].shear = at(before ? previousBolts[i].shear : 0.0, bolts[i].shear);
+            }
+            limitWelds = welds;
+            for (std::size_t i = 0; i < limitWelds.size(); ++i) {
+                limitWelds[i] = at(i < previousWelds.size() ? previousWelds[i] : 0.0, welds[i]);
+            }
         }
+        previousBolts = std::move(bolts);
+        previousWelds = std::move(welds);
+        previousPlateStrain = plateStrain;
         previousRatio = ratio;
         previousFactor = factor;
         if (onStep && !onStep(fe, out.curve.back(), u, step++)) {
@@ -581,18 +619,11 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
         out.equilibriumError = std::abs(applied + others) / std::max(std::abs(applied), 1e-12);
     }
-    for (const auto &bolt : fe.bolts) {
-        out.bolts.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio,
-                             bolt.element->response().shear / bolt.share});
-    }
+    // sem limite atingido (falha): vale o ultimo passo
+    out.bolts = reached ? limitBolts : boltState();
+    const std::vector<double> welds = reached ? limitWelds : weldState();
     for (std::size_t k = 0; k < model.welds.size(); ++k) {
-        double strain = 0.0;
-        for (std::size_t i = 0; i < fe.welds.size(); ++i) {
-            if (fe.weldIndex[i] == static_cast<int>(k)) {
-                strain = std::max(strain, fe.welds[i]->equivalentPlasticStrain());
-            }
-        }
-        out.welds.push_back({model.welds[k].id, strain});
+        out.welds.push_back({model.welds[k].id, welds[k]});
     }
 
     out.assumptions.push_back(std::string("criterio ") + (product ? "NBR 8800 (produto)" : "EN (comparacao)") + ": deformacao plastica equivalente de "

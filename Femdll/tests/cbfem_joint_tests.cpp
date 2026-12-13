@@ -2646,6 +2646,116 @@ void columnBaseTests()
     }
 }
 
+// A forca informada no parafuso e a do fator de carga limite, nao a do ultimo passo calculado (visto em 12/12/2026: duas
+// paradas diferentes dentro do mesmo passo davam 75,3 kN nas duas)
+void boltForceAtLimit()
+{
+    std::vector<Issue> issues;
+    const auto run = [&](double limit) {
+        JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        m.criterion.strainLimit = limit;
+        return cbfem::analyzeJoint(m);
+    };
+    const JointResult a = run(2.44e-4), b = run(3.95e-4);
+    if (a.status != JointStatus::Ok || b.status != JointStatus::Ok || a.bolts.empty() || b.bolts.empty()) {
+        check(false, "parafuso no limite: os dois casos resolvem");
+        return;
+    }
+    check(b.loadFactorAtLimit > 1.05 * a.loadFactorAtLimit, "parafuso no limite: as duas paradas dao fatores diferentes", b.loadFactorAtLimit, a.loadFactorAtLimit);
+    // trecho quase elastico: a forca no parafuso acompanha a carga
+    const double forces = b.bolts[0].force / a.bolts[0].force, factors = b.loadFactorAtLimit / a.loadFactorAtLimit;
+    check(std::abs(forces / factors - 1.0) < 0.03, "parafuso no limite: a forca acompanha o fator de carga", forces, factors);
+}
+
+// Adendo 15: efeito de cada opcao (P2, P3) e decomposicao do caso 1.5 (P4). So mede: roda com CBFEM_DIAG=1.
+void addendum15Measures()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    std::vector<Issue> issues;
+    const auto run = [](const std::string &name, const JointModel &m, double applied) {
+        const JointResult r = cbfem::analyzeJoint(m);
+        if (r.status != JointStatus::Ok) {
+            std::printf("[a15] %s | nao convergiu: %s\n", name.c_str(), r.failure.c_str());
+            return;
+        }
+        double anchors = 0.0;
+        for (const auto &b : r.bolts) {
+            anchors += b.force;
+        }
+        const double capacity = r.loadFactorAtLimit * applied;
+        std::printf("[a15] %s | %.2f kN | chumbador/carga %.3f | rigidez %.1f kN/mm | %s\n", name.c_str(), capacity / 1e3,
+                    (r.bolts.size() > 2 ? 1.0 : 2.0) * anchors / capacity, r.initialStiffness / 1e3, r.governingComponent.c_str());
+    };
+    const auto geometry = [](cbfem::templates::BasePlateParameters p) {   // Lb = 8 d + meia porca + placa + arruela + graute
+        p.anchorEffectiveLength.reset();
+        p.anchorNutHeight = 19.0;
+        p.anchorWasher = 4.0;
+        p.groutThickness = 30.0;
+        return p;
+    };
+    // cada opcao sozinha e todas juntas, nas duas bases de referencia
+    for (int column = 0; column < 2; ++column) {
+        const std::string base = column ? "pilar H" : "base tf30";
+        const auto build = [&](bool lb, bool winkler) {
+            if (column) {
+                auto c = columnBase(100000.0, 0.0);
+                if (lb) {
+                    c.base = [&] { auto b = c.base; b.anchorEffectiveLength.reset(); b.anchorNutHeight = 19.0; b.anchorWasher = 4.0; b.groutThickness = 30.0; return b; }();
+                }
+                c.base.winklerSupport = winkler;
+                return cbfem::templates::buildColumnBase(c, issues);
+            }
+            auto p = basePlate(30.0, 100000.0);
+            if (lb) {
+                p = geometry(p);
+            }
+            p.winklerSupport = winkler;
+            return cbfem::templates::buildBasePlate(p, issues);
+        };
+        run(base + " | atual", build(false, false), 100000.0);
+        JointModel gross = build(false, false);
+        gross.numerics.anchorGrossArea = true;
+        run(base + " | area bruta", gross, 100000.0);
+        run(base + " | Lb pela geometria", build(true, false), 100000.0);
+        JointModel en = build(false, false);
+        en.numerics.anchorEn1992Yield = column ? 250.0 : 640.0;
+        run(base + " | tracao EN 1992-4", en, 100000.0);
+        run(base + " | Winkler", build(false, true), 100000.0);
+        JointModel all = build(true, true);
+        all.numerics.anchorGrossArea = true;
+        all.numerics.anchorEn1992Yield = column ? 250.0 : 640.0;
+        run(base + " | todas", all, 100000.0);
+    }
+    // P4: caso 1.5
+    for (const double lb : {222.0, 318.7, 450.0, 700.0, 1000.0, 10000.0}) {
+        auto p = basePlate(30.0, 100000.0);
+        p.anchorEffectiveLength = lb;
+        run("P4 Lb " + std::to_string(static_cast<int>(lb)), cbfem::templates::buildBasePlate(p, issues), 100000.0);
+    }
+    const struct { const char *name; cbfem::StrainMeasureKind kind; } measures[] = {{"(a) ponto", cbfem::StrainMeasureKind::PointPeak},
+        {"(b) nao local", cbfem::StrainMeasureKind::NonlocalMean}, {"(c) elemento", cbfem::StrainMeasureKind::ElementMean}};
+    for (const auto &measure : measures) {
+        JointModel m = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues);
+        m.criterion.strainMeasure = measure.kind;
+        run(std::string("P4 medida ") + measure.name, m, 100000.0);
+    }
+    for (const double ratio : {0.0, 1.0 / 1000.0}) {
+        JointModel m = cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues);
+        for (auto &material : m.materials) {
+            material.hardeningRatio = ratio;
+        }
+        run(ratio > 0.0 ? "P4 encruamento E/1000" : "P4 perfeitamente plastico", m, 100000.0);
+    }
+    for (const double mesh : {3.0, 4.0}) {
+        auto p = basePlate(30.0, 100000.0);
+        p.stub.elementSize = mesh;
+        run("P4 malha " + std::to_string(static_cast<int>(mesh)) + " mm", cbfem::templates::buildBasePlate(p, issues), 100000.0);
+    }
+    check(issues.empty(), "a15: modelos sem pendencia", static_cast<double>(issues.size()), 0.0);
+}
+
 // Adendo 13, R3: o chumbador alonga inteiro entre o apoio e a placa (k = E As / Lb); o T-stub simetrico ve meio comprimento (2 E As / L)
 // Adendo 15, P2 e P3 (com a correcao de prioridade da NBR): resistencia e rigidez do chumbador, apoio de Winkler como opcao.
 void anchorOptions()
@@ -2905,6 +3015,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
