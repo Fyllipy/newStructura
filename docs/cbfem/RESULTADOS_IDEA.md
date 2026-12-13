@@ -1,0 +1,24 @@
+# CBFEM — resultados do IDEA entregues pelo dono (Adendo 16)
+
+Somente números, lidos pelo dono no IDEA 24.0, executado à mão. O relatório não está no repositório.
+
+## T-stub tf20, análise de tensão e deformação com 100 kN (12/12/2026)
+
+Configuração lida: EN, S 235, γM0 = 1,00, γM2 = 1,25, limite de deformação plástica 5 %, βw = 0,80. Malha: não informada.
+
+| Grandeza | IDEA | Nosso, mesma carga | Observação |
+|---|---|---|---|
+| Tração por parafuso (kN) | 85,0 | 73,4 | −14 %; com área bruta (452 mm²) no nosso: 77,4 |
+| Alavanca por parafuso, Ft − 50 (kN) | 35,0 | 23,4 | |
+| Utilização do parafuso em tração (%) | 41,8 (Ft,Rd = 203,3 kN) | | |
+| Tensão equivalente máxima nas mesas (MPa) | 235,0 | | escoamento atingido, εpl ≈ 0,0 % |
+| Solda: garganta / comprimento (mm) | 10,0 / 99 | 10,0 / 100 | |
+| Solda: σw,Ed (MPa) / utilização (%) | 94,0 / 26,1 | | |
+
+**Carga limite do IDEA: ainda não medida** (falta a análise de capacidade, DR). O nosso limite é 173,5 kN; o livro dá 174,0 kN.
+
+O "nosso" na mesma carga vem de parar a análise perto de 100 kN e dividir a força no parafuso pelo fator do último passo (73,4 kN nos dois passos conferidos).
+
+## Achado do nosso lado
+
+A força nos parafusos que o `result.json` informa é a do **último passo calculado**, não a do fator de carga limite interpolado. No limite último deste caso a diferença é desprezível (passo 1,7357 e limite 1,7350); com parada em passo largo ela é grande. Não corrigido.
