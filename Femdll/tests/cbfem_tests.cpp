@@ -3,6 +3,7 @@
 // Uso: cbfem_tests            roda a verificacao (sem o grupo lento)
 //      cbfem_tests furo-fino  grupo lento: rodar em todo relatorio de portao
 //      cbfem_tests --custo    estudo de tempo por elemento
+#include "cbfem/coupling.h"
 #include "cbfem/plane_stress_j2.h"
 #include "cbfem/shell_ep.h"
 
@@ -1049,6 +1050,84 @@ void mindlinPlates()
 
 // ---------------------------------------------------------------- custo
 
+// Adendo 14, S1b: RBE3
+void rbe3Coupling()
+{
+    using cbfem::LinearConstraint;
+    const std::vector<fem::Vec3> positions = {{0.0, 0.0, 0.0}, {10.0, 0.0, 0.0}, {10.0, 8.0, 0.0}, {0.0, 8.0, 0.0}};
+    const fem::Vec3 point(3.0, 2.0, 5.0);
+    const fem::Vec3 translation(0.02, -0.01, 0.03), rotation(1e-3, -2e-3, 3e-3);
+    const auto rigid = [&](const std::vector<LinearConstraint> &c, const std::vector<fem::Vec3> &x, const std::string &name) {
+        check(c.size() == 6, "RBE3 " + name + ": seis restricoes", static_cast<double>(c.size()), 6.0);
+        double worst = c.size() == 6 ? 0.0 : 1.0;
+        for (const LinearConstraint &row : c) {
+            const int d = row.dependent % 6;
+            const double expected = d < 3 ? (translation + rotation.cross(point))(d) : rotation(d - 3);
+            double value = 0.0;
+            for (const auto &[dof, weight] : row.terms) {
+                const int node = dof / 6, k = dof % 6;
+                value += weight * (k < 3 ? (translation + rotation.cross(x[static_cast<std::size_t>(node)]))(k) : rotation(k - 3));
+            }
+            worst = std::max(worst, std::abs(value - expected));
+        }
+        below(worst, 1e-12, "RBE3 " + name + ": movimento de corpo rigido reproduzido no ponto");
+    };
+    rigid(cbfem::rbe3Constraints(4, point, {0, 1, 2, 3}, positions, {1.0, 2.0, 3.0, 4.0}), positions, "quadrilatero");
+    // nos colineares: o giro em torno da linha vem dos giros dos nos
+    const std::vector<fem::Vec3> line = {{0.0, 0.0, 0.0}, {4.0, 0.0, 0.0}, {8.0, 0.0, 0.0}};
+    rigid(cbfem::rbe3Constraints(3, point, {0, 1, 2}, line, {0.25, 0.5, 0.25}), line, "colineares");
+    rigid(cbfem::rbe3Constraints(1, point, {0}, {{2.0, 1.0, 0.0}}, {1.0}), {{2.0, 1.0, 0.0}}, "um no");
+    // estatica: a transposta das restricoes leva forca e momento do ponto aos nos sem perder resultante
+    const auto c = cbfem::rbe3Constraints(4, point, {0, 1, 2, 3}, positions, {1.0, 2.0, 3.0, 4.0});
+    const fem::Vec3 force(100.0, -40.0, 250.0), moment(500.0, 900.0, -300.0);
+    fem::Vec3 sum = fem::Vec3::Zero(), about = fem::Vec3::Zero();
+    for (const LinearConstraint &row : c) {
+        const int d = row.dependent % 6;
+        const double load = d < 3 ? force(d) : moment(d - 3);
+        for (const auto &[dof, weight] : row.terms) {
+            const int node = dof / 6, k = dof % 6;
+            fem::Vec3 part = fem::Vec3::Zero();
+            part(k % 3) = weight * load;
+            if (k < 3) {
+                sum += part;
+                about += positions[static_cast<std::size_t>(node)].cross(part);
+            } else {
+                about += part;
+            }
+        }
+    }
+    below(c.empty() ? 1.0 : (sum - force).norm(), 1e-9, "RBE3: a soma das forcas nos nos e a forca aplicada");
+    below(c.empty() ? 1.0 : (about - (point.cross(force) + moment)).norm(), 1e-8, "RBE3: o momento em torno da origem e preservado");
+    check(cbfem::rbe3Constraints(4, point, {0, 1}, positions, {1.0}).empty(), "RBE3: tamanhos diferentes sao recusados");
+    // pesos por segmento: trecho sobre a aresta comum de duas fileiras de elementos 10 x 10
+    std::vector<Eigen::Vector2d> local;
+    for (int j = 0; j < 3; ++j) {
+        for (int i = 0; i < 4; ++i) {
+            local.emplace_back(10.0 * i, 10.0 * j);
+        }
+    }
+    std::vector<std::array<int, 4>> quads;
+    for (int j = 0; j < 2; ++j) {
+        for (int i = 0; i < 3; ++i) {
+            const int n = 4 * j + i;
+            quads.push_back({n, n + 1, n + 5, n + 4});
+        }
+    }
+    const auto weights = cbfem::segmentWeights(local, quads, {5.0, 10.0}, {15.0, 10.0});
+    double total = 0.0, centre = 0.0;
+    std::map<int, double> byNode;
+    for (const auto &[node, weight] : weights) {
+        total += weight;
+        centre += weight * local[static_cast<std::size_t>(node)].x();
+        byNode[node] += weight;
+    }
+    near(total, 1.0, 1e-12, "pesos do segmento: soma 1");
+    near(centre, 10.0, 1e-12, "pesos do segmento: centroide no meio do trecho");
+    near(byNode[5], 0.75, 1e-12, "pesos do segmento: no central");
+    near(byNode[4], 0.125, 1e-12, "pesos do segmento: no vizinho");
+    check(cbfem::segmentWeights(local, quads, {25.0, 10.0}, {35.0, 10.0}).empty(), "segmento fora da malha e recusado");
+}
+
 void costStudy()
 {
     std::printf("elemento;camadas;regime;microssegundos por avaliacao;iteracoes locais;bytes de historico\n");
@@ -1116,6 +1195,7 @@ int main(int argc, char **argv)
         {"furo-fino", [] { plateWithHole(2); }},   // lento: so quando pedido
         {"mindlin", mindlinPlates},
         {"iteracao-local", localIterationRobustness},
+        {"rbe3", rbe3Coupling},
     };
     for (const auto &[name, run] : groups) {
         if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {

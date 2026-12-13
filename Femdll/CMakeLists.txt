@@ -79,6 +79,8 @@ add_library(cbfem_core STATIC
     src/cbfem/weld.cpp
     src/cbfem/plate_mesh.h
     src/cbfem/plate_mesh.cpp
+    src/cbfem/coupling.h
+    src/cbfem/coupling.cpp
     src/cbfem/strain_measure.h
     src/cbfem/strain_measure.cpp
     src/cbfem/rigidity.h
