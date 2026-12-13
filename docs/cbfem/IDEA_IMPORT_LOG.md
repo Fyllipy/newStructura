@@ -12,6 +12,7 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 |---|---|---|---|---|
 | 12/12/2026 | não informada | erro | "referencia de objeto não definida para uma instância de objeto" (`tstub_tf20.xml`, commit `893d358`) | listas vazias da ligação e do modelo, `Plates`/`Cuts` da barra, dados do parafuso no `BoltGrid`, `ConnectedPartIds`, campos vistos nos exemplos públicos; versões em degraus `d1` a `d4` |
 | 12/12/2026 | 24.0 | erro | o exemplo público `OneConnectionImport.xml` (formato `OpenModelContainer`, o da API) também falhou | tentar o par `tstub_tf20_checkbot.xml` + `.xmlR` (raízes `OpenModel` e `OpenModelResult`, forma do `SaveToXmlFile`); causa não confirmada |
+| 12/12/2026 | 24.0 | erro | mesma mensagem com os pares `.xml` + `.xmlR` | pelo registro do Checkbot: o nosso falha na leitura do modelo, ao montar a ligação; o exemplo público passa dessa etapa e falha depois, ao gravar a ligação no projeto. Próximo passo: comparar com um IOM exportado pelo próprio IDEA 24.0 |
 
 ## Se o erro continuar: ordem de importação
 
