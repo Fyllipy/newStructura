@@ -68,7 +68,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 |---|---|---|---|
 | S1 restrições multiponto, RBE3 | feito: (a), (b), (d), (e); (c) medido e parado | (este commit) | FV (9 e 12 falhas) |
 | S2 flambagem linear | **feito** | (este commit) | FV (12 e 6 falhas); 45/45 ligações, ctest 9/9 | protensão e rigidez geométrica dos conectores fora |
-| S3 testes de validação faltantes | em andamento: patch já existia; travamento L/t 10 a 1000 feito; falta LBA | (este commit) | teste novo sobre código existente (sem fase vermelha) |
+| S3 testes de validação faltantes | **feito** | e302164, 7970847 | patch e flexão pura já existiam; RBE3, travamento L/t 10 a 1000 e LBA novos | |
 | S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
 | S5 perfis de malha | a fazer | — | — |
 | Arco de comprimento (registrar que não) | feito | (este commit) | documento |
@@ -81,13 +81,13 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
 | Regra nova e correção (prioridade NBR) registradas | feito | (este commit) | documento |
-| Coluna "norma de referência" nos quadros de casos | a fazer | — | — |
+| Coluna "norma de referência" nos quadros de casos | feito | 6897d52 | documento |
 | Proveniência dos parâmetros | feito (sem o efeito medido); coluna do IDEA cancelada | — | — |
-| P1 medida de deformação (pico, sem suavização) | a fazer | — | — |
-| P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | a fazer | — | — |
-| P3 apoio de Winkler (opção) | a fazer | — | — |
-| P4 decomposição do caso 1.5 (seção 1.10) | a fazer | — | — |
-| P5 limite plástico em duas direções (só cálculo) | a fazer | — | — |
+| P1 medida de deformação (pico, sem suavização) | opção já existe; medição no bloco final | 49b5e45 | — |
+| P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | feito como opção; efeito a medir no bloco final | 27cb032 | ver commit |
+| P3 apoio de Winkler (opção) | feito como opção; efeito a medir no bloco final | 27cb032 | ver commit |
+| P4 decomposição do caso 1.5 (seção 1.10) | parcial (diagnóstico); varredura no bloco final | 6897d52 | — |
+| P5 limite plástico em duas direções (só cálculo) | feito (1.11) | (este commit) | cálculo manual |
 
 ## Adendo 16
 

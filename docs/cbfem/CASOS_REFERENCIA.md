@@ -365,3 +365,9 @@ Fixos: `plates` = 2, `boltGroups` = 1, `welds` = 0, `holes` = 4, `boltPositions`
 
 ## 6. O que muda se a medida (b) for revertida
 Troca de uma constante (`kDefaultStrainMeasure`, `joint_model.h`) e dos bancos que dependem do padrão do template: o T-stub do livro volta a +1,5 % / −5,2 % / +3,0 % (medida (a)), e o caso tf20 em malha 3 mm passa de VALIDADO a ATENÇÃO.
+
+### 1.11 Limite plástico em duas direções para a placa de 1.5 (Adendo 15 P5; só cálculo)
+
+Dados: b = 100 mm (largura física, um chumbador por lado, e1 = 50), m = 0,5·(165 − 12) − 0,8·√2·10 = 65,19 mm, tp = 30, fy = 235.
+Comprimentos efetivos (EN 1993-1-8, Tabelas 6.4 e 6.6, p. 77 e 80): os padrões que abrem em duas direções são maiores que a placa — circular 2πm = 409,6 mm e πm + 2e1 = 304,8 mm. A largura física limita: **leff = b = 100 mm**, duas charneiras retas paralelas à alma, atravessando toda a largura. Qualquer mecanismo em leque ou inclinado dentro de 100 mm tem charneiras mais longas que dissipam mais; pelo teorema cinemático ele só é candidato se der carga menor, nunca para aumentar a resistência.
+**Resultado:** o limite em duas direções coincide com o do T-stub (2 Mpl/m por lado, 162,23 kN sem alavanca). **Ele não explica o excesso do CBFEM.** O "+13 %" citado no adendo é anterior à correção R3 do chumbador; o valor atual sem alavanca é +56,7 % (Lb 450), e a causa é a alavanca, que o CBFEM desenvolve (2F_chumbador/F de 1,29 a 1,50) e a comparação sem alavanca despreza. O ganho bidimensional que sobra é o do estado plano de deformação da placa larga, pequeno em b/t = 3,3 (M/Mpl medido em 1.10: 0,984 em b = 100 contra 1,056 em b = 300, com Lobatto 5).
