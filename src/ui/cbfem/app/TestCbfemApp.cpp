@@ -289,6 +289,13 @@ private slots:
         QVERIFY(!view.show("nao-existe", 0.0));
     }
 
+    void homeButtons()
+    {
+        CbfemMainWindow window(parseAppArgs({}), LicenseGate());
+        QVERIFY(window.findChild<QPushButton *>("openModelButton"));
+        QVERIFY(window.findChild<QPushButton *>("openResultButton"));
+    }
+
     void license()
     {
         const LicenseGate ok = LicenseGate::fromStdinText(tokenJson());

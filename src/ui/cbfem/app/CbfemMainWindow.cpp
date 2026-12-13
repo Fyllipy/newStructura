@@ -99,6 +99,28 @@ void CbfemMainWindow::buildHome()
     layout->addWidget(title);
     layout->addWidget(new QLabel(QStringLiteral("Verificação de ligações por elementos finitos (INDICATIVO enquanto o selo do resultado não disser o contrário).")));
     layout->addWidget(new QLabel(QStringLiteral("Abra um modelo (.cbfem.json) para calcular ou uma pasta de resultados para ver a verificação e a rigidez.")));
+    auto *openModelButton = new QPushButton(QStringLiteral("Abrir modelo…"));
+    openModelButton->setObjectName(QStringLiteral("openModelButton"));
+    connect(openModelButton, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Abrir modelo"), {}, QStringLiteral("Modelo CBFEM (*.json)"));
+        if (!path.isEmpty() && openModel(path)) {
+            m_tabs->setCurrentIndex(1);
+        }
+    });
+    auto *openResultButton = new QPushButton(QStringLiteral("Abrir resultado…"));
+    openResultButton->setObjectName(QStringLiteral("openResultButton"));
+    connect(openResultButton, &QPushButton::clicked, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Pasta de resultados"));
+        if (!folder.isEmpty()) {
+            openResultFolder(folder);
+            m_tabs->setCurrentIndex(2);
+        }
+    });
+    auto *row = new QHBoxLayout;
+    row->addWidget(openModelButton);
+    row->addWidget(openResultButton);
+    row->addStretch(1);
+    layout->addLayout(row);
     layout->addStretch(1);
     m_tabs->addTab(page, QStringLiteral("Início"));
 }
