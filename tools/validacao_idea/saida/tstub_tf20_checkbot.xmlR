@@ -19,6 +19,34 @@
                   <Loading>
                     <LoadingType>LoadCase</LoadingType>
                     <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>1</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
                   </Loading>
                   <N>100000</N>
                   <Qy>0</Qy>
@@ -47,6 +75,34 @@
                   <Loading>
                     <LoadingType>LoadCase</LoadingType>
                     <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>1</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
                   </Loading>
                   <N>100000</N>
                   <Qy>0</Qy>

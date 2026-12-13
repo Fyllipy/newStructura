@@ -2,8 +2,9 @@
 <OpenModel xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Version>2</Version>
   <OriginSettings>
-    <CrossSectionConversionTable>NoUsed</CrossSectionConversionTable>
     <ProjectName>Structura_TStub_tf20</ProjectName>
+    <DateOfCreate>2026-12-12T00:00:00</DateOfCreate>
+    <CrossSectionConversionTable>NoUsed</CrossSectionConversionTable>
     <CountryCode>ECEN</CountryCode>
     <ImportRecommendedWelds>false</ImportRecommendedWelds>
     <CheckEquilibrium>true</CheckEquilibrium>
@@ -30,97 +31,6 @@
       <Y>0</Y>
       <Z>-0.12</Z>
     </Point3D>
-    <Point3D>
-      <Id>101</Id>
-      <Name>P101</Name>
-      <X>0</X>
-      <Y>0</Y>
-      <Z>0.01</Z>
-    </Point3D>
-    <Point3D>
-      <Id>102</Id>
-      <Name>P102</Name>
-      <X>0</X>
-      <Y>0</Y>
-      <Z>-0.01</Z>
-    </Point3D>
-    <Point3D>
-      <Id>103</Id>
-      <Name>P103</Name>
-      <X>0</X>
-      <Y>0</Y>
-      <Z>0</Z>
-    </Point3D>
-    <Point3D>
-      <Id>104</Id>
-      <Name>P104</Name>
-      <X>-0.0825</X>
-      <Y>0</Y>
-      <Z>0</Z>
-    </Point3D>
-    <Point3D>
-      <Id>105</Id>
-      <Name>P105</Name>
-      <X>0.0825</X>
-      <Y>0</Y>
-      <Z>0</Z>
-    </Point3D>
-    <Point3D>
-      <Id>106</Id>
-      <Name>P106</Name>
-      <X>-0.01</X>
-      <Y>-0.05</Y>
-      <Z>0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>107</Id>
-      <Name>P107</Name>
-      <X>-0.01</X>
-      <Y>0.05</Y>
-      <Z>0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>108</Id>
-      <Name>P108</Name>
-      <X>0.01</X>
-      <Y>-0.05</Y>
-      <Z>0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>109</Id>
-      <Name>P109</Name>
-      <X>0.01</X>
-      <Y>0.05</Y>
-      <Z>0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>110</Id>
-      <Name>P110</Name>
-      <X>-0.01</X>
-      <Y>-0.05</Y>
-      <Z>-0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>111</Id>
-      <Name>P111</Name>
-      <X>-0.01</X>
-      <Y>0.05</Y>
-      <Z>-0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>112</Id>
-      <Name>P112</Name>
-      <X>0.01</X>
-      <Y>-0.05</Y>
-      <Z>-0.02</Z>
-    </Point3D>
-    <Point3D>
-      <Id>113</Id>
-      <Name>P113</Name>
-      <X>0.01</X>
-      <Y>0.05</Y>
-      <Z>-0.02</Z>
-    </Point3D>
   </Point3D>
   <LineSegment3D>
     <LineSegment3D>
@@ -133,6 +43,23 @@
         <TypeName>Point3D</TypeName>
         <Id>2</Id>
       </EndPoint>
+      <LocalCoordinateSystem xsi:type="CoordSystemByVector">
+        <VecX>
+          <X>0</X>
+          <Y>0</Y>
+          <Z>1</Z>
+        </VecX>
+        <VecY>
+          <X>0</X>
+          <Y>1</Y>
+          <Z>0</Z>
+        </VecY>
+        <VecZ>
+          <X>-1</X>
+          <Y>0</Y>
+          <Z>0</Z>
+        </VecZ>
+      </LocalCoordinateSystem>
     </LineSegment3D>
     <LineSegment3D>
       <Id>2</Id>
@@ -144,6 +71,23 @@
         <TypeName>Point3D</TypeName>
         <Id>3</Id>
       </EndPoint>
+      <LocalCoordinateSystem xsi:type="CoordSystemByVector">
+        <VecX>
+          <X>0</X>
+          <Y>0</Y>
+          <Z>-1</Z>
+        </VecX>
+        <VecY>
+          <X>0</X>
+          <Y>1</Y>
+          <Z>0</Z>
+        </VecY>
+        <VecZ>
+          <X>1</X>
+          <Y>0</Y>
+          <Z>0</Z>
+        </VecZ>
+      </LocalCoordinateSystem>
     </LineSegment3D>
   </LineSegment3D>
   <PolyLine3D>
@@ -170,38 +114,80 @@
     <MatSteel xsi:type="MatSteelEc2">
       <Id>1</Id>
       <Name>S 235</Name>
-      <LoadFromLibrary>true</LoadFromLibrary>
+      <LoadFromLibrary>false</LoadFromLibrary>
       <E>2.1e+11</E>
       <G>8.076923077e+10</G>
       <Poisson>0.3</Poisson>
       <UnitMass>7850</UnitMass>
-      <fu>360000000</fu>
+      <SpecificHeat>490</SpecificHeat>
+      <ThermalExpansion>1.2e-05</ThermalExpansion>
+      <ThermalConductivity>50.2</ThermalConductivity>
+      <IsDefaultMaterial>true</IsDefaultMaterial>
+      <OrderInCode>0</OrderInCode>
+      <StateOfThermalExpansion>Code</StateOfThermalExpansion>
+      <StateOfThermalConductivity>Code</StateOfThermalConductivity>
+      <StateOfThermalSpecificHeat>Code</StateOfThermalSpecificHeat>
+      <StateOfThermalStressStrain>Code</StateOfThermalStressStrain>
+      <StateOfThermalStrain>Code</StateOfThermalStrain>
+      <UserThermalSpecificHeatCurvature>
+        <Points />
+      </UserThermalSpecificHeatCurvature>
+      <UserThermalConductivityCurvature>
+        <Points />
+      </UserThermalConductivityCurvature>
+      <UserThermalExpansionCurvature>
+        <Points />
+      </UserThermalExpansionCurvature>
+      <UserThermalStrainCurvature>
+        <Points />
+      </UserThermalStrainCurvature>
+      <UserThermalStressStrainCurvature />
       <fy>235000000</fy>
-      <fu40>360000000</fu40>
+      <fu>360000000</fu>
       <fy40>215000000</fy40>
+      <fu40>360000000</fu40>
+      <DiagramType>Bilinear</DiagramType>
+      <UserDiagram>
+        <Points />
+      </UserDiagram>
     </MatSteel>
   </MatSteel>
-  <MatBoltGrade>
-    <MatBoltGrade xsi:type="MatBoltGradeEc2">
-      <Id>1</Id>
-      <Name>8.8</Name>
-      <LoadFromLibrary>true</LoadFromLibrary>
-    </MatBoltGrade>
-  </MatBoltGrade>
-  <BoltAssembly>
-    <BoltAssembly>
-      <Id>1</Id>
-      <Name>M24 8.8</Name>
-      <BoltGrade>
-        <TypeName>MatBoltGrade</TypeName>
-        <Id>1</Id>
-      </BoltGrade>
-      <LoadFromLibrary>true</LoadFromLibrary>
-      <Diameter>0.024</Diameter>
-      <Borehole>0.026</Borehole>
-      <TensileStressArea>0.000353</TensileStressArea>
-    </BoltAssembly>
-  </BoltAssembly>
+  <MatWelding>
+    <MatWelding xsi:type="MatWeldingEc2">
+      <Id>2</Id>
+      <Name>S 235</Name>
+      <LoadFromLibrary>false</LoadFromLibrary>
+      <E>2.1e+11</E>
+      <G>8.076923077e+10</G>
+      <Poisson>0.3</Poisson>
+      <UnitMass>7850</UnitMass>
+      <SpecificHeat>490</SpecificHeat>
+      <ThermalExpansion>1.2e-05</ThermalExpansion>
+      <ThermalConductivity>50.2</ThermalConductivity>
+      <IsDefaultMaterial>true</IsDefaultMaterial>
+      <OrderInCode>0</OrderInCode>
+      <StateOfThermalExpansion>Code</StateOfThermalExpansion>
+      <StateOfThermalConductivity>Code</StateOfThermalConductivity>
+      <StateOfThermalSpecificHeat>Code</StateOfThermalSpecificHeat>
+      <StateOfThermalStressStrain>Code</StateOfThermalStressStrain>
+      <StateOfThermalStrain>Code</StateOfThermalStrain>
+      <UserThermalSpecificHeatCurvature>
+        <Points />
+      </UserThermalSpecificHeatCurvature>
+      <UserThermalConductivityCurvature>
+        <Points />
+      </UserThermalConductivityCurvature>
+      <UserThermalExpansionCurvature>
+        <Points />
+      </UserThermalExpansionCurvature>
+      <UserThermalStrainCurvature>
+        <Points />
+      </UserThermalStrainCurvature>
+      <UserThermalStressStrainCurvature />
+      <fu>360000000</fu>
+      <BetaW>0.8</BetaW>
+    </MatWelding>
+  </MatWelding>
   <CrossSection>
     <CrossSection xsi:type="CrossSectionParameter">
       <Id>1</Id>
@@ -284,10 +270,6 @@
         </ReferenceElement>
       </Elements1D>
       <Member1DType>Beam</Member1DType>
-      <CrossSection>
-        <TypeName>CrossSection</TypeName>
-        <Id>1</Id>
-      </CrossSection>
       <Alignment>Center</Alignment>
       <MirrorY>false</MirrorY>
       <MirrorZ>false</MirrorZ>
@@ -302,10 +284,6 @@
         </ReferenceElement>
       </Elements1D>
       <Member1DType>Beam</Member1DType>
-      <CrossSection>
-        <TypeName>CrossSection</TypeName>
-        <Id>1</Id>
-      </CrossSection>
       <Alignment>Center</Alignment>
       <MirrorY>false</MirrorY>
       <MirrorZ>false</MirrorZ>
@@ -371,20 +349,16 @@
           <Length>0</Length>
         </ConnectedMember>
       </ConnectedMembers>
+      <NodeId>0</NodeId>
     </ConnectionPoint>
   </ConnectionPoint>
   <Connections>
     <ConnectionData>
-      <ConnectionPoint>
-        <TypeName>ConnectionPoint</TypeName>
-        <Id>1</Id>
-      </ConnectionPoint>
       <ConenctionPointId>1</ConenctionPointId>
       <Beams>
         <BeamData>
           <Id>1</Id>
           <Name>B1</Name>
-          <Plates />
           <OriginalModelId>B1</OriginalModelId>
           <Cuts />
           <IsAdded>false</IsAdded>
@@ -398,7 +372,6 @@
         <BeamData>
           <Id>2</Id>
           <Name>B2</Name>
-          <Plates />
           <OriginalModelId>B2</OriginalModelId>
           <Cuts />
           <IsAdded>false</IsAdded>
@@ -415,14 +388,9 @@
           <Id>11</Id>
           <Name>Mesa1</Name>
           <Thickness>0.02</Thickness>
-          <Material>
-            <TypeName>MatSteel</TypeName>
-            <Id>1</Id>
-          </Material>
-          <OutlinePoints />
+          <Material>S 235</Material>
           <Origin>
-            <Id>101</Id>
-            <Name>P101</Name>
+            <Id>0</Id>
             <X>0</X>
             <Y>0</Y>
             <Z>0.01</Z>
@@ -483,14 +451,9 @@
           <Id>12</Id>
           <Name>Mesa2</Name>
           <Thickness>0.02</Thickness>
-          <Material>
-            <TypeName>MatSteel</TypeName>
-            <Id>1</Id>
-          </Material>
-          <OutlinePoints />
+          <Material>S 235</Material>
           <Origin>
-            <Id>102</Id>
-            <Name>P102</Name>
+            <Id>0</Id>
             <X>0</X>
             <Y>0</Y>
             <Z>-0.01</Z>
@@ -548,11 +511,6 @@
           <IsNegativeObject>false</IsNegativeObject>
         </PlateData>
       </Plates>
-      <FoldedPlates />
-      <AnchorGrids />
-      <PinGrids />
-      <ConcreteBlocks />
-      <CutBeamByBeams />
       <BoltGrids>
         <BoltGrid>
           <Id>21</Id>
@@ -567,11 +525,9 @@
           <TensileStressArea>0.000353</TensileStressArea>
           <NutThickness>0.019</NutThickness>
           <BoltAssemblyName>M24 8.8</BoltAssemblyName>
-          <Standard>EN 14399-4</Standard>
           <Material>8.8</Material>
           <Origin>
-            <Id>103</Id>
-            <Name>P103</Name>
+            <Id>0</Id>
             <X>0</X>
             <Y>0</Y>
             <Z>0</Z>
@@ -593,42 +549,28 @@
           </AxisZ>
           <Positions>
             <Point3D>
-              <Id>104</Id>
-              <Name>P104</Name>
+              <Id>0</Id>
               <X>-0.0825</X>
               <Y>0</Y>
               <Z>0</Z>
             </Point3D>
             <Point3D>
-              <Id>105</Id>
-              <Name>P105</Name>
+              <Id>0</Id>
               <X>0.0825</X>
               <Y>0</Y>
               <Z>0</Z>
             </Point3D>
           </Positions>
-          <ConnectedPlates />
+          <ConnectedPlates>
+            <int>11</int>
+            <int>12</int>
+          </ConnectedPlates>
           <ConnectedPartIds>
             <string>Mesa1</string>
             <string>Mesa2</string>
           </ConnectedPartIds>
-          <ConnectedParts>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>11</Id>
-            </ReferenceElement>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>12</Id>
-            </ReferenceElement>
-          </ConnectedParts>
-          <Name>BG1</Name>
           <ShearInThread>true</ShearInThread>
           <BoltInteraction>Interaction</BoltInteraction>
-          <BoltAssembly>
-            <TypeName>BoltAssembly</TypeName>
-            <Id>1</Id>
-          </BoltAssembly>
         </BoltGrid>
       </BoltGrids>
       <Welds>
@@ -636,32 +578,24 @@
           <Id>31</Id>
           <Name>S1</Name>
           <Thickness>0.01</Thickness>
+          <Material>S 235</Material>
+          <WeldMaterial>
+            <TypeName>MatWelding</TypeName>
+            <Id>2</Id>
+          </WeldMaterial>
           <WeldType>Fillet</WeldType>
-          <IsIntermittent>false</IsIntermittent>
-          <ConnectedParts>
-            <ReferenceElement>
-              <TypeName>BeamData</TypeName>
-              <Id>1</Id>
-            </ReferenceElement>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>11</Id>
-            </ReferenceElement>
-          </ConnectedParts>
           <ConnectedPartIds>
             <string>B1</string>
             <string>Mesa1</string>
           </ConnectedPartIds>
           <Start>
-            <Id>106</Id>
-            <Name>P106</Name>
+            <Id>0</Id>
             <X>-0.01</X>
             <Y>-0.05</Y>
             <Z>0.02</Z>
           </Start>
           <End>
-            <Id>107</Id>
-            <Name>P107</Name>
+            <Id>0</Id>
             <X>-0.01</X>
             <Y>0.05</Y>
             <Z>0.02</Z>
@@ -671,32 +605,24 @@
           <Id>32</Id>
           <Name>S2</Name>
           <Thickness>0.01</Thickness>
+          <Material>S 235</Material>
+          <WeldMaterial>
+            <TypeName>MatWelding</TypeName>
+            <Id>2</Id>
+          </WeldMaterial>
           <WeldType>Fillet</WeldType>
-          <IsIntermittent>false</IsIntermittent>
-          <ConnectedParts>
-            <ReferenceElement>
-              <TypeName>BeamData</TypeName>
-              <Id>1</Id>
-            </ReferenceElement>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>11</Id>
-            </ReferenceElement>
-          </ConnectedParts>
           <ConnectedPartIds>
             <string>B1</string>
             <string>Mesa1</string>
           </ConnectedPartIds>
           <Start>
-            <Id>108</Id>
-            <Name>P108</Name>
+            <Id>0</Id>
             <X>0.01</X>
             <Y>-0.05</Y>
             <Z>0.02</Z>
           </Start>
           <End>
-            <Id>109</Id>
-            <Name>P109</Name>
+            <Id>0</Id>
             <X>0.01</X>
             <Y>0.05</Y>
             <Z>0.02</Z>
@@ -706,32 +632,24 @@
           <Id>33</Id>
           <Name>S3</Name>
           <Thickness>0.01</Thickness>
+          <Material>S 235</Material>
+          <WeldMaterial>
+            <TypeName>MatWelding</TypeName>
+            <Id>2</Id>
+          </WeldMaterial>
           <WeldType>Fillet</WeldType>
-          <IsIntermittent>false</IsIntermittent>
-          <ConnectedParts>
-            <ReferenceElement>
-              <TypeName>BeamData</TypeName>
-              <Id>2</Id>
-            </ReferenceElement>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>12</Id>
-            </ReferenceElement>
-          </ConnectedParts>
           <ConnectedPartIds>
             <string>B2</string>
             <string>Mesa2</string>
           </ConnectedPartIds>
           <Start>
-            <Id>110</Id>
-            <Name>P110</Name>
+            <Id>0</Id>
             <X>-0.01</X>
             <Y>-0.05</Y>
             <Z>-0.02</Z>
           </Start>
           <End>
-            <Id>111</Id>
-            <Name>P111</Name>
+            <Id>0</Id>
             <X>-0.01</X>
             <Y>0.05</Y>
             <Z>-0.02</Z>
@@ -741,38 +659,31 @@
           <Id>34</Id>
           <Name>S4</Name>
           <Thickness>0.01</Thickness>
+          <Material>S 235</Material>
+          <WeldMaterial>
+            <TypeName>MatWelding</TypeName>
+            <Id>2</Id>
+          </WeldMaterial>
           <WeldType>Fillet</WeldType>
-          <IsIntermittent>false</IsIntermittent>
-          <ConnectedParts>
-            <ReferenceElement>
-              <TypeName>BeamData</TypeName>
-              <Id>2</Id>
-            </ReferenceElement>
-            <ReferenceElement>
-              <TypeName>PlateData</TypeName>
-              <Id>12</Id>
-            </ReferenceElement>
-          </ConnectedParts>
           <ConnectedPartIds>
             <string>B2</string>
             <string>Mesa2</string>
           </ConnectedPartIds>
           <Start>
-            <Id>112</Id>
-            <Name>P112</Name>
+            <Id>0</Id>
             <X>0.01</X>
             <Y>-0.05</Y>
             <Z>-0.02</Z>
           </Start>
           <End>
-            <Id>113</Id>
-            <Name>P113</Name>
+            <Id>0</Id>
             <X>0.01</X>
             <Y>0.05</Y>
             <Z>-0.02</Z>
           </End>
         </WeldData>
       </Welds>
+      <CutBeamByBeams />
     </ConnectionData>
   </Connections>
   <ArcSegment3D />
@@ -780,7 +691,6 @@
   <MatConcrete />
   <MatReinforcement />
   <MatPrestressSteel />
-  <MatWelding />
   <ReinforcedCrossSection />
   <HingeElement1D />
   <Opening />

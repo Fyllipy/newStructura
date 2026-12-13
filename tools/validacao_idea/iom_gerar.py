@@ -5,8 +5,9 @@ Representacao: cada alma e uma barra chata (comprimento tf + altura da alma) a p
 bf x b na ponta da sua barra junto do no; duas soldas de filete por alma; um grupo de 2 parafusos atravessando as duas mesas.
 
 Nomes e formatos conferidos nas classes publicas do IOM (idea-statica/ideastatica-public, IdeaRS.OpenModel, licenca MIT) e nos
-XML de exemplo do mesmo repositorio; a leitura foi autorizada pelo dono em 12/12/2026. NAO conferido (sem exemplo): BoltAssembly,
-a secao retangular como barra e a orientacao dela. O retorno da importacao vai para docs/cbfem/IDEA_IMPORT_LOG.md.
+XML de exemplo do mesmo repositorio; a leitura foi autorizada pelo dono em 12/12/2026. A ordem e o conjunto de elementos
+seguem um IOM que o dono exportou do IDEA 24.0 (o arquivo dele nao esta no repositorio; os valores sao os nossos). NAO
+conferido: a secao retangular como barra e a orientacao dela. O retorno vai para docs/cbfem/IDEA_IMPORT_LOG.md.
 """
 import os
 import xml.etree.ElementTree as ET
@@ -52,6 +53,36 @@ def _axes(node):
     _xyz(node, "AxisZ", 0, 0, 1)
 
 
+def _point(parent, tag, x, y, z):
+    """Ponto de chapa, parafuso ou solda: escrito no proprio objeto, com Id 0."""
+    node = _el(parent, tag)
+    _el(node, "Id", 0)
+    _el(node, "X", float(x))
+    _el(node, "Y", float(y))
+    _el(node, "Z", float(z))
+    return node
+
+
+def _material(model, tag, xsi_type, number, name, spec, extra):
+    """Material com todos os dados no arquivo (nao depende da biblioteca). Termicos: valores usuais do aco."""
+    MPa = 1.0e6
+    node = _el(_el(model, tag), tag, xsi_type=xsi_type)
+    for key, value in (("Id", number), ("Name", name), ("LoadFromLibrary", "false"), ("E", spec["E"] * MPa),
+                       ("G", spec["E"] * MPa / (2.0 * (1.0 + spec["nu"]))), ("Poisson", float(spec["nu"])), ("UnitMass", 7850.0),
+                       ("SpecificHeat", 490.0), ("ThermalExpansion", 1.2e-05), ("ThermalConductivity", 50.2),
+                       ("IsDefaultMaterial", "true"), ("OrderInCode", 0)):
+        _el(node, key, value)
+    curves = ("ThermalExpansion", "ThermalConductivity", "ThermalSpecificHeat", "ThermalStressStrain", "ThermalStrain")
+    for curve in curves:
+        _el(node, "StateOf" + curve, "Code")
+    for curve in ("SpecificHeat", "Conductivity", "Expansion", "Strain"):
+        _el(_el(node, "UserThermal%sCurvature" % curve), "Points")
+    _el(node, "UserThermalStressStrainCurvature")
+    for key, value in extra:
+        _el(node, key, value)
+    return node
+
+
 # listas do OpenModel que os exemplos publicos trazem vazias; o importador pode percorre-las sem testar
 EMPTY_LISTS = ("ArcSegment3D", "Region3D", "MatConcrete", "MatReinforcement", "MatPrestressSteel", "MatWelding", "ReinforcedCrossSection",
                "HingeElement1D", "Opening", "DappedEnd", "PatchDevice", "Beam", "Element2D", "Wall", "Member2D", "RigidLink", "PointOnLine3D",
@@ -63,8 +94,7 @@ EMPTY_LISTS = ("ArcSegment3D", "Region3D", "MatConcrete", "MatReinforcement", "M
 FULL = 3   # 0 so barras; 1 + chapas; 2 + soldas; 3 + parafusos
 
 
-def _bolt_grid(grid, number, spec, diameter, d0, spacing, point):
-    """Dados do parafuso no proprio grupo (forma dos exemplos) e a referencia ao conjunto (forma das classes atuais)."""
+def _bolt_grid(grid, number, spec, diameter, d0, spacing):
     _el(grid, "Id", number)
     _el(grid, "IsAnchor", "false")
     _el(grid, "AnchorLen", 0.0)
@@ -77,24 +107,20 @@ def _bolt_grid(grid, number, spec, diameter, d0, spacing, point):
     _el(grid, "TensileStressArea", 353.0e-6)
     _el(grid, "NutThickness", 0.019)
     _el(grid, "BoltAssemblyName", spec["bolt"])
-    _el(grid, "Standard", "EN 14399-4")
     _el(grid, "Material", spec["bolt"].split()[1])
-    point(grid, "Origin", 0, 0, 0)
+    _point(grid, "Origin", 0, 0, 0)
     _axes(grid)
     positions = _el(grid, "Positions")
     for x in (-spacing / 2.0, spacing / 2.0):
-        point(positions, "Point3D", x, 0, 0)
-    _el(grid, "ConnectedPlates")
+        _point(positions, "Point3D", x, 0, 0)
+    plates = _el(grid, "ConnectedPlates")
+    for plate in (11, 12):
+        _el(plates, "int", plate)
     ids = _el(grid, "ConnectedPartIds")
     for name in ("Mesa1", "Mesa2"):
         _el(ids, "string", name)
-    parts = _el(grid, "ConnectedParts")
-    for plate in (11, 12):
-        _ref(parts, "ReferenceElement", "PlateData", plate)
-    _el(grid, "Name", "BG1")
     _el(grid, "ShearInThread", "true")
     _el(grid, "BoltInteraction", "Interaction")
-    _ref(grid, "BoltAssembly", "BoltAssembly", 1)
 
 
 def split_pair(container):
@@ -128,7 +154,6 @@ def build(spec, level=FULL, section="flat"):
     length = tf + spec["web_height"] * mm
     diameter = float(spec["bolt"].split()[0][1:]) * mm
     kind = section
-    grade = spec["bolt"].split()[1]
     MPa = 1.0e6
 
     root = ET.Element("OpenModelContainer", {"xmlns:xsd": "http://www.w3.org/2001/XMLSchema",
@@ -136,8 +161,9 @@ def build(spec, level=FULL, section="flat"):
     model = _el(root, "OpenModel")
     _el(model, "Version", "2")
     origin = _el(model, "OriginSettings")
-    _el(origin, "CrossSectionConversionTable", "NoUsed")
     _el(origin, "ProjectName", "Structura_TStub_%s" % spec["id"])
+    _el(origin, "DateOfCreate", "2026-12-12T00:00:00")
+    _el(origin, "CrossSectionConversionTable", "NoUsed")
     _el(origin, "CountryCode", "ECEN")
     _el(origin, "ImportRecommendedWelds", "false")
     _el(origin, "CheckEquilibrium", "true")
@@ -146,42 +172,30 @@ def build(spec, level=FULL, section="flat"):
     for number, z in ((1, 0.0), (2, length), (3, -length)):
         _xyz(points, "Point3D", 0, 0, z, number=number, name="N%d" % number)
 
-    def point(parent, tag, x, y, z):
-        """Ponto usado por chapa, parafuso ou solda: entra tambem na lista de pontos do modelo, com o mesmo Id."""
-        number = 101 + len(points) - 3
-        _xyz(points, "Point3D", x, y, z, number=number, name="P%d" % number)
-        return _xyz(parent, tag, x, y, z, number=number, name="P%d" % number)
-
     lines = _el(model, "LineSegment3D")
     for number, end in ((1, 2), (2, 3)):
         line = _el(lines, "LineSegment3D")
         _el(line, "Id", number)
         _ref(line, "StartPoint", "Point3D", 1)
         _ref(line, "EndPoint", "Point3D", end)
+        system = _el(line, "LocalCoordinateSystem", xsi_type="CoordSystemByVector")
+        sign = 1.0 if number == 1 else -1.0   # x local ao longo da barra
+        _xyz(system, "VecX", 0, 0, sign)
+        _xyz(system, "VecY", 0, 1, 0)
+        _xyz(system, "VecZ", -sign, 0, 0)
     polylines = _el(model, "PolyLine3D")
     for number in (1, 2):
         poly = _el(polylines, "PolyLine3D")
         _el(poly, "Id", number)
         _ref(_el(poly, "Segments"), "ReferenceElement", "LineSegment3D", number)
 
-    steel = _el(_el(model, "MatSteel"), "MatSteel", xsi_type="MatSteelEc2")
-    for tag, value in (("Id", 1), ("Name", "S 235"), ("LoadFromLibrary", "true"), ("E", spec["E"] * MPa),
-                       ("G", spec["E"] * MPa / (2.0 * (1.0 + spec["nu"]))), ("Poisson", float(spec["nu"])), ("UnitMass", 7850.0),
-                       ("fu", spec["fu"] * MPa), ("fy", spec["fy"] * MPa), ("fu40", spec["fu"] * MPa), ("fy40", 215.0 * MPa)):
-        _el(steel, tag, value)
-    bolt_grade = _el(_el(model, "MatBoltGrade"), "MatBoltGrade", xsi_type="MatBoltGradeEc2")
-    _el(bolt_grade, "Id", 1)
-    _el(bolt_grade, "Name", grade)
-    _el(bolt_grade, "LoadFromLibrary", "true")
-
-    assembly = _el(_el(model, "BoltAssembly"), "BoltAssembly")
-    _el(assembly, "Id", 1)
-    _el(assembly, "Name", spec["bolt"])
-    _ref(assembly, "BoltGrade", "MatBoltGrade", 1)
-    _el(assembly, "LoadFromLibrary", "true")
-    _el(assembly, "Diameter", diameter)
-    _el(assembly, "Borehole", d0)
-    _el(assembly, "TensileStressArea", 353.0e-6)
+    steel_name = "S %g" % spec["fy"]
+    steel = _material(model, "MatSteel", "MatSteelEc2", 1, steel_name, spec,
+                      (("fy", spec["fy"] * MPa), ("fu", spec["fu"] * MPa), ("fy40", 215.0 * MPa), ("fu40", spec["fu"] * MPa),
+                       ("DiagramType", "Bilinear")))
+    _el(_el(steel, "UserDiagram"), "Points")
+    # betaW da EN 1993-1-8, Tabela 4.1 (S235)
+    _material(model, "MatWelding", "MatWeldingEc2", 2, steel_name, spec, (("fu", spec["fu"] * MPa), ("BetaW", 0.8)))
 
     sections = _el(model, "CrossSection")
     section = _el(sections, "CrossSection", xsi_type="CrossSectionParameter")
@@ -221,7 +235,6 @@ def build(spec, level=FULL, section="flat"):
         _el(member, "Name", "B%d" % number)
         _ref(_el(member, "Elements1D"), "ReferenceElement", "Element1D", number)
         _el(member, "Member1DType", "Beam")
-        _ref(member, "CrossSection", "CrossSection", 1)
         _el(member, "Alignment", "Center")
         _el(member, "MirrorY", "false")
         _el(member, "MirrorZ", "false")
@@ -252,16 +265,15 @@ def build(spec, level=FULL, section="flat"):
         _ref(item, "MemberId", "Member1D", number)
         _el(item, "IsContinuous", "false")
         _el(item, "Length", 0.0)
+    _el(connection_point, "NodeId", 0)
 
     data = _el(_el(model, "Connections"), "ConnectionData")
-    _ref(data, "ConnectionPoint", "ConnectionPoint", 1)
-    _el(data, "ConenctionPointId", 1)   # grafia dos exemplos antigos; o leitor ignora o que nao conhece
+    _el(data, "ConenctionPointId", 1)   # grafia do proprio IDEA
     beams = _el(data, "Beams")
     for number in (1, 2):
         beam = _el(beams, "BeamData")
         _el(beam, "Id", number)   # o mesmo Id da barra
         _el(beam, "Name", "B%d" % number)
-        _el(beam, "Plates")
         _el(beam, "OriginalModelId", "B%d" % number)
         _el(beam, "Cuts")
         _el(beam, "IsAdded", "false")
@@ -277,9 +289,8 @@ def build(spec, level=FULL, section="flat"):
         _el(plate, "Id", number)
         _el(plate, "Name", "Mesa%d" % (number - 10))
         _el(plate, "Thickness", tf)
-        _ref(plate, "Material", "MatSteel", 1)
-        _el(plate, "OutlinePoints")
-        point(plate, "Origin", 0, 0, z)
+        _el(plate, "Material", steel_name)
+        _point(plate, "Origin", 0, 0, z)
         _axes(plate)
         outline = _el(_el(plate, "Geometry"), "Outline")
         half_w, half_b = bf / 2.0, b / 2.0
@@ -295,15 +306,9 @@ def build(spec, level=FULL, section="flat"):
         _el(plate, "OriginalModelId", "Mesa%d" % (number - 10))
         _el(plate, "IsNegativeObject", "false")
 
-    _el(data, "FoldedPlates")
-    _el(data, "AnchorGrids")
-    _el(data, "PinGrids")
-    _el(data, "ConcreteBlocks")
-    _el(data, "CutBeamByBeams")
     grids = _el(data, "BoltGrids")
     for number in (21,)[:1 if level >= 3 else 0]:
-        grid = _el(grids, "BoltGrid")
-        _bolt_grid(grid, number, spec, diameter, d0, w, point)
+        _bolt_grid(_el(grids, "BoltGrid"), number, spec, diameter, d0, w)
 
     welds = _el(data, "Welds")
     number = 31
@@ -312,18 +317,18 @@ def build(spec, level=FULL, section="flat"):
             weld = _el(welds, "WeldData")
             _el(weld, "Id", number)
             _el(weld, "Name", "S%d" % (number - 30))
-            _el(weld, "Thickness", aw)   # garganta; sem Material: o da barra ligada
+            _el(weld, "Thickness", aw)   # garganta
+            _el(weld, "Material", steel_name)
+            _ref(weld, "WeldMaterial", "MatWelding", 2)
             _el(weld, "WeldType", "Fillet")
-            _el(weld, "IsIntermittent", "false")
-            parts = _el(weld, "ConnectedParts")
-            _ref(parts, "ReferenceElement", "BeamData", member)
-            _ref(parts, "ReferenceElement", "PlateData", plate)
-            ids = _el(weld, "ConnectedPartIds")   # forma dos exemplos antigos: os OriginalModelId das pecas
+            ids = _el(weld, "ConnectedPartIds")   # OriginalModelId das pecas
             _el(ids, "string", "B%d" % member)
             _el(ids, "string", "Mesa%d" % member)
-            point(weld, "Start", face * tw / 2.0, -b / 2.0, side * tf)
-            point(weld, "End", face * tw / 2.0, b / 2.0, side * tf)
+            _point(weld, "Start", face * tw / 2.0, -b / 2.0, side * tf)
+            _point(weld, "End", face * tw / 2.0, b / 2.0, side * tf)
             number += 1
+
+    _el(data, "CutBeamByBeams")
 
     results = _el(_el(_el(root, "OpenModelResult"), "ResultOnMembers"), "ResultOnMembers")
     on_members = _el(results, "Members")
@@ -334,16 +339,19 @@ def build(spec, level=FULL, section="flat"):
         _el(member, "Id", number)
         _el(item, "ResultType", "InternalForces")
         _el(item, "LocalSystemType", "Principle")
-        section_result = _el(_el(item, "Results"), "ResultBase", xsi_type="ResultOnSection")
-        _el(section_result, "AbsoluteRelative", "Relative")
-        _el(section_result, "Position", 0.0)
-        value = _el(_el(section_result, "Results"), "SectionResultBase", xsi_type="ResultOfInternalForces")
-        loading = _el(value, "Loading")
-        _el(loading, "LoadingType", "LoadCase")
-        _el(loading, "Id", 1)
-        _el(value, "N", LOAD_N)
-        for tag in ("Qy", "Qz", "Mx", "My", "Mz"):
-            _el(value, tag, 0.0)
+        positions = _el(item, "Results")
+        for position in (0, 1):
+            section_result = _el(positions, "ResultBase", xsi_type="ResultOnSection")
+            _el(section_result, "AbsoluteRelative", "Relative")
+            _el(section_result, "Position", position)
+            value = _el(_el(section_result, "Results"), "SectionResultBase", xsi_type="ResultOfInternalForces")
+            loading = _el(value, "Loading")
+            _el(loading, "LoadingType", "LoadCase")
+            _el(loading, "Id", 1)
+            _el(_el(_el(loading, "Items"), "ResultOfLoadingItem"), "Coefficient", 1)
+            _el(value, "N", LOAD_N)
+            for tag in ("Qy", "Qz", "Mx", "My", "Mz"):
+                _el(value, tag, 0.0)
 
     for name in EMPTY_LISTS:
         if model.find(name) is None:

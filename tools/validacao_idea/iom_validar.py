@@ -14,7 +14,7 @@ FORCES = ("N", "Qy", "Qz", "Mx", "My", "Mz")
 FORCE_MIN = 1000.0   # N ou N.m: uma carga menor que isto (e nao nula) esta em kN
 # nas referencias o TypeName e o nome da lista do modelo (ReferenceElement, atributo OpenModelClass das classes publicas)
 NAMED = ("MatSteel", "MatBoltGrade", "CrossSection", "LoadGroup", "BoltAssembly", "Point3D", "LineSegment3D", "Element1D", "Member1D",
-         "ConnectionPoint")
+         "ConnectionPoint", "MatWelding")
 LOCAL = {"PlateData": "Plates", "BeamData": "Beams"}
 
 
@@ -66,6 +66,14 @@ def validate(text):
         if kind is not None and node.findtext("Id") not in tables.get(kind, set()):
             errors.append("referencia %s %s (em %s) nao existe" % (kind, node.findtext("Id"), node.tag))
 
+    names = {p.findtext("OriginalModelId") for p in data.findall("Beams/BeamData") + data.findall("Plates/PlateData")}
+    for node in data.findall(".//ConnectedPartIds/string"):
+        if node.text not in names:
+            errors.append("referencia a peca %s (ConnectedPartIds) nao existe" % node.text)
+    for node in data.findall(".//ConnectedPlates/int"):
+        if node.text not in tables["PlateData"]:
+            errors.append("referencia a chapa %s (ConnectedPlates) nao existe" % node.text)
+
     for node in root.iter():
         if node.tag in RANGES and len(node) == 0:
             value = _number(node.text)
@@ -74,8 +82,9 @@ def validate(text):
                 errors.append("unidade ou valor de %s: %r fora de [%g, %g]" % (node.tag, node.text, low, high))
 
     for material in model.findall("MatSteel/MatSteel") + model.findall("MatBoltGrade/MatBoltGrade"):
-        if material.findtext("LoadFromLibrary") != "true" or not material.findtext("Name"):
-            errors.append("material sem nome de biblioteca (LoadFromLibrary = true)")
+        own = material.findtext("E") and material.findtext("fy")
+        if not material.findtext("Name") or (material.findtext("LoadFromLibrary") != "true" and not own):
+            errors.append("material sem nome, ou fora da biblioteca e sem E e fy")
 
     cases = _ids(model.find("LoadCase"), "LoadCase", errors, "LoadCase")
     points = {p.findtext("Id"): [_number(p.findtext(a)) or 0.0 for a in "XYZ"] for p in model.findall("Point3D/Point3D")}
