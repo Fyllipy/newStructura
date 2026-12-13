@@ -14,6 +14,7 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 | 12/12/2026 | 24.0 | erro | o exemplo público `OneConnectionImport.xml` (formato `OpenModelContainer`, o da API) também falhou | tentar o par `tstub_tf20_checkbot.xml` + `.xmlR` (raízes `OpenModel` e `OpenModelResult`, forma do `SaveToXmlFile`); causa não confirmada |
 | 12/12/2026 | 24.0 | erro | mesma mensagem com os pares `.xml` + `.xmlR` | pelo registro do Checkbot: o nosso falha na leitura do modelo, ao montar a ligação; o exemplo público passa dessa etapa e falha depois, ao gravar a ligação no projeto. Próximo passo: comparar com um IOM exportado pelo próprio IDEA 24.0 |
 | 12/12/2026 | 24.0 | aguarda teste | o dono exportou um IOM da própria 24.0 (fora do repositório, não versionado) | gerador reescrito com a mesma ordem e o mesmo conjunto de elementos; valores continuam os nossos; `ConnectionSetup` não é escrito (vale o padrão da instalação) |
+| 12/12/2026 | 24.0 | erro | formato novo; o export do próprio IDEA também falha | pelo registro: o erro de leitura do modelo sumiu; resta a falha ao gravar a ligação no projeto, igual nos três arquivos (nosso, exemplo público, export do IDEA). Avisos sobre o nosso modelo: chapas e soldas atravessam as barras (falta o corte das barras). Próximo: projeto novo; abrir o `.ideaCon` gerado no Connection |
 
 ## Se o erro continuar: ordem de importação
 
