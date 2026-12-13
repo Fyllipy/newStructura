@@ -82,11 +82,11 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 |---|---|---|---|
 | Regra nova e correção (prioridade NBR) registradas | feito | (este commit) | documento |
 | Coluna "norma de referência" nos quadros de casos | feito | 6897d52 | documento |
-| Proveniência dos parâmetros | feito (sem o efeito medido); coluna do IDEA cancelada | — | — |
-| P1 medida de deformação (pico, sem suavização) | opção já existe; medição no bloco final | 49b5e45 | — |
-| P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | feito como opção; efeito a medir no bloco final | 27cb032 | ver commit |
-| P3 apoio de Winkler (opção) | feito como opção; efeito a medir no bloco final | 27cb032 | ver commit |
-| P4 decomposição do caso 1.5 (seção 1.10) | parcial (diagnóstico); varredura no bloco final | 6897d52 | — |
+| Proveniência dos parâmetros | feito, com o efeito medido; coluna do IDEA cancelada | — | — |
+| P1 medida de deformação (pico, sem suavização) | opção já existe; medida na base tp30 (PROVENIENCIA_PARAMETROS.md) | 49b5e45 | — |
+| P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | feito como opção; efeito medido | 27cb032 | ver commit |
+| P3 apoio de Winkler (opção) | feito como opção; efeito medido | 27cb032 | ver commit |
+| P4 decomposição do caso 1.5 (seção 1.10) | feito (diagnóstico e varredura) | 6897d52 | — |
 | P5 limite plástico em duas direções (só cálculo) | feito (1.11) | (este commit) | cálculo manual |
 
 ## Adendo 16
