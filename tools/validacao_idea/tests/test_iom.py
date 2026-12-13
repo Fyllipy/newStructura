@@ -161,6 +161,19 @@ class FilePair(unittest.TestCase):
                 self.assertEqual(f.read(), text, name)
 
 
+class OtherThicknesses(unittest.TestCase):
+    """G2: os T-stubs tf10 e tf30 saem do mesmo gerador, depois que o tf20 abriu certo no IDEA 24.0."""
+
+    def test_files_are_the_generator_output_and_pass_the_checklist(self):
+        for case in ("tf10", "tf30"):
+            case_spec = gerador_idea.spec(gerador_idea.load_cases(), case)
+            container = iom_gerar.build(case_spec)
+            self.assertEqual(iom_validar.validate(container), [], case)
+            for suffix, text in zip((".xml", ".xmlR"), iom_gerar.split_pair(container)):
+                with open(os.path.join(os.path.dirname(OUT), "tstub_%s_checkbot%s" % (case, suffix)), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), text, case + suffix)
+
+
 class Validator(unittest.TestCase):
     """O validador reprova cada versao corrompida."""
 

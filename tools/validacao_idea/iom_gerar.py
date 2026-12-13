@@ -375,7 +375,8 @@ def main(case_id="tf20"):
     os.makedirs(out, exist_ok=True)
     model, result = split_pair(build(spec))
     files = [("tstub_%s.xml" % case_id, build(spec)), ("tstub_%s_checkbot.xml" % case_id, model), ("tstub_%s_checkbot.xmlR" % case_id, result)]
-    for name, text in files + [(n + ".xml", t) for n, t in ladder(spec)]:
+    steps = ladder(spec) if case_id == "tf20" else []   # os degraus sao um diagnostico, com nomes fixos
+    for name, text in files + [(n + ".xml", t) for n, t in steps]:
         path = os.path.join(out, name)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
@@ -383,4 +384,5 @@ def main(case_id="tf20"):
 
 
 if __name__ == "__main__":
-    main()
+    for case in ("tf20", "tf10", "tf30"):
+        main(case)

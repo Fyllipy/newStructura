@@ -17,6 +17,7 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 | 12/12/2026 | 24.0 | erro | formato novo; o export do próprio IDEA também falha | pelo registro: o erro de leitura do modelo sumiu; resta a falha ao gravar a ligação no projeto, igual nos três arquivos (nosso, exemplo público, export do IDEA). Avisos sobre o nosso modelo: chapas e soldas atravessam as barras (falta o corte das barras). Próximo: projeto novo; abrir o `.ideaCon` gerado no Connection |
 | 12/12/2026 | 24.0 | **abre** | o dono informou que deu certo (`tstub_tf20`) | G1 concluído; falta conferir orientação, peças e esforço, e cortar as barras na face das mesas |
 | 12/12/2026 | 24.0 | abre, sem avisos | captura de tela do dono | almas giradas 90° (100 mm ficou na linha dos parafusos) e só uma solda por alma; corrigido: `Width` = b, `Height` = tw, e um filete duplo por alma. Aguarda conferência |
+| 12/12/2026 | 24.0 | **confere** | captura de tela do dono (`tstub_tf20`) | orientação das almas, mesas, parafusos, duas soldas e 100 kN de tração conferidos; gerados `tstub_tf10` e `tstub_tf30` |
 
 ## Se o erro continuar: ordem de importação
 

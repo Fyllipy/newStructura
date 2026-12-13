@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OpenModelResult xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ResultOnMembers>
+    <ResultOnMembers>
+      <Members>
+        <ResultOnMember>
+          <Member>
+            <MemberType>Member1D</MemberType>
+            <Id>1</Id>
+          </Member>
+          <ResultType>InternalForces</ResultType>
+          <LocalSystemType>Principle</LocalSystemType>
+          <Results>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>0</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>1</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+          </Results>
+        </ResultOnMember>
+        <ResultOnMember>
+          <Member>
+            <MemberType>Member1D</MemberType>
+            <Id>2</Id>
+          </Member>
+          <ResultType>InternalForces</ResultType>
+          <LocalSystemType>Principle</LocalSystemType>
+          <Results>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>0</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+            <ResultBase xsi:type="ResultOnSection">
+              <AbsoluteRelative>Relative</AbsoluteRelative>
+              <Position>1</Position>
+              <Results>
+                <SectionResultBase xsi:type="ResultOfInternalForces">
+                  <Loading>
+                    <LoadingType>LoadCase</LoadingType>
+                    <Id>1</Id>
+                    <Items>
+                      <ResultOfLoadingItem>
+                        <Coefficient>1</Coefficient>
+                      </ResultOfLoadingItem>
+                    </Items>
+                  </Loading>
+                  <N>100000</N>
+                  <Qy>0</Qy>
+                  <Qz>0</Qz>
+                  <Mx>0</Mx>
+                  <My>0</My>
+                  <Mz>0</Mz>
+                </SectionResultBase>
+              </Results>
+            </ResultBase>
+          </Results>
+        </ResultOnMember>
+      </Members>
+    </ResultOnMembers>
+  </ResultOnMembers>
+</OpenModelResult>
