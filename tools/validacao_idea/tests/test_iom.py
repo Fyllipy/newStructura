@@ -103,6 +103,23 @@ class ImporterSafety(unittest.TestCase):
                 self.assertEqual(f.read(), text, name)
 
 
+class FilePair(unittest.TestCase):
+    """Importacao pela interface: modelo (.xml, raiz OpenModel) e esforcos (.xmlR, raiz OpenModelResult), como o SaveToXmlFile do IOM."""
+
+    def test_pair_has_the_two_roots_and_the_same_content(self):
+        container = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
+        model, result = (ET.fromstring(t.encode("utf-8")) for t in iom_gerar.split_pair(iom_gerar.build(spec())))
+        self.assertEqual((model.tag, result.tag), ("OpenModel", "OpenModelResult"))
+        self.assertEqual([c.tag for c in model], [c.tag for c in container.find("OpenModel")])
+        self.assertEqual(len(result.findall(".//SectionResultBase")), 2)
+
+    def test_pair_files_in_the_repository_are_the_generator_output(self):
+        model, result = iom_gerar.split_pair(iom_gerar.build(spec()))
+        for name, text in (("tstub_tf20_checkbot.xml", model), ("tstub_tf20_checkbot.xmlR", result)):
+            with open(os.path.join(os.path.dirname(OUT), name), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text, name)
+
+
 class Validator(unittest.TestCase):
     """O validador reprova cada versao corrompida."""
 

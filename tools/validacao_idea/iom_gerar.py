@@ -97,6 +97,24 @@ def _bolt_grid(grid, number, spec, diameter, d0, spacing, point):
     _ref(grid, "BoltAssembly", "BoltAssembly", 1)
 
 
+def split_pair(container):
+    """(modelo, esforcos) em dois documentos, raizes OpenModel e OpenModelResult: a forma do SaveToXmlFile, para a interface."""
+    root = ET.fromstring(container.encode("utf-8"))
+    ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    out = []
+    for tag in ("OpenModel", "OpenModelResult"):
+        part = root.find(tag)
+        ET.indent(part, space="  ")
+        part.tail = None
+        text = ET.tostring(part, encoding="unicode")
+        namespaces = ' xmlns:xsd="http://www.w3.org/2001/XMLSchema"'
+        if "xmlns:xsi=" not in text.split(">", 1)[0]:
+            namespaces += ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+        text = text.replace("<%s" % tag, "<%s%s" % (tag, namespaces), 1)
+        out.append('<?xml version="1.0" encoding="utf-8"?>\n' + text + "\n")
+    return tuple(out)
+
+
 def ladder(spec):
     """Versoes em degraus para achar a peca que o importador recusa."""
     return [("d1_barras_ipe", build(spec, 0, "ipe")), ("d2_barras_chatas", build(spec, 0)), ("d3_chapas", build(spec, 1)),
@@ -339,8 +357,10 @@ def main(case_id="tf20"):
     spec = gerador_idea.spec(gerador_idea.load_cases(), case_id)
     out = os.path.join(HERE, "saida")
     os.makedirs(out, exist_ok=True)
-    for name, text in [("tstub_%s" % case_id, build(spec))] + ladder(spec):
-        path = os.path.join(out, name + ".xml")
+    model, result = split_pair(build(spec))
+    files = [("tstub_%s.xml" % case_id, build(spec)), ("tstub_%s_checkbot.xml" % case_id, model), ("tstub_%s_checkbot.xmlR" % case_id, result)]
+    for name, text in files + [(n + ".xml", t) for n, t in ladder(spec)]:
+        path = os.path.join(out, name)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         print(path)
