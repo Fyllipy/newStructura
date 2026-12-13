@@ -14,8 +14,8 @@ Obrigatórios: `versao_idea` e `carga_limite_kn` (ou `fator_de_carga` com `carga
 ## Carga limite sem a análise DR
 
 A instalação do dono (24.0) não oferece DR. Na análise de tensão e deformação: pôr nas duas barras uma carga acima da esperada
-(tf10: 150 kN; tf20: 250 kN; tf30: 400 kN), calcular e ler no resumo a linha **Análise** (percentual da carga que foi aplicado).
-Carga limite = percentual × carga. Anotar também as utilizações de chapas, parafusos e soldas: se algum passar de 100 % antes,
+(tf10: 150 kN; tf20: 250 kN; tf30: 400 kN), **ligar a opção de parar a análise no limite de deformação** (configurações de norma; sem ela a
+linha Análise fica em 100 % mesmo muito além do limite), calcular e ler a linha **Análise**. Carga limite = percentual × carga. Anotar também as utilizações de chapas, parafusos e soldas: se algum passar de 100 % antes,
 a carga limite é menor e sai por nova tentativa.
 
 ## Onde ler cada configuração

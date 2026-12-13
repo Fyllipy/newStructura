@@ -20,6 +20,11 @@ A instalação do dono não oferece a análise de capacidade (DR).
 
 O "nosso" na mesma carga vem de parar a análise perto de 100 kN e dividir a força no parafuso pelo fator do último passo (73,4 kN nos dois passos conferidos).
 
+## T-stub tf20 com 250 kN (12/12/2026): **não usar na comparação**
+
+O relatório mostra a solda com garganta de **4 mm** (o caso é 10 mm). Análise 100 % aplicada mesmo com εpl = 76,2 % nas chapas, ou seja,
+ela não para no limite de deformação. Parafusos 422,3 / 421,1 kN (207,7 %), soldas 135,1 %. Refazer com a solda de 10 mm.
+
 ## Achado do nosso lado
 
 A força nos parafusos que o `result.json` informa é a do **último passo calculado**, não a do fator de carga limite interpolado. No limite último deste caso a diferença é desprezível (passo 1,7357 e limite 1,7350); com parada em passo largo ela é grande. Não corrigido.
