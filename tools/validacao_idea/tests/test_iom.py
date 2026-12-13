@@ -37,7 +37,7 @@ def setter(path, text):
 
 PLATE = ".//Connections/ConnectionData/Plates/PlateData"
 BOLTS = ".//Connections/ConnectionData/BoltGrids/BoltGrid"
-WELD = ".//Connections/ConnectionData/Welds/WeldData"
+CUT = ".//Connections/ConnectionData/CutBeamByBeams/CutBeamByBeamData"
 
 
 class Generator(unittest.TestCase):
@@ -51,9 +51,7 @@ class Generator(unittest.TestCase):
         self.assertEqual([float(p.find("Thickness").text) for p in plates], [0.02, 0.02])
         xs = sorted(float(p.find("X").text) for p in root.findall(BOLTS + "/Positions/Point3D"))
         self.assertEqual(xs, [-0.0825, 0.0825])
-        welds = root.findall(WELD)
-        self.assertEqual(len(welds), 2)   # uma solda de dois filetes por alma
-        self.assertEqual({float(w.find("Thickness").text) for w in welds}, {0.01})
+        self.assertEqual({float(c.findtext("WeldThickness")) for c in root.findall(CUT)}, {0.01})
         self.assertEqual(float(first(root, ".//MatSteel/MatSteel/fy").text), 235e6)
         self.assertEqual(float(first(root, BOLTS + "/BoreHole").text), 0.026)
 
@@ -87,15 +85,12 @@ class ImporterSafety(unittest.TestCase):
                          "DiagonalHeadDiameter", "HeadHeight", "BoreHole", "TensileStressArea", "NutThickness", "BoltAssemblyName",
                          "Material", "Origin", "AxisX", "AxisY", "AxisZ", "Positions", "ConnectedPlates", "ConnectedPartIds",
                          "ShearInThread", "BoltInteraction"])
-        self.assertEqual(tags(data, "Welds/WeldData"), ["Id", "Name", "Thickness", "Material", "WeldMaterial", "WeldType",
-                         "ConnectedPartIds", "Start", "End"])
         self.assertEqual(tags(model, "Member1D/Member1D"), ["Id", "Name", "Elements1D", "Member1DType", "Alignment", "MirrorY", "MirrorZ"])
         self.assertEqual(data.findtext("Plates/PlateData/Material"), "S 235")
         self.assertEqual(data.findtext("BoltGrids/BoltGrid/ConnectedPlates/int"), "11")
         self.assertIsNone(model.find("BoltAssembly"))
         self.assertIsNone(model.find("MatBoltGrade"))
         self.assertEqual(len(model.findall("Point3D/Point3D")), 3)
-        self.assertEqual(model.find("MatWelding/MatWelding").findtext("Id"), data.findtext("Welds/WeldData/WeldMaterial/Id"))
         self.assertIsNotNone(model.find("LineSegment3D/LineSegment3D/LocalCoordinateSystem/VecZ"))
 
     def test_each_web_is_trimmed_by_its_own_flange(self):
@@ -113,13 +108,14 @@ class ImporterSafety(unittest.TestCase):
         self.assertEqual(values, {"Width": 0.1, "Height": 0.02})   # Width ao longo de Y (b), Height ao longo de X (tw)
         self.assertEqual(sorted({float(p.findtext("X")) for p in root.findall(BOLTS + "/Positions/Point3D")}), [-0.0825, 0.0825])
 
-    def test_each_web_has_one_double_fillet(self):
-        """Duas soldas com o mesmo par de pecas viraram uma so no IDEA: a segunda face sumiu."""
-        welds = ET.fromstring(iom_gerar.build(spec()).encode("utf-8")).findall(WELD)
-        self.assertEqual([w.findtext("WeldType") for w in welds], ["DoubleFillet", "DoubleFillet"])
-        self.assertEqual([[n.text for n in w.find("ConnectedPartIds")] for w in welds], [["B1", "Mesa1"], ["B2", "Mesa2"]])
-        for weld in welds:
-            self.assertEqual((float(weld.findtext("Start/X")), float(weld.findtext("Start/Y")), float(weld.findtext("End/Y"))), (0.0, -0.05, 0.05))
+    def test_each_web_weld_lives_in_its_cut_and_nowhere_else(self):
+        """IDEA 24.0 (12/12/2026): "soldas duplicadas: CUT1, S1". O corte ja leva a solda."""
+        data = ET.fromstring(iom_gerar.build(spec()).encode("utf-8")).find(".//Connections/ConnectionData")
+        self.assertEqual(len(data.find("Welds")), 0)
+        welds = [(c.findtext("IsWeld"), c.findtext("WeldThickness"), c.findtext("WeldType")) for c in data.find("CutBeamByBeams")]
+        self.assertEqual(welds, [("true", "0.01", "DoubleFillet")] * 2)
+        bare = ET.fromstring(iom_gerar.build(spec(), 1).encode("utf-8"))   # degrau sem solda
+        self.assertEqual([c.findtext("IsWeld") for c in bare.findall(CUT)], ["false", "false"])
 
     def test_results_are_given_at_both_ends_of_each_member(self):
         root = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
@@ -134,7 +130,7 @@ class ImporterSafety(unittest.TestCase):
             self.assertEqual(iom_validar.validate(text), [], name)
             data = ET.fromstring(text.encode("utf-8")).find(".//Connections/ConnectionData")
             counts.append((len(data.findall("Plates/PlateData")), len(data.findall("Welds/WeldData")), len(data.findall("BoltGrids/BoltGrid"))))
-        self.assertEqual(counts, [(0, 0, 0), (0, 0, 0), (2, 0, 0), (2, 2, 0)])
+        self.assertEqual(counts, [(0, 0, 0), (0, 0, 0), (2, 0, 0), (2, 0, 0)])
         self.assertIn("IPE180", steps[0][1])
         self.assertNotIn("IPE180", steps[1][1])
 
@@ -200,8 +196,8 @@ class Validator(unittest.TestCase):
     def test_dangling_reference(self):
         self.assertRejected(corrupted(setter(".//Element1D/Element1D/Segment/Id", "99")), "referencia")
 
-    def test_weld_connected_to_a_missing_plate(self):
-        self.assertRejected(corrupted(setter(WELD + "/ConnectedPartIds/string", "Mesa9")), "referencia")
+    def test_cut_by_a_missing_plate(self):
+        self.assertRejected(corrupted(setter(CUT + "/CuttingObject/Id", "99")), "referencia")
 
     def test_bolts_connected_to_a_missing_plate(self):
         self.assertRejected(corrupted(setter(BOLTS + "/ConnectedPlates/int", "99")), "referencia")

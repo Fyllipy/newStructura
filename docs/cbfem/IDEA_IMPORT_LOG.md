@@ -18,6 +18,7 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 | 12/12/2026 | 24.0 | **abre** | o dono informou que deu certo (`tstub_tf20`) | G1 concluído; falta conferir orientação, peças e esforço, e cortar as barras na face das mesas |
 | 12/12/2026 | 24.0 | abre, sem avisos | captura de tela do dono | almas giradas 90° (100 mm ficou na linha dos parafusos) e só uma solda por alma; corrigido: `Width` = b, `Height` = tw, e um filete duplo por alma. Aguarda conferência |
 | 12/12/2026 | 24.0 | **confere** | captura de tela do dono (`tstub_tf20`) | orientação das almas, mesas, parafusos, duas soldas e 100 kN de tração conferidos; gerados `tstub_tf10` e `tstub_tf30` |
+| 12/12/2026 | 24.0 | erro no cálculo | "Foram encontradas soldas duplicadas: CUT1, S1" | a solda passa para o corte da barra (`IsWeld`, garganta, filete duplo); sem `WeldData` separado. Aguarda teste |
 
 ## Se o erro continuar: ordem de importação
 

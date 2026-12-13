@@ -2,7 +2,7 @@
 
 Entradas de gerador_idea.spec (as mesmas do nosso lado). Unidades no arquivo: m, N, Pa.
 Representacao: cada alma e uma barra chata (comprimento tf + altura da alma) a partir do no, em +Z e em -Z; cada mesa e uma chapa
-bf x b na ponta da sua barra junto do no; uma solda de filete duplo por alma; um grupo de 2 parafusos atravessando as duas mesas.
+bf x b na ponta da sua barra junto do no; cada alma aparada pela mesa com solda de filete duplo no proprio corte; um grupo de 2 parafusos atravessando as duas mesas.
 
 Nomes e formatos conferidos nas classes publicas do IOM (idea-statica/ideastatica-public, IdeaRS.OpenModel, licenca MIT) e nos
 XML de exemplo do mesmo repositorio; a leitura foi autorizada pelo dono em 12/12/2026. A ordem e o conjunto de elementos
@@ -310,22 +310,7 @@ def build(spec, level=FULL, section="flat"):
     for number in (21,)[:1 if level >= 3 else 0]:
         _bolt_grid(_el(grids, "BoltGrid"), number, spec, diameter, d0, w)
 
-    welds = _el(data, "Welds")
-    number = 31
-    for member, plate, side in ((1, 11, 1.0), (2, 12, -1.0))[:2 if level >= 2 else 0]:
-        weld = _el(welds, "WeldData")
-        _el(weld, "Id", number)
-        _el(weld, "Name", "S%d" % member)
-        _el(weld, "Thickness", aw)   # garganta
-        _el(weld, "Material", steel_name)
-        _ref(weld, "WeldMaterial", "MatWelding", 2)
-        _el(weld, "WeldType", "DoubleFillet")   # os dois lados da alma numa solda so
-        ids = _el(weld, "ConnectedPartIds")   # OriginalModelId das pecas
-        _el(ids, "string", "B%d" % member)
-        _el(ids, "string", "Mesa%d" % member)
-        _point(weld, "Start", 0.0, -b / 2.0, side * tf)
-        _point(weld, "End", 0.0, b / 2.0, side * tf)
-        number += 1
+    _el(data, "Welds")   # vazia: a solda de cada alma vai no corte; um WeldData ao lado dela o IDEA acusa como duplicada
 
     cuts = _el(data, "CutBeamByBeams")   # cada alma aparada na face externa da sua mesa, como o IDEA escreve
     for member, plate in ((1, 11), (2, 12))[:2 if level >= 1 else 0]:
@@ -333,7 +318,9 @@ def build(spec, level=FULL, section="flat"):
         _el(cut, "Name", "CUT%d" % member)
         _ref(cut, "ModifiedObject", "BeamData", member)
         _ref(cut, "CuttingObject", "PlateData", plate)
-        for tag, value in (("IsWeld", "false"), ("WeldThickness", 0), ("WeldType", "NotSpecified"), ("Offset", 0),
+        welded = level >= 2
+        for tag, value in (("IsWeld", "true" if welded else "false"), ("WeldThickness", aw if welded else 0),   # garganta
+                           ("WeldType", "DoubleFillet" if welded else "NotSpecified"), ("Offset", 0),
                            ("Method", "BoundingBox"), ("Orientation", "Parallel"), ("PlaneOnCuttingObject", "Closer"),
                            ("CutPart", "Begin"), ("ExtendBeforeCut", "false")):
             _el(cut, tag, value)

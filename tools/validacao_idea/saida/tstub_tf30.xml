@@ -574,62 +574,7 @@
             <BoltInteraction>Interaction</BoltInteraction>
           </BoltGrid>
         </BoltGrids>
-        <Welds>
-          <WeldData>
-            <Id>31</Id>
-            <Name>S1</Name>
-            <Thickness>0.0135</Thickness>
-            <Material>S 235</Material>
-            <WeldMaterial>
-              <TypeName>MatWelding</TypeName>
-              <Id>2</Id>
-            </WeldMaterial>
-            <WeldType>DoubleFillet</WeldType>
-            <ConnectedPartIds>
-              <string>B1</string>
-              <string>Mesa1</string>
-            </ConnectedPartIds>
-            <Start>
-              <Id>0</Id>
-              <X>0</X>
-              <Y>-0.05</Y>
-              <Z>0.03</Z>
-            </Start>
-            <End>
-              <Id>0</Id>
-              <X>0</X>
-              <Y>0.05</Y>
-              <Z>0.03</Z>
-            </End>
-          </WeldData>
-          <WeldData>
-            <Id>32</Id>
-            <Name>S2</Name>
-            <Thickness>0.0135</Thickness>
-            <Material>S 235</Material>
-            <WeldMaterial>
-              <TypeName>MatWelding</TypeName>
-              <Id>2</Id>
-            </WeldMaterial>
-            <WeldType>DoubleFillet</WeldType>
-            <ConnectedPartIds>
-              <string>B2</string>
-              <string>Mesa2</string>
-            </ConnectedPartIds>
-            <Start>
-              <Id>0</Id>
-              <X>0</X>
-              <Y>-0.05</Y>
-              <Z>-0.03</Z>
-            </Start>
-            <End>
-              <Id>0</Id>
-              <X>0</X>
-              <Y>0.05</Y>
-              <Z>-0.03</Z>
-            </End>
-          </WeldData>
-        </Welds>
+        <Welds />
         <CutBeamByBeams>
           <CutBeamByBeamData>
             <Name>CUT1</Name>
@@ -641,9 +586,9 @@
               <TypeName>PlateData</TypeName>
               <Id>11</Id>
             </CuttingObject>
-            <IsWeld>false</IsWeld>
-            <WeldThickness>0</WeldThickness>
-            <WeldType>NotSpecified</WeldType>
+            <IsWeld>true</IsWeld>
+            <WeldThickness>0.0135</WeldThickness>
+            <WeldType>DoubleFillet</WeldType>
             <Offset>0</Offset>
             <Method>BoundingBox</Method>
             <Orientation>Parallel</Orientation>
@@ -661,9 +606,9 @@
               <TypeName>PlateData</TypeName>
               <Id>12</Id>
             </CuttingObject>
-            <IsWeld>false</IsWeld>
-            <WeldThickness>0</WeldThickness>
-            <WeldType>NotSpecified</WeldType>
+            <IsWeld>true</IsWeld>
+            <WeldThickness>0.0135</WeldThickness>
+            <WeldType>DoubleFillet</WeldType>
             <Offset>0</Offset>
             <Method>BoundingBox</Method>
             <Orientation>Parallel</Orientation>
