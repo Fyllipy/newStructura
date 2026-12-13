@@ -645,6 +645,18 @@ void numericVariants()
         check(ratio[0] > 1.040 && ratio[0] < 1.075, "Mrd/Mp Lobatto 5 na faixa conhecida (1,057)", ratio[0], 1.057);
         // hipotese do Lobatto 5 REFUTADA: o momento e no plano da chapa, a deformacao nao varia na espessura e a regra nao o afeta
         check(std::abs(ratio[1] - ratio[0]) < 1e-6 && std::abs(ratio[2] - ratio[0]) < 1e-6, "Mrd/Mp igual nas tres regras (flexao no plano)", ratio[1], ratio[0]);
+        // S1e: borda carregada condensada exatamente no no mestre (opcao), no lugar da penalidade
+        {
+            const JointResult penalty = cbfem::analyzeJoint(cantilever(none, {0, 0, 1.0e6}));
+            JointModel m = cantilever(none, {0, 0, 1.0e6});
+            m.numerics.loadEdgeCondensed = true;
+            const JointResult exact = cbfem::analyzeJoint(m);
+            check(exact.status == JointStatus::Ok, "borda condensada: resolvida (" + exact.failure + ")");
+            check(contains(exact.assumptions, "condensacao exata") && !contains(penalty.assumptions, "borda carregada: condensacao exata"), "borda condensada: premissa declarada so com a opcao");
+            below(exact.equilibriumError, 1e-5, "borda condensada: equilibrio");
+            std::printf("[medida] borda condensada: Mrd/Mp %.6f contra %.6f da penalidade (%+.4f %%); rigidez inicial %.6g contra %.6g\n", exact.loadFactorAtLimit * 1.0e6 / Mp,
+                        penalty.loadFactorAtLimit * 1.0e6 / Mp, 100.0 * (exact.loadFactorAtLimit / penalty.loadFactorAtLimit - 1.0), exact.initialStiffness, penalty.initialStiffness);
+        }
         // investigacao: encruamento e limite de deformacao
         const struct { const char *name; double hardening; double limit; } probes[] = {{"sem encruamento", 1e-6, 0.05}, {"limite 1 %", 0.001, 0.01},
                                                                                        {"sem encruamento, limite 1 %", 1e-6, 0.01}};

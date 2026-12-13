@@ -498,8 +498,34 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         // penalidade bem acima da rigidez dos nos da casca (membrana ~ E t, flexao ~ E t^3)
         const double translational = 1.0e4 * youngest * thinnest, rotational = 1.0e4 * youngest * thinnest * thinnest * thinnest;
         masterNode = analysis.nodeCount++;
-        for (const int n : grip) {
-            analysis.elements.push_back(std::make_unique<RigidLinkElement>(masterNode, n, mesh.nodes[n] - point, translational, rotational));
+        if (model.numerics.loadEdgeCondensed) {
+            // mesma cinematica do elo rigido, sem penalidade: u_n = U + Theta x r, theta_n = Theta
+            std::set<int> slaves;
+            for (const int n : grip) {
+                slaves.insert(n);
+            }
+            for (const LinearConstraint &row : analysis.constraints) {
+                for (const auto &term : row.terms) {
+                    if (slaves.count(term.first / 6)) {
+                        out.status = JointStatus::Unverifiable;
+                        out.issues.push_back({Issue::Kind::MethodLimit, "numerics.loadEdgeCondensed", "LIMITE DO METODO: borda carregada tambem ligada por interpolacao"});
+                        return out;
+                    }
+                }
+            }
+            for (const int n : slaves) {
+                const fem::Vec3 r = mesh.nodes[n] - point;
+                for (int d = 0; d < 3; ++d) {
+                    const int i = (d + 1) % 3, j = (d + 2) % 3;   // (Theta x r)_d = Theta_i r_j - Theta_j r_i
+                    analysis.constraints.push_back({6 * n + d, {{6 * masterNode + d, 1.0}, {6 * masterNode + 3 + i, r(j)}, {6 * masterNode + 3 + j, -r(i)}}});
+                    analysis.constraints.push_back({6 * n + 3 + d, {{6 * masterNode + 3 + d, 1.0}}});
+                }
+            }
+            out.assumptions.push_back("borda carregada: condensacao exata no no mestre (opcao), sem penalidade");
+        } else {
+            for (const int n : grip) {
+                analysis.elements.push_back(std::make_unique<RigidLinkElement>(masterNode, n, mesh.nodes[n] - point, translational, rotational));
+            }
         }
         analysis.load = Eigen::VectorXd::Zero(6 * analysis.nodeCount);
         for (int d = 0; d < 3; ++d) {

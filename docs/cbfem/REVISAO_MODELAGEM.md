@@ -144,3 +144,9 @@ Antes: sem nenhum par de nós coincidentes o caso era "LIMITE DO METODO". Agora 
 **Verificação:** a chapa deslocada 0,001 mm dá rigidez 6,259e6 N/mm contra 6,25868e6 com nós coincidentes.
 **Só entra quando não há nenhum par coincidente**, para não mudar os casos já validados. **Dívida:** com coincidência parcial, os nós sem par continuam ignorados (comportamento anterior).
 **Parafuso entre chapas:** não tinha essa exigência (cabeça e porca se ligam à borda do furo de cada chapa); nada a mudar.
+
+## Introdução de carga: borda condensada exatamente (Adendo 14 S1e / R8)
+
+Opção `numerics.loadEdgeCondensed` (desligada): a borda carregada com momento ou resultante é presa ao nó mestre por restrição exata, com a mesma cinemática do elo rígido por penalidade.
+**Medido no momento puro A2.1:** Mrd/Mp 1,057477 nos dois (variação 0,0000 %); rigidez inicial 8,81665e8 contra 8,81661e8.
+**Conclusão:** a penalidade não é a causa dos 5,7 % acima de Mp; com as sondas já feitas (sem encruamento e limite 1 %: 1,0014), o excesso vem do encruamento e do limite de deformação. Padrão sem mudança.

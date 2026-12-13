@@ -127,6 +127,7 @@ struct NumericVariants {
     bool weldRotationSpring {true};
     /// Adendo 13 R2 / 14 S1c (opcao): o lado da base da solda se liga a varios nos por interpolacao (RBE3) ao longo do trecho tributario.
     bool weldDistributed {false};
+    bool loadEdgeCondensed {false};   ///< borda carregada presa ao no mestre por condensacao exata em vez de penalidade
     /// Adendo 15, P2: opcoes do CHUMBADOR (grupos `anchor`), desligadas por padrao; ver docs/cbfem/PROVENIENCIA_PARAMETROS.md.
     bool anchorGrossArea {false};        ///< rigidez axial com a area bruta do fuste (alinhado ao IDEA, decisao do dono, 12/12/2026, id P2a)
     Real anchorEn1992Yield;              ///< fy do chumbador: Ft,Rd = k fu As / max(1,4; 1,2 fu/fy) (EN 1992-4); ausente = norma do modo

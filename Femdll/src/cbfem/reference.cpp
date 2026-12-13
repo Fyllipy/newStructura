@@ -150,6 +150,9 @@ std::string modelFingerprint(const JointModel &m)
     if (m.numerics.weldDistributed) {   // so quando ligada: a assinatura dos modelos padrao nao muda
         h.add(m.numerics.weldDistributed);
     }
+    if (m.numerics.loadEdgeCondensed) {
+        h.add(std::string("loadEdgeCondensed"));
+    }
     // opcoes do chumbador (Adendo 15): so entram quando informadas, para nao mudar a impressao dos modelos de referencia
     if (m.numerics.anchorGrossArea) {
         h.add(std::string("anchorGrossArea"));
