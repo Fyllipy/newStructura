@@ -147,6 +147,18 @@ std::string modelFingerprint(const JointModel &m)
     h.add(m.criterion.betaWeld);
     h.add(m.numerics.thickness ? static_cast<double>(*m.numerics.thickness) : -1.0);
     h.add(m.numerics.weldRotationSpring);
+    // opcoes do chumbador (Adendo 15): so entram quando informadas, para nao mudar a impressao dos modelos de referencia
+    if (m.numerics.anchorGrossArea) {
+        h.add(std::string("anchorGrossArea"));
+    }
+    if (m.numerics.anchorEn1992Yield) {
+        h.add(std::string("anchorEn1992Yield"));
+        h.add(*m.numerics.anchorEn1992Yield);
+    }
+    if (m.numerics.anchorCutThreadFactor) {
+        h.add(std::string("anchorCutThreadFactor"));
+        h.add(*m.numerics.anchorCutThreadFactor);
+    }
     h.add(m.mesh.elementSize);
     h.add(m.mesh.secondaryElementSize);
     h.add(m.mesh.holeDivisions);

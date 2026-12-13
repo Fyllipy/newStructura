@@ -490,6 +490,17 @@ void variants()
     check(!cbfem::json_io::fromJson(springBad, back, error) && error.find("numerics.weldRotationSpring") != std::string::npos, "weldRotationSpring nao booleano: recusado com o caminho");
     check(cbfem::json_io::identityText(noSpring) != defaultIdentity, "weldRotationSpring falso: a identidade muda");
 
+    // opcoes do chumbador (Adendo 15, P2): versao 2, ida e volta, muda a identidade
+    cbfem::json_io::Input anchors = in;
+    anchors.model.numerics.anchorGrossArea = true;
+    anchors.model.numerics.anchorEn1992Yield = 640.0;
+    anchors.model.numerics.anchorCutThreadFactor = 1.0;
+    const Json anchorsJson = cbfem::json_io::toJson(anchors);
+    check(anchorsJson["version"] == 2 && anchorsJson.contains("numerics") && anchorsJson["numerics"].value("anchorGrossArea", false), "opcoes do chumbador: versao 2 com os campos");
+    check(cbfem::json_io::fromJson(anchorsJson, back, error) && back.model.numerics.anchorGrossArea && back.model.numerics.anchorEn1992Yield.value_or(0.0) == 640.0
+              && back.model.numerics.anchorCutThreadFactor.value_or(0.0) == 1.0 && cbfem::json_io::toJson(back) == anchorsJson, "opcoes do chumbador: ida e volta (" + error + ")");
+    check(cbfem::json_io::identityText(anchors) != defaultIdentity, "opcoes do chumbador: a identidade muda");
+
     // tipologia, origem e assinatura (Adendo 10, 1.2): entrada versao 3, ida e volta, recusa nas versoes 1 e 2
     {
         cbfem::json_io::Input typed = in;

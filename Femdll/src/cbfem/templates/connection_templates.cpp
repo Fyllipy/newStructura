@@ -275,6 +275,26 @@ JointModel buildEndPlate(const EndPlateParameters &p, std::vector<Issue> &issues
     return model;
 }
 
+namespace {
+/// Lb do chumbador: informado, ou 8 d + meia porca + placa + arruela + graute (EN 1993-1-8, Tab. 6.11, k16; Adendo 15, P2).
+Real anchorLength(const BasePlateParameters &p)
+{
+    if (p.anchorEffectiveLength || !p.anchorNutHeight || !p.anchorWasher || !p.groutThickness || !p.stub.boltDiameter || !p.stub.flangeThickness) {
+        return p.anchorEffectiveLength;
+    }
+    return 8.0 * *p.stub.boltDiameter + 0.5 * *p.anchorNutHeight + *p.stub.flangeThickness + *p.anchorWasher + *p.groutThickness;
+}
+
+/// Apoio de Winkler (opcao, Adendo 15, P3; alinhado ao IDEA, decisao do dono, 12/12/2026, id P3), N/mm3:
+/// kc = Ec / ((1,65 + nu) raiz(Aef / 1 m2)) (1 / (h / (0,5 d) + 0,3) + 1), por 1 m. Aef = area da placa, d = menor lado dela.
+double winklerModulus(const BasePlateParameters &p, double width, double length, double depth)
+{
+    const double area = width * length / 1.0e6;
+    const double side = std::min(width, length);
+    return *p.concreteModulus / ((1.65 + p.concretePoisson.value_or(0.2)) * std::sqrt(area)) * (1.0 / (depth / (0.5 * side) + 0.3) + 1.0) / 1000.0;
+}
+}   // namespace
+
 JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues)
 {
     const auto need = [&](const Real &value, const char *name, bool positive) {
@@ -285,7 +305,7 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
         }
     };
     const std::size_t before = issues.size();
-    need(p.anchorEffectiveLength, "anchorEffectiveLength", true);
+    need(anchorLength(p), "anchorEffectiveLength", true);
     need(p.concreteModulus, "concreteModulus", true);
     if (p.concreteDepth) {
         need(p.concreteDepth, "concreteDepth", true);
@@ -295,7 +315,7 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
         return {};
     }
     TStubParameters row = p.stub;
-    row.boltGripLength = p.anchorEffectiveLength;
+    row.boltGripLength = anchorLength(p);
     row.tension = std::abs(*p.axialForce);
     std::vector<Issue> mine;   // o T-stub devolve modelo vazio quando a lista ja vem preenchida
     JointModel model = buildTStub(row, mine);
@@ -309,7 +329,8 @@ JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issu
     const double beff = std::min(*p.stub.webThickness + 2.5 * *p.stub.flangeThickness, *p.stub.flangeWidth);
     const double depth = p.concreteDepth ? *p.concreteDepth : 1.275 * std::sqrt(beff * *p.stub.length);
     if (!p.rigidSupport) {
-        model.contacts[0].penaltyFactor = *p.concreteModulus * *p.stub.flangeThickness / (*p.stub.E * depth);
+        const double perArea = p.winklerSupport ? winklerModulus(p, *p.stub.flangeWidth, *p.stub.length, depth) : *p.concreteModulus / depth;
+        model.contacts[0].penaltyFactor = perArea * *p.stub.flangeThickness / *p.stub.E;
     }
     if (*p.axialForce < 0.0) {
         model.loadCases[0].id = "compressao";
@@ -413,7 +434,7 @@ JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &is
     need(b.stub.weldThroat, "weldThroat");
     need(b.stub.holeDiameter, "holeDiameter");
     need(b.stub.E, "E");
-    need(b.anchorEffectiveLength, "anchorEffectiveLength");
+    need(anchorLength(b), "anchorEffectiveLength");
     need(b.concreteModulus, "concreteModulus");
     if (b.concreteDepth) {
         need(b.concreteDepth, "concreteDepth");
@@ -445,7 +466,7 @@ JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &is
     row.length = lx;
     row.boltSpacing = a2;
     row.webHeight = p.stubHeight;
-    row.boltGripLength = b.anchorEffectiveLength;
+    row.boltGripLength = anchorLength(b);
     row.tension = 1.0;
     std::vector<Issue> mine;
     JointModel model = buildTStub(row, mine);
@@ -492,7 +513,8 @@ JointModel buildColumnBase(const ColumnBaseParameters &p, std::vector<Issue> &is
     const double depth = b.concreteDepth ? *b.concreteDepth : 1.275 * std::sqrt(beff * leff);
     model.contacts = {{"apoio", "placa", "", {}, {}}};
     if (!b.rigidSupport) {
-        model.contacts[0].penaltyFactor = *b.concreteModulus * tp / (*b.stub.E * depth);
+        const double perArea = b.winklerSupport ? winklerModulus(b, ly, lx, depth) : *b.concreteModulus / depth;
+        model.contacts[0].penaltyFactor = perArea * tp / *b.stub.E;
     }
 
     model.supports = {

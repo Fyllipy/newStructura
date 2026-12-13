@@ -2647,6 +2647,74 @@ void columnBaseTests()
 }
 
 // Adendo 13, R3: o chumbador alonga inteiro entre o apoio e a placa (k = E As / Lb); o T-stub simetrico ve meio comprimento (2 E As / L)
+// Adendo 15, P2 e P3 (com a correcao de prioridade da NBR): resistencia e rigidez do chumbador, apoio de Winkler como opcao.
+void anchorOptions()
+{
+    // placa de 120, alma e solda folgadas: governa o chumbador, sem alavanca, e F = 2 Ft,Rd
+    const auto strong = [](bool product) {
+        auto p = basePlate(120.0, 100000.0);
+        p.stub.webThickness = 40.0;
+        p.stub.weldThroat = 20.0;
+        if (product) {
+            p.stub.mode = cbfem::DesignMode::Product;
+            p.stub.gammaPlate = 1.10;
+            p.stub.gammaConnector = 1.35;
+            p.stub.gammaWeld = 1.35;
+        }
+        return p;
+    };
+    std::vector<Issue> issues;
+    const auto capacity = [](const JointModel &m) { return 100.0 * cbfem::analyzeJoint(m).loadFactorAtLimit; };   // kN
+    const JointModel comparison = cbfem::templates::buildBasePlate(strong(false), issues);
+    near(capacity(comparison), 2.0 * 0.9 * 353.0 * 800.0 / 1.25 / 1000.0, 0.01, "chumbador, comparacao: 2 x 0,9 fub As / gM2 (EN 1993-1-8, Tab. 3.4)");
+    const JointModel product = cbfem::templates::buildBasePlate(strong(true), issues);
+    const double gross = std::acos(-1.0) * 24.0 * 24.0 / 4.0;
+    near(capacity(product), 2.0 * 0.75 * gross * 800.0 / 1.35 / 1000.0, 0.01, "chumbador, produto: 2 x 0,75 Ab fub / ga2 (NBR 8800, 6.3.2.2 e 6.3.3.1)");
+    JointModel en = comparison;
+    en.numerics.anchorEn1992Yield = 640.0;
+    near(capacity(en), 2.0 * 0.85 * 800.0 * 353.0 / 1.5 / 1000.0, 0.01, "chumbador, opcao EN 1992-4: gMs = max(1,4; 1,2 fu/fy), rosca cortada 0,85");
+    en.numerics.anchorCutThreadFactor = 1.0;
+    near(capacity(en), 2.0 * 800.0 * 353.0 / 1.5 / 1000.0, 0.01, "chumbador, opcao EN 1992-4 sem o redutor de rosca");
+    check(issues.empty(), "chumbador: modelos sem pendencia", static_cast<double>(issues.size()), 0.0);
+
+    check(!comparison.numerics.anchorGrossArea, "chumbador: area bruta desligada por padrao (Tab. 6.11 usa As)");
+    JointModel wide = comparison;
+    wide.numerics.anchorGrossArea = true;
+    const double base = cbfem::analyzeJoint(comparison).initialStiffness;
+    const double ratio = base > 0.0 ? cbfem::analyzeJoint(wide).initialStiffness / base : 0.0;
+    check(ratio > 1.20 && ratio < gross / 353.0 + 1.0e-6, "chumbador: area bruta aumenta a rigidez ate 452,4/353", ratio, gross / 353.0);
+
+    // Lb pela geometria: 8 d + meia porca + placa + arruela + graute
+    auto geometry = basePlate(30.0, 100000.0);
+    geometry.anchorEffectiveLength.reset();
+    geometry.anchorNutHeight = 19.0;
+    geometry.anchorWasher = 4.0;
+    geometry.groutThickness = 30.0;
+    const JointModel long_ = cbfem::templates::buildBasePlate(geometry, issues);
+    near(long_.boltGroups.empty() ? 0.0 : long_.boltGroups[0].gripLength.value_or(0.0), 8.0 * 24.0 + 9.5 + 30.0 + 4.0 + 30.0, 1.0e-9, "chumbador: Lb = 8 d + meia porca + placa + arruela + graute");
+
+    // o selo: cada opcao muda a impressao digital do modelo, e ele deixa de ser o do gerador
+    for (int option = 0; option < 3; ++option) {
+        JointModel changed = comparison;
+        if (option == 0) {
+            changed.numerics.anchorGrossArea = true;
+        } else if (option == 1) {
+            changed.numerics.anchorEn1992Yield = 640.0;
+        } else {
+            changed.numerics.anchorCutThreadFactor = 1.0;
+        }
+        check(cbfem::modelFingerprint(changed) != cbfem::modelFingerprint(comparison), "selo: opcao do chumbador muda a impressao digital", option, 0.0);
+    }
+
+    // apoio de Winkler (opcao): kc = Ec / ((1,65 + nu) raiz(Aef / 1 m2)) (1 / (h / (0,5 d) + 0,3) + 1) por 1 m
+    auto winkler = basePlate(30.0, 100000.0);
+    winkler.winklerSupport = true;
+    const JointModel soft = cbfem::templates::buildBasePlate(winkler, issues);
+    const double kc = 30000.0 / (1.85 * std::sqrt(300.0 * 100.0 / 1.0e6)) * (1.0 / (200.0 / 50.0 + 0.3) + 1.0) / 1000.0;
+    near(soft.contacts.empty() ? 0.0 : soft.contacts[0].penaltyFactor.value_or(0.0), kc * 30.0 / 210000.0, 1.0e-9, "apoio de Winkler: kc em N/mm3");
+    check(kc > 110.0 && kc < 120.0, "apoio de Winkler: ordem de grandeza do caso 1.5", kc, 115.0);
+}
+
 void anchorStiffness()
 {
     std::vector<Issue> issues;
@@ -2837,6 +2905,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

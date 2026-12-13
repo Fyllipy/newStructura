@@ -202,7 +202,15 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         // eixo da porca para a cabeca: a outra chapa fica do lado +normal => a porca esta la e o eixo aponta para -normal
         const fem::Vec3 boltAxis = twoPlates && (model.plates[other].origin - plate.origin).dot(axis) > 1e-9 ? fem::Vec3(-axis) : axis;
         // NBR 8800:2024, 6.3.3.1: Ft,Rd = Abe fub / gama a2. EN 1993-1-8, Tab. 3.4: 0,9 fub As / gama M2
-        const double resistance = (product ? 1.0 : 0.9) * *g.effectiveArea * *g.fub / *criterion.gammaConnector;
+        // chumbador no modo produto: a area e a da norma, Abe = 0,75 Ab (NBR 8800:2024, 6.3.2.2), e nao a As informada
+        const double grossArea = 0.25 * std::acos(-1.0) * *g.diameter * *g.diameter;
+        const double tensionArea = product && g.anchor ? 0.75 * grossArea : *g.effectiveArea;
+        double resistance = (product ? 1.0 : 0.9) * tensionArea * *g.fub / *criterion.gammaConnector;
+        if (g.anchor && model.numerics.anchorEn1992Yield) {   // opcao, Adendo 15, P2 (alinhado ao IDEA, decisao do dono, 12/12/2026, id P2c)
+            const double gamma = std::max(1.4, 1.2 * *g.fub / *model.numerics.anchorEn1992Yield);
+            resistance = model.numerics.anchorCutThreadFactor.value_or(0.85) * *g.fub * *g.effectiveArea / gamma;
+            out.assumptions.push_back("chumbadores " + g.id + ": OPCAO EN 1992-4 para a tracao (nao e a NBR 8800), Ft,Rd = k fu As / max(1,4; 1,2 fu/fy)");
+        }
         // cisalhamento (so entre duas chapas): Fv,Rd = fator * A * fub / gama (fator dado pelo chamador: NBR 0,4 ou 0,5; EN 0,5 ou 0,6)
         const double shearResistance = twoPlates ? *g.shearFactor * *g.shearArea * *g.fub / *criterion.gammaConnector : 0.0;
         const double preload = g.preload.value_or(0.0);
@@ -229,7 +237,8 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             // com o plano rigido a meia distancia, a mesa ve metade do comprimento: rigidez 2 E As / Lb (duas chapas: E As / Lb)
             // chumbador (anchor): uma so chapa, mas o alongamento e o do comprimento inteiro (Adendo 13, R3; EN 1993-1-8, Tab. 6.11, k16)
             BoltLaw law;
-            law.tensionStiffness = (twoPlates || g.anchor ? 1.0 : 2.0) * share * *model.material(plate.material)->E * *g.effectiveArea / *g.gripLength;
+            const double stretched = g.anchor && model.numerics.anchorGrossArea ? grossArea : *g.effectiveArea;   // P2a
+            law.tensionStiffness = (twoPlates || g.anchor ? 1.0 : 2.0) * share * *model.material(plate.material)->E * stretched / *g.gripLength;
             std::vector<int> nut;
             if (twoPlates) {
                 // o furo da outra chapa esta no mesmo ponto global; a porca liga so aos nos do bordo desse furo

@@ -125,6 +125,10 @@ struct NumericVariants {
     /// PROVISORIO (Adendo 8, 1.3): mola de rotacao minuscula em torno da linha de TODAS as soldas (estabiliza a rotula do cordao).
     /// Falso volta ao comportamento anterior, em que so as soldas obliquas a tinham.
     bool weldRotationSpring {true};
+    /// Adendo 15, P2: opcoes do CHUMBADOR (grupos `anchor`), desligadas por padrao; ver docs/cbfem/PROVENIENCIA_PARAMETROS.md.
+    bool anchorGrossArea {false};        ///< rigidez axial com a area bruta do fuste (alinhado ao IDEA, decisao do dono, 12/12/2026, id P2a)
+    Real anchorEn1992Yield;              ///< fy do chumbador: Ft,Rd = k fu As / max(1,4; 1,2 fu/fy) (EN 1992-4); ausente = norma do modo
+    Real anchorCutThreadFactor;          ///< k de rosca cortada com a opcao acima; ausente = 0,85 (EN 1993-1-8, 3.6.1(3))
 };
 enum class DesignMode { Product, Comparison };   ///< NBR 8800 ou EN, sem misturar
 

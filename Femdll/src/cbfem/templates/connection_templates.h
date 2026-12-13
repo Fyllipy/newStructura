@@ -65,6 +65,11 @@ struct BasePlateParameters {
     Real concreteDepth;            ///< profundidade equivalente do apoio elastico, mm; ausente = 1,275 raiz(beff leff) (EN 1993-1-8, Tab. 6.11, k13)
     Real axialForce;               ///< N: positivo = arrancamento, negativo = compressao
     bool rigidSupport {false};     ///< opcao: plano rigido (penalidade do aco), como antes do Adendo 13
+    /// Adendo 15, P2: sem anchorEffectiveLength, Lb = 8 d + meia porca + placa + arruela + graute.
+    Real anchorNutHeight, anchorWasher, groutThickness;
+    /// Adendo 15, P3 (opcao): apoio de Winkler (alinhado ao IDEA, decisao do dono, 12/12/2026, id P3).
+    bool winklerSupport {false};
+    Real concretePoisson;          ///< ausente = 0,2
 };
 
 JointModel buildBasePlate(const BasePlateParameters &p, std::vector<Issue> &issues);
