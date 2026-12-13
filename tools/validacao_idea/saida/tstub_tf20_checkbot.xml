@@ -198,11 +198,11 @@
       <Parameters>
         <Parameter xsi:type="ParameterDouble">
           <Name>Width</Name>
-          <Value>0.02</Value>
+          <Value>0.1</Value>
         </Parameter>
         <Parameter xsi:type="ParameterDouble">
           <Name>Height</Name>
-          <Value>0.1</Value>
+          <Value>0.02</Value>
         </Parameter>
       </Parameters>
       <Material>
@@ -583,20 +583,20 @@
             <TypeName>MatWelding</TypeName>
             <Id>2</Id>
           </WeldMaterial>
-          <WeldType>Fillet</WeldType>
+          <WeldType>DoubleFillet</WeldType>
           <ConnectedPartIds>
             <string>B1</string>
             <string>Mesa1</string>
           </ConnectedPartIds>
           <Start>
             <Id>0</Id>
-            <X>-0.01</X>
+            <X>0</X>
             <Y>-0.05</Y>
             <Z>0.02</Z>
           </Start>
           <End>
             <Id>0</Id>
-            <X>-0.01</X>
+            <X>0</X>
             <Y>0.05</Y>
             <Z>0.02</Z>
           </End>
@@ -610,74 +610,20 @@
             <TypeName>MatWelding</TypeName>
             <Id>2</Id>
           </WeldMaterial>
-          <WeldType>Fillet</WeldType>
-          <ConnectedPartIds>
-            <string>B1</string>
-            <string>Mesa1</string>
-          </ConnectedPartIds>
-          <Start>
-            <Id>0</Id>
-            <X>0.01</X>
-            <Y>-0.05</Y>
-            <Z>0.02</Z>
-          </Start>
-          <End>
-            <Id>0</Id>
-            <X>0.01</X>
-            <Y>0.05</Y>
-            <Z>0.02</Z>
-          </End>
-        </WeldData>
-        <WeldData>
-          <Id>33</Id>
-          <Name>S3</Name>
-          <Thickness>0.01</Thickness>
-          <Material>S 235</Material>
-          <WeldMaterial>
-            <TypeName>MatWelding</TypeName>
-            <Id>2</Id>
-          </WeldMaterial>
-          <WeldType>Fillet</WeldType>
+          <WeldType>DoubleFillet</WeldType>
           <ConnectedPartIds>
             <string>B2</string>
             <string>Mesa2</string>
           </ConnectedPartIds>
           <Start>
             <Id>0</Id>
-            <X>-0.01</X>
+            <X>0</X>
             <Y>-0.05</Y>
             <Z>-0.02</Z>
           </Start>
           <End>
             <Id>0</Id>
-            <X>-0.01</X>
-            <Y>0.05</Y>
-            <Z>-0.02</Z>
-          </End>
-        </WeldData>
-        <WeldData>
-          <Id>34</Id>
-          <Name>S4</Name>
-          <Thickness>0.01</Thickness>
-          <Material>S 235</Material>
-          <WeldMaterial>
-            <TypeName>MatWelding</TypeName>
-            <Id>2</Id>
-          </WeldMaterial>
-          <WeldType>Fillet</WeldType>
-          <ConnectedPartIds>
-            <string>B2</string>
-            <string>Mesa2</string>
-          </ConnectedPartIds>
-          <Start>
-            <Id>0</Id>
-            <X>0.01</X>
-            <Y>-0.05</Y>
-            <Z>-0.02</Z>
-          </Start>
-          <End>
-            <Id>0</Id>
-            <X>0.01</X>
+            <X>0</X>
             <Y>0.05</Y>
             <Z>-0.02</Z>
           </End>

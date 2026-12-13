@@ -52,7 +52,7 @@ class Generator(unittest.TestCase):
         xs = sorted(float(p.find("X").text) for p in root.findall(BOLTS + "/Positions/Point3D"))
         self.assertEqual(xs, [-0.0825, 0.0825])
         welds = root.findall(WELD)
-        self.assertEqual(len(welds), 4)
+        self.assertEqual(len(welds), 2)   # uma solda de dois filetes por alma
         self.assertEqual({float(w.find("Thickness").text) for w in welds}, {0.01})
         self.assertEqual(float(first(root, ".//MatSteel/MatSteel/fy").text), 235e6)
         self.assertEqual(float(first(root, BOLTS + "/BoreHole").text), 0.026)
@@ -106,6 +106,21 @@ class ImporterSafety(unittest.TestCase):
         self.assertEqual(cuts, [("BeamData", "1", "PlateData", "11", "BoundingBox", "Closer", "Begin"),
                                 ("BeamData", "2", "PlateData", "12", "BoundingBox", "Closer", "Begin")])
 
+    def test_web_width_lies_across_the_bolt_line(self):
+        """Visto no IDEA 24.0 (12/12/2026): a alma abriu girada 90 graus. Eixo y local da barra = Y global; z local = -X global."""
+        root = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
+        values = {p.findtext("Name"): float(p.findtext("Value")) for p in root.findall(".//CrossSection/CrossSection/Parameters/Parameter")}
+        self.assertEqual(values, {"Width": 0.1, "Height": 0.02})   # Width ao longo de Y (b), Height ao longo de X (tw)
+        self.assertEqual(sorted({float(p.findtext("X")) for p in root.findall(BOLTS + "/Positions/Point3D")}), [-0.0825, 0.0825])
+
+    def test_each_web_has_one_double_fillet(self):
+        """Duas soldas com o mesmo par de pecas viraram uma so no IDEA: a segunda face sumiu."""
+        welds = ET.fromstring(iom_gerar.build(spec()).encode("utf-8")).findall(WELD)
+        self.assertEqual([w.findtext("WeldType") for w in welds], ["DoubleFillet", "DoubleFillet"])
+        self.assertEqual([[n.text for n in w.find("ConnectedPartIds")] for w in welds], [["B1", "Mesa1"], ["B2", "Mesa2"]])
+        for weld in welds:
+            self.assertEqual((float(weld.findtext("Start/X")), float(weld.findtext("Start/Y")), float(weld.findtext("End/Y"))), (0.0, -0.05, 0.05))
+
     def test_results_are_given_at_both_ends_of_each_member(self):
         root = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
         for item in root.iter("ResultOnMember"):
@@ -119,7 +134,7 @@ class ImporterSafety(unittest.TestCase):
             self.assertEqual(iom_validar.validate(text), [], name)
             data = ET.fromstring(text.encode("utf-8")).find(".//Connections/ConnectionData")
             counts.append((len(data.findall("Plates/PlateData")), len(data.findall("Welds/WeldData")), len(data.findall("BoltGrids/BoltGrid"))))
-        self.assertEqual(counts, [(0, 0, 0), (0, 0, 0), (2, 0, 0), (2, 4, 0)])
+        self.assertEqual(counts, [(0, 0, 0), (0, 0, 0), (2, 0, 0), (2, 2, 0)])
         self.assertIn("IPE180", steps[0][1])
         self.assertNotIn("IPE180", steps[1][1])
 

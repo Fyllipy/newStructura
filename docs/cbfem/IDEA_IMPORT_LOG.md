@@ -16,6 +16,7 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 | 12/12/2026 | 24.0 | aguarda teste | o dono exportou um IOM da própria 24.0 (fora do repositório, não versionado) | gerador reescrito com a mesma ordem e o mesmo conjunto de elementos; valores continuam os nossos; `ConnectionSetup` não é escrito (vale o padrão da instalação) |
 | 12/12/2026 | 24.0 | erro | formato novo; o export do próprio IDEA também falha | pelo registro: o erro de leitura do modelo sumiu; resta a falha ao gravar a ligação no projeto, igual nos três arquivos (nosso, exemplo público, export do IDEA). Avisos sobre o nosso modelo: chapas e soldas atravessam as barras (falta o corte das barras). Próximo: projeto novo; abrir o `.ideaCon` gerado no Connection |
 | 12/12/2026 | 24.0 | **abre** | o dono informou que deu certo (`tstub_tf20`) | G1 concluído; falta conferir orientação, peças e esforço, e cortar as barras na face das mesas |
+| 12/12/2026 | 24.0 | abre, sem avisos | captura de tela do dono | almas giradas 90° (100 mm ficou na linha dos parafusos) e só uma solda por alma; corrigido: `Width` = b, `Height` = tw, e um filete duplo por alma. Aguarda conferência |
 
 ## Se o erro continuar: ordem de importação
 

@@ -199,11 +199,11 @@
         <Parameters>
           <Parameter xsi:type="ParameterDouble">
             <Name>Width</Name>
-            <Value>0.02</Value>
+            <Value>0.1</Value>
           </Parameter>
           <Parameter xsi:type="ParameterDouble">
             <Name>Height</Name>
-            <Value>0.1</Value>
+            <Value>0.02</Value>
           </Parameter>
         </Parameters>
         <Material>
