@@ -67,6 +67,44 @@ E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
 **Sensibilidade:** os oito casos de referência do selo não mudaram (nenhum é governado pela tensão normal da solda).
 **Se revertida:** só a resultante, como antes.
 
+## R7 — Limite de 5 % para aços de maior resistência
+
+**Fonte:** EN 1993-1-5, Anexo C, C.8(1) (nota), citado pelo livro CBFEM (a norma não está em `normas/`); livro CBFEM, 3.1: a resistência varia menos de 4 % com o limite entre 2 % e 8 % (ensaio numérico de ligação viga-pilar). A NBR 8800 não trata.
+**Código:** `criterion.strainLimit` é entrada; os modelos usam 5 %.
+**Decisão (PROVISÓRIA):** as fontes disponíveis não dão recomendação própria para aços de maior resistência. Fica configurável, padrão 5 %. Domínio verificado: fy de 235 e 355 MPa (casos de referência); outros valores de fy caem fora do domínio e a tela mostra INDICATIVO.
+**Se revertida:** não se aplica (nenhum código mudou).
+
+## R6 — Penalidade do contato
+
+**Pergunta:** o resultado depende da rigidez de penalidade?
+**Fonte:** o livro CBFEM, 3.3, recomenda o método da penalidade e diz que a rigidez é controlada por algoritmo do programa, **sem número**. A análise entregue pelo dono (Adendo 15) indica K = 0,1 E / t médio por unidade de área, isto é, 0,1 vez o nosso padrão.
+**Código:** `joint_analysis.cpp:167` e `:186`: `penaltyFactor` × E × área / espessura; padrão 1.
+**Sensibilidade** (diagnóstico `penalidade-comprimento`, relativo ao padrão):
+
+| Modelo | ×0,1: resistência / rigidez inicial | ×10: resistência / rigidez inicial |
+|---|---|---|
+| T-stub tf10 | −1,43 % / −4,40 % | +0,30 % / +1,64 % |
+| T-stub tf20 | −0,29 % / −1,21 % | +0,10 % / +0,24 % |
+| Chapa de extremidade | −0,28 % / −1,51 % | +0,01 % / +0,36 % |
+| Base (T-stub) tp30 | **−15,1 %** / 0,00 % | +1,23 % / 0,00 % |
+
+**Decisão (PROVISÓRIA):** padrão mantido em 1. O contato representa superfícies que não se penetram, e ×10 muda no máximo 1,6 %; ×0,1 está fora desse patamar. A variação passa de 1e-3, por isso fica registrada. O valor 0,1 pode ser medido como alinhamento ao IDEA pelo campo já existente `penaltyFactor`.
+**Se revertida:** os números da coluna ×0,1.
+
+## R8 — Comprimento de barra na introdução da carga
+
+**Pergunta:** quanto o comprimento da barra muda o momento resistente em momento puro?
+**Fonte:** princípio de Saint-Venant; sem norma específica.
+**Código:** borda carregada com ligação rígida (`joint_analysis.cpp`); não alterado.
+**Sensibilidade** (chapa 100 × 10 em balanço, Mp = fy t h² / 4):
+
+| Comprimento / altura | 0,5 | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|---|
+| Mrd / Mp | 1,1311 | 1,0614 | 1,0575 | 1,0574 | 1,0574 |
+
+**Decisão:** nenhum padrão alterado. A partir de 2 alturas o valor não muda (< 0,02 %). Com 1 altura, +0,4 %; com 0,5 altura, +7,0 %, para o lado inseguro. A troca dos elos rígidos é o item S1(e).
+**Se revertida:** não se aplica (só medição).
+
 ## R9 — Classificação pela NBR
 
 **Pergunta:** qual rigidez e quais limites no modo NBR?

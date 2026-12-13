@@ -56,9 +56,9 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | R3 rigidez do chumbador | feito | (este commit) | FV (3 falhas); base +56,7 % e pilar H +50 %, seguem REPROVADOS | — |
 | R4 Kv do parafuso | feito | (este commit) | FV (4 falhas); emenda 119,54 (informado) e 117,63 (k11) | — |
 | R5 tensão normal na solda | feito | (este commit) | FV (3 falhas); Femdll 10/10; selo inalterado | só modo comparação |
-| R6 penalidade do contato | a fazer | — | — | — |
-| R7 limite de 5 % e aços | a fazer | — | — | — |
-| R8 introdução da carga | a fazer | — | — | — |
+| R6 penalidade do contato | feito | (este commit) | medição (REVISAO_MODELAGEM, R6) | padrão 1 mantido; 0,1 muda a base em −15 % |
+| R7 limite de 5 % e aços | feito | (este commit) | documento | configurável, padrão 5 % |
+| R8 introdução da carga | feito | (este commit) | medição (REVISAO_MODELAGEM, R8) | converge a partir de 2 alturas |
 | R9 classificação NBR | feito | (este commit) | FV da tela; regra já testada em rigidez-curva; UI 2/2 | parece já atendido; conferir |
 | R10 alavanca pela NBR | feito | (este commit) | manual e medição em CASOS_REFERENCIA 1.8; 2 ATENÇÃO, 2 REPROVADO (para menos) | — |
 

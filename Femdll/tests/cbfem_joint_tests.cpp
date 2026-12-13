@@ -2665,6 +2665,41 @@ void anchorStiffness()
     check(ratio > 0.45 && ratio < 0.62, "chumbador: rigidez inicial perto da metade da do parafuso de T-stub", ratio, 0.5);
 }
 
+// Adendo 13, R6 e R8: so medem (CBFEM_DIAG=1). R6: penalidade do contato x 0,1, 1, 10. R8: momento puro e comprimento da barra.
+void penaltyAndLength()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    std::vector<Issue> issues;
+    const std::vector<std::pair<const char *, JointModel>> models = {
+        {"tstub tf10", cbfem::templates::buildTStub(bookTStub(10.0), issues)}, {"tstub tf20", cbfem::templates::buildTStub(bookTStub(20.0), issues)},
+        {"endplate", cbfem::templates::buildTStub(endPlateRow(), issues)}, {"base tp30", cbfem::templates::buildBasePlate(basePlate(30.0, 100000.0), issues)}};
+    for (const auto &[name, model] : models) {
+        double reference = 0.0, stiffness = 0.0;
+        for (const double factor : {1.0, 0.1, 10.0}) {
+            JointModel m = model;
+            m.contacts[0].penaltyFactor = m.contacts[0].penaltyFactor.value_or(1.0) * factor;
+            const JointResult r = cbfem::analyzeJoint(m);
+            if (factor == 1.0) {
+                reference = r.loadFactorAtLimit;
+                stiffness = r.initialStiffness;
+            }
+            std::printf("[r6] %s | x %g | %s | resistencia %+.3e | rigidez inicial %+.3e\n", name, factor, r.status == JointStatus::Ok ? "ok" : r.failure.c_str(),
+                        reference > 0.0 ? r.loadFactorAtLimit / reference - 1.0 : 0.0, stiffness > 0.0 ? r.initialStiffness / stiffness - 1.0 : 0.0);
+            std::fflush(stdout);
+        }
+    }
+    for (const double length : {50.0, 100.0, 200.0, 400.0, 800.0}) {
+        JointModel m = cantilever(fem::Vec3::Zero(), {0, 0, 1.0e6});
+        m.plates[0].height = length;
+        const JointResult r = cbfem::analyzeJoint(m);
+        const double plastic = 235.0 * 10.0 * 100.0 * 100.0 / 4.0;   // Mp = fy t h2 / 4
+        std::printf("[r8] comprimento %g (h = 100) | %s | Mrd/Mp = %.4f\n", length, r.status == JointStatus::Ok ? "ok" : r.failure.c_str(), r.loadFactorAtLimit * 1.0e6 / plastic);
+        std::fflush(stdout);
+    }
+}
+
 void sealAnalysis()
 {
     for (const auto &c : sealCases()) {
@@ -2802,6 +2837,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
