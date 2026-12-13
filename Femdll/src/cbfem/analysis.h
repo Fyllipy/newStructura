@@ -66,6 +66,8 @@ struct SolverSettings {
     double initialIncrement {0.05};
     double maximumIncrement {0.1};
     double minimumIncrement {1e-5};
+    /// Opcional: visto o passo convergido e ainda nao confirmado, pede para refaze-lo com metade do incremento (localizar um limite).
+    std::function<bool(double factor, double control, const Eigen::VectorXd &internal)> refine;
     int maximumSteps {10000};              ///< guarda contra avanco desprezivel
     int maximumIterations {25};
     // tres criterios de convergencia, todos exigidos

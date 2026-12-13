@@ -622,13 +622,12 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
     }
 
-    out.solver = analyze(analysis, settings, [&](const StepRecord &record, const Eigen::VectorXd &u, const Eigen::VectorXd &internal) {
-        double reaction = 0.0;
-        for (const int dof : fe.loadedDofs) {
-            reaction += internal(dof);
-        }
-        const double factor = combined ? record.factor : fe.loadSign * reaction / fe.reference;
-        const double displacement = combined ? record.control : record.factor * opening;
+    // razao de utilizacao (>= 1 = limite) no estado atual dos elementos, o componente que governa e a deformacao da chapa
+    struct LimitState {
+        double ratio {0.0}, plateStrain {0.0};
+        std::string component;
+    };
+    const auto limitState = [&] {
         double ratio = 0.0;
         std::string component;
         const auto consider = [&](double value, const std::string &name) {
@@ -656,6 +655,29 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         for (std::size_t i = 0; i < fe.welds.size(); ++i) {
             consider(fe.welds[i]->equivalentPlasticStrain() / 0.05, "weld:" + model.welds[fe.weldIndex[i]].id);
         }
+        return LimitState {ratio, plateStrain, component};
+    };
+    // Localizacao do limite: o fator informado e interpolado entre dois passos, e a lei do parafuso tem quina no patamar.
+    // O passo que atravessa o limite e refeito menor enquanto o fator variar mais de 1 % nele (parametro numerico).
+    settings.refine = [&](double stepFactor, double, const Eigen::VectorXd &internal) {
+        double reaction = 0.0;
+        for (const int dof : fe.loadedDofs) {
+            reaction += internal(dof);
+        }
+        const double factor = combined ? stepFactor : fe.loadSign * reaction / fe.reference;
+        return previousRatio < 1.0 && std::abs(factor - previousFactor) > 0.01 * std::abs(factor) && limitState().ratio >= 1.0;
+    };
+
+    out.solver = analyze(analysis, settings, [&](const StepRecord &record, const Eigen::VectorXd &u, const Eigen::VectorXd &internal) {
+        double reaction = 0.0;
+        for (const int dof : fe.loadedDofs) {
+            reaction += internal(dof);
+        }
+        const double factor = combined ? record.factor : fe.loadSign * reaction / fe.reference;
+        const double displacement = combined ? record.control : record.factor * opening;
+        const LimitState state = limitState();
+        const double ratio = state.ratio, plateStrain = state.plateStrain;
+        const std::string &component = state.component;
         if (displacement > 0.0 && out.initialStiffness == 0.0) {
             out.initialStiffness = factor * fe.reference / displacement;
         }

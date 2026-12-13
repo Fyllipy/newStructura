@@ -950,6 +950,20 @@ void boltBetweenPlates()
     check(std::abs(r.bolts[0].shear / r.bolts[1].shear - 1.0) < 0.05, "emenda: os dois parafusos dividem igual a forca", r.bolts[0].shear, r.bolts[1].shear);
     below(r.equilibriumError, 1e-3, "emenda: equilibrio");
 
+    // Adendo 11 (pendencia 1.4): o fator informado tem de ser o do passo no limite, sem erro de interpolacao num passo largo
+    {
+        JointModel product = lapSplice(true, false);
+        product.boltGroups[0].shearArea = 201.06;
+        product.boltGroups[0].shearFactor = 0.45;
+        product.criterion.gammaConnector = 1.35;
+        product.criterion.mode = cbfem::DesignMode::Product;
+        const JointResult rp = cbfem::analyzeJoint(product);
+        const double manual = 2.0 * 0.45 * 201.06 * 800.0 / 1.35;   // NBR 8800:2024, 6.3.3.2-a: 107,23 kN
+        check(rp.status == JointStatus::Ok, "emenda em modo produto: resolvida (" + rp.failure + ")");
+        std::printf("[medida] emenda NBR 6.3.3.2-a: %.2f kN; manual %.2f kN (%+.2f %%)\n", rp.loadFactorAtLimit * 100.0, manual / 1e3, 100.0 * (rp.loadFactorAtLimit * 1e5 / manual - 1.0));
+        near(rp.loadFactorAtLimit * 100000.0, manual, 0.015, "emenda: fator informado sem erro de interpolacao (tolerancia 1,5 %)");
+    }
+
     // folga do furo: com furo de 18 mm (folga 2 mm somada nas duas chapas) a emenda desliza antes de pegar carga; furo justo, nao
     const auto displacementAt = [](const JointResult &result, double fraction) {
         const double target = fraction * result.loadFactorAtLimit;

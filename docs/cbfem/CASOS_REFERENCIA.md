@@ -78,7 +78,7 @@ Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator d
 
 O CBFEM recebe o coeficiente (0,45 ou 0,56) e a área como **dados de entrada**; portanto ele confirma a distribuição entre os parafusos e o caminho de carga, não a resistência do parafuso. A pressão de contato não é verificada pelo modelo: fica por conta do cálculo manual.
 
-A diferença entre o valor informado e o do último passo é erro de interpolação: os passos são largos (fator 0,90 → 1,07) e a lei do parafuso tem uma quina no patamar. Não corrigido.
+A diferença entre o valor informado e o do último passo era erro de interpolação: os passos eram largos (fator 0,90 → 1,07) e a lei do parafuso tem uma quina no patamar. **Corrigido (13/12/2026):** o passo que atravessa o limite é refeito menor enquanto o fator variar mais de 1 % nele. A leitura 6.3.3.2-a passa de 102,79 para 107,03 kN (−0,19 %). A tabela acima é o registro anterior à correção.
 
 Comparação (EN 1993-1-8, Tab. 3.4, γM2 = 1,25, As = 157): Fv,Rd = 0,6 fub As / γM2 = 60,288 kN por parafuso → 120,576 kN.
 

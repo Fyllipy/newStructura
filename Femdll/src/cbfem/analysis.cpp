@@ -397,6 +397,11 @@ public:
             Eigen::VectorXd trial = u;
             Attempt a = attempt(trial, factor, preloading ? 0.0 : target, Stage {preload, preloading}, displacementControl);
             const bool tooLarge = a.strainLimited || (a.converged && a.strainRatio > s.maximumStrainIncrementRatio);
+            if (a.converged && !tooLarge && !preloading && s.refine && 0.5 * increment >= s.minimumIncrement
+                && s.refine(a.factor, displacementControl ? controlValue(trial) : 0.0, internal)) {
+                increment *= 0.5;   // nada foi confirmado: o mesmo passo e refeito menor
+                continue;
+            }
             if (a.converged && !tooLarge) {
                 for (auto &element : m.elements) {
                     element->commit();
