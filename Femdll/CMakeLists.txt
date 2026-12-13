@@ -110,9 +110,9 @@ target_include_directories(cbfem_templates PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/sr
 
 # Hospedeiro em processo separado (D12). nlohmann/json 3.12.0 (MIT), ja versionado em Structuradll/libs.
 # NAO ligado a mefs.dll.
-add_library(cbfem_json STATIC src/cbfem/host/joint_json.h src/cbfem/host/joint_json.cpp)
+add_library(cbfem_json STATIC src/cbfem/host/joint_json.h src/cbfem/host/joint_json.cpp src/cbfem/host/generate.h src/cbfem/host/generate.cpp)
 target_include_directories(cbfem_json PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../Structuradll/libs/nlohmann_json/include)
-target_link_libraries(cbfem_json PUBLIC cbfem_core)
+target_link_libraries(cbfem_json PUBLIC cbfem_core cbfem_templates)
 # D9: verificacao do token de direito (Ed25519). tweetnacl e dominio publico; copia em src/cbfem/host/vendor (ver LEIA-ME.txt).
 enable_language(C)
 add_library(cbfem_entitlement STATIC src/cbfem/host/entitlement.h src/cbfem/host/entitlement.cpp
@@ -129,6 +129,10 @@ add_executable(cbfem_host_tests tests/cbfem_host_tests.cpp tests/cbfem_test_util
 target_link_libraries(cbfem_host_tests PRIVATE cbfem_json cbfem_templates cbfem_entitlement)
 add_dependencies(cbfem_host_tests cbfem_host)
 add_test(NAME cbfem_host_tests COMMAND cbfem_host_tests $<TARGET_FILE:cbfem_host>)
+
+# gerador de entradas pelos modelos parametrizados (aba Modelo do app)
+add_executable(cbfem_generate src/cbfem/host/cbfem_generate.cpp)
+target_link_libraries(cbfem_generate PRIVATE cbfem_json)
 
 # memorial do lado do motor (Adendo 10, 2.4): so le input.json e result.json
 add_executable(cbfem_memorial src/cbfem/host/cbfem_memorial.cpp src/cbfem/host/memorial.cpp src/cbfem/host/memorial.h)

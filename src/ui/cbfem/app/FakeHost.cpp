@@ -15,6 +15,26 @@
 
 int wmain(int argc, wchar_t **argv)
 {
+    // no papel do cbfem_generate: --describe, ou uma pasta com request.json
+    if (argc == 2 && std::wstring(argv[1]) == L"--describe") {
+        std::cout << R"({"templates":[{"id":"a","label":"Modelo A","fields":[{"name":"w","label":"Largura","unit":"mm"},{"name":"h","label":"Altura","unit":"mm"}]},)"
+                     R"({"id":"b","label":"Modelo B","fields":[{"name":"z","label":"Zeta","unit":""}]}]})";
+        return 0;
+    }
+    if (argc == 2 && std::wstring(argv[1]) != L"--job") {
+        const std::wstring folder = argv[1];
+        std::ifstream in(folder + L"\\request.json");
+        if (in) {
+            const std::string request((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (request.find("\"w\":100") != std::string::npos && request.find("\"h\":50.5") != std::string::npos) {
+                std::ofstream(folder + L"\\input.json")
+                    << R"({"schema":"structura.cbfem.input","version":3,"plates":[{"id":"p","width":100,"height":50.5,"thickness":8,"holes":[{"u":20,"v":20,"diameter":10}]}]})";
+                return 0;
+            }
+            std::ofstream(folder + L"\\problems.json") << R"({"problems":["a.w: FALTA INFORMAR"]})";
+            return 1;
+        }
+    }
     std::wstring job;
     bool entitlement = false;
     for (int i = 1; i < argc; ++i) {

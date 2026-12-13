@@ -12,7 +12,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QListWidget>
 #include <QProcess>
 #include <QTextStream>
 #include <QVBoxLayout>
@@ -108,13 +107,16 @@ void CbfemMainWindow::buildModel()
     auto *page = new QWidget;
     page->setObjectName(QStringLiteral("page"));
     auto *layout = new QVBoxLayout(page);
-    layout->addWidget(new QLabel(QStringLiteral("Modelos parametrizados (geradores): T-stub, chapa de extremidade, emenda, gusset, cantoneira dupla.")));
-    auto *list = new QListWidget;
-    for (const char *name : {"T-stub (tração)", "Chapa de extremidade (linha tracionada)", "Emenda de viga em cisalhamento", "Gusset soldado", "Cantoneira dupla"}) {
-        list->addItem(QString::fromUtf8(name));
-    }
-    list->setEnabled(false);   // casca navegável: a geração pelos templates é ligada quando o gerador entrar no aplicativo
-    layout->addWidget(list);
+    m_modelPage = new ModelPage;
+    m_modelPage->setGeneratorExecutable(QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_generate.exe"));
+    connect(m_modelPage->generateButton(), &QPushButton::clicked, this, [this] {
+        const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Pasta do modelo"));
+        if (!folder.isEmpty()) {
+            m_modelPage->generate(folder);
+        }
+    });
+    connect(m_modelPage, &ModelPage::generated, this, [this](const QString &path) { openModel(path); });
+    layout->addWidget(m_modelPage, 1);
     m_modelInfo = new QLabel(QStringLiteral("Nenhum modelo aberto."));
     m_modelInfo->setWordWrap(true);
     layout->addWidget(m_modelInfo);
@@ -130,7 +132,6 @@ void CbfemMainWindow::buildModel()
         }
     });
     layout->addWidget(m_dxf);
-    layout->addStretch(1);
     m_tabs->addTab(page, QStringLiteral("Modelo"));
 }
 
@@ -355,6 +356,7 @@ bool CbfemMainWindow::openModel(const QString &path)
                              .arg(o.value(QLatin1String("typology")).toString(QStringLiteral("custom")), o.value(QLatin1String("origin")).toObject().value(QLatin1String("kind")).toString(QStringLiteral("new"))));
     m_calculate->setEnabled(!readOnly());
     m_dxf->setEnabled(true);   // nao calcula nada: vale tambem em somente leitura
+    m_modelPage->showModel(o);
     m_calculate->setToolTip(readOnly() ? m_license.readOnlyReason() : QString());
     return true;
 }

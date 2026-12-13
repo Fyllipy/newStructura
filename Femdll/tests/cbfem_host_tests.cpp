@@ -1,5 +1,6 @@
 // cbfem_host como processo separado. Uso: cbfem_host_tests <caminho do cbfem_host.exe>
 #include "cbfem/host/entitlement.h"
+#include "cbfem/host/generate.h"
 #include "cbfem/host/joint_json.h"
 #include "cbfem_test_util.h"
 #include "tstub_book.h"
@@ -376,6 +377,45 @@ void entitlementTests()
     }
 }
 
+// Adendo 11, C2-c: geracao pelos modelos parametrizados
+void generateTemplates()
+{
+    namespace io = cbfem::json_io;
+    const auto described = io::describeTemplates()["templates"];
+    check(described.size() == 7, "gerador: sete modelos descritos", static_cast<double>(described.size()), 7);
+    for (const auto &t : described) {
+        io::Json input;
+        std::vector<std::string> problems;
+        const bool ok = io::generateInput({{"template", t["id"]}, {"mode", "comparison"}, {"parameters", io::Json::object()}}, input, problems);
+        check(!ok && !problems.empty() && input.is_null() && t["fields"].size() > 8, "gerador " + t["id"].get<std::string>() + ": sem dados, lista o que falta e nao gera");
+    }
+    // T-stub completo: os mesmos dados do livro usados nos casos de referencia
+    const auto b = bookTStub(20.0);
+    const io::Json parameters {{"flangeThickness", *b.flangeThickness}, {"webThickness", *b.webThickness}, {"flangeWidth", *b.flangeWidth}, {"length", *b.length}, {"boltSpacing", *b.boltSpacing},
+                               {"weldThroat", *b.weldThroat}, {"webHeight", *b.webHeight}, {"holeDiameter", *b.holeDiameter}, {"fy", *b.fy}, {"fu", *b.fu}, {"E", *b.E}, {"nu", *b.nu},
+                               {"boltDiameter", *b.boltDiameter}, {"boltEffectiveArea", *b.boltEffectiveArea}, {"boltUltimate", *b.boltUltimate}, {"boltGripLength", *b.boltGripLength},
+                               {"boltC1", *b.boltC1}, {"boltC2", *b.boltC2}, {"weldStrength", *b.weldStrength}, {"strainLimit", *b.strainLimit}, {"gammaPlate", *b.gammaPlate},
+                               {"gammaConnector", *b.gammaConnector}, {"gammaWeld", *b.gammaWeld}, {"betaWeld", *b.betaWeld}, {"tension", *b.tension}};
+    io::Json input;
+    std::vector<std::string> problems;
+    const bool ok = io::generateInput({{"template", "tstub"}, {"mode", "comparison"}, {"parameters", parameters}}, input, problems);
+    check(ok && problems.empty(), "gerador T-stub completo: gera (" + (problems.empty() ? std::string() : problems.front()) + ")");
+    if (ok) {
+        io::Input read;
+        std::string error;
+        check(io::fromJson(input, read, error) && cbfem::validateJointModel(read.model).empty(), "gerador T-stub: a entrada gerada e aceita pelo contrato (" + error + ")");
+    }
+    io::Json wrong = parameters;
+    wrong["naoExiste"] = 1.0;
+    problems.clear();
+    check(!io::generateInput({{"template", "tstub"}, {"mode", "comparison"}, {"parameters", wrong}}, input, problems) && !problems.empty() && problems.front().find("naoExiste") != std::string::npos,
+          "gerador: parametro desconhecido e recusado pelo nome");
+    problems.clear();
+    check(!io::generateInput({{"template", "xyz"}, {"parameters", io::Json::object()}}, input, problems) && !problems.empty(), "gerador: modelo desconhecido");
+    problems.clear();
+    check(!io::generateInput(io::Json::array(), input, problems) && !problems.empty(), "gerador: pedido que nao e objeto");
+}
+
 void loadCasesHost()
 {
     Json in = input(20, 512, 1);
@@ -587,6 +627,6 @@ int main(int argc, char **argv)
         return 0;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"limites", runLimits}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"limites", runLimits}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}, {"gerador", generateTemplates}},
                      argc - 1, argv + 1);
 }

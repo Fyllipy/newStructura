@@ -1,0 +1,66 @@
+#pragma once
+// Aba Modelo (Adendo 11, C2-c): escolhe um modelo parametrizado, informa os parametros, gera o input.json pelo cbfem_generate
+// (processo separado) e mostra a previa 2D das chapas. Nada e preenchido por conta propria: campo vazio nao e enviado.
+#include <QComboBox>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QWidget>
+
+namespace Structura::Cbfem {
+
+/// Previa 2D: desenha as mesmas linhas e circulos do DXF das chapas.
+class PlatePreview final : public QWidget
+{
+public:
+    explicit PlatePreview(QWidget *parent = nullptr);
+    void setModel(const QJsonObject &model);
+    [[nodiscard]] int lineCount() const { return static_cast<int>(m_lines.size()); }
+    [[nodiscard]] int circleCount() const { return static_cast<int>(m_circles.size()); }
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    QList<QLineF> m_lines;
+    QList<QRectF> m_circles;
+};
+
+class ModelPage final : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit ModelPage(QWidget *parent = nullptr);
+
+    /// Le os modelos e campos do gerador (--describe). Falso, com o motivo, se nao puder.
+    bool setGeneratorExecutable(const QString &path);
+    /// Grava <folder>/request.json, roda o gerador e le input.json ou problems.json. Devolve o caminho do input.json; vazio se nao gerou.
+    QString generate(const QString &folder);
+
+    [[nodiscard]] QComboBox *templates() const { return m_templates; }
+    [[nodiscard]] QComboBox *mode() const { return m_mode; }
+    [[nodiscard]] QTableWidget *fields() const { return m_fields; }
+    [[nodiscard]] QPushButton *generateButton() const { return m_generate; }
+    [[nodiscard]] QString problems() const { return m_problems->toPlainText(); }
+    [[nodiscard]] PlatePreview *preview() const { return m_preview; }
+    void showModel(const QJsonObject &model) { m_preview->setModel(model); }
+
+signals:
+    void generated(const QString &inputPath);
+
+private:
+    void showFields(int index);
+
+    QString m_executable;
+    QJsonArray m_described;
+    QComboBox *m_templates, *m_mode;
+    QTableWidget *m_fields;
+    QPushButton *m_generate;
+    QPlainTextEdit *m_problems;
+    PlatePreview *m_preview;
+};
+
+} // namespace Structura::Cbfem

@@ -5,6 +5,7 @@
 #include "CbfemMainWindow.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
+#include "ModelPage.h"
 #include "PlateDxf.h"
 #include "ReportPage.h"
 
@@ -200,6 +201,48 @@ private slots:
         const QByteArray bytes = pdf.readAll();
         QVERIFY(bytes.startsWith("%PDF"));
         QVERIFY(bytes.count("/Type /Page\n") > 1);
+    }
+
+    void modelPage()
+    {
+        QTemporaryDir dir;
+        ModelPage page;
+        QVERIFY(!page.setGeneratorExecutable(dir.filePath("nao-existe.exe")));
+        QVERIFY(!page.generateButton()->isEnabled());
+        QVERIFY(page.problems().contains("cbfem_generate"));
+        QVERIFY(page.setGeneratorExecutable(QCoreApplication::applicationDirPath() + "/FakeHost.exe"));
+        QCOMPARE(page.templates()->count(), 2);
+        QCOMPARE(page.fields()->rowCount(), 2);
+        QVERIFY(page.generateButton()->isEnabled());
+        page.templates()->setCurrentIndex(1);
+        QCOMPARE(page.fields()->rowCount(), 1);
+        page.templates()->setCurrentIndex(0);
+        QSignalSpy spy(&page, &ModelPage::generated);
+        QVERIFY(page.generate(dir.path()).isEmpty());   // sem dados
+        QVERIFY(page.problems().contains("FALTA INFORMAR"));
+        QCOMPARE(spy.count(), 0);
+        page.fields()->item(0, 1)->setText("cem");
+        QVERIFY(page.generate(dir.path()).isEmpty());
+        QVERIFY(page.problems().contains("Largura"));
+        page.fields()->item(0, 1)->setText("100");
+        page.fields()->item(1, 1)->setText("50,5");   // virgula decimal
+        const QString input = page.generate(dir.path());
+        QVERIFY(input.endsWith("input.json"));
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(page.problems().isEmpty());
+        QCOMPARE(page.preview()->lineCount(), 4);
+        QCOMPARE(page.preview()->circleCount(), 1);
+        page.preview()->resize(400, 300);
+        QImage image(400, 300, QImage::Format_ARGB32);
+        image.fill(Qt::white);
+        page.preview()->render(&image);
+        int drawn = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                drawn += image.pixelColor(x, y).blue() < 200 ? 1 : 0;
+            }
+        }
+        QVERIFY(drawn > 300);
     }
 
     void license()

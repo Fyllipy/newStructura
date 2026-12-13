@@ -5,6 +5,7 @@
 #include "CbfemVerificationPage.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
+#include "ModelPage.h"
 #include "ReportPage.h"
 
 #include <QDialog>
@@ -59,6 +60,7 @@ public:
     [[nodiscard]] QPushButton *calculateButton() const { return m_calculate; }
     [[nodiscard]] QPushButton *dxfButton() const { return m_dxf; }
     [[nodiscard]] ReportPage *report() const { return m_report; }
+    [[nodiscard]] ModelPage *modelPage() const { return m_modelPage; }
     [[nodiscard]] QLabel *banner() const { return m_banner; }
     [[nodiscard]] QLabel *rigiditySummary() const { return m_rigiditySummary; }
     [[nodiscard]] QLabel *statusLine() const { return m_status; }
@@ -91,6 +93,7 @@ private:
     QList<QPushButton *> m_fieldButtons;
     HostRunner *m_runner {nullptr};
     ReportPage *m_report {nullptr};
+    ModelPage *m_modelPage {nullptr};
     ProgressDialog *m_progress {nullptr};
     QString m_modelPath, m_resultFolder, m_hostExecutable;
     std::optional<RigidityData> m_rigidity;
