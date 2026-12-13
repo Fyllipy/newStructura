@@ -25,6 +25,8 @@ struct RenderOptions {
     std::string array {"equivalentPlasticStrain"};
     double deformationScale {0.0};    ///< 0 = sem deformada; > 0 multiplica o campo `displacement`
     int width {800}, height {600};
+    double azimuth {0.0}, elevation {0.0};   ///< graus, a partir da vista inicial
+    double zoom {1.0};
 };
 
 /// Desenha fora da tela e grava um PNG. Devolve texto vazio se deu certo; senao o motivo. `colored` recebe a fracao de pixels que nao

@@ -36,10 +36,22 @@ set_tests_properties(TestCbfemUi PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscre
 if(WIN32)
     add_library(StructuraCbfemApp STATIC
         app/AppArgs.h app/AppArgs.cpp app/LicenseGate.h app/LicenseGate.cpp
-        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
+        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp app/FieldMapView.h app/FieldMapView.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
     set_target_properties(StructuraCbfemApp PROPERTIES AUTOMOC ON)
     target_link_libraries(StructuraCbfemApp PUBLIC StructuraCbfemUi Qt6::Widgets)
     target_include_directories(StructuraCbfemApp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
+    # mapa de cor embutido: reaproveita o cbfem_viewer quando ha VTK (BSD-3); sem VTK a aba informa que nao esta disponivel
+    if(NOT TARGET cbfem_viewer_lib)
+        find_package(VTK QUIET COMPONENTS CommonCore CommonDataModel FiltersGeneral FiltersCore IOXML IOImage RenderingCore RenderingOpenGL2
+                                          InteractionStyle RenderingAnnotation RenderingFreeType)
+        if(VTK_FOUND)
+            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/cbfem_viewer cbfem_viewer)
+        endif()
+    endif()
+    if(TARGET cbfem_viewer_lib)
+        target_link_libraries(StructuraCbfemApp PUBLIC cbfem_viewer_lib)
+        target_compile_definitions(StructuraCbfemApp PUBLIC CBFEM_APP_VTK)
+    endif()
 
     add_executable(cbfem_app app/main.cpp)
     target_link_libraries(cbfem_app PRIVATE StructuraCbfemApp)

@@ -1,6 +1,7 @@
 #include "viewer.h"
 
 #include <vtkActor.h>
+#include <vtkCamera.h>
 #include <vtkCellData.h>
 #include <vtkDataArray.h>
 #include <vtkDataSetMapper.h>
@@ -187,6 +188,12 @@ std::string build(Scene &scene, const std::string &vtuPath, const RenderOptions 
     scene.window->AddRenderer(scene.renderer);
     scene.window->SetSize(options.width, options.height);
     scene.renderer->ResetCamera();
+    vtkCamera *camera = scene.renderer->GetActiveCamera();
+    camera->Azimuth(options.azimuth);
+    camera->Elevation(options.elevation);
+    camera->OrthogonalizeViewUp();
+    camera->Zoom(options.zoom > 0.0 ? options.zoom : 1.0);
+    scene.renderer->ResetCameraClippingRange();
     return {};
 }
 

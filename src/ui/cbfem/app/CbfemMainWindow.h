@@ -3,6 +3,7 @@
 // Identidade do Structura: azul #0d7fb9 / #0a6a9b, fundo #f2f5fa, cores de aproveitamento de DesignColors.h.
 #include "AppArgs.h"
 #include "CbfemVerificationPage.h"
+#include "FieldMapView.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
 #include "ModelPage.h"
@@ -69,8 +70,7 @@ public:
     [[nodiscard]] QList<QPushButton *> fieldButtons() const { return m_fieldButtons; }
     [[nodiscard]] QString modelPath() const { return m_modelPath; }
     [[nodiscard]] bool readOnly() const { return !m_license.canCalculate(); }
-    /// Como o botao de campo chamaria o visualizador (testes): argumentos para o cbfem_viewer.
-    [[nodiscard]] QStringList viewerArguments(const QString &arrayName, double deformationScale) const;
+    [[nodiscard]] FieldMapView *fieldMap() const { return m_map; }
 
 private:
     void buildHome();
@@ -80,7 +80,7 @@ private:
     void buildReport();
     void showResult(const ResultData &result);
     void showDetails(const ResultData &result);
-    void launchViewer(const QString &arrayName, double deformationScale);
+    void showField(const QString &arrayName, double deformationScale);
     void onHostFinished(HostRunner::Outcome outcome, int exitCode);
 
     AppArgs m_args;
@@ -94,6 +94,7 @@ private:
     HostRunner *m_runner {nullptr};
     ReportPage *m_report {nullptr};
     ModelPage *m_modelPage {nullptr};
+    FieldMapView *m_map {nullptr};
     ProgressDialog *m_progress {nullptr};
     QString m_modelPath, m_resultFolder, m_hostExecutable;
     std::optional<RigidityData> m_rigidity;

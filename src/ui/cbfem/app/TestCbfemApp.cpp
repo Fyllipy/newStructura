@@ -3,6 +3,7 @@
 #include "AppArgs.h"
 #include "CbfemLauncher.h"
 #include "CbfemMainWindow.h"
+#include "FieldMapView.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
 #include "ModelPage.h"
@@ -245,6 +246,45 @@ private slots:
         QVERIFY(drawn > 300);
     }
 
+    void fieldMap()
+    {
+        QTemporaryDir dir;
+        FieldMapView view;
+        QVERIFY(!view.load(dir.path()));
+        QVERIFY(!view.message().isEmpty());
+        if (!FieldMapView::available()) {
+            QSKIP("build sem VTK: mapa nao disponivel (nao conta como aprovado)");
+        }
+        QFile f(dir.filePath("s.vtu"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"(<?xml version="1.0"?><VTKFile type="UnstructuredGrid" version="1.0"><UnstructuredGrid><Piece NumberOfPoints="4" NumberOfCells="1">
+<PointData><DataArray type="Float64" Name="displacement" NumberOfComponents="3" format="ascii">0 0 0 0 0 1 0 0 2 0 0 0</DataArray></PointData>
+<CellData><DataArray type="Float64" Name="vonMisesMax" format="ascii">100</DataArray><DataArray type="Float64" Name="equivalentPlasticStrain" format="ascii">0.03</DataArray></CellData>
+<Points><DataArray type="Float64" NumberOfComponents="3" format="ascii">0 0 0 10 0 0 10 10 0 0 10 0</DataArray></Points>
+<Cells><DataArray type="Int64" Name="connectivity" format="ascii">0 1 2 3</DataArray><DataArray type="Int64" Name="offsets" format="ascii">4</DataArray>
+<DataArray type="UInt8" Name="types" format="ascii">9</DataArray></Cells></Piece></UnstructuredGrid></VTKFile>)");
+        f.close();
+        QVERIFY(view.load(f.fileName()));
+        QCOMPARE(view.arrays()->count(), 2);
+        const auto painted = [&view] {
+            int n = 0;
+            for (int y = 0; y < view.image().height(); y += 4) {
+                for (int x = 0; x < view.image().width(); x += 4) {
+                    const QColor c = view.image().pixelColor(x, y);
+                    n += (std::abs(c.red() - 31) > 4 || std::abs(c.green() - 33) > 4 || std::abs(c.blue() - 38) > 4) ? 1 : 0;
+                }
+            }
+            return n;
+        };
+        QVERIFY(painted() > 500);
+        QVERIFY(view.show("vonMisesMax", 0.0));
+        QCOMPARE(view.arrays()->currentText(), QStringLiteral("vonMisesMax"));
+        const QImage before = view.image();
+        view.rotate(40.0, 30.0);
+        QVERIFY(view.image() != before);
+        QVERIFY(!view.show("nao-existe", 0.0));
+    }
+
     void license()
     {
         const LicenseGate ok = LicenseGate::fromStdinText(tokenJson());
@@ -352,8 +392,6 @@ private slots:
         const QList<QByteArray> dotted = other.readAll().mid(3).trimmed().split('\n');
         QCOMPARE(dotted[0].trimmed(), QByteArray("momento_Nmm,rotacao_rad"));
         QCOMPARE(dotted[2].trimmed(), QByteArray("40000000,0.0004"));
-        QCOMPARE(window.viewerArguments("vonMisesMax", 0.0), QStringList({dir.filePath("r"), "--array", "vonMisesMax"}));
-        QCOMPARE(window.viewerArguments("", 10.0), QStringList({dir.filePath("r"), "--scale", "10"}));
         QCOMPARE(window.fieldButtons().size(), 5);
     }
 

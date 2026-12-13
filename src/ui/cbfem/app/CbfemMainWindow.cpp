@@ -12,7 +12,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QProcess>
 #include <QTextStream>
 #include <QVBoxLayout>
 
@@ -74,6 +73,8 @@ CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license
     buildVerification();
     buildRigidity();
     buildReport();
+    m_map = new FieldMapView;
+    m_tabs->addTab(m_map, QStringLiteral("Mapa"));
     // modo somente leitura: o aviso diz o motivo; nao calcula
     m_banner->setVisible(readOnly());
     if (readOnly()) {
@@ -159,17 +160,13 @@ void CbfemMainWindow::buildVerification()
     struct Field { const char *label, *array; double scale; };
     const Field fields[] = {{"Tensão equivalente", "vonMisesMax", 0.0}, {"Deformação plástica", "equivalentPlasticStrain", 0.0}, {"Malha", "", 0.0},
                             {"Deformada", "", 10.0}, {"Forças nos parafusos", "connectorForce", 0.0}};
-    const QString viewer = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_viewer.exe");
     for (const Field &f : fields) {
         auto *button = new QPushButton(QString::fromUtf8(f.label));
         const QString array = QString::fromLatin1(f.array);
         const double scale = f.scale;
-        connect(button, &QPushButton::clicked, this, [this, array, scale] { launchViewer(array, scale); });
+        connect(button, &QPushButton::clicked, this, [this, array, scale] { showField(array, scale); });
         button->setProperty("array", array);
         button->setProperty("scale", scale);
-        if (!QFileInfo::exists(viewer)) {
-            button->setToolTip(QStringLiteral("o visualizador de campos (cbfem_viewer) não está ao lado do aplicativo"));
-        }
         m_fieldButtons.append(button);
         row->addWidget(button);
     }
@@ -217,6 +214,7 @@ bool CbfemMainWindow::openResultFolder(const QString &folder)
     const bool ok = m_verification->loadFolder(folder);
     showResult(readResultFile(QDir(folder).filePath(QStringLiteral("result.json"))));
     m_report->load(folder, m_rigidity);
+    m_map->load(folder);
     m_status->setText(ok ? QStringLiteral("Resultado aberto: ") + folder : QStringLiteral("⊘ resultado não lido: ") + folder);
     if (ok) {
         m_tabs->setCurrentIndex(2);
@@ -428,26 +426,13 @@ void CbfemMainWindow::onHostFinished(HostRunner::Outcome outcome, int)
     m_status->setText(QStringLiteral("Cálculo não concluído: ") + HostRunner::outcomeText(outcome));
 }
 
-QStringList CbfemMainWindow::viewerArguments(const QString &arrayName, double deformationScale) const
+void CbfemMainWindow::showField(const QString &arrayName, double deformationScale)
 {
-    QStringList a {m_resultFolder};
-    if (!arrayName.isEmpty()) {
-        a << QStringLiteral("--array") << arrayName;
-    }
-    if (deformationScale > 0.0) {
-        a << QStringLiteral("--scale") << QString::number(deformationScale);
-    }
-    return a;
-}
-
-void CbfemMainWindow::launchViewer(const QString &arrayName, double deformationScale)
-{
-    const QString viewer = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_viewer.exe");
-    if (!QFileInfo::exists(viewer) || m_resultFolder.isEmpty()) {
-        m_status->setText(QStringLiteral("⊘ visualizador de campos indisponível (cbfem_viewer) ou nenhum resultado aberto"));
+    if (!m_map->show(arrayName, deformationScale)) {
+        m_status->setText(QStringLiteral("⊘ mapa indisponível: ") + (FieldMapView::available() ? QStringLiteral("nenhum resultado com este campo") : QStringLiteral("build sem VTK")));
         return;
     }
-    QProcess::startDetached(viewer, viewerArguments(arrayName, deformationScale));
+    m_tabs->setCurrentWidget(m_map);
 }
 
 } // namespace Structura::Cbfem
