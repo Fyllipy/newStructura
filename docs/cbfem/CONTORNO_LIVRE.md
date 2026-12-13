@@ -49,6 +49,19 @@ Licença conferida por busca em 12/12/2026; o texto do `LICENSE` de cada uma dev
 
 **M2** = arestas inclinadas (caminho B), o que o gusset real precisa. **M3** = arcos. M1 não atende "como o IDEA": atende só a parte ortogonal.
 
+## O que falta para M2 (arestas inclinadas) e M3 (arcos) — Adendo 17, 4b
+
+| Falta | M2 | M3 |
+|---|---|---|
+| Entrada: vértices com aresta inclinada (hoje recusada) | aceitar no `outline` e validar polígono simples | segmentos com raio ou centro |
+| Malha: decompor o polígono em blocos quadriláteros e mapear a grade em cada um, com divisões compatíveis nas arestas comuns | **é o trabalho principal** | idem, com arestas curvas no mapeamento |
+| Qualidade: medir ângulo e razão de aspecto de cada elemento e recusar abaixo do mínimo | sim | sim |
+| Furos: bloco em anel dentro de um bloco mapeado, sem tocar aresta inclinada | sim | sim |
+| Apoio, carga e solda em aresta que não é U0, U1, V0 ou V1 (hoje só as quatro bordas) | identificar aresta pelo índice no contorno | idem |
+| Contato e parafuso entre chapas: já usam os nós do furo; o contato por interpolação já aceita malha não coincidente | conferir | conferir |
+| Saídas: DXF, prévia 2D, desenho do módulo e VTU | contorno já é seguido em M1; rever com aresta inclinada | arcos no DXF |
+| Selo: impressão digital inclui o contorno; casos de referência para chapa inclinada (gusset) | criar antes de qualquer veredito | idem |
+
 ## Riscos gerais
 
 1. Canto reentrante vivo concentra deformação sem limite ao refinar; a medida não local (média em raio t/2) atenua, e o efeito na resistência não foi medido.

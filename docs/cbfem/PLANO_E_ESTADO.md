@@ -29,15 +29,15 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | A2 base: dois ramos e NBR 6.7 | feito | `747c677` (12/12) | script de aritmética | ramo sem alavanca | — |
 | A3 PDF/DOC (proposta) | feito | `747c677` (12/12) | documento | Qt e `DocxWriter` | — |
 | A4 plano da ponte | feito | `747c677` (12/12) | documento | `custom` sem gerador fiel | aceitar `custom` |
-| 11-C Passo 0 (limpeza, linha de base) | feito | (este commit) | `git diff` de `Femdll/src` vazio; `ctest` ON 71/71, OFF 72/72 (9 pulados), golden 2/2; `DIVIDA_MUTACAO.md` | — | — |
+| 11-C Passo 0 (limpeza, linha de base) | feito | df0a6886 | `git diff` de `Femdll/src` vazio; `ctest` ON 71/71, OFF 72/72 (9 pulados), golden 2/2; `DIVIDA_MUTACAO.md` | — | — |
 | B1 (mutação antiga) | substituído pelo 11-C | — | — | — | — |
-| B2 base: sensibilidade | feito | (este commit) | sensibilidade em CASOS_REFERENCIA 1.7; REPROVADO mantido | k13 como rigidez de referência | — |
-| B3 limites: fase vermelha | feito | (este commit) | FV em 12/12 (2 falhas sem os limites; feita depois do código) | — | — |
-| B4 CSV com BOM e opção | feito | (este commit) | FV (sem BOM, TestCbfemApp.cpp:195); UI 2/2 | — | — |
-| B5 memorial: arquivo de referência | feito | (este commit) | FV (6 arquivos ausentes); 10 de 10 alterações no memorial derrubam | — | — |
+| B2 base: sensibilidade | feito | 5054e5b1 | sensibilidade em CASOS_REFERENCIA 1.7; REPROVADO mantido | k13 como rigidez de referência | — |
+| B3 limites: fase vermelha | feito | f5b4ef08 | FV em 12/12 (2 falhas sem os limites; feita depois do código) | — | — |
+| B4 CSV com BOM e opção | feito | 6fc7ddd1 | FV (sem BOM, TestCbfemApp.cpp:195); UI 2/2 | — | — |
+| B5 memorial: arquivo de referência | feito | e501f0f1 | FV (6 arquivos ausentes); 10 de 10 alterações no memorial derrubam | — | — |
 | C1 base de pilar H com momento e compressão | **feito** (medido; base INDICATIVA) | 88fd1d0 e este commit | CASOS_REFERENCIA.md, 1.12 | contato de topo na compressão |
-| C2 app: mapa de cor, DXF, modelo, relatório | **feito** | 324c48d, d173652, 66f3d15, (este commit) | FV por item; TestCbfemApp 22/22 | — | o app precisa de `cbfem_generate`, `cbfem_memorial` e das DLLs do VTK ao lado |
-| C3 contorno livre M1 (ortogonal) | **feito** | (este commit) | 16 falhas -> 0 | — | sem caso de referencia; M2/M3 em estudo |
+| C2 app: mapa de cor, DXF, modelo, relatório | **feito** | 324c48d, d173652, 66f3d15, 610954cf | FV por item; TestCbfemApp 22/22 | — | o app precisa de `cbfem_generate`, `cbfem_memorial` e das DLLs do VTK ao lado |
+| C3 contorno livre M1 (ortogonal) | **feito** | 585247c2 | 16 falhas -> 0 | — | sem caso de referencia; M2/M3 em estudo |
 | D1 a D4 ponte | **feito** | a7e028c, 4522433, botão, 64765ca (13/12) | TestCbfemExport; TestCbfemApp; build dev 4/4 | nó selecionado vai direto, críticas | clicar no botão dentro do programa |
 | Interface conforme o mockup | **feito em parte** | 64765ca (13/12) | FV (2 falhas no app, 2 na exportação) | operações de fabricação desligadas; mapa com fundo escuro | cubo de vista, editor de contorno, ponto lido, janela de progresso |
 | Integração na espessura (Simpson 5) | **feito** | a7b3eca (13/12) | CASOS_REFERENCIA 1.13 | Simpson 5 como padrão | T-stub tf10 REPROVADO (+14 %) |
@@ -53,28 +53,28 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 | Item | Estado | Commit | Prova | Observação |
 |---|---|---|---|---|
-| R1 apoio da base | feito | (este commit) | FV (queda, 5 + 10 falhas); T1/T2 REPROVADO (+55 %/+60 %), INDICATIVO | o código já tem apoio só em compressão; falta derivar da geometria |
-| R2 solda à malha | **parado no limite** (opção desligada) | (este commit) | FV (5 falhas) | tf 20: rigidez 7,8e-4 > 5e-4; My em u = 30 não converge |
-| R3 rigidez do chumbador | feito | (este commit) | FV (3 falhas); base +56,7 % e pilar H +50 %, seguem REPROVADOS | — |
-| R4 Kv do parafuso | feito | (este commit) | FV (4 falhas); emenda 119,54 (informado) e 117,63 (k11) | — |
-| R5 tensão normal na solda | feito | (este commit) | FV (3 falhas); Femdll 10/10; selo inalterado | só modo comparação |
-| R6 penalidade do contato | feito | (este commit) | medição (REVISAO_MODELAGEM, R6) | padrão 1 mantido; 0,1 muda a base em −15 % |
-| R7 limite de 5 % e aços | feito | (este commit) | documento | configurável, padrão 5 % |
-| R8 introdução da carga | feito | (este commit) | medição (REVISAO_MODELAGEM, R8) | converge a partir de 2 alturas |
-| R9 classificação NBR | feito | (este commit) | FV da tela; regra já testada em rigidez-curva; UI 2/2 | parece já atendido; conferir |
-| R10 alavanca pela NBR | feito | (este commit) | manual e medição em CASOS_REFERENCIA 1.8; 2 ATENÇÃO, 2 REPROVADO (para menos) | — |
+| R1 apoio da base | feito | 88fd1d0c | FV (queda, 5 + 10 falhas); T1/T2 REPROVADO (+55 %/+60 %), INDICATIVO | o código já tem apoio só em compressão; falta derivar da geometria |
+| R2 solda à malha | **parado no limite** (opção desligada) | e302164c | FV (5 falhas) | tf 20: rigidez 7,8e-4 > 5e-4; My em u = 30 não converge |
+| R3 rigidez do chumbador | feito | 8f492068 | FV (3 falhas); base +56,7 % e pilar H +50 %, seguem REPROVADOS | — |
+| R4 Kv do parafuso | feito | bb0e1767 | FV (4 falhas); emenda 119,54 (informado) e 117,63 (k11) | — |
+| R5 tensão normal na solda | feito | 86801a03 | FV (3 falhas); Femdll 10/10; selo inalterado | só modo comparação |
+| R6 penalidade do contato | feito | 6644a889 | medição (REVISAO_MODELAGEM, R6) | padrão 1 mantido; 0,1 muda a base em −15 % |
+| R7 limite de 5 % e aços | feito | 6644a889 | documento | configurável, padrão 5 % |
+| R8 introdução da carga | feito | 6644a889 | medição (REVISAO_MODELAGEM, R8) | converge a partir de 2 alturas |
+| R9 classificação NBR | feito | 19aae862 | FV da tela; regra já testada em rigidez-curva; UI 2/2 | parece já atendido; conferir |
+| R10 alavanca pela NBR | feito | 388166f3 | manual e medição em CASOS_REFERENCIA 1.8; 2 ATENÇÃO, 2 REPROVADO (para menos) | — |
 
 ## Adendo 14 (depois do R2; antes de C3 e D)
 
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
-| S1 restrições multiponto, RBE3 | feito: (a), (b), (d), (e); (c) medido e parado | (este commit) | FV (9 e 12 falhas) |
-| S2 flambagem linear | **feito** | (este commit) | FV (12 e 6 falhas); 45/45 ligações, ctest 9/9 | protensão e rigidez geométrica dos conectores fora |
+| S1 restrições multiponto, RBE3 | feito: (a), (b), (d), (e); (c) medido e parado | 583bf4da | FV (9 e 12 falhas) |
+| S2 flambagem linear | **feito** | 970c8054 | FV (12 e 6 falhas); 45/45 ligações, ctest 9/9 | protensão e rigidez geométrica dos conectores fora |
 | S3 testes de validação faltantes | **feito** | e302164, 7970847 | patch e flexão pura já existiam; RBE3, travamento L/t 10 a 1000 e LBA novos | |
-| S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
-| S5 perfis de malha | **medido e proposto** (PERFIS_DE_MALHA.md) | (este commit) | medição |
-| Arco de comprimento (registrar que não) | feito | (este commit) | documento |
-| 14-B este rastreador | feito | (este commit) | — |
+| S4 triângulo (só estudo) | feito | 127db523 | documento, referências a conferir |
+| S5 perfis de malha | **medido e proposto** (PERFIS_DE_MALHA.md) | c3f50016 | medição |
+| Arco de comprimento (registrar que não) | feito | 127db523 | documento |
+| 14-B este rastreador | feito | df0a6886 | — |
 
 ## Adendo 15 (depois do R6/R8; antes do resto do S1 e da C1)
 
@@ -82,18 +82,58 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
-| Regra nova e correção (prioridade NBR) registradas | feito | (este commit) | documento |
+| Regra nova e correção (prioridade NBR) registradas | feito | 4ed998fd | documento |
 | Coluna "norma de referência" nos quadros de casos | feito | 6897d52 | documento |
 | Proveniência dos parâmetros | feito, com o efeito medido; coluna do IDEA cancelada | — | — |
 | P1 medida de deformação (pico, sem suavização) | opção já existe; medida na base tp30 (PROVENIENCIA_PARAMETROS.md) | 49b5e45 | — |
 | P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | feito como opção; efeito medido | 27cb032 | ver commit |
 | P3 apoio de Winkler (opção) | feito como opção; efeito medido | 27cb032 | ver commit |
 | P4 decomposição do caso 1.5 (seção 1.10) | feito (diagnóstico e varredura) | 6897d52 | — |
-| P5 limite plástico em duas direções (só cálculo) | feito (1.11) | (este commit) | cálculo manual |
+| P5 limite plástico em duas direções (só cálculo) | feito (1.11) | 6c7c9b75 | cálculo manual |
 
 ## Adendo 16
 
 **Encerrado por decisão do dono (13/12/2026).** G1 (IOM do tf20) ficou pronto e abriu no IDEA 24.0; G2 a G4 não continuam. Os números lidos ficam em `RESULTADOS_IDEA.md` só como registro.
+
+## Adendo 17 (13/12/2026)
+
+| Item | Estado | Observação |
+|---|---|---|
+| 1a, 1d: desfazer, local da rigidez, blocos do `.dat` | feito (levantamento) | `FASE_D_PLANO.md` |
+| 1b: rigidez exibida com o selo, sem gravar | **a fazer** | teste escrito; falta compilar (fase vermelha) |
+| 1c, 2a, 2c: rigidez, amostras do livro, critério proposto | feito | `CASOS_REFERENCIA.md`, 1.14 a 1.16; selos não reclassificados |
+| 2b: variação do parafuso no tf30 | feito | 1.14 |
+| 2b: tf10 e tf20 sem o furo | **a fazer** | falta compilar |
+| 3: base de pilar, colunas por norma e γ | feito | 1.17 |
+| 4a: validação M1 por cálculo manual | **a fazer** | caso escrito; falta compilar |
+| 4b: o que falta para M2 e M3 | feito | `CONTORNO_LIVRE.md` |
+| 5: hashes, revogação da regra do IDEA, build dev | feito | `DECISOES_DO_DONO.md` |
+| 5: mutação (dívida do selo, RBE3, LBA, Simpson) | **a fazer** | exige build |
+| 6: plano da ligação inteira | feito | `PLANO_LIGACAO_INTEIRA.md` |
+
+## Commits depois da última linha registrada
+
+| Commit | Data | Assunto |
+|---|---|---|
+| `c3f5001` | 13/12 05:02 | CBFEM: perfis de malha medidos (Adendo 14, S5) e medicao da base de pilar com momento (C1) |
+| `2c2de2a` | 13/12 05:26 | CBFEM: base de pilar com momento e compressao contra o equilibrio (Adendo 11, C1) |
+| `324c48d` | 13/12 05:28 | CBFEM app: DXF das chapas com contorno, recortes e furos (Adendo 11, C2-b) |
+| `d173652` | 13/12 05:30 | CBFEM app: tela Relatorio com previa do memorial e PDF (Adendo 11, C2-d) |
+| `66f3d15` | 13/12 05:35 | CBFEM: aba Modelo gera os templates e mostra a previa 2D (Adendo 11, C2-c) |
+| `610954c` | 13/12 05:38 | CBFEM app: mapa de cor embutido no lugar do visualizador externo (Adendo 11, C2-a) |
+| `585247c` | 13/12 05:45 | CBFEM: chapa de contorno ortogonal (Adendo 11, C3 M1) |
+| `a7e028c` | 13/12 05:47 | CBFEM: exportacao da ligacao e do no do Structura (Adendo 11, D1 e D2) |
+| `4522433` | 13/12 05:52 | CBFEM: lancador com arquivo, dialogo de exportacao e importacao da origem (Adendo 11, D3 parcial e D4) |
+| `3a84ee4` | 13/12 14:15 | CBFEM: botao do Structura oferece exportar ligacao ou no (Adendo 11, D3) |
+| `c817c8c` | 13/12 14:20 | CBFEM: localiza o fator limite sem erro de interpolacao em passo largo |
+| `a7b3eca` | 13/12 15:43 | CBFEM: Simpson 5 como padrao de integracao na espessura e reclassificacao dos casos |
+| `0339dcf` | 13/12 15:53 | CBFEM app: botoes de abrir modelo e abrir resultado na aba Inicio |
+| `1014fa5` | 13/12 16:07 | CBFEM app: no build de desenvolvimento calcula sem o token (como o Structura dev dispensa o login) |
+| `64765ca` | 13/12 16:29 | CBFEM: no selecionado vai direto para o modulo e a interface segue o mockup |
+| `d67ba79` | 13/12 16:30 | CBFEM: coluna do modo produto medida com Simpson 5 (tabela 1.8) |
+| `c09facd` | 13/12 16:54 | CBFEM: Adendo 15 medido; efeitos na proveniencia e no rastreador |
+| `5c3a5c6` | 13/12 16:54 | CBFEM: rastreador atualizado (Fase D, mockup, integracao) |
+| `c969b99` | 13/12 19:23 | CBFEM: o no traz a ligacao do projeto e as tipologias compativeis, desenhadas como no Structura |
 
 ## Pendências conhecidas
 
@@ -101,7 +141,7 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 |---|---|---|
 | Dívida de mutação (selo primeiro) | aberta | `DIVIDA_MUTACAO.md` |
 | My fora do centro não converge | aberta (R2) | `CASOS_REFERENCIA.md`, 4 |
-| Base de pilar REPROVADA (+59,6 %) | aberta (B2, R1) | `CASOS_REFERENCIA.md`, 1.5 e 1.6 |
+| Base de pilar (1.5): Simpson 5, −5,35 % com alavanca (EN, referência principal); governa a placa no CBFEM e a alma no manual. Pico no pé da solda 7,63 %, furo 0,04 % | aberta: contato de topo é decisão do dono | `CASOS_REFERENCIA.md`, 1.10, 1.13 e 1.17 |
 | Contorno livre | aberta (C3) | `CONTORNO_LIVRE.md` |
 | PDF/DOC | aberta (C2-d) | `PDF_DOC.md` |
 | D5 | bloqueada | dono |

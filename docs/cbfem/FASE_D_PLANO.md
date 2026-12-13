@@ -51,6 +51,23 @@ Como `createRibbon()` é função de `MainWindow`, uma lambda criada em `MainWin
 - Desfazer: a escrita passa pela mesma pilha de desfazer das edições de ligação da barra (a confirmar no código antes de pedir autorização); guardar o valor anterior e o selo.
 - Só com selo mostrado junto do valor, confirmação explícita e nada gravado pelo CBFEM.
 
+## D5: o que o código confirma (Adendo 17, 1a)
+
+**Gravação NÃO autorizada.** Nada foi implementado que escreva no projeto.
+
+- **Onde a rigidez seria guardada:** `MemberConnectionSpec::springK` da barra (`ProjectDataTypes.h`), um valor por grau de liberdade local nas pontas I e J (< 0 rígido, 0 rótula, > 0 mola em kN·m/rad). Já é gravado no bloco `[MEMBER_CONNECTIONS]` do `.dat` (`DatModelIoService.cpp`): **o formato não muda**.
+- **Quem já escreve ali:** a idealização da janela do nó (`MainWindowJoints.cpp`, `applyIdealization`), dentro de um `StateGuard`.
+- **Desfazer: cobre.** `StateGuard` guarda o estado anterior (`captureState` inclui `m_extras`), compara a impressão digital (que inclui `springK`) e empilha um comando que restaura o estado inteiro. Conferido por leitura; não exercitado em teste nesta rodada.
+- **Pontos a decidir antes de gravar:** o `.dat` guarda só o número (não o selo nem a origem “CBFEM”); o grau de liberdade local e a ponta vêm da barra; uma mola já existente seria substituída (avisar).
+
+## Persistência das ligações do CBFEM (Adendo 17, 1d): levantamento, sem código
+
+- **Blocos desconhecidos:** o leitor preserva a seção inteira e a regrava intacta (`startPreserved` em `DatModelIoService.cpp`; teste `TestDatPreservation`). Uma versão antiga não perde o bloco novo.
+- **Versão:** não há campo de versão do arquivo. O bloco novo precisa levar a sua (primeira linha, `VERSION 1`).
+- **Onde entraria:** `[CBFEM_CONNECTIONS]`, depois de `[CONNECTION_HISTORY]`: id da ligação, a definição (o `.cbfem.json` codificado numa linha) e o resumo do resultado, com o carimbo de entrada (`inputHash`, já existe no `result.json`) e a versão do solver (`engine.core`).
+- **Desfazer:** o dado entraria em `ProjectExtras`, que o `captureState` já cobre; entraria na impressão digital do estado **sem** entrar na rápida (não invalida a análise global).
+- **Golden:** bloco só escrito quando há ligação CBFEM; projetos sem ela saem byte a byte iguais. Os golden numéricos não mudam (a análise global não lê o bloco). Risco: nó ou barra apagados numa versão antiga deixam referência órfã no bloco preservado; o carimbo de entrada deve acusar.
+
 ## Preparação para a Fase E
 
 A D3 cria o processo com `CreateProcessW` para que a E3 acrescente um `stdin` por handle herdado sem refazer o lançamento. O `cbfem_app` já aceita `--token-stdin`.

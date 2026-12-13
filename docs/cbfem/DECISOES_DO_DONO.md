@@ -144,3 +144,12 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 ## Arco de comprimento (Adendo 14): não implementar
 
 O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e o controle de deslocamento cobre os casos com amolecimento. Revisar só se o dono pedir o trecho pós-limite.
+
+## Adendo 17 (13/12/2026)
+
+1. **Revogada a regra de alinhar parâmetros de modelagem ao IDEA** (Adendo 15). Vale: parâmetros só mudam com justificativa normativa ou do livro. As opções já criadas continuam opcionais e desligadas.
+2. **D5 (devolver a rigidez ao projeto): não autorizada a gravar.** Autorizada só a exibição da rigidez com o selo, sem gravar. A gravação depende de o dono ver a comparação da rigidez inicial com a Tab. 5.1.3 do livro.
+3. Persistência das ligações no `.dat`: só levantamento; não implementar.
+4. Os selos **não** são reclassificados pelo critério de aceite novo do T-stub até o dono aprovar.
+
+**Build de desenvolvimento sem token (confirmação).** O `cbfem_app` só calcula sem token quando compilado com `STRUCTURA_DEV_BUILD` (os três trechos, em `LicenseGate.h`, `LicenseGate.cpp` e `main.cpp`, estão sob `#if`; a opção é OFF por padrão e o build de produção não a define). **Ressalva:** o `cbfem_host` em qualquer build só exige o token quando recebe `--require-entitlement`; quem o executar à mão, sem a opção, calcula. O módulo está fora do build de produção (`STRUCTURA_CBFEM_UI` OFF por padrão), mas isso precisa ser resolvido antes de distribuí-lo.

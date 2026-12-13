@@ -286,6 +286,110 @@ A base tp 20 não é caso do selo: contra o método 2 fica em +0,11 %, contra o 
 
 **Leitura:** com a seção plastificando por inteiro, o CBFEM fica **acima** do cálculo manual (lado inseguro) nas chapas finas; a concordância anterior vinha em parte do déficit de 8,7 % da quadratura. O tf10 (+14 %) é o ponto aberto mais sério: ação em duas direções, efeito de membrana e encruamento não foram separados.
 
+### 1.14 Amostras da Tab. 5.1.3 do livro com o gerador atual (Adendo 17, 2a)
+
+Livro CBFEM (Wald et al.), Tab. 5.1.3, p. 79 (resistências), com as entradas da Tab. 5.1.1, p. 77. Modo comparação, Simpson 5, malha 4 mm, nenhum parâmetro alterado. Grupo `cbfem_joint_tests livro-tstub` (`CBFEM_DIAG=1`). "Manual" = EN 1993-1-8, 6.2.4, com leff = b (1.1). Modos do livro: 1 = mesa, 2 = mesa e parafuso, 3 = parafuso.
+
+**Premissas não impressas:** furo d + 2; arruela 30/37/44/50 mm (M16/M20/M24/M27); As 157/245/353/459; comprimento do parafuso 2 tf + 25; c1 e c2 do livro (0,030; 9,5) no 8.8 e pela eq. 3.5 com o alongamento da ISO 898-1 nas outras classes (14, 10, 8 e 9 % para 4.8, 5.8, 6.8 e 10.9); γ 1,0 e 1,25.
+
+| Amostra | Manual EN (kN) / modo | Livro CM | Livro CBFEM / modo | Livro RM | Nosso (kN) | Governa | Contra CBFEM do livro | Contra manual |
+|---|---|---|---|---|---|---|---|---|
+| tf10 | 44,46 / 1 | 44 | 55 / 1 | 115,0 | 50,91 | mesa | −7,4 % | +14,5 % |
+| tf12 | 64,03 / 1 | 63 | 74 / 1 | 144,0 | 72,74 | mesa | −1,7 % | +13,6 % |
+| tf15 | 100,04 / 1 | 98 | 108 / 1 | 199,7 | 112,07 | mesa | +3,8 % | +12,0 % |
+| tf20 | 177,85 / 1 | 174 | 174 / 1 | 268,8 | 187,09 | mesa | +7,5 % | +5,2 % |
+| tf25 | 278,95 / 2 | 279 | 250 / 1 | 310,3 | 296,04 | parafuso | +18,4 % | +6,1 % |
+| tf30 | 304,86 / 2 | 305 | 289 / 2 | 328,7 | 325,30 | parafuso | +12,6 % | +6,7 % |
+| tf35 | 335,48 / 2 | 335 | 320 / 2 | 347,3 | 362,49 | parafuso | +13,3 % | +8,1 % |
+| tf40 | 370,81 / 2 | 371 | 359 / 2 | 370,7 | 405,92 | parafuso | +13,1 % | +9,5 % |
+| tf45 | 406,66 / 3 | 407 | 387 / 2 | 400,0 | 405,05 | parafuso | +4,7 % | −0,4 % |
+| tf50 | 406,66 / 3 | 407 | 406 / 3 | 407,0 | 406,26 | parafuso | +0,1 % | −0,1 % |
+| M16 8.8 | 151,94 / 2 | 152 | 149 / 2 | — | 163,56 | parafuso | +9,8 % | +7,6 % |
+| M20 8.8 | 205,11 / 2 | 205 | 199 / 2 | — | 218,29 | parafuso | +9,7 % | +6,4 % |
+| M24 8.8 | 270,37 / 2 | 270 | 252 / 1 | — | 278,05 | mesa | +10,3 % | +2,8 % |
+| M27 8.8 | 284,30 / 1 | 278 | 262 / 1 | — | 282,33 | mesa | +7,8 % | −0,7 % |
+| M24 4.8 | 163,72 / 2 | 164 | 160 / 2 | — | 176,05 | parafuso | +10,0 % | +7,5 % |
+| M24 5.8 | 190,38 / 2 | 190 | 186 / 2 | — | 202,89 | parafuso | +9,1 % | +6,6 % |
+| M24 6.8 | 217,04 / 2 | 217 | 211 / 2 | — | 229,90 | parafuso | +9,0 % | +5,9 % |
+| M24 10.9 | 277,89 / 1 | 273 | 264 / 1 | — | 286,33 | mesa | +8,5 % | +3,0 % |
+| w110 | 282,25 / 2 | 282 | 282 / 1 | 344,0 | 299,16 | mesa | +6,1 % | +6,0 % |
+| w150 | 191,56 / 1 | 188 | 194 / 1 | 281,0 | 200,60 | mesa | +3,4 % | +4,7 % |
+| w200 | 131,50 / 1 | 129 | 135 / 1 | 222,0 | 137,75 | mesa | +2,0 % | +4,8 % |
+| w240 | 109,65 / 1 | 107 | 108 / 1 | 163,0 | 108,99 | mesa | +0,9 % | −0,6 % |
+| b100 | 325,32 / 1 | 314 | 301 / 1 | 407,0 | 317,08 | mesa | +5,3 % | −2,5 % |
+| b250 | 423,24 / 2 | 423 | 448 / 2 | 480,5 | 466,01 | mesa | +4,0 % | +10,1 % |
+| b300 | 451,40 / 2 | 433 | 463 / 2 | 486,0 | 483,43 | mesa | +4,4 % | +7,1 % |
+| b400 | 507,74 / 2 | 433 | 483 / 2 | 494,0 | 502,50 | mesa | +4,0 % | −1,0 % |
+
+Contra o CBFEM do livro: de -7,4 % a +18,4 %. O nosso fica acima nas amostras com mesa de 15 a 45 mm (tf25: maior) e abaixo em tf10 e tf12. O CM do livro reproduz o nosso manual, salvo b300 e b400, em que o livro limita o comprimento efetivo e o manual daqui usa leff = b.
+
+**O livro dá tf10 = 44 kN (CM) e 55 kN (CBFEM):** o próprio CBFEM publicado fica 25 % acima do manual nesse caso. O nosso (50,91) fica entre os dois.
+
+**Variação do parafuso no tf30** (fora da tabela do livro, dentro da faixa dele; teste do item 2b):
+
+| Parafuso | Manual EN / modo | Nosso | Governa | Contra manual |
+|---|---|---|---|---|
+| M24 8.8 (base) | 304,86 / 2 | 325,30 | parafuso | +6,7 % |
+| M20 8.8 | 237,53 / 2 | 256,16 | parafuso | +7,8 % |
+| M20 10.9 | 275,72 / 2 | 294,66 | parafuso | +6,9 % |
+| M24 10.9 | 359,88 / 2 | 380,86 | parafuso | +5,8 % |
+| M27 8.8 | 370,95 / 2 | 393,12 | parafuso | +6,0 % |
+| M27 10.9 | 441,59 / 1 | 429,14 | mesa | −2,8 % |
+
+O parafuso muda a resistência em proporção ao Ft,Rd enquanto governa (de 256 a 381 kN); com M27 10.9 a mesa passa a governar (429 kN). O excesso sobre o manual não depende do parafuso informado.
+
+**Sem o furo da linha do parafuso (tf10 e tf20):** ainda não medido (falta compilar).
+
+### 1.15 Rigidez inicial contra a Tab. 5.1.3 (Adendo 17, 1c)
+
+Nosso modelo é um quarto; k = força de um quarto / abertura de um quarto. **Par** = dois T-stubs (2 k): abertura total entre as almas. **Uma mesa** = 4 k. O CM do livro equivale a uma mesa mais o parafuso inteiro: 1/(1/k4 + 1/k10) reproduz 80,0 (tf10) e 484,7 (tf20). **O livro não informa entre quais pontos mede o deslocamento no CBFEM e no RM** (⊘). O nosso inclui o alongamento de 100 mm de alma por lado (cerca de 2100 kN/mm no par), que pesa nas mesas grossas. Unidade: kN/mm.
+
+| Amostra | Livro CM | Livro CBFEM | Livro RM | Nosso, par (inicial) | Nosso, par (secante a 2/3) | Nosso, uma mesa | Par contra CBFEM do livro |
+|---|---|---|---|---|---|---|---|
+| tf10 | 80,0 | 33,0 | 53,6 | 36,7 | 34,5 | 73,4 | +11,3 % |
+| tf12 | 134,6 | 47,9 | 80,9 | 56,8 | 53,5 | 113,6 | +18,6 % |
+| tf15 | 246,6 | 73,1 | 120,5 | 93,8 | 89,4 | 187,6 | +28,3 % |
+| tf20 | 484,7 | 117,2 | 197,4 | 167,9 | 162,4 | 335,8 | +43,3 % |
+| tf25 | 789,3 | 156,6 | 297,8 | 264,2 | 256,6 | 528,4 | +68,7 % |
+| tf30 | 922,6 | 185,8 | 363,0 | 329,4 | 313,6 | 658,8 | +77,3 % |
+| tf35 | 968,8 | 205,8 | 416,8 | 377,4 | 347,2 | 754,8 | +83,4 % |
+| tf40 | 961,3 | 219,8 | 464,4 | 413,6 | 372,8 | 827,2 | +88,2 % |
+| tf45 | 927,3 | 230,4 | 510,6 | 443,6 | 418,0 | 887,2 | +92,5 % |
+| tf50 | 882,4 | 239,3 | 553,8 | 470,8 | 449,2 | 941,6 | +96,7 % |
+
+**Leitura:** com a definição de par, o nosso fica entre o CBFEM do livro e o RM em todas as espessuras, sempre acima do CBFEM do livro (+11 % a +97 %); a diferença para ele cresce com a espessura. Contra o CM, nenhuma das duas definições coincide em toda a faixa. **A rigidez não está validada**; a gravação no projeto (D5) continua sem autorização.
+
+### 1.16 Critério de aceite proposto para o T-stub (Adendo 17, 2c) — **proposta, não aplicada**
+
+- Governado pela flexão da mesa: de **−5 % a +15,5 %** sobre o manual EN.
+- Governado por parafuso ou solda: **±5 %**.
+
+**Dedução do teto.** O manual usa o momento plástico de viga, Mpl = t² fy / 4 por unidade de largura (tensão uniaxial fy). Numa charneira reta de placa larga, a deformação ao longo da charneira é impedida (ε_y = 0). No escoamento com volume constante, isso dá σ_y = σ_x / 2. Von Mises: σ_x² − σ_x σ_y + σ_y² = fy² → (3/4) σ_x² = fy² → **σ_x = 2 fy / √3 = 1,155 fy**. O momento da charneira é 2/√3 vezes o do manual: +15,5 %. É um teto para a plasticidade sem encruamento e sem efeito de membrana; o encruamento do nosso material (E/1000) soma cerca de 2 % (1.10), e a membrana, em mesas finas, pode somar mais. O piso de −5 % é o mesmo do critério atual.
+
+**O que a proposta daria** (classificando pelo componente que governa no CBFEM): dentro 18 de 31. Fora: tf25 (parafuso, +6,1 %); tf30 (parafuso, +6,7 %); tf35 (parafuso, +8,1 %); tf40 (parafuso, +9,5 %); M16 8.8 (parafuso, +7,6 %); M20 8.8 (parafuso, +6,4 %); M24 4.8 (parafuso, +7,5 %); M24 5.8 (parafuso, +6,6 %); M24 6.8 (parafuso, +5,9 %); tf30 M20 8.8 (parafuso, +7,8 %); tf30 M20 10.9 (parafuso, +6,9 %); tf30 M24 10.9 (parafuso, +5,8 %); tf30 M27 8.8 (parafuso, +6,0 %).
+
+Os fora são quase todos **modo 2** (mesa plastifica e o parafuso rompe): o CBFEM os chama de parafuso, mas parte da resistência vem da mesa, sujeita ao mesmo ganho de 2/√3. Ponto a decidir pelo dono: aplicar ±5 % só ao modo 3 (parafuso puro) e à solda. **Os selos não foram reclassificados.**
+
+### 1.17 Base de pilar 1.5: colunas por norma e γ (Adendo 17, 3)
+
+**Referência principal: EN com alavanca** (Lb pela definição da EN). "EN sem alavanca" é a convenção da EN 1993-1-8, 6.2.6.11(2). NBR 8800:2024, 6.3.5.4 aplicada como regra geral (a 6.7 não cobre esta geometria), limitada pela alma. CBFEM Simpson 5. **Cada coluna tem o seu γ**; a diferença só é calculada entre valores do mesmo γ.
+
+| Placa | EN com alavanca (γM0 = 1,0; γM2 = 1,25) | EN sem alavanca, convenção (idem) | NBR modo comparação (γ = 1) | NBR modo produto (γa1 = 1,10; γa2 = 1,35) | CBFEM comparação | CBFEM produto |
+|---|---|---|---|---|---|---|
+| tp 30, Lb 267 | 282,00 (alma) | 162,23 | 282,00 (alma; mesa 412,21) | 256,36 (alma; mesa 324,28) | 266,91 | 256,42 |
+| tp 20, Lb 257 | 165,80 (método 2) | 72,10 | 194,23 (mesa) | 176,58 (mesa) | 165,99 | 151,61 |
+
+| CBFEM contra | tp 30 | tp 20 |
+|---|---|---|
+| EN com alavanca (principal) | **−5,35 %** | +0,11 % |
+| EN sem alavanca (convenção) | +64,5 % | +130 % |
+| NBR comparação, γ = 1 | −5,35 % | −14,5 % |
+| NBR produto | +0,02 % | −14,1 % |
+
+**Modo de governo diferente no tp 30:** no CBFEM governa a placa; nos manuais, a alma. Por isso a proximidade não valida a alma, e a base continua sem VALIDADO. Valores do CBFEM em modo produto medidos com o `cbfem_host`; os de comparação reproduzem a tabela 1.13.
+
+**Mapa de deformação (1.10):** pico no pé da solda (7,63 %); borda do furo 0,04 %. **Pendência do dono:** modelar ou não o contato de topo entre pilar e placa.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
