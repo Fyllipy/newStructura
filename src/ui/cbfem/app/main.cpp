@@ -21,6 +21,9 @@ int main(int argc, char **argv)
         in.open(stdin, QIODevice::ReadOnly);
         license = Structura::Cbfem::LicenseGate::fromStdinText(in.readAll());
     }
+#if defined(STRUCTURA_DEV_BUILD)
+    license = Structura::Cbfem::LicenseGate::development();   // como o Structura de desenvolvimento, que dispensa o login
+#endif
     Structura::Cbfem::CbfemMainWindow window(args, license);
     window.resize(1100, 760);
     window.show();

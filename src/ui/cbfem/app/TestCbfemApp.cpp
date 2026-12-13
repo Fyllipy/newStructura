@@ -300,6 +300,7 @@ private slots:
     {
         const LicenseGate ok = LicenseGate::fromStdinText(tokenJson());
         QVERIFY(ok.canCalculate());
+        QVERIFY(ok.requiresEntitlement() && LicenseGate().requiresEntitlement());
         QVERIFY(ok.readOnlyReason().isEmpty());
         QVERIFY(!LicenseGate().canCalculate());
         QVERIFY(!LicenseGate::fromStdinText("nao e json").canCalculate());
@@ -308,6 +309,21 @@ private slots:
         LicenseGate revoked = ok;
         revoked.revoke(QStringLiteral("recusado"));
         QVERIFY(!revoked.canCalculate() && revoked.readOnlyReason() == QStringLiteral("recusado"));
+    }
+
+    void developmentBuild()
+    {
+#if defined(STRUCTURA_DEV_BUILD)
+        const LicenseGate gate = LicenseGate::development();
+        QVERIFY(gate.canCalculate() && !gate.requiresEntitlement() && gate.hostInput().isEmpty());
+        QTemporaryDir dir;
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}}, "m.cbfem.json");
+        CbfemMainWindow window(AppArgs {dir.filePath("m.cbfem.json"), {}, false, {}}, gate);
+        QVERIFY(!window.readOnly() && window.calculateButton()->isEnabled());
+        QVERIFY(!window.banner()->isHidden() && window.banner()->text().contains("DESENVOLVIMENTO"));
+#else
+        QSKIP("so existe no build de desenvolvimento");
+#endif
     }
 
     void readOnlyWithoutToken()

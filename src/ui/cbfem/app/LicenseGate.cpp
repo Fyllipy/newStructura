@@ -26,6 +26,16 @@ LicenseGate LicenseGate::fromStdinText(const QByteArray &text)
     return gate;
 }
 
+#if defined(STRUCTURA_DEV_BUILD)
+LicenseGate LicenseGate::development()
+{
+    LicenseGate gate;
+    gate.m_development = true;
+    gate.m_reason.clear();
+    return gate;
+}
+#endif
+
 void LicenseGate::revoke(const QString &reason)
 {
     m_hostInput.fill('\0');

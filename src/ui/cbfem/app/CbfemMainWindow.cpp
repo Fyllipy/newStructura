@@ -80,6 +80,10 @@ CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license
     if (readOnly()) {
         m_banner->setText(QStringLiteral("Modo somente leitura: ") + m_license.readOnlyReason() + QStringLiteral(". Abre resultados já calculados, mas não calcula."));
     }
+    if (!m_license.requiresEntitlement()) {
+        m_banner->setVisible(true);
+        m_banner->setText(QStringLiteral("BUILD DE DESENVOLVIMENTO: proteções desligadas, o cálculo não exige o token do módulo. Não distribuir."));
+    }
     m_calculate->setEnabled(false);
     if (!m_args.modelPath.isEmpty()) {
         openModel(m_args.modelPath);
@@ -469,7 +473,7 @@ bool CbfemMainWindow::calculate()
     }
     out.close();
     m_resultFolder = job;
-    if (!m_runner->start(m_hostExecutable, job, true, m_license.hostInput(), m_timeoutSeconds > 0 ? (m_timeoutSeconds + 30) * 1000 : 0)) {
+    if (!m_runner->start(m_hostExecutable, job, m_license.requiresEntitlement(), m_license.hostInput(), m_timeoutSeconds > 0 ? (m_timeoutSeconds + 30) * 1000 : 0)) {
         m_status->setText(HostRunner::outcomeText(HostRunner::Outcome::StartFailed));
         return false;
     }
