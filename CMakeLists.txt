@@ -954,6 +954,7 @@ if(STRUCTURA_CBFEM_UI)
     add_subdirectory(src/ui/cbfem)
     # Botao no Structura (Adendo 10-B): so abre o cbfem_app ao lado do Structura.exe. Com a opcao desligada nada disto entra no build.
     target_sources(StructuraCore PRIVATE src/ui/cbfem/CbfemLauncher.h src/ui/cbfem/CbfemLauncher.cpp)
+    target_link_libraries(StructuraCore PUBLIC StructuraCbfemExport)
     set_source_files_properties(src/ui/MainWindowRibbon.cpp TARGET_DIRECTORY StructuraCore PROPERTIES COMPILE_DEFINITIONS STRUCTURA_CBFEM_UI)
 endif()
 

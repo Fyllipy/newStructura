@@ -11,6 +11,11 @@
 
 #if defined(STRUCTURA_CBFEM_UI)
 #include "cbfem/CbfemLauncher.h"
+#include "cbfem/export/CbfemExportDialog.h"
+#include "viz/SceneController.h"
+#include "app/services/AnalysisService.h"
+#include "app/services/ConnectionService.h"
+#include "app/services/SectionPropertiesService.h"
 #endif
 
 #include <QAction>
@@ -636,7 +641,54 @@ void MainWindow::createRibbon()
         // U6 (A6): Gerenciador, Nova, Replicar e Verificar todas; "Comportamento do no" e "Grafico momento-rotacao"
         // seguem mantidos no codigo para automacao, mas saem da ribbon por estarem unificados na tela do no (U1) e na ficha (U3/U5).
 #if defined(STRUCTURA_CBFEM_UI)
-        QAction *cbfemAction = Structura::Cbfem::createLauncherAction(this, QCoreApplication::applicationDirPath());
+        // Fase D: o botao oferece exportar uma ligacao ou um no. So leitura do projeto; o programa nao e alterado.
+        QAction *cbfemAction = Structura::Cbfem::createLauncherAction(this, QCoreApplication::applicationDirPath(), [this]() -> std::optional<QString> {
+            using Structura::App::Services::ConnectionService;
+            Structura::Cbfem::ExportSource source;
+            for (const auto &c : m_extras.connections) {
+                source.connections.append({c.id, c.nodeId, c.memberId, c.atEnd, c.type, ConnectionService::typeName(c.type), c.grade, c.values});
+            }
+            if (source.connections.isEmpty()) {
+                return QString();
+            }
+            const auto [forceFactor, lengthFactor] = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials);
+            source.forceToN = forceFactor;
+            source.lengthToMm = lengthFactor;
+            Structura::App::Services::AnalysisService analysis;
+            const auto build = analysis.buildModel(m_sceneController, m_materials, m_sections, m_supports, m_nodalLoads, m_memberLoads, m_extras);
+            QHash<int, QPair<QString, QString>> names;   // barra -> (secao, material)
+            for (const auto &bar : m_sceneController->bars()) {
+                QString material;
+                for (const auto &m : std::as_const(m_materials)) {
+                    if (m.uuid == bar.materialId) {
+                        material = m.name;
+                    }
+                }
+                names.insert(bar.externalId, {connectionSectionInfo(bar.sectionId).name, material});
+            }
+            for (const auto &member : build.model.members) {
+                const auto name = names.value(member.id);
+                source.members.append({member.id, member.nodeI, member.nodeJ, name.first, name.second});
+            }
+            for (const auto &view : std::as_const(m_resultViews)) {
+                if (!view.isCombination) {
+                    continue;
+                }
+                Structura::Cbfem::ExportCombination combination {view.name, {}};
+                for (const auto &result : view.result.memberResults) {
+                    combination.localForces.insert(result.memberId, result.localForces);
+                }
+                source.combinations.append(combination);
+            }
+            if (!build.success) {
+                source.noResultsReason = tr("o modelo não pôde ser montado: ") + build.errors.join(QStringLiteral("; "));
+            } else if (source.combinations.isEmpty()) {
+                source.noResultsReason = tr("sem análise");
+            } else if (quickFingerprint() != m_resultsFingerprint) {
+                source.noResultsReason = tr("análise desatualizada");
+            }
+            return Structura::Cbfem::runExportDialog(source, this);
+        });
         cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
         cbfemAction->setEnabled(cbfemAction->isEnabled() && Structura::App::Edition::kCommercial);   // o modulo e so da Comercial (D9)
 #endif
