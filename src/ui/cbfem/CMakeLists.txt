@@ -32,6 +32,16 @@ target_link_libraries(TestCbfemUi PRIVATE StructuraCbfemUi Qt6::Test)
 add_test(NAME TestCbfemUi COMMAND TestCbfemUi)
 set_tests_properties(TestCbfemUi PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 
+# Exportacao do Structura para o modulo (Fase D): so dados, sem depender do restante do programa.
+add_library(StructuraCbfemExport STATIC export/CbfemExport.h export/CbfemExport.cpp)
+target_link_libraries(StructuraCbfemExport PUBLIC Qt6::Core)
+target_include_directories(StructuraCbfemExport PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/export)
+add_executable(TestCbfemExport export/TestCbfemExport.cpp)
+set_target_properties(TestCbfemExport PROPERTIES AUTOMOC ON)
+target_link_libraries(TestCbfemExport PRIVATE StructuraCbfemExport Qt6::Test)
+add_test(NAME TestCbfemExport COMMAND TestCbfemExport)
+set_tests_properties(TestCbfemExport PROPERTIES TIMEOUT 60)
+
 # Executavel proprio da interface (Adendo 10, 2.2): cbfem_app. Roda o cbfem_host como processo separado (Job Object). Nao toca no Structura.
 if(WIN32)
     add_library(StructuraCbfemApp STATIC

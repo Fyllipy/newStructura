@@ -1,0 +1,126 @@
+// Exportacao para o CBFEM sobre um projeto sintetico em kN e m: campo a campo; dado ausente sai como falta, nunca zero.
+#include "CbfemExport.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QtTest/QtTest>
+
+using namespace Structura::Cbfem;
+
+class TestCbfemExport : public QObject
+{
+    Q_OBJECT
+
+    static ExportSource source()
+    {
+        ExportSource s;
+        s.forceToN = 1000.0;   // kN
+        s.lengthToMm = 1000.0; // m
+        s.connections = {{7, 36, 11, true, 1, "Cantoneira dupla", "A325", {{"db", 20.0}, {"rows", 3.0}}},
+                         {8, 36, 12, false, 2, "Chapa de nó", "A325", {}},
+                         {9, 99, 11, false, 1, "Cantoneira dupla", "A325", {}}};
+        s.members = {{11, 30, 36, "W310x38,7", "A572"}, {12, 36, 41, "", "A572"}, {13, 36, 50, "W200x22,5", "A572"}, {14, 60, 61, "W200x22,5", "A572"}};
+        const auto forces = [](double base) {
+            std::array<double, 12> f {};
+            for (int i = 0; i < 12; ++i) {
+                f[static_cast<std::size_t>(i)] = base + i;
+            }
+            return f;
+        };
+        s.combinations = {{"C1", {{11, forces(100.0)}, {12, forces(10.0)}, {13, forces(1.0)}}},
+                          {"C2", {{11, forces(-100.0)}, {12, forces(-10.0)}, {13, forces(-1.0)}}},
+                          {"C3", {{11, forces(0.0)}, {12, forces(0.0)}, {13, forces(0.0)}}}};
+        return s;
+    }
+
+    static QJsonObject member(const QJsonObject &loadCase, int id)
+    {
+        for (const QJsonValue &m : loadCase["members"].toArray()) {
+            if (m.toObject()["memberId"].toInt() == id) {
+                return m.toObject();
+            }
+        }
+        return {};
+    }
+
+    static bool lists(const QJsonObject &source, const QString &part)
+    {
+        for (const QJsonValue &v : source["missing"].toArray()) {
+            if (v.toString().contains(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private slots:
+    void connection()
+    {
+        QString error;
+        const QJsonObject o = buildExport(source(), {36, 7, CombinationChoice::All, {}}, &error);
+        QCOMPARE(o["schema"].toString(), QStringLiteral("structura.cbfem.input"));
+        QCOMPARE(o["version"].toInt(), 3);
+        QCOMPARE(o["typology"].toString(), QStringLiteral("custom"));
+        QVERIFY(o["plates"].toArray().isEmpty() && o["materials"].toArray().isEmpty());   // nada inventado
+        QCOMPARE(o["units"].toObject()["force"].toString(), QStringLiteral("N"));
+        const QJsonObject s = o["source"].toObject();
+        QCOMPARE(s["origin"].toString(), QStringLiteral("structura"));
+        QCOMPARE(s["nodeId"].toInt(), 36);
+        QCOMPARE(s["connections"].toArray().size(), 1);
+        const QJsonObject c = s["connections"].toArray()[0].toObject();
+        QCOMPARE(c["id"].toInt(), 7);
+        QCOMPARE(c["memberId"].toInt(), 11);
+        QVERIFY(c["atEnd"].toBool());
+        QCOMPARE(c["typeName"].toString(), QStringLiteral("Cantoneira dupla"));
+        QCOMPARE(c["grade"].toString(), QStringLiteral("A325"));
+        QCOMPARE(c["values"].toObject()["rows"].toDouble(), 3.0);
+        QCOMPARE(s["members"].toArray().size(), 3);   // so as que chegam ao no
+        QCOMPARE(s["members"].toArray()[0].toObject()["end"].toString(), QStringLiteral("J"));
+        QCOMPARE(s["members"].toArray()[1].toObject()["end"].toString(), QStringLiteral("I"));
+        QCOMPARE(s["loadCases"].toArray().size(), 3);
+        const QJsonObject first = s["loadCases"].toArray()[0].toObject();
+        QCOMPARE(first["combination"].toString(), QStringLiteral("C1"));
+        // barra 11 chega pela ponta J (posicoes 6 a 11); kN -> N, kN m -> N mm
+        QCOMPARE(member(first, 11)["N"].toDouble(), 106000.0);
+        QCOMPARE(member(first, 11)["Mz"].toDouble(), 111.0e6);
+        QCOMPARE(member(first, 12)["N"].toDouble(), 10000.0);   // ponta I
+        QCOMPARE(member(first, 12)["My"].toDouble(), 14.0e6);
+        QVERIFY(lists(s, "barra 12: sem nome de seção"));
+        QVERIFY(lists(s, "chapas"));
+    }
+
+    void node()
+    {
+        const QJsonObject all = buildExport(source(), {36, 0, CombinationChoice::All, {}})["source"].toObject();
+        QCOMPARE(all["connections"].toArray().size(), 2);
+        // criticas: maximo e minimo de cada esforco em cada barra -> C1 e C2; C3 nunca e extremo; repetidas uma vez
+        const QJsonArray critical = buildExport(source(), {36, 0, CombinationChoice::Critical, {}})["source"].toObject()["loadCases"].toArray();
+        QCOMPARE(critical.size(), 2);
+        QCOMPARE(critical[0].toObject()["combination"].toString(), QStringLiteral("C1"));
+        QCOMPARE(critical[1].toObject()["combination"].toString(), QStringLiteral("C2"));
+        const QJsonArray chosen = buildExport(source(), {36, 0, CombinationChoice::Chosen, {"C3"}})["source"].toObject()["loadCases"].toArray();
+        QCOMPARE(chosen.size(), 1);
+        QCOMPARE(chosen[0].toObject()["combination"].toString(), QStringLiteral("C3"));
+    }
+
+    void missing()
+    {
+        ExportSource stale = source();
+        stale.noResultsReason = QStringLiteral("análise desatualizada");
+        const QJsonObject s = buildExport(stale, {36, 7, CombinationChoice::All, {}})["source"].toObject();
+        QVERIFY(s["loadCases"].toArray().isEmpty());
+        QVERIFY(lists(s, "análise desatualizada"));
+        ExportSource partial = source();
+        partial.combinations[0].localForces.remove(12);
+        const QJsonObject p = buildExport(partial, {36, 7, CombinationChoice::All, {}})["source"].toObject();
+        QVERIFY(member(p["loadCases"].toArray()[0].toObject(), 12).isEmpty());   // nunca zero
+        QVERIFY(lists(p, "barra 12: sem esforços na combinação C1"));
+        QString error;
+        QVERIFY(buildExport(source(), {36, 9, CombinationChoice::All, {}}, &error).isEmpty());   // ligacao de outro no
+        QVERIFY(!error.isEmpty());
+        QVERIFY(buildExport(source(), {77, 0, CombinationChoice::All, {}}, &error).isEmpty());
+    }
+};
+
+QTEST_APPLESS_MAIN(TestCbfemExport)
+#include "TestCbfemExport.moc"
