@@ -38,7 +38,9 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | C1 base de pilar H com momento e compressão | **feito** (medido; base INDICATIVA) | 88fd1d0 e este commit | CASOS_REFERENCIA.md, 1.12 | contato de topo na compressão |
 | C2 app: mapa de cor, DXF, modelo, relatório | **feito** | 324c48d, d173652, 66f3d15, (este commit) | FV por item; TestCbfemApp 22/22 | — | o app precisa de `cbfem_generate`, `cbfem_memorial` e das DLLs do VTK ao lado |
 | C3 contorno livre M1 (ortogonal) | **feito** | (este commit) | 16 falhas -> 0 | — | sem caso de referencia; M2/M3 em estudo |
-| D1 a D4 ponte | a fazer (depois do 14) | — | — | — | — |
+| D1 a D4 ponte | **feito** | a7e028c, 4522433, botão, 64765ca (13/12) | TestCbfemExport; TestCbfemApp; build dev 4/4 | nó selecionado vai direto, críticas | clicar no botão dentro do programa |
+| Interface conforme o mockup | **feito em parte** | 64765ca (13/12) | FV (2 falhas no app, 2 na exportação) | operações de fabricação desligadas; mapa com fundo escuro | cubo de vista, editor de contorno, ponto lido, janela de progresso |
+| Integração na espessura (Simpson 5) | **feito** | a7b3eca (13/12) | CASOS_REFERENCIA 1.13 | Simpson 5 como padrão | T-stub tf10 REPROVADO (+14 %) |
 | D5 devolver rigidez | bloqueado | — | — | — | **autorização** |
 
 ## Adendo 12
