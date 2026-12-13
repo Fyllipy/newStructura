@@ -207,11 +207,9 @@
       <CrossSection xsi:type="CrossSectionParameter">
         <Id>1</Id>
         <Name>FL 100x20</Name>
+        <CrossSectionRotation>0</CrossSectionRotation>
+        <IsInPrincipal>false</IsInPrincipal>
         <CrossSectionType>Rect</CrossSectionType>
-        <Material>
-          <TypeName>MatSteel</TypeName>
-          <Id>1</Id>
-        </Material>
         <Parameters>
           <Parameter xsi:type="ParameterDouble">
             <Name>Width</Name>
@@ -222,6 +220,10 @@
             <Value>0.1</Value>
           </Parameter>
         </Parameters>
+        <Material>
+          <TypeName>MatSteel</TypeName>
+          <Id>1</Id>
+        </Material>
       </CrossSection>
     </CrossSection>
     <Element1D>
@@ -241,6 +243,12 @@
           <Id>1</Id>
         </Segment>
         <RotationRx>0</RotationRx>
+        <EccentricityBeginX>0</EccentricityBeginX>
+        <EccentricityBeginY>0</EccentricityBeginY>
+        <EccentricityBeginZ>0</EccentricityBeginZ>
+        <EccentricityEndX>0</EccentricityEndX>
+        <EccentricityEndY>0</EccentricityEndY>
+        <EccentricityEndZ>0</EccentricityEndZ>
       </Element1D>
       <Element1D>
         <Id>2</Id>
@@ -258,6 +266,12 @@
           <Id>2</Id>
         </Segment>
         <RotationRx>0</RotationRx>
+        <EccentricityBeginX>0</EccentricityBeginX>
+        <EccentricityBeginY>0</EccentricityBeginY>
+        <EccentricityBeginZ>0</EccentricityBeginZ>
+        <EccentricityEndX>0</EccentricityEndX>
+        <EccentricityEndY>0</EccentricityEndY>
+        <EccentricityEndZ>0</EccentricityEndZ>
       </Element1D>
     </Element1D>
     <Member1D>
@@ -276,6 +290,8 @@
           <Id>1</Id>
         </CrossSection>
         <Alignment>Center</Alignment>
+        <MirrorY>false</MirrorY>
+        <MirrorZ>false</MirrorZ>
       </Member1D>
       <Member1D>
         <Id>2</Id>
@@ -292,6 +308,8 @@
           <Id>1</Id>
         </CrossSection>
         <Alignment>Center</Alignment>
+        <MirrorY>false</MirrorY>
+        <MirrorZ>false</MirrorZ>
       </Member1D>
     </Member1D>
     <LoadGroup>
@@ -312,10 +330,18 @@
         <Name>LC1_Tracao</Name>
         <LoadType>Permanent</LoadType>
         <Type>PermanentStandard</Type>
+        <Variable>Standard</Variable>
         <LoadGroup>
           <TypeName>LoadGroup</TypeName>
           <Id>1</Id>
         </LoadGroup>
+        <LoadsInPoint />
+        <LoadsOnLine />
+        <StrainLoadsOnLine />
+        <PointLoadsOnLine />
+        <LoadsOnSurface />
+        <Settlements />
+        <TemperatureLoadsOnLine />
       </LoadCase>
     </LoadCase>
     <ConnectionPoint>
@@ -359,8 +385,12 @@
           <BeamData>
             <Id>1</Id>
             <Name>B1</Name>
+            <Plates />
             <OriginalModelId>B1</OriginalModelId>
+            <Cuts />
             <IsAdded>false</IsAdded>
+            <AddedMemberLength>0</AddedMemberLength>
+            <IsNegativeObject>false</IsNegativeObject>
             <MirrorY>false</MirrorY>
             <RefLineInCenterOfGravity>true</RefLineInCenterOfGravity>
             <IsBearingMember>true</IsBearingMember>
@@ -369,8 +399,12 @@
           <BeamData>
             <Id>2</Id>
             <Name>B2</Name>
+            <Plates />
             <OriginalModelId>B2</OriginalModelId>
+            <Cuts />
             <IsAdded>false</IsAdded>
+            <AddedMemberLength>0</AddedMemberLength>
+            <IsNegativeObject>false</IsNegativeObject>
             <MirrorY>false</MirrorY>
             <RefLineInCenterOfGravity>true</RefLineInCenterOfGravity>
             <IsBearingMember>false</IsBearingMember>
@@ -386,6 +420,7 @@
               <TypeName>MatSteel</TypeName>
               <Id>1</Id>
             </Material>
+            <OutlinePoints />
             <Origin>
               <Id>101</Id>
               <Name>P101</Name>
@@ -453,6 +488,7 @@
               <TypeName>MatSteel</TypeName>
               <Id>1</Id>
             </Material>
+            <OutlinePoints />
             <Origin>
               <Id>102</Id>
               <Name>P102</Name>
@@ -513,9 +549,27 @@
             <IsNegativeObject>false</IsNegativeObject>
           </PlateData>
         </Plates>
+        <FoldedPlates />
+        <AnchorGrids />
+        <PinGrids />
+        <ConcreteBlocks />
+        <CutBeamByBeams />
         <BoltGrids>
           <BoltGrid>
             <Id>21</Id>
+            <IsAnchor>false</IsAnchor>
+            <AnchorLen>0</AnchorLen>
+            <HoleDiameter>0.026</HoleDiameter>
+            <Diameter>0.024</Diameter>
+            <HeadDiameter>0.036</HeadDiameter>
+            <DiagonalHeadDiameter>0.0396</DiagonalHeadDiameter>
+            <HeadHeight>0.015</HeadHeight>
+            <BoreHole>0.026</BoreHole>
+            <TensileStressArea>0.000353</TensileStressArea>
+            <NutThickness>0.019</NutThickness>
+            <BoltAssemblyName>M24 8.8</BoltAssemblyName>
+            <Standard>EN 14399-4</Standard>
+            <Material>8.8</Material>
             <Origin>
               <Id>103</Id>
               <Name>P103</Name>
@@ -554,6 +608,11 @@
                 <Z>0</Z>
               </Point3D>
             </Positions>
+            <ConnectedPlates />
+            <ConnectedPartIds>
+              <string>Mesa1</string>
+              <string>Mesa2</string>
+            </ConnectedPartIds>
             <ConnectedParts>
               <ReferenceElement>
                 <TypeName>PlateData</TypeName>
@@ -566,6 +625,7 @@
             </ConnectedParts>
             <Name>BG1</Name>
             <ShearInThread>true</ShearInThread>
+            <BoltInteraction>Interaction</BoltInteraction>
             <BoltAssembly>
               <TypeName>BoltAssembly</TypeName>
               <Id>1</Id>
@@ -589,6 +649,10 @@
                 <Id>11</Id>
               </ReferenceElement>
             </ConnectedParts>
+            <ConnectedPartIds>
+              <string>B1</string>
+              <string>Mesa1</string>
+            </ConnectedPartIds>
             <Start>
               <Id>106</Id>
               <Name>P106</Name>
@@ -620,6 +684,10 @@
                 <Id>11</Id>
               </ReferenceElement>
             </ConnectedParts>
+            <ConnectedPartIds>
+              <string>B1</string>
+              <string>Mesa1</string>
+            </ConnectedPartIds>
             <Start>
               <Id>108</Id>
               <Name>P108</Name>
@@ -651,6 +719,10 @@
                 <Id>12</Id>
               </ReferenceElement>
             </ConnectedParts>
+            <ConnectedPartIds>
+              <string>B2</string>
+              <string>Mesa2</string>
+            </ConnectedPartIds>
             <Start>
               <Id>110</Id>
               <Name>P110</Name>
@@ -682,6 +754,10 @@
                 <Id>12</Id>
               </ReferenceElement>
             </ConnectedParts>
+            <ConnectedPartIds>
+              <string>B2</string>
+              <string>Mesa2</string>
+            </ConnectedPartIds>
             <Start>
               <Id>112</Id>
               <Name>P112</Name>
@@ -700,6 +776,55 @@
         </Welds>
       </ConnectionData>
     </Connections>
+    <ArcSegment3D />
+    <Region3D />
+    <MatConcrete />
+    <MatReinforcement />
+    <MatPrestressSteel />
+    <MatWelding />
+    <ReinforcedCrossSection />
+    <HingeElement1D />
+    <Opening />
+    <DappedEnd />
+    <PatchDevice />
+    <Beam />
+    <Element2D />
+    <Wall />
+    <Member2D />
+    <RigidLink />
+    <PointOnLine3D />
+    <PointSupportNode />
+    <LineSupportSegment />
+    <LoadsInPoint />
+    <LoadsOnLine />
+    <StrainLoadsOnLine />
+    <PointLoadsOnLine />
+    <LoadsOnSurface />
+    <Settlements />
+    <TemperatureLoadsOnLine />
+    <CombiInput />
+    <Attribute />
+    <Reinforcement />
+    <ISDModel />
+    <InitialImperfectionOfPoint />
+    <Tendon />
+    <ResultClass />
+    <DesignMember />
+    <SubStructure />
+    <CheckMember />
+    <ConcreteCheckSection />
+    <RebarShape />
+    <RebarGeneral />
+    <RebarSingle />
+    <RebarStirrups />
+    <Taper />
+    <Span />
+    <SolidBlocks3D />
+    <SurfaceSupports3D />
+    <BasePlates3D />
+    <Anchors3D />
+    <DetailLoadCase />
+    <DetailCombination />
   </OpenModel>
   <OpenModelResult>
     <ResultOnMembers>

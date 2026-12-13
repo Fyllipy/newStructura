@@ -52,12 +52,64 @@ def _axes(node):
     _xyz(node, "AxisZ", 0, 0, 1)
 
 
-def build(spec):
+# listas do OpenModel que os exemplos publicos trazem vazias; o importador pode percorre-las sem testar
+EMPTY_LISTS = ("ArcSegment3D", "Region3D", "MatConcrete", "MatReinforcement", "MatPrestressSteel", "MatWelding", "ReinforcedCrossSection",
+               "HingeElement1D", "Opening", "DappedEnd", "PatchDevice", "Beam", "Element2D", "Wall", "Member2D", "RigidLink", "PointOnLine3D",
+               "PointSupportNode", "LineSupportSegment", "LoadsInPoint", "LoadsOnLine", "StrainLoadsOnLine", "PointLoadsOnLine",
+               "LoadsOnSurface", "Settlements", "TemperatureLoadsOnLine", "CombiInput", "Attribute", "Reinforcement", "ISDModel",
+               "InitialImperfectionOfPoint", "Tendon", "ResultClass", "DesignMember", "SubStructure", "CheckMember", "ConcreteCheckSection",
+               "RebarShape", "RebarGeneral", "RebarSingle", "RebarStirrups", "Taper", "Span", "SolidBlocks3D", "SurfaceSupports3D",
+               "BasePlates3D", "Anchors3D", "DetailLoadCase", "DetailCombination")
+FULL = 3   # 0 so barras; 1 + chapas; 2 + soldas; 3 + parafusos
+
+
+def _bolt_grid(grid, number, spec, diameter, d0, spacing, point):
+    """Dados do parafuso no proprio grupo (forma dos exemplos) e a referencia ao conjunto (forma das classes atuais)."""
+    _el(grid, "Id", number)
+    _el(grid, "IsAnchor", "false")
+    _el(grid, "AnchorLen", 0.0)
+    _el(grid, "HoleDiameter", d0)
+    _el(grid, "Diameter", diameter)
+    _el(grid, "HeadDiameter", 1.5 * diameter)
+    _el(grid, "DiagonalHeadDiameter", 1.65 * diameter)
+    _el(grid, "HeadHeight", 0.015)
+    _el(grid, "BoreHole", d0)
+    _el(grid, "TensileStressArea", 353.0e-6)
+    _el(grid, "NutThickness", 0.019)
+    _el(grid, "BoltAssemblyName", spec["bolt"])
+    _el(grid, "Standard", "EN 14399-4")
+    _el(grid, "Material", spec["bolt"].split()[1])
+    point(grid, "Origin", 0, 0, 0)
+    _axes(grid)
+    positions = _el(grid, "Positions")
+    for x in (-spacing / 2.0, spacing / 2.0):
+        point(positions, "Point3D", x, 0, 0)
+    _el(grid, "ConnectedPlates")
+    ids = _el(grid, "ConnectedPartIds")
+    for name in ("Mesa1", "Mesa2"):
+        _el(ids, "string", name)
+    parts = _el(grid, "ConnectedParts")
+    for plate in (11, 12):
+        _ref(parts, "ReferenceElement", "PlateData", plate)
+    _el(grid, "Name", "BG1")
+    _el(grid, "ShearInThread", "true")
+    _el(grid, "BoltInteraction", "Interaction")
+    _ref(grid, "BoltAssembly", "BoltAssembly", 1)
+
+
+def ladder(spec):
+    """Versoes em degraus para achar a peca que o importador recusa."""
+    return [("d1_barras_ipe", build(spec, 0, "ipe")), ("d2_barras_chatas", build(spec, 0)), ("d3_chapas", build(spec, 1)),
+            ("d4_soldas", build(spec, 2))]
+
+
+def build(spec, level=FULL, section="flat"):
     mm = 0.001
     tf, tw, bf, b = spec["tf"] * mm, spec["tw"] * mm, spec["bf"] * mm, spec["b"] * mm
     w, aw, d0 = spec["w"] * mm, spec["aw"] * mm, spec["d0"] * mm
     length = tf + spec["web_height"] * mm
     diameter = float(spec["bolt"].split()[0][1:]) * mm
+    kind = section
     grade = spec["bolt"].split()[1]
     MPa = 1.0e6
 
@@ -116,14 +168,21 @@ def build(spec):
     sections = _el(model, "CrossSection")
     section = _el(sections, "CrossSection", xsi_type="CrossSectionParameter")
     _el(section, "Id", 1)
-    _el(section, "Name", "FL %gx%g" % (spec["b"], spec["tw"]))
-    _el(section, "CrossSectionType", "Rect")
-    _ref(section, "Material", "MatSteel", 1)
+    _el(section, "Name", "FL %gx%g" % (spec["b"], spec["tw"]) if kind == "flat" else "IPE180")
+    _el(section, "CrossSectionRotation", 0.0)
+    _el(section, "IsInPrincipal", "false")
+    _el(section, "CrossSectionType", "Rect" if kind == "flat" else "UniqueName")
     parameters = _el(section, "Parameters")
-    for name, value in (("Width", tw), ("Height", b)):
-        p = _el(parameters, "Parameter", xsi_type="ParameterDouble")
-        _el(p, "Name", name)
-        _el(p, "Value", value)
+    if kind == "flat":
+        for name, value in (("Width", tw), ("Height", b)):
+            p = _el(parameters, "Parameter", xsi_type="ParameterDouble")
+            _el(p, "Name", name)
+            _el(p, "Value", value)
+    else:   # perfil de biblioteca, como nos exemplos publicos: so para separar a causa do erro
+        p = _el(parameters, "Parameter", xsi_type="ParameterString")
+        _el(p, "Name", "UniqueName")
+        _el(p, "Value", "IPE180")
+    _ref(section, "Material", "MatSteel", 1)
 
     elements = _el(model, "Element1D")
     for number in (1, 2):
@@ -134,6 +193,9 @@ def build(spec):
         _ref(element, "CrossSectionEnd", "CrossSection", 1)
         _ref(element, "Segment", "LineSegment3D", number)
         _el(element, "RotationRx", 0.0)
+        for end in ("Begin", "End"):
+            for axis in "XYZ":
+                _el(element, "Eccentricity%s%s" % (end, axis), 0.0)
     members = _el(model, "Member1D")
     for number in (1, 2):
         member = _el(members, "Member1D")
@@ -143,6 +205,8 @@ def build(spec):
         _el(member, "Member1DType", "Beam")
         _ref(member, "CrossSection", "CrossSection", 1)
         _el(member, "Alignment", "Center")
+        _el(member, "MirrorY", "false")
+        _el(member, "MirrorZ", "false")
 
     group = _el(_el(model, "LoadGroup"), "LoadGroup", xsi_type="LoadGroupEC")
     for tag, value in (("Id", 1), ("Name", "LG1"), ("Relation", "Standard"), ("GroupType", "Permanent"), ("GammaQ", 1.35),
@@ -153,7 +217,11 @@ def build(spec):
     _el(case, "Name", "LC1_Tracao")
     _el(case, "LoadType", "Permanent")
     _el(case, "Type", "PermanentStandard")
+    _el(case, "Variable", "Standard")
     _ref(case, "LoadGroup", "LoadGroup", 1)
+    for name in ("LoadsInPoint", "LoadsOnLine", "StrainLoadsOnLine", "PointLoadsOnLine", "LoadsOnSurface", "Settlements",
+                 "TemperatureLoadsOnLine"):
+        _el(case, name)
 
     connection_point = _el(_el(model, "ConnectionPoint"), "ConnectionPoint")
     _el(connection_point, "Id", 1)
@@ -175,19 +243,24 @@ def build(spec):
         beam = _el(beams, "BeamData")
         _el(beam, "Id", number)   # o mesmo Id da barra
         _el(beam, "Name", "B%d" % number)
+        _el(beam, "Plates")
         _el(beam, "OriginalModelId", "B%d" % number)
+        _el(beam, "Cuts")
         _el(beam, "IsAdded", "false")
+        _el(beam, "AddedMemberLength", 0.0)
+        _el(beam, "IsNegativeObject", "false")
         _el(beam, "MirrorY", "false")
         _el(beam, "RefLineInCenterOfGravity", "true")
         _el(beam, "IsBearingMember", "true" if number == 1 else "false")
         _el(beam, "AutoAddCutByWorkplane", "false")
     plates = _el(data, "Plates")
-    for number, z in ((11, tf / 2.0), (12, -tf / 2.0)):
+    for number, z in ((11, tf / 2.0), (12, -tf / 2.0))[:2 if level >= 1 else 0]:
         plate = _el(plates, "PlateData")
         _el(plate, "Id", number)
         _el(plate, "Name", "Mesa%d" % (number - 10))
         _el(plate, "Thickness", tf)
         _ref(plate, "Material", "MatSteel", 1)
+        _el(plate, "OutlinePoints")
         point(plate, "Origin", 0, 0, z)
         _axes(plate)
         outline = _el(_el(plate, "Geometry"), "Outline")
@@ -204,23 +277,19 @@ def build(spec):
         _el(plate, "OriginalModelId", "Mesa%d" % (number - 10))
         _el(plate, "IsNegativeObject", "false")
 
-    grid = _el(_el(data, "BoltGrids"), "BoltGrid")
-    _el(grid, "Id", 21)
-    point(grid, "Origin", 0, 0, 0)
-    _axes(grid)
-    positions = _el(grid, "Positions")
-    for x in (-w / 2.0, w / 2.0):
-        point(positions, "Point3D", x, 0, 0)
-    parts = _el(grid, "ConnectedParts")
-    for number in (11, 12):
-        _ref(parts, "ReferenceElement", "PlateData", number)
-    _el(grid, "Name", "BG1")
-    _el(grid, "ShearInThread", "true")
-    _ref(grid, "BoltAssembly", "BoltAssembly", 1)
+    _el(data, "FoldedPlates")
+    _el(data, "AnchorGrids")
+    _el(data, "PinGrids")
+    _el(data, "ConcreteBlocks")
+    _el(data, "CutBeamByBeams")
+    grids = _el(data, "BoltGrids")
+    for number in (21,)[:1 if level >= 3 else 0]:
+        grid = _el(grids, "BoltGrid")
+        _bolt_grid(grid, number, spec, diameter, d0, w, point)
 
     welds = _el(data, "Welds")
     number = 31
-    for member, plate, side in ((1, 11, 1.0), (2, 12, -1.0)):
+    for member, plate, side in ((1, 11, 1.0), (2, 12, -1.0))[:2 if level >= 2 else 0]:
         for face in (-1.0, 1.0):
             weld = _el(welds, "WeldData")
             _el(weld, "Id", number)
@@ -231,6 +300,9 @@ def build(spec):
             parts = _el(weld, "ConnectedParts")
             _ref(parts, "ReferenceElement", "BeamData", member)
             _ref(parts, "ReferenceElement", "PlateData", plate)
+            ids = _el(weld, "ConnectedPartIds")   # forma dos exemplos antigos: os OriginalModelId das pecas
+            _el(ids, "string", "B%d" % member)
+            _el(ids, "string", "Mesa%d" % member)
             point(weld, "Start", face * tw / 2.0, -b / 2.0, side * tf)
             point(weld, "End", face * tw / 2.0, b / 2.0, side * tf)
             number += 1
@@ -255,18 +327,23 @@ def build(spec):
         for tag in ("Qy", "Qz", "Mx", "My", "Mz"):
             _el(value, tag, 0.0)
 
+    for name in EMPTY_LISTS:
+        if model.find(name) is None:
+            _el(model, name)
+
     ET.indent(root, space="  ")
     return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
 def main(case_id="tf20"):
-    text = build(gerador_idea.spec(gerador_idea.load_cases(), case_id))
+    spec = gerador_idea.spec(gerador_idea.load_cases(), case_id)
     out = os.path.join(HERE, "saida")
     os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, "tstub_%s.xml" % case_id)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    print(path)
+    for name, text in [("tstub_%s" % case_id, build(spec))] + ladder(spec):
+        path = os.path.join(out, name + ".xml")
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        print(path)
 
 
 if __name__ == "__main__":

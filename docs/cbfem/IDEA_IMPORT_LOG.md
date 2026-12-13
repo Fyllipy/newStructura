@@ -10,4 +10,17 @@ O IDEA é executado só à mão pelo dono (Adendo 16). Arquivo: `tools/validacao
 
 | Data | Versão do IDEA | Resultado (abre / erro) | Mensagem exata ou observação | Correção |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| 12/12/2026 | não informada | erro | "referencia de objeto não definida para uma instância de objeto" (`tstub_tf20.xml`, commit `893d358`) | listas vazias da ligação e do modelo, `Plates`/`Cuts` da barra, dados do parafuso no `BoltGrid`, `ConnectedPartIds`, campos vistos nos exemplos públicos; versões em degraus `d1` a `d4` |
+
+## Se o erro continuar: ordem de importação
+
+Todos em `tools/validacao_idea/saida/`. Parar no primeiro que der erro e informar qual foi.
+
+| Ordem | Arquivo | O que tem | Se falhar aqui, o problema está em |
+|---|---|---|---|
+| 0 | exemplo público `OneConnectionImport.xml` (fora do repositório) | ligação real do repositório do IDEA | o procedimento ou a versão instalada, não o nosso arquivo |
+| 1 | `d1_barras_ipe.xml` | 2 barras IPE180, sem peças | o esqueleto do modelo |
+| 2 | `d2_barras_chatas.xml` | 2 barras chatas | a seção chata (`Rect`) |
+| 3 | `d3_chapas.xml` | + 2 mesas | a chapa |
+| 4 | `d4_soldas.xml` | + 4 soldas | a solda |
+| 5 | `tstub_tf20.xml` | + parafusos (completo) | o grupo de parafusos |

@@ -90,7 +90,7 @@ def validate(text):
             if norm > 0.0:
                 directions[member.findtext("Id")] = [v / norm for v in vector]
 
-    has_concrete = data.find(".//ConcreteBlock") is not None or data.find("ConcreteBlocks") is not None
+    has_concrete = data.find("ConcreteBlocks/ConcreteBlockData") is not None or data.find("AnchorGrids/AnchorGrid") is not None   # lista vazia nao e apoio
     total, biggest, loads = {}, 0.0, 0
     for item in root.findall("OpenModelResult/ResultOnMembers/ResultOnMembers/Members/ResultOnMember"):
         member = item.findtext("Member/Id")

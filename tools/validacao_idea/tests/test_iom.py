@@ -67,6 +67,42 @@ class Generator(unittest.TestCase):
             self.assertEqual(f.read(), iom_gerar.build(spec()))
 
 
+class ImporterSafety(unittest.TestCase):
+    """O IDEA respondeu "referencia de objeto nao definida" (12/12/2026): nenhuma lista esperada pode faltar, e ha versoes em degraus."""
+
+    def test_lists_the_public_samples_carry_are_present(self):
+        root = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
+        data = root.find(".//Connections/ConnectionData")
+        for name in ("Beams", "Plates", "FoldedPlates", "BoltGrids", "AnchorGrids", "PinGrids", "Welds", "ConcreteBlocks", "CutBeamByBeams"):
+            self.assertIsNotNone(data.find(name), name)
+        for beam in data.findall("Beams/BeamData"):
+            self.assertIsNotNone(beam.find("Plates"))
+            self.assertIsNotNone(beam.find("Cuts"))
+        for plate in data.findall("Plates/PlateData"):
+            self.assertIsNotNone(plate.find("OutlinePoints"))
+        grid = data.find("BoltGrids/BoltGrid")
+        for name in ("IsAnchor", "Diameter", "BoreHole", "TensileStressArea", "Material", "ConnectedPlates", "ConnectedPartIds", "BoltInteraction"):
+            self.assertIsNotNone(grid.find(name), name)
+        self.assertEqual(len(data.findall("Welds/WeldData/ConnectedPartIds/string")), 8)
+
+    def test_ladder_adds_one_thing_at_a_time_and_every_step_passes(self):
+        steps = iom_gerar.ladder(spec())
+        self.assertEqual([name for name, _ in steps], ["d1_barras_ipe", "d2_barras_chatas", "d3_chapas", "d4_soldas"])
+        counts = []
+        for name, text in steps:
+            self.assertEqual(iom_validar.validate(text), [], name)
+            data = ET.fromstring(text.encode("utf-8")).find(".//Connections/ConnectionData")
+            counts.append((len(data.findall("Plates/PlateData")), len(data.findall("Welds/WeldData")), len(data.findall("BoltGrids/BoltGrid"))))
+        self.assertEqual(counts, [(0, 0, 0), (0, 0, 0), (2, 0, 0), (2, 4, 0)])
+        self.assertIn("IPE180", steps[0][1])
+        self.assertNotIn("IPE180", steps[1][1])
+
+    def test_ladder_files_in_the_repository_are_the_generator_output(self):
+        for name, text in iom_gerar.ladder(spec()):
+            with open(os.path.join(os.path.dirname(OUT), name + ".xml"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text, name)
+
+
 class Validator(unittest.TestCase):
     """O validador reprova cada versao corrompida."""
 
