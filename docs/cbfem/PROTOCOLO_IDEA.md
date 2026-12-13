@@ -13,6 +13,8 @@
 
 As configurações do IDEA lidas pela API (malha, limite de deformação, modelos de material e de parafuso) servem para **alinhar entradas e documentar diferenças**. Se diferirem das nossas, a diferença é registrada e **nada nosso muda**. Os parâmetros de modelagem do IDEA ficam nos valores padrão; só mudam as entradas (material, γM0 pela chave documentada, esforços).
 
+> **Mudança por decisão do dono em 12/12/2026 (Adendo 15).** A linha "PARÂMETROS DE MODELAGEM" da tabela acima e o "sem nenhum parâmetro livre" abaixo deixam de valer para os parâmetros de modelagem: eles podem ser alinhados ao comportamento do IDEA StatiCa e comparados com ele. Entradas continuam idênticas. Alvos: os resultados do IDEA impressos no livro (`CASOS_IDEA.md`); para a base de pilar não há número do IDEA. Onde a NBR 8800 cobre, o padrão é o da NBR (`DECISOES_DO_DONO.md`). Cada valor alinhado está em `PROVENIENCIA_PARAMETROS.md`.
+
 ## 2. Parâmetros pré-registrados (sem nenhum parâmetro livre)
 
 **Medidas de deformação** (critério: 5 % de deformação plástica equivalente, o mesmo limite do G1c):

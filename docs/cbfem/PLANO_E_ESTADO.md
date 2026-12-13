@@ -74,6 +74,19 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | Arco de comprimento (registrar que não) | a fazer | — | — |
 | 14-B este rastreador | feito | (este commit) | — |
 
+## Adendo 15 (depois do R6/R8; antes do resto do S1 e da C1)
+
+| Item | Estado | Commit | Prova |
+|---|---|---|---|
+| Regra nova e correção (prioridade NBR) registradas | feito | (este commit) | documento |
+| Coluna "norma de referência" nos quadros de casos | a fazer | — | — |
+| Proveniência dos parâmetros; duas colunas no selo e no memorial | a fazer | — | — |
+| P1 medida de deformação (pico, sem suavização) | a fazer | — | — |
+| P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | a fazer | — | — |
+| P3 apoio de Winkler (opção) | a fazer | — | — |
+| P4 decomposição do caso 1.5 (seção 1.10) | a fazer | — | — |
+| P5 limite plástico em duas direções (só cálculo) | a fazer | — | — |
+
 ## Pendências conhecidas
 
 | Pendência | Estado | Onde |

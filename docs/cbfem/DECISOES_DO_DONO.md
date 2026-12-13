@@ -121,3 +121,15 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 4. **Mola de rotação em todas as soldas (1.3): fator 1e-5 de E t² L** (`kWeldHingeSpringFactor`, `joint_analysis.cpp`; antes 1e-4, só nas oblíquas). Escolha pelo critério do revisor: o teste `solda-paralela` (Fz, Fx, Mz, My convergem; Fy e Mx = mecanismo declarado, sem falha numérica) tem de passar com a mola; menor fator que cumpre. Medido: 1e-6 = 5 falhas (Mx sem convergência em vez de mecanismo declarado); 1e-5 = 0 falhas; 1e-4 = 0 falhas. Parâmetro `numerics.weldRotationSpring = false` volta ao comportamento antigo (sem mola nas paralelas). **My fora do centro (u = 15 e 30) segue achado aberto, não medido com 1e-5** (fora do conjunto afirmado).
 
    Bases, 1e-5 (sem mola → com mola; variação relativa do fator de carga / da rigidez inicial): T-stub tf10 0,45149004 → 0,45148986 (3,9e-7 / 2,2e-5); tf20 1,68660128 → 1,68660120 (4,6e-8 / 3,1e-6); tf30 3,14108042 → 3,14107995 (1,5e-7 / 9,9e-7); hastes 0/60, 15/30 e 5/20: variação ≤ 2e-15. Maior variação: 2,22e-5 (< 1e-4). Com 1e-4 a rigidez inicial do tf10 variava 2,2e-4. Soldas a 0°, 2°, 30°, 45° e 90°: fator no limite 2,5867 em todas. As bases de teste não precisaram de atualização. Se revertida: fator de volta a 1e-4 (rigidez inicial do tf10 +2,2e-4) ou parâmetro desligado.
+
+## Adendo 15 (12/12/2026): regra nova do dono e correção (prioridade da NBR)
+
+**Regra.** Os parâmetros de modelagem podem ser alinhados ao comportamento do IDEA StatiCa e comparados com ele, sem outro respaldo. Revoga, **só para parâmetros de modelagem**, a regra "nunca ajustados". Continua: nada do IDEA entra no repositório como arquivo, trecho de texto, nome de função ou caminho interno; entram o nosso código, os valores e o efeito medido. Não há licença: o IDEA não é executado. Proveniência em `PROVENIENCIA_PARAMETROS.md`.
+
+**Correção (mesmo dia): onde a NBR 8800:2024 cobre, ela prevalece sobre a EN.**
+
+1. Resistência do chumbador à tração: NBR 8800, 6.3.3.1 (p. 84), Ft,Rd = Abe fub / γa2, com Abe = 0,75 Ab (6.3.2.2, p. 83); nos casos da 6.7, Ft,Sd por equilíbrio. A EN 1992-4 só entra onde a NBR não cobre (caso 1.5, fora do domínio da 6.7). Os fatores alinhados ao IDEA ficam como **opção separada**, marcada na proveniência; o padrão é o da NBR.
+2. Rigidez do chumbador e do apoio: a Tabela 6.11 da EN 1993-1-8 continua sendo a fonte. Decisão do dono, apoiada na remissão da NBR 8800, 6.1.2.1 (p. 69). O texto da 6.1.2.1 trata da rigidez Sᵢ de ligação viga-pilar; a extensão ao apoio e ao chumbador é do dono. **Leitura minha:** por isso a área bruta (P2a) e o apoio de Winkler (P3) entram como opção desligada, mesmo que aproximem do IDEA. A correção cita P1; o assunto (rigidez) é de P2 e P3.
+3. Todo quadro de casos tem a coluna "norma de referência": NBR 8800 (item) ou EN (item) e o porquê; onde as duas cobrirem, as duas aparecem.
+
+**Arco de comprimento (Adendo 14):** não implementar nesta rodada.
