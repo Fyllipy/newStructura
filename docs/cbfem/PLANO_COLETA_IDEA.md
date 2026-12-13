@@ -11,6 +11,13 @@ O IDEA é executado à mão pelo dono, com os **valores padrão**; o que for usa
 
 Obrigatórios: `versao_idea` e `carga_limite_kn` (ou `fator_de_carga` com `carga_aplicada_kn`). Se vierem os dois, têm de concordar dentro de 1 %.
 
+## Carga limite sem a análise DR
+
+A instalação do dono (24.0) não oferece DR. Na análise de tensão e deformação: pôr nas duas barras uma carga acima da esperada
+(tf10: 150 kN; tf20: 250 kN; tf30: 400 kN), calcular e ler no resumo a linha **Análise** (percentual da carga que foi aplicado).
+Carga limite = percentual × carga. Anotar também as utilizações de chapas, parafusos e soldas: se algum passar de 100 % antes,
+a carga limite é menor e sai por nova tentativa.
+
 ## Onde ler cada configuração
 
 Os nomes abaixo vêm da documentação pública do IDEA StatiCa e **não foram vistos na sua versão**. Se um caminho não bater, anote onde achou e eu corrijo.

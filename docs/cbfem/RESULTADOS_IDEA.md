@@ -4,7 +4,8 @@ Somente números, lidos pelo dono no IDEA 24.0, executado à mão. O relatório 
 
 ## T-stub tf20, análise de tensão e deformação com 100 kN (12/12/2026)
 
-Configuração lida: EN, S 235, γM0 = 1,00, γM2 = 1,25, limite de deformação plástica 5 %, βw = 0,80. Malha: não informada.
+Configuração lida: EN, S 235, γM0 = 1,00, γM2 = 1,25, limite de deformação plástica 5 %, βw = 0,80. Malha (padrão): elemento mínimo 8 mm, máximo 50 mm; a nossa é de 4 mm.
+A instalação do dono não oferece a análise de capacidade (DR).
 
 | Grandeza | IDEA | Nosso, mesma carga | Observação |
 |---|---|---|---|
