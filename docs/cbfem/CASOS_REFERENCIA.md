@@ -371,3 +371,18 @@ Troca de uma constante (`kDefaultStrainMeasure`, `joint_model.h`) e dos bancos q
 Dados: b = 100 mm (largura física, um chumbador por lado, e1 = 50), m = 0,5·(165 − 12) − 0,8·√2·10 = 65,19 mm, tp = 30, fy = 235.
 Comprimentos efetivos (EN 1993-1-8, Tabelas 6.4 e 6.6, p. 77 e 80): os padrões que abrem em duas direções são maiores que a placa — circular 2πm = 409,6 mm e πm + 2e1 = 304,8 mm. A largura física limita: **leff = b = 100 mm**, duas charneiras retas paralelas à alma, atravessando toda a largura. Qualquer mecanismo em leque ou inclinado dentro de 100 mm tem charneiras mais longas que dissipam mais; pelo teorema cinemático ele só é candidato se der carga menor, nunca para aumentar a resistência.
 **Resultado:** o limite em duas direções coincide com o do T-stub (2 Mpl/m por lado, 162,23 kN sem alavanca). **Ele não explica o excesso do CBFEM.** O "+13 %" citado no adendo é anterior à correção R3 do chumbador; o valor atual sem alavanca é +56,7 % (Lb 450), e a causa é a alavanca, que o CBFEM desenvolve (2F_chumbador/F de 1,29 a 1,50) e a comparação sem alavanca despreza. O ganho bidimensional que sobra é o do estado plano de deformação da placa larga, pequeno em b/t = 3,3 (M/Mpl medido em 1.10: 0,984 em b = 100 contra 1,056 em b = 300, com Lobatto 5).
+
+### 1.12 Base de pilar I/H com momento e compressão (Adendo 11 C1)
+
+`cbfem_joint_tests base-pilar-combinado` (`CBFEM_DIAG=1`). Pilar 150 × 150 (mesas 10, alma 8), placa 310 × 180 × 16, 4 chumbadores A36 Ø19, filetes de 8. **Manual:** equilíbrio de EN 1993-1-8, 6.2.8 (Tab. 6.7): F_T = (M + N z_C)/(z_C + z_T), N positivo em tração, z_C = 70 mm, z_T = 115 mm. Ele dá a força nos chumbadores sem precisar da resistência do concreto.
+
+| Caso (no fator limite) | N (kN) | M (kNm) | Chumbadores tracionados, CBFEM | Equilíbrio | Diferença | Governa |
+|---|---|---|---|---|---|---|
+| compressão + momento, e = 150 | −209,9 | 31,49 | 105,78 kN | 90,78 kN | +16,5 % | solda da mesa comprimida |
+| compressão + momento, e = 300 | −77,7 | 23,31 | 108,75 kN | 96,59 kN | +12,6 % | placa |
+| tração + momento, e = 150 | +76,7 | 11,50 | 110,21 kN | 91,20 kN | +20,9 % | placa |
+| compressão centrada | −772,6 | 0 | 0 | — | — | **solda** |
+
+- A força maior nos chumbadores é a alavanca, que o equilíbrio de dois pontos despreza. É o lado **seguro** para o chumbador e **inseguro** se o resultado for usado para dispensar a espessura da placa (ver 1.5).
+- **Compressão: limitação do modelo.** Não há contato direto entre o pé do pilar e a placa: toda a compressão passa pelos filetes. Numa base com a extremidade usinada e em contato, a norma permite transmitir por contato; aqui o resultado é conservador e a solda aparece como governante. Falta a opção de contato de topo (decisão do dono).
+- **Compressão da placa e do concreto:** sem referência manual aplicável só ao aço (EN 1993-1-8, 6.2.5 e NBR 6.7 dependem da resistência do concreto). O aviso "verificar o concreto à parte" continua nas premissas. **Base de pilar segue INDICATIVA.**

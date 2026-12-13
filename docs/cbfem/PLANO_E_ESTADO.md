@@ -35,7 +35,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | B3 limites: fase vermelha | feito | (este commit) | FV em 12/12 (2 falhas sem os limites; feita depois do código) | — | — |
 | B4 CSV com BOM e opção | feito | (este commit) | FV (sem BOM, TestCbfemApp.cpp:195); UI 2/2 | — | — |
 | B5 memorial: arquivo de referência | feito | (este commit) | FV (6 arquivos ausentes); 10 de 10 alterações no memorial derrubam | — | — |
-| C1 base: pilar H, momento, compressão | a fazer (depois do R1) | — | — | — | — |
+| C1 base de pilar H com momento e compressão | **feito** (medido; base INDICATIVA) | 88fd1d0 e este commit | CASOS_REFERENCIA.md, 1.12 | contato de topo na compressão |
 | C2 app: mapa de cor, DXF, modelo, relatório | a fazer | — | — | — | — |
 | C3 contorno livre, marco 1 | a fazer (depois do 14) | — | — | — | — |
 | D1 a D4 ponte | a fazer (depois do 14) | — | — | — | — |
