@@ -70,7 +70,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | S2 flambagem linear | **feito** | (este commit) | FV (12 e 6 falhas); 45/45 ligações, ctest 9/9 | protensão e rigidez geométrica dos conectores fora |
 | S3 testes de validação faltantes | **feito** | e302164, 7970847 | patch e flexão pura já existiam; RBE3, travamento L/t 10 a 1000 e LBA novos | |
 | S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
-| S5 perfis de malha | a fazer | — | — |
+| S5 perfis de malha | **medido e proposto** (PERFIS_DE_MALHA.md) | (este commit) | medição |
 | Arco de comprimento (registrar que não) | feito | (este commit) | documento |
 | 14-B este rastreador | feito | (este commit) | — |
 

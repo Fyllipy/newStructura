@@ -2320,6 +2320,48 @@ std::pair<double, std::string> sealMeasure(const SealCase &c)
     return {difference, verdict(difference, sameMode)};
 }
 
+// Adendo 14, S5: perfis de malha. So mede (CBFEM_DIAG=1); o erro e contra a malha mais fina da propria serie.
+void meshProfiles()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    const struct { const char *name; double size; int divisions; } levels[] = {{"referencia", 0.5, 2}, {"fina", 0.7, 1}, {"media", 1.0, 0}, {"grossa", 1.5, -1}, {"muito-grossa", 2.0, -1}};
+    for (const auto &c : sealCases()) {
+        double reference = 0.0;
+        for (const auto &level : levels) {
+            JointModel m = c.model;
+            const auto scale = [&](cbfem::Real &value) {
+                if (value) {
+                    value = *value * level.size;
+                }
+            };
+            scale(m.mesh.elementSize);
+            scale(m.mesh.secondaryElementSize);
+            for (auto &plate : m.plates) {
+                scale(plate.elementSize);
+            }
+            m.mesh.holeDivisions = std::max(2, m.mesh.holeDivisions + level.divisions);
+            m.mesh.radialDivisions = std::max(2, m.mesh.radialDivisions + level.divisions);
+            m.meshRule.maximumElementSize.reset();
+            const auto begin = std::chrono::steady_clock::now();
+            const JointResult r = cbfem::analyzeJoint(m);
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+            if (r.status != JointStatus::Ok) {
+                std::printf("@M %s | %s | %.2f | sem resultado: %s\n", c.id.c_str(), level.name, *m.mesh.elementSize, (r.failure + (r.issues.empty() ? "" : r.issues[0].message)).c_str());
+                continue;
+            }
+            const double total = r.loadFactorAtLimit * c.loadN / 1e3;
+            if (reference == 0.0) {
+                reference = total;
+            }
+            std::printf("@M %s | %s | %.2f | %d/%d | %.2f kN | %+.2f %% | %zu gdl | %.1f s | %s\n", c.id.c_str(), level.name, *m.mesh.elementSize, m.mesh.holeDivisions, m.mesh.radialDivisions, total,
+                        100.0 * (total / reference - 1.0), r.dofs, seconds, r.governingComponent.c_str());
+            std::fflush(stdout);
+        }
+    }
+}
+
 /// Gera as linhas de `reference_table.inc` (copiar a saida para o arquivo).
 void sealData()
 {
@@ -2732,6 +2774,39 @@ void columnBaseTests()
     }
 }
 
+// Adendo 11, C1: momento com compressao e com tracao. So mede (CBFEM_DIAG=1): forca nos chumbadores tracionados contra o equilibrio
+// de EN 1993-1-8, 6.2.8 (Tab. 6.7): F_T = (M + N z_C) / (z_C + z_T), N positivo em tracao, z_C = plano medio da mesa comprimida,
+// z_T = linha dos chumbadores tracionados. Compressao centrada: informativa (o manual depende da resistencia do concreto).
+void columnBaseCombined()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    const double zC = 0.5 * (150.0 - 10.0), zT = 0.5 * 310.0 - 40.0;
+    const struct { const char *name; double N, M; } cases[] = {{"compressao + momento, e = 150", -100000.0, 15.0e6}, {"compressao + momento, e = 300", -50000.0, 15.0e6},
+                                                             {"tracao + momento, e = 150", 100000.0, 15.0e6}, {"compressao centrada", -500000.0, 0.0}};
+    for (const auto &c : cases) {
+        std::vector<Issue> issues;
+        const JointModel m = cbfem::templates::buildColumnBase(columnBase(c.N, c.M), issues);
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, std::string("pilar H ") + c.name + ": analise concluida (" + r.failure + ")");
+        if (r.status != JointStatus::Ok) {
+            continue;
+        }
+        double tension = 0.0;
+        for (const auto &bolt : r.bolts) {   // lado tracionado por +My: u = 0 (os dois primeiros chumbadores)
+            if (bolt.position < 2) {
+                tension += bolt.force;
+            }
+        }
+        const double f = r.loadFactorAtLimit, manual = f * (c.M + c.N * zC) / (zC + zT);
+        std::printf("[medida] pilar H %s | fator %.4f (N %.1f kN, M %.2f kNm) | chumbadores tracionados %.2f kN | equilibrio %.2f kN | %+.2f %% | governa %s | equilibrio global %.1e\n", c.name, f,
+                    f * c.N / 1e3, f * c.M / 1e6, tension / 1e3, c.M > 0.0 ? manual / 1e3 : 0.0, c.M > 0.0 && manual > 0.0 ? 100.0 * (tension / manual - 1.0) : 0.0, r.governingComponent.c_str(),
+                    r.equilibriumError);
+        std::fflush(stdout);
+    }
+}
+
 // A forca informada no parafuso e a do fator de carga limite, nao a do ultimo passo calculado (visto em 12/12/2026: duas
 // paradas diferentes dentro do mesmo passo davam 75,3 kN nas duas)
 void boltForceAtLimit()
@@ -3101,6 +3176,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
