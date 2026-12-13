@@ -74,6 +74,7 @@ CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license
     buildModel();
     buildVerification();
     buildRigidity();
+    buildReport();
     // modo somente leitura: o aviso diz o motivo; nao calcula
     m_banner->setVisible(readOnly());
     if (readOnly()) {
@@ -201,11 +202,20 @@ void CbfemMainWindow::buildRigidity()
     m_tabs->addTab(page, QStringLiteral("Rigidez"));
 }
 
+void CbfemMainWindow::buildReport()
+{
+    m_report = new ReportPage;
+    m_report->setObjectName(QStringLiteral("page"));
+    m_report->setMemorialExecutable(QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_memorial.exe"));
+    m_tabs->addTab(m_report, QStringLiteral("Relatório"));
+}
+
 bool CbfemMainWindow::openResultFolder(const QString &folder)
 {
     m_resultFolder = folder;
     const bool ok = m_verification->loadFolder(folder);
     showResult(readResultFile(QDir(folder).filePath(QStringLiteral("result.json"))));
+    m_report->load(folder, m_rigidity);
     m_status->setText(ok ? QStringLiteral("Resultado aberto: ") + folder : QStringLiteral("⊘ resultado não lido: ") + folder);
     if (ok) {
         m_tabs->setCurrentIndex(2);

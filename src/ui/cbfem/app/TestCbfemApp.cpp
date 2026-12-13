@@ -6,6 +6,7 @@
 #include "HostRunner.h"
 #include "LicenseGate.h"
 #include "PlateDxf.h"
+#include "ReportPage.h"
 
 #include <QCheckBox>
 #include <QAction>
@@ -15,6 +16,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
+#include <QTextDocument>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -164,6 +166,40 @@ private slots:
         QFile out(dir.filePath("a.dxf"));
         QVERIFY(out.open(QIODevice::ReadOnly));
         QCOMPARE(out.readAll().count("\nLINE\n"), 4);
+    }
+
+    void report()
+    {
+        QTemporaryDir dir;
+        ReportPage page;
+        page.setMemorialExecutable(dir.filePath("nao-existe.exe"));
+        QVERIFY(!page.load(dir.path(), std::nullopt));
+        QVERIFY(page.preview()->toPlainText().contains(QStringLiteral("memorial")));
+        QVERIFY(!page.pdfButton()->isEnabled());
+        QVERIFY(!page.exportPdf(dir.filePath("a.pdf")));
+        QFile f(dir.filePath("memorial.html"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray html = "<html><body><h1>Memorial sintetico</h1><p>INDICATIVO</p><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><path d=\"M0 0\"/></svg>";
+        for (int i = 0; i < 200; ++i) {
+            html += "<p>linha de tabela</p>";
+        }
+        f.write(html + "</body></html>");
+        f.close();
+        RigidityData r;
+        r.mjRd = 100.0e6;
+        r.sjIni = 1.0e11;
+        r.points = {{0.0, 0.0}, {100.0e6, 2.0e-3}};
+        QVERIFY(page.load(dir.path(), r));
+        QVERIFY(page.preview()->toPlainText().contains(QStringLiteral("Memorial sintetico")));
+        QVERIFY(page.pdfButton()->isEnabled());
+        const QImage chart = page.preview()->document()->resource(QTextDocument::ImageResource, QUrl("grafico-rigidez")).value<QImage>();
+        QVERIFY(!chart.isNull() && chart.width() >= 600);
+        QVERIFY(page.exportPdf(dir.filePath("a.pdf")));
+        QFile pdf(dir.filePath("a.pdf"));
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        const QByteArray bytes = pdf.readAll();
+        QVERIFY(bytes.startsWith("%PDF"));
+        QVERIFY(bytes.count("/Type /Page\n") > 1);
     }
 
     void license()
