@@ -73,6 +73,7 @@ add_library(cbfem_core STATIC
     src/cbfem/shell_ep.cpp
     src/cbfem/analysis.h
     src/cbfem/analysis.cpp
+    src/cbfem/buckling.cpp
     src/cbfem/elements.h
     src/cbfem/elements.cpp
     src/cbfem/weld.h

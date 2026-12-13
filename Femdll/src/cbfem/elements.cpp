@@ -31,6 +31,12 @@ void ShellElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEval
     m_trial = std::move(r.state);
 }
 
+bool ShellElement::geometricStiffness(Eigen::MatrixXd &out) const
+{
+    out = m_transform.transpose() * shellEpGeometricStiffness(m_frame, m_section, m_trial) * m_transform;
+    return true;
+}
+
 void ShellElement::commit()
 {
     m_committed = m_trial;

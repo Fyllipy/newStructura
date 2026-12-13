@@ -196,6 +196,39 @@ ShellEpState shellEpInitialState(const ShellEpSection &section)
     return state;
 }
 
+fem::Mat24 shellEpGeometricStiffness(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &state)
+{
+    fem::Mat24 kg = fem::Mat24::Zero();
+    std::vector<double> zeta, weight;
+    if (!thicknessRule(section.rule, section.layers, zeta, weight) || state.strain.size() != static_cast<std::size_t>(4 * section.layers)) {
+        return kg;
+    }
+    const Eigen::Matrix3d elasticity = section.thickness * planeStressElasticity(section.material);
+    int p = 0;
+    for (int gr = 0; gr < 2; ++gr) {
+        for (int gs = 0; gs < 2; ++gs, ++p) {
+            const Kin k = kinematics(f, gr == 0 ? -kGauss : kGauss, gs == 0 ? -kGauss : kGauss);
+            Eigen::Vector3d mean = Eigen::Vector3d::Zero();
+            for (int l = 0; l < section.layers; ++l) {
+                const std::size_t index = static_cast<std::size_t>(p * section.layers + l);
+                mean += 0.5 * weight[l] * (state.strain[index] - state.points[index].plasticStrain);
+            }
+            const Eigen::Vector3d n = elasticity * mean;
+            Eigen::Matrix2d stress;
+            stress << n(0), n(2), n(2), n(1);
+            for (int i = 0; i < 4; ++i) {
+                for (int j = 0; j < 4; ++j) {
+                    const double value = k.detJ * Eigen::Vector2d(k.dNdx[i], k.dNdy[i]).dot(stress * Eigen::Vector2d(k.dNdx[j], k.dNdy[j]));
+                    for (int c = 0; c < 3; ++c) {
+                        kg(6 * i + c, 6 * j + c) += value;
+                    }
+                }
+            }
+        }
+    }
+    return kg;
+}
+
 ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
                                 std::vector<double> *localResidualHistory)
 {

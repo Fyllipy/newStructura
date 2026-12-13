@@ -3,7 +3,10 @@
 // Uso: cbfem_tests            roda a verificacao (sem o grupo lento)
 //      cbfem_tests furo-fino  grupo lento: rodar em todo relatorio de portao
 //      cbfem_tests --custo    estudo de tempo por elemento
+#include "cbfem/analysis.h"
+#include "cbfem/buckling.h"
 #include "cbfem/coupling.h"
+#include "cbfem/elements.h"
 #include "cbfem/plane_stress_j2.h"
 #include "cbfem/shell_ep.h"
 
@@ -16,6 +19,7 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -891,6 +895,69 @@ void cantileverInPlane()
     }
 }
 
+// ---------------------------------------------------------------- flambagem linear (Adendo 14, S2)
+
+constexpr double kPi = 3.14159265358979323846;
+
+/// Placa a x b simplesmente apoiada comprimida em x: menor fator de flambagem dividido pelo de Timoshenko, k pi^2 D / b^2.
+double plateBucklingRatio(double a, double b, double t, int nx, int ny)
+{
+    const double N = 1.0;   // N/mm aplicado nas bordas x = 0 e x = a
+    Mesh mesh = rectangle(a, b, nx, ny, false);
+    cbfem::AnalysisModel model;
+    model.nodeCount = static_cast<int>(mesh.nodes.size());
+    cbfem::ShellEpSection section {kSteel, t, 5.0 / 6.0, 5};
+    section.material.yield = 1e30;
+    for (const auto &q : mesh.quads) {
+        model.elements.push_back(std::make_unique<cbfem::ShellElement>(q, std::array<fem::Vec3, 4> {mesh.nodes[q[0]], mesh.nodes[q[1]], mesh.nodes[q[2]], mesh.nodes[q[3]]}, section));
+    }
+    model.load = Eigen::VectorXd::Zero(6 * model.nodeCount);
+    for (int i = 0; i < model.nodeCount; ++i) {
+        const fem::Vec3 &x = mesh.nodes[static_cast<std::size_t>(i)];
+        const bool left = x.x() < 1e-9, right = x.x() > a - 1e-9, side = x.y() < 1e-9 || x.y() > b - 1e-9;
+        const double tributary = N * b / ny * (side ? 0.5 : 1.0);
+        if (left) {
+            model.load(6 * i) += tributary;
+        }
+        if (right) {
+            model.load(6 * i) -= tributary;
+        }
+        if (left || right || side) {
+            model.prescribed.emplace_back(6 * i + 2, 0.0);
+        }
+        // movimentos de corpo rigido no plano
+        if (std::abs(x.x() - a / 2) < 1e-9 && x.y() < 1e-9) {
+            model.prescribed.emplace_back(6 * i, 0.0);
+        }
+        if (std::abs(x.y() - b / 2) < 1e-9 && (left || right)) {
+            model.prescribed.emplace_back(6 * i + 1, 0.0);
+        }
+    }
+    const cbfem::BucklingResult r = cbfem::linearBuckling(model, 3);
+    check(r.ok && !r.factors.empty(), "flambagem: placa resolvida (" + r.message + ")");
+    if (r.factors.empty()) {
+        return 0.0;
+    }
+    const double D = kSteel.E * t * t * t / (12.0 * (1.0 - kSteel.nu * kSteel.nu));
+    return r.factors.front() * N / (4.0 * kPi * kPi * D / (b * b));
+}
+
+void linearBucklingPlates()
+{
+    for (const double a : {1000.0, 2000.0}) {
+        double previous = 0.0;
+        for (const int ny : {8, 16, 32}) {
+            const double ratio = plateBucklingRatio(a, 1000.0, 10.0, static_cast<int>(a / 1000.0) * ny, ny);
+            std::printf("[medida] flambagem placa a/b = %.0f, %d elementos na largura: lambda / Timoshenko = %.4f\n", a / 1000.0, ny, ratio);
+            if (ny > 8) {
+                check(std::abs(ratio - 1.0) < std::abs(previous - 1.0), "flambagem: o erro cai com o refino", ratio, previous);
+            }
+            previous = ratio;
+        }
+        near(previous, 1.0, 0.01, "flambagem: placa apoiada, k = 4 (Timoshenko e Gere), malha fina");
+    }
+}
+
 // ---------------------------------------------------------------- placa com furo
 
 void plateWithHole(int refine)
@@ -1217,6 +1284,7 @@ int main(int argc, char **argv)
         {"iteracao-local", localIterationRobustness},
         {"rbe3", rbe3Coupling},
         {"travamento", shearLocking},
+        {"flambagem", linearBucklingPlates},
     };
     for (const auto &[name, run] : groups) {
         if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {

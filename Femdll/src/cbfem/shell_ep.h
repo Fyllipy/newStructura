@@ -60,6 +60,10 @@ struct ShellEpResponse {
 
 ShellEpState shellEpInitialState(const ShellEpSection &section);
 
+/// Rigidez geometrica local das tensoes de membrana (elasticas) do estado: N = D soma(peso (deformacao - plastica)) na espessura.
+/// Gradientes dos tres deslocamentos (u, v, w).
+fem::Mat24 shellEpGeometricStiffness(const fem::ShellFrame &frame, const ShellEpSection &section, const ShellEpState &state);
+
 /// Resposta para os deslocamentos locais totais `u`, partindo do historico `committed` (nao alterado).
 ShellEpResponse shellEpEvaluate(const fem::ShellFrame &frame, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
                                 std::vector<double> *localResidualHistory = nullptr);

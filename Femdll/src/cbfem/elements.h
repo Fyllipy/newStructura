@@ -15,6 +15,7 @@ public:
     ShellElement(const std::array<int, 4> &nodes, const std::array<fem::Vec3, 4> &coordinates, const ShellEpSection &section);
     void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
     void commit() override;
+    bool geometricStiffness(Eigen::MatrixXd &out) const override;
     const ShellEpState &state() const { return m_committed; }
     const ShellEpSection &section() const { return m_section; }
     double maxEquivalentPlasticStrain() const { return m_maxPlastic; }       ///< do estado confirmado

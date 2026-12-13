@@ -34,6 +34,8 @@ public:
     virtual bool requiresPreloadPhase() const { return false; }
     virtual void commit() {}               ///< adota o estado da ultima avaliacao (passo global convergido)
     virtual bool symmetricTangent() const { return true; }
+    /// Rigidez geometrica da ultima avaliacao, nos mesmos dofs (flambagem linear). false: o elemento nao tem.
+    virtual bool geometricStiffness(Eigen::MatrixXd &) const { return false; }
 
     std::vector<int> dofs;
 };
