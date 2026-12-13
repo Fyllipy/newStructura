@@ -98,6 +98,14 @@ class ImporterSafety(unittest.TestCase):
         self.assertEqual(model.find("MatWelding/MatWelding").findtext("Id"), data.findtext("Welds/WeldData/WeldMaterial/Id"))
         self.assertIsNotNone(model.find("LineSegment3D/LineSegment3D/LocalCoordinateSystem/VecZ"))
 
+    def test_each_web_is_trimmed_by_its_own_flange(self):
+        """O IDEA avisou que as mesas e as soldas atravessavam as barras (12/12/2026)."""
+        data = ET.fromstring(iom_gerar.build(spec()).encode("utf-8")).find(".//Connections/ConnectionData")
+        cuts = [tuple(c.findtext(t) for t in ("ModifiedObject/TypeName", "ModifiedObject/Id", "CuttingObject/TypeName",
+                "CuttingObject/Id", "Method", "PlaneOnCuttingObject", "CutPart")) for c in data.find("CutBeamByBeams")]
+        self.assertEqual(cuts, [("BeamData", "1", "PlateData", "11", "BoundingBox", "Closer", "Begin"),
+                                ("BeamData", "2", "PlateData", "12", "BoundingBox", "Closer", "Begin")])
+
     def test_results_are_given_at_both_ends_of_each_member(self):
         root = ET.fromstring(iom_gerar.build(spec()).encode("utf-8"))
         for item in root.iter("ResultOnMember"):

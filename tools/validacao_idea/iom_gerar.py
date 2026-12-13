@@ -328,7 +328,16 @@ def build(spec, level=FULL, section="flat"):
             _point(weld, "End", face * tw / 2.0, b / 2.0, side * tf)
             number += 1
 
-    _el(data, "CutBeamByBeams")
+    cuts = _el(data, "CutBeamByBeams")   # cada alma aparada na face externa da sua mesa, como o IDEA escreve
+    for member, plate in ((1, 11), (2, 12))[:2 if level >= 1 else 0]:
+        cut = _el(cuts, "CutBeamByBeamData")
+        _el(cut, "Name", "CUT%d" % member)
+        _ref(cut, "ModifiedObject", "BeamData", member)
+        _ref(cut, "CuttingObject", "PlateData", plate)
+        for tag, value in (("IsWeld", "false"), ("WeldThickness", 0), ("WeldType", "NotSpecified"), ("Offset", 0),
+                           ("Method", "BoundingBox"), ("Orientation", "Parallel"), ("PlaneOnCuttingObject", "Closer"),
+                           ("CutPart", "Begin"), ("ExtendBeforeCut", "false")):
+            _el(cut, tag, value)
 
     results = _el(_el(_el(root, "OpenModelResult"), "ResultOnMembers"), "ResultOnMembers")
     on_members = _el(results, "Members")

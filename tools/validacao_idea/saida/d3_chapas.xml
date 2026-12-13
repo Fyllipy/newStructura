@@ -514,7 +514,48 @@
         </Plates>
         <BoltGrids />
         <Welds />
-        <CutBeamByBeams />
+        <CutBeamByBeams>
+          <CutBeamByBeamData>
+            <Name>CUT1</Name>
+            <ModifiedObject>
+              <TypeName>BeamData</TypeName>
+              <Id>1</Id>
+            </ModifiedObject>
+            <CuttingObject>
+              <TypeName>PlateData</TypeName>
+              <Id>11</Id>
+            </CuttingObject>
+            <IsWeld>false</IsWeld>
+            <WeldThickness>0</WeldThickness>
+            <WeldType>NotSpecified</WeldType>
+            <Offset>0</Offset>
+            <Method>BoundingBox</Method>
+            <Orientation>Parallel</Orientation>
+            <PlaneOnCuttingObject>Closer</PlaneOnCuttingObject>
+            <CutPart>Begin</CutPart>
+            <ExtendBeforeCut>false</ExtendBeforeCut>
+          </CutBeamByBeamData>
+          <CutBeamByBeamData>
+            <Name>CUT2</Name>
+            <ModifiedObject>
+              <TypeName>BeamData</TypeName>
+              <Id>2</Id>
+            </ModifiedObject>
+            <CuttingObject>
+              <TypeName>PlateData</TypeName>
+              <Id>12</Id>
+            </CuttingObject>
+            <IsWeld>false</IsWeld>
+            <WeldThickness>0</WeldThickness>
+            <WeldType>NotSpecified</WeldType>
+            <Offset>0</Offset>
+            <Method>BoundingBox</Method>
+            <Orientation>Parallel</Orientation>
+            <PlaneOnCuttingObject>Closer</PlaneOnCuttingObject>
+            <CutPart>Begin</CutPart>
+            <ExtendBeforeCut>false</ExtendBeforeCut>
+          </CutBeamByBeamData>
+        </CutBeamByBeams>
       </ConnectionData>
     </Connections>
     <ArcSegment3D />
