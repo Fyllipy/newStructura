@@ -48,12 +48,15 @@ public:
     /// Roda o host sobre o modelo aberto (so com direito de uso).
     bool calculate();
     bool exportRigidityCsv(const QString &path) const;
+    /// DXF das chapas do modelo aberto. Falso sem modelo, sem chapa desenhavel ou se nao der para gravar.
+    bool exportPlateDxf(const QString &path) const;
 
     [[nodiscard]] QTabWidget *tabs() const { return m_tabs; }
     [[nodiscard]] CbfemVerificationPage *verification() const { return m_verification; }
     [[nodiscard]] QTabWidget *detailTabs() const { return m_details; }
     [[nodiscard]] QTableWidget *rigidityTable() const { return m_rigidityTable; }
     [[nodiscard]] QPushButton *calculateButton() const { return m_calculate; }
+    [[nodiscard]] QPushButton *dxfButton() const { return m_dxf; }
     [[nodiscard]] QLabel *banner() const { return m_banner; }
     [[nodiscard]] QLabel *rigiditySummary() const { return m_rigiditySummary; }
     [[nodiscard]] QLabel *statusLine() const { return m_status; }
@@ -79,7 +82,7 @@ private:
     LicenseGate m_license;
     QTabWidget *m_tabs {nullptr}, *m_details {nullptr};
     QLabel *m_banner {nullptr}, *m_status {nullptr}, *m_modelInfo {nullptr}, *m_rigiditySummary {nullptr};
-    QPushButton *m_calculate {nullptr};
+    QPushButton *m_calculate {nullptr}, *m_dxf {nullptr};
     CbfemVerificationPage *m_verification {nullptr};
     QTableWidget *m_rigidityTable {nullptr};
     QList<QPushButton *> m_fieldButtons;

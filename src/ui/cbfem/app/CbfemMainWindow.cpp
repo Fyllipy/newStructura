@@ -1,9 +1,11 @@
 #include "CbfemMainWindow.h"
+#include "PlateDxf.h"
 
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -118,6 +120,15 @@ void CbfemMainWindow::buildModel()
     m_calculate = new QPushButton(QStringLiteral("Calcular"));
     connect(m_calculate, &QPushButton::clicked, this, [this] { calculate(); });
     layout->addWidget(m_calculate);
+    m_dxf = new QPushButton(QStringLiteral("Exportar DXF das chapas…"));
+    m_dxf->setEnabled(false);
+    connect(m_dxf, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Exportar DXF"), {}, QStringLiteral("DXF (*.dxf)"));
+        if (!path.isEmpty()) {
+            m_status->setText(exportPlateDxf(path) ? QStringLiteral("DXF gravado: ") + path : QStringLiteral("⊘ não foi possível gravar o DXF"));
+        }
+    });
+    layout->addWidget(m_dxf);
     layout->addStretch(1);
     m_tabs->addTab(page, QStringLiteral("Modelo"));
 }
@@ -333,8 +344,20 @@ bool CbfemMainWindow::openModel(const QString &path)
     m_modelInfo->setText(QStringLiteral("Modelo: %1 · versão %2 · tipologia %3 · origem %4").arg(QFileInfo(path).fileName()).arg(o.value(QLatin1String("version")).toInt())
                              .arg(o.value(QLatin1String("typology")).toString(QStringLiteral("custom")), o.value(QLatin1String("origin")).toObject().value(QLatin1String("kind")).toString(QStringLiteral("new"))));
     m_calculate->setEnabled(!readOnly());
+    m_dxf->setEnabled(true);   // nao calcula nada: vale tambem em somente leitura
     m_calculate->setToolTip(readOnly() ? m_license.readOnlyReason() : QString());
     return true;
+}
+
+bool CbfemMainWindow::exportPlateDxf(const QString &path) const
+{
+    QFile in(m_modelPath);
+    if (m_modelPath.isEmpty() || !in.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QString dxf = buildPlateDxf(QJsonDocument::fromJson(in.readAll()).object());
+    QFile out(path);
+    return !dxf.isEmpty() && out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(dxf.toLatin1()) == dxf.size();
 }
 
 bool CbfemMainWindow::calculate()

@@ -5,6 +5,7 @@
 #include "CbfemMainWindow.h"
 #include "HostRunner.h"
 #include "LicenseGate.h"
+#include "PlateDxf.h"
 
 #include <QCheckBox>
 #include <QAction>
@@ -121,6 +122,48 @@ private slots:
         QVERIFY(!parseAppArgs({"--model", "--result", "x"}).error.isEmpty());
         QVERIFY(!parseAppArgs({"--token", "abc"}).error.isEmpty());   // o token NUNCA vai em argumento: nao existe a opcao
         QVERIFY(parseAppArgs({"--token", "abc"}).error.contains("desconhecido"));
+    }
+
+    void plateDxf()
+    {
+        const QJsonObject plate {{"id", "chapa 1"}, {"width", 200.0}, {"height", 100.0}, {"thickness", 10.0},
+                                 {"holes", QJsonArray {QJsonObject {{"u", 50.0}, {"v", 50.0}, {"diameter", 22.0}}, QJsonObject {{"u", 150.0}, {"v", 50.0}, {"diameter", 22.0}}}},
+                                 {"cutouts", QJsonArray {QJsonObject {{"u0", 160.0}, {"v0", 70.0}, {"u1", 200.0}, {"v1", 100.0}}}}};
+        const QJsonObject second {{"id", "b"}, {"width", 60.0}, {"height", 40.0}, {"thickness", 8.0}, {"holes", QJsonArray {}}};
+        const QJsonObject broken {{"id", "sem-medida"}, {"thickness", 8.0}};
+        QStringList skipped;
+        const QString dxf = buildPlateDxf(QJsonObject {{"plates", QJsonArray {plate, second, broken}}}, &skipped);
+        QVERIFY(dxf.startsWith("0\nSECTION\n"));
+        QVERIFY(dxf.endsWith("0\nEOF\n"));
+        QCOMPARE(dxf.count("\nCIRCLE\n"), 2);
+        QCOMPARE(dxf.count("\nLINE\n"), 6 + 4);   // contorno com um canto recortado (6 lados) e retangulo (4)
+        QVERIFY(dxf.contains("\n40\n11\n"));          // raio do furo
+        QVERIFY(dxf.contains("chapa 1  t=10"));
+        QVERIFY(dxf.contains("CHAPA_1"));
+        QCOMPARE(skipped, QStringList {"sem-medida"});
+        QVERIFY(buildPlateDxf(QJsonObject {}).isEmpty());
+        // recorte no meio da chapa vira contorno interno: 4 + 4 lados
+        QJsonObject window = second;
+        window["cutouts"] = QJsonArray {QJsonObject {{"u0", 20.0}, {"v0", 10.0}, {"u1", 40.0}, {"v1", 30.0}}};
+        QCOMPARE(buildPlateDxf(QJsonObject {{"plates", QJsonArray {window}}}).count("\nLINE\n"), 8);
+    }
+
+    void dxfFromWindow()
+    {
+        QTemporaryDir dir;
+        CbfemMainWindow w(parseAppArgs({}), LicenseGate());   // somente leitura
+        QVERIFY(!w.dxfButton()->isEnabled());
+        QVERIFY(!w.exportPlateDxf(dir.filePath("a.dxf")));
+        QFile f(dir.filePath("m.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"schema":"structura.cbfem.input","version":3,"plates":[{"id":"p","width":100,"height":50,"thickness":8,"holes":[]}]})");
+        f.close();
+        QVERIFY(w.openModel(f.fileName()));
+        QVERIFY(w.dxfButton()->isEnabled());
+        QVERIFY(w.exportPlateDxf(dir.filePath("a.dxf")));
+        QFile out(dir.filePath("a.dxf"));
+        QVERIFY(out.open(QIODevice::ReadOnly));
+        QCOMPARE(out.readAll().count("\nLINE\n"), 4);
     }
 
     void license()
