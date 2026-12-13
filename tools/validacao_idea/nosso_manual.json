@@ -1,0 +1,15 @@
+{
+ "fonte": "docs/cbfem/CASOS_REFERENCIA.md: secao 2 (medida (b), malha da regra) e secao 5 (base, 1.5); livro = coluna CBFEM de CASOS_IDEA.md",
+ "modo": "comparacao (EN): gamaM0 = 1,0, gamaM2 = 1,25",
+ "casos": {
+  "base_tf30": {"nosso_kN": 254.18, "manual_kN": 162.23},
+  "tstub_tf10": {"nosso_kN": 46.72, "manual_kN": 44.46, "livro_idea_kN": 55.0},
+  "tstub_tf20": {"nosso_kN": 173.50, "manual_kN": 177.85, "livro_idea_kN": 174.0},
+  "tstub_tf30": {"nosso_kN": 317.03, "manual_kN": 304.86, "livro_idea_kN": 289.0},
+  "chapa_extremidade": {"nosso_kN": 227.72, "manual_kN": 219.00},
+  "solda_0": {"nosso_kN": 51.733, "manual_kN": 51.733},
+  "solda_45": {"nosso_kN": 51.733, "manual_kN": 51.733},
+  "solda_90": {"nosso_kN": 51.733, "manual_kN": 51.733},
+  "emenda_2xM16": {"nosso_kN": 119.54, "manual_kN": 120.576}
+ }
+}

@@ -57,3 +57,22 @@ def write_derived(path, rows):
             f.write("%s;%s;%s;%s;%s\n" % (_clean(r.get("caso"), 30), "" if r.get("razao") is None else "%.4f" % r["razao"],
                                           "" if r.get("erro_pct") is None else "%.2f" % r["erro_pct"], _clean(r.get("componente", ""), 20),
                                           "sim" if r.get("mesmo_componente") else "nao"))
+
+
+def three_way(case_id, ours, manual, idea, book=None):
+    """Nosso, manual e IDEA (coletado a mao) lado a lado, com as distancias em %. book = resultado do IDEA impresso no livro."""
+    def pct(a, b):
+        r = _ratio(a, b)
+        return None if r is None else 100.0 * (r - 1.0)
+    return {"caso": case_id, "nosso": ours, "manual": manual, "idea": idea, "livro": book, "nosso_vs_manual_pct": pct(ours, manual),
+            "nosso_vs_idea_pct": pct(ours, idea), "nosso_vs_livro_pct": pct(ours, book), "idea_vs_livro_pct": pct(idea, book)}
+
+
+def three_table(rows):
+    def num(v, signed=False):
+        return "-" if v is None else ("%+.1f%%" % v if signed else "%.1f" % v)
+    head = "caso                 nosso  manual    IDEA   livro  n/manual  n/IDEA  n/livro"
+    body = ["%-18s %7s %7s %7s %7s  %8s %7s %8s" % (r["caso"], num(r["nosso"]), num(r["manual"]), num(r["idea"]), num(r["livro"]),
+                                                    num(r["nosso_vs_manual_pct"], True), num(r["nosso_vs_idea_pct"], True),
+                                                    num(r["nosso_vs_livro_pct"], True)) for r in rows]
+    return "\n".join([head] + body)

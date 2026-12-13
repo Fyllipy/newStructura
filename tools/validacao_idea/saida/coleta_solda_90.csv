@@ -1,0 +1,21 @@
+﻿campo;valor;unidade;onde_ler
+versao_idea;;;Help / About
+data;;dd/mm/aaaa;dia da rodada
+norma;;;configuracoes do projeto: norma e edicao
+gama_m0;;;Code setup: fatores parciais
+gama_m2;;;Code setup: fatores parciais
+gama_c;;;Code setup: fatores parciais (so base)
+tipo_de_analise;;EPS ou DR;tipo de analise escolhido antes de calcular
+tamanho_malha;;mm ou numero de elementos;Code setup: malha (tamanho minimo, maximo, elementos na maior alma ou mesa)
+limite_deformacao_plastica_pct;;%;Code setup: deformacao plastica limite
+carga_aplicada_kn;;kN;esforco que ficou no modelo
+carga_limite_kn;;kN;maior carga em que todas as verificacoes passam (ou resultado da analise DR)
+fator_de_carga;;;analise DR: fator sobre a carga aplicada
+componente_governante;;;resumo dos resultados: item de maior utilizacao
+modo;;;resumo dos resultados: modo ou verificacao que governa
+rigidez_inicial;;kN/mm ou MNm/rad (anotar);analise de rigidez (ST), se rodada
+deformacao_plastica_max_pct;;%;resultados das chapas
+forca_parafuso_max_kn;;kN;tabela de parafusos
+forca_chumbadores_kn;;kN, separados por |;tabela de chumbadores (so base)
+premissas_diferentes;;;o que o IDEA nao deixou igual ao caso (furo, material, solda...)
+observacao;;;livre
