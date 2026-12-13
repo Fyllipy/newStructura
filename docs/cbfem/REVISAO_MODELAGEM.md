@@ -137,3 +137,10 @@ E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
 
 **Decisão:** pela regra do adendo, **parar e reportar**. A opção fica desligada e a mola continua sendo o padrão. A fonte do método é a descrição pública do CBFEM (elemento de solda ligado às chapas por restrições multiponto) e a interpolação RBE3 usual; referência bibliográfica a conferir.
 **O que muda se revertida:** nada no padrão; só a opção deixa de existir.
+
+## Contato entre chapas de malhas não coincidentes (Adendo 14 S1d)
+
+Antes: sem nenhum par de nós coincidentes o caso era "LIMITE DO METODO". Agora cada nó da chapa **menor** é ligado ao ponto correspondente da maior por interpolação (RBE3, condensação exata), com a mesma regra de área de penalidade dos pares coincidentes (média das duas áreas tributárias).
+**Verificação:** a chapa deslocada 0,001 mm dá rigidez 6,259e6 N/mm contra 6,25868e6 com nós coincidentes.
+**Só entra quando não há nenhum par coincidente**, para não mudar os casos já validados. **Dívida:** com coincidência parcial, os nós sem par continuam ignorados (comportamento anterior).
+**Parafuso entre chapas:** não tinha essa exigência (cabeça e porca se ligam à borda do furo de cada chapa); nada a mudar.

@@ -174,12 +174,67 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                     break;
                 }
             }
+            bool interpolated = false;
+            if (pairs == 0) {
+                // nenhum no coincidente: cada no da chapa MENOR (os que cabem na outra) contra o ponto da maior, por interpolacao (RBE3)
+                const bool firstIsSlave = *plate.width * *plate.height <= *other.width * *other.height;
+                const std::size_t slave = firstIsSlave ? p : q, master = firstIsSlave ? q : p;
+                const Plate &target = model.plates[master];
+                std::vector<int> local(mesh.nodes.size(), -1);
+                for (std::size_t j = 0; j < mesh.plateNodes[master].size(); ++j) {
+                    local[static_cast<std::size_t>(mesh.plateNodes[master][j])] = static_cast<int>(j);
+                }
+                std::vector<std::array<int, 4>> quads;
+                for (std::size_t e = 0; e < mesh.quads.size(); ++e) {
+                    if (static_cast<std::size_t>(mesh.quadPlate[e]) == master) {
+                        std::array<int, 4> corners {};
+                        for (std::size_t k = 0; k < 4; ++k) {
+                            corners[k] = local[static_cast<std::size_t>(mesh.quads[e][k])];
+                        }
+                        quads.push_back(corners);
+                    }
+                }
+                for (const int node : mesh.plateNodes[slave]) {
+                    const fem::Vec3 point = mesh.nodes[node] + (target.origin - mesh.nodes[node]).dot(unit) * unit;
+                    const Eigen::Vector2d uv((point - target.origin).dot(target.axisU.normalized()), (point - target.origin).dot(target.axisV.normalized()));
+                    const auto weights = segmentWeights(mesh.local[master], quads, uv, uv, 1);
+                    if (weights.empty()) {
+                        continue;   // fora da outra chapa (ou sobre um furo dela)
+                    }
+                    std::vector<int> nodes;
+                    std::vector<double> shares;
+                    double across = 0.0;   // area tributaria da outra chapa no ponto
+                    for (const auto &[n, weight] : weights) {
+                        nodes.push_back(mesh.plateNodes[master][static_cast<std::size_t>(n)]);
+                        shares.push_back(weight);
+                        across += weight * tributary[nodes.back()];
+                    }
+                    const double area = 0.5 * (tributary[node] + across);   // mesma regra dos pares coincidentes
+                    const int virtualNode = analysis.nodeCount++;
+                    for (LinearConstraint &row : rbe3Constraints(virtualNode, point, nodes, mesh.nodes, shares)) {
+                        analysis.constraints.push_back(std::move(row));
+                    }
+                    // distancia da primeira superficie media para a segunda, no sentido da normal da primeira
+                    const double along = (firstIsSlave ? 1.0 : -1.0) * (point - mesh.nodes[node]).dot(unit);
+                    const double gap = sign * along - half + c.initialGap.value_or(0.0);
+                    auto element = std::make_unique<ContactElement>(firstIsSlave ? node : virtualNode, firstIsSlave ? virtualNode : node, sign * unit, gap,
+                                                                    c.penaltyFactor.value_or(1.0) * modulus * area / (0.5 * (*plate.thickness + *other.thickness)));
+                    fe.contacts.push_back(element.get());
+                    fe.contactNode.push_back(node);
+                    fe.contactArea.push_back(tributary[node]);
+                    analysis.elements.push_back(std::move(element));
+                    ++pairs;
+                    interpolated = true;
+                }
+            }
             if (pairs == 0) {
                 out.status = JointStatus::Unverifiable;
-                out.issues.push_back({Issue::Kind::MethodLimit, "contacts." + c.id, "LIMITE DO METODO: as malhas das duas chapas nao tem nos coincidentes"});
+                out.issues.push_back({Issue::Kind::MethodLimit, "contacts." + c.id, "LIMITE DO METODO: as duas chapas nao se sobrepoem em planta"});
                 return out;
             }
-            out.assumptions.push_back("contato " + c.id + " entre chapas: " + std::to_string(pairs) + " pares de nos coincidentes, so compressao, sem atrito");
+            out.assumptions.push_back("contato " + c.id + " entre chapas: " + std::to_string(pairs)
+                                      + (interpolated ? " nos da chapa menor contra a maior por interpolacao (RBE3, condensacao exata), so compressao, sem atrito"
+                                                      : " pares de nos coincidentes, so compressao, sem atrito"));
             continue;
         }
         for (const int n : mesh.plateNodes[p]) {

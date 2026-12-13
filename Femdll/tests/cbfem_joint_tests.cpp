@@ -387,8 +387,18 @@ void plateContact()
     const JointResult inside = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0, 10.0, 30.0));
     check(inside.initialStiffness > 0.0, "chapa menor sobre a maior, nos coincidentes: resolvido (" + inside.failure + ")");
     const JointResult shifted = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0, 5.0, 30.0));
-    check(shifted.status == JointStatus::Unverifiable && has(shifted.issues, Issue::Kind::MethodLimit, "contacts.entre"),
-          "malhas sem nos coincidentes: LIMITE DO METODO");
+    check(shifted.initialStiffness > 0.0, "malhas sem nos coincidentes: resolvido por interpolacao (" + shifted.failure + ")");
+    check(std::any_of(shifted.assumptions.begin(), shifted.assumptions.end(), [](const std::string &t) { return t.find("contato entre") != std::string::npos && t.find("interpolacao") != std::string::npos; }),
+          "malhas sem nos coincidentes: a premissa declara a interpolacao");
+    // continuidade: 0,001 mm de deslocamento desfaz a coincidencia sem mudar a fisica
+    const JointResult nudged = cbfem::analyzeJoint(stackedPlates(true, -5000.0, 0.0, 10.001, 30.0));
+    if (nudged.initialStiffness > 0.0 && inside.initialStiffness > 0.0) {
+        near(nudged.initialStiffness, inside.initialStiffness, 2e-3, "contato interpolado a 0,001 mm do coincidente: mesma rigidez");
+        below(nudged.equilibriumError, 1e-5, "contato interpolado: equilibrio");
+        std::printf("[medida] contato interpolado: rigidez %.6g (coincidente %.6g)\n", nudged.initialStiffness, inside.initialStiffness);
+    } else {
+        check(false, "contato interpolado a 0,001 mm do coincidente: resolvido (" + nudged.failure + ")");
+    }
 
     // validacao: chapas nao paralelas e a mesma chapa nos dois lados
     JointModel crossed = stackedPlates(true, -5000.0, 0.0);

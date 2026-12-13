@@ -66,7 +66,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
-| S1 restrições multiponto, RBE3 | em andamento: (a), (b) feitos; (c) medido e parado; (d), (e) a fazer | (este commit) | FV (9 e 12 falhas) |
+| S1 restrições multiponto, RBE3 | em andamento: (a), (b), (d) feitos; (c) medido e parado; (e) a fazer | (este commit) | FV (9 e 12 falhas) |
 | S2 flambagem linear | a fazer | — | — |
 | S3 testes de validação faltantes | em andamento: patch já existia; travamento L/t 10 a 1000 feito; falta LBA | (este commit) | teste novo sobre código existente (sem fase vermelha) |
 | S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
