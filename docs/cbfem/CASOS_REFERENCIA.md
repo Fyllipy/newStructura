@@ -246,6 +246,46 @@ Parte da concordância do T-stub com o manual vem de dois erros que se compensam
 
 Com alavanca, a diferença fica na faixa de ATENÇÃO, mas o modo não coincide (CBFEM: placa; manual: alma); contra a placa sozinha (modo 2, 286,57) dá −10,1 %. **Não passa a VALIDADO.** A EN 6.2.6.11(2) continua mandando desprezar a alavanca na espessura da placa de base, por isso o veredito oficial não foi mudado.
 
+### 1.13 Integração na espessura: quatro regras, novo padrão e reclassificação (13/12/2026)
+
+**Este item prevalece sobre os vereditos das seções 1.5, 1.10 e 2, medidos com Lobatto 5.** Nenhum outro parâmetro mudou. Grupo `cbfem_joint_tests integracao` com `CBFEM_DIAG=1`; medida (b); um processo por regra, em sequência. Resistência em kN (diferença ao manual) e tempo em s.
+
+| Caso | Manual | Lobatto 5 | Lobatto 9 | Simpson 5 | Simpson 9 |
+|---|---|---|---|---|---|
+| T-stub tf10 | 44,46 | 46,72 (+5,08 %) 27,6 | 49,72 (+11,83 %) 27,1 | 50,91 (+14,49 %) 27,8 | 50,76 (+14,16 %) 28,4 |
+| T-stub tf20 | 177,85 | 173,50 (−2,44 %) 27,4 | 183,40 (+3,12 %) 26,6 | 187,09 (+5,20 %) 25,9 | 186,87 (+5,07 %) 26,3 |
+| T-stub tf30 | 304,86 | 317,03 (+3,99 %) 14,7 | 323,01 (+5,95 %) 14,4 | 325,30 (+6,71 %) 13,9 | 325,18 (+6,66 %) 14,1 |
+| Chapa de extremidade | 219,00 | 227,72 (+3,98 %) 9,9 | 232,10 (+5,98 %) 9,1 | 233,73 (+6,73 %) 8,2 | 233,50 (+6,62 %) 9,0 |
+| Emenda 2 × M16 | 120,58 | 119,54 (−0,86 %) 3,6 | 119,54 (−0,86 %) 3,7 | 119,54 (−0,86 %) 3,7 | 119,54 (−0,86 %) 3,8 |
+| Base tp 20, Lb 257, com alavanca (método 2) | 165,80 | 152,35 (−8,11 %) 21,9 | 162,24 (−2,15 %) 20,9 | 165,99 (+0,11 %) 20,3 | 165,64 (−0,09 %) 20,7 |
+| Base tp 30, Lb 267, com alavanca (governa a alma) | 282,00 | 257,49 (−8,69 %) 21,5 | 264,52 (−6,20 %) 22,9 | 266,91 (−5,35 %) 20,9 | 267,13 (−5,27 %) 23,5 |
+| Base tp 30, Lb 450, sem alavanca (**convenção**) | 162,23 | 254,18 (+56,68 %) 23,0 | 260,89 (+60,82 %) 25,1 | 263,25 (+62,27 %) 21,4 | 263,38 (+62,35 %) 26,0 |
+
+**Seção toda plastificada (M / Mpl = soma dos pesos × |z|):** Lobatto 5 = 0,913; Lobatto 9 = 0,977; Simpson 5 e 9 = 1,000.
+
+**Padrão novo: Simpson 5.** Difere de Simpson 9 em no máximo 0,3 % em todos os casos, dá M/Mpl = 1,000 e custa o mesmo que as outras. **Ressalva:** contra Lobatto 9 ele passa de 2 % em três casos (tf10 +2,39 %, tf20 +2,01 %, base tp 20 +2,31 %). O critério foi lido como “Lobatto 9 **ou** Simpson 9”; Lobatto 9 não atende ao M/Mpl ≥ 0,99 e por isso não serve de padrão.
+
+**Lobatto 5** continua como opção `rápida`, com o viés de 0,913 escrito nas premissas. **Na medição ela não é mais rápida**: tem os mesmos 5 pontos e o mesmo tempo de Simpson 5.
+
+**Base de pilar (1.5):** a referência principal passa a ser a coluna **com alavanca**, com Lb pela definição da EN (267 mm na placa de 30). A coluna **sem alavanca** fica registrada como **convenção** (EN 1993-1-8, 6.2.6.11(2), que manda desprezar a alavanca na espessura da placa). Há conflito entre as duas leituras: a tela passa a mostrar ATENÇÃO onde antes mostrava INDICATIVO.
+
+**Vereditos (antes, com Lobatto 5 → agora):**
+
+| Caso do selo | Antes | Agora |
+|---|---|---|
+| T-stub tf10 (4 mm) | ATENÇÃO +5,08 % | **REPROVADO** +14,49 % |
+| T-stub tf10 (3 mm) | VALIDADO +4,62 % | **REPROVADO** +13,90 % |
+| T-stub tf20 (4 mm) | VALIDADO −2,44 % | **ATENÇÃO** +5,20 % |
+| T-stub tf20 (3 mm) | VALIDADO −2,76 % | VALIDADO +4,81 % |
+| T-stub tf30 | VALIDADO +3,99 % | **ATENÇÃO** +6,71 % |
+| Chapa de extremidade | VALIDADO +3,98 % | **ATENÇÃO** +6,73 % |
+| Emenda 2 × M16 | VALIDADO −0,86 % | VALIDADO −0,86 % |
+| Base tp 30 | REPROVADO +56,68 % (sem alavanca) | **ATENÇÃO** −5,35 % (com alavanca; o modo não coincide: CBFEM na placa, manual na alma) |
+
+A base tp 20 não é caso do selo: contra o método 2 fica em +0,11 %, contra o método 1 (4 Mpl/m = 144,2 kN) em +15 %.
+
+**Leitura:** com a seção plastificando por inteiro, o CBFEM fica **acima** do cálculo manual (lado inseguro) nas chapas finas; a concordância anterior vinha em parte do déficit de 8,7 % da quadratura. O tf10 (+14 %) é o ponto aberto mais sério: ação em duas direções, efeito de membrana e encruamento não foram separados.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.

@@ -245,7 +245,9 @@ Json toJson(const Input &input)
         put(j["numerics"], "anchorEn1992Yield", m.numerics.anchorEn1992Yield);
         put(j["numerics"], "anchorCutThreadFactor", m.numerics.anchorCutThreadFactor);
         if (m.numerics.thickness) {
-            j["numerics"]["thicknessRule"] = *m.numerics.thickness == ThicknessIntegration::Lobatto9 ? "lobatto9" : (*m.numerics.thickness == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
+            const ThicknessIntegration rule = *m.numerics.thickness;
+            j["numerics"]["thicknessRule"] = rule == ThicknessIntegration::Lobatto9 ? "lobatto9"
+                : (rule == ThicknessIntegration::Simpson5 ? "simpson5" : (rule == ThicknessIntegration::Simpson9 ? "simpson9" : "lobatto5"));
         }
         if (!m.numerics.weldRotationSpring) {
             j["numerics"]["weldRotationSpring"] = false;
@@ -508,8 +510,10 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                     m.numerics.thickness = ThicknessIntegration::Lobatto9;
                 } else if (n["thicknessRule"] == "simpson5") {
                     m.numerics.thickness = ThicknessIntegration::Simpson5;
+                } else if (n["thicknessRule"] == "simpson9") {
+                    m.numerics.thickness = ThicknessIntegration::Simpson9;
                 } else {
-                    fail("numerics.thicknessRule", "esperado lobatto5, lobatto9 ou simpson5");
+                    fail("numerics.thicknessRule", "esperado lobatto5, lobatto9, simpson5 ou simpson9");
                 }
             }
         }

@@ -390,9 +390,10 @@ public:
         const bool displacementControl = !preloading && s.control == Control::Displacement;
         const double nominal = preloading ? 1.0 / s.preloadIncrements : s.initialIncrement;
         const double largest = preloading ? nominal : std::max(s.maximumIncrement, s.initialIncrement);
+        const double end = preloading ? 1.0 : std::max(1.0, s.extent);
         double reached = 0.0, increment = nominal;
-        while (reached < 1.0 - 1e-12) {
-            const double target = std::min(1.0, reached + increment);
+        while (reached < end - 1e-12) {
+            const double target = std::min(end, reached + increment);
             const double preload = preloading ? target : 1.0;
             Eigen::VectorXd trial = u;
             Attempt a = attempt(trial, factor, preloading ? 0.0 : target, Stage {preload, preloading}, displacementControl);
@@ -428,7 +429,7 @@ public:
                 }
                 // um passo aceito nunca encolhe abaixo do incremento minimo; a protensao nao encolhe depois de aceita
                 increment = std::clamp(increment * std::max(grow, preloading ? 1.0 : 0.25), s.minimumIncrement, largest);
-                if (static_cast<int>(r.steps.size()) >= s.maximumSteps && reached < 1.0 - 1e-12) {
+                if (static_cast<int>(r.steps.size()) >= s.maximumSteps && reached < end - 1e-12) {
                     r.status = AnalysisStatus::StoppedNoConvergence;
                     r.message = "numero maximo de passos atingido";
                     return false;

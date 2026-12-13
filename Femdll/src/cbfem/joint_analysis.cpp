@@ -96,12 +96,14 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     analysis.nodeCount = static_cast<int>(mesh.nodes.size());
 
     // variante numerica: regra de espessura e medida de deformacao (padrao = Lobatto 5 e pico por ponto)
-    const ThicknessIntegration integration = model.numerics.thickness.value_or(ThicknessIntegration::Lobatto5);
-    const ThicknessRule sectionRule = integration == ThicknessIntegration::Simpson5 ? ThicknessRule::SimpsonHalves : ThicknessRule::Lobatto;
-    const int sectionLayers = integration == ThicknessIntegration::Lobatto9 ? 9 : 5;
+    const ThicknessIntegration integration = model.numerics.thickness.value_or(kDefaultThicknessIntegration);
+    const bool simpson = integration == ThicknessIntegration::Simpson5 || integration == ThicknessIntegration::Simpson9;
+    const bool ninePoints = integration == ThicknessIntegration::Lobatto9 || integration == ThicknessIntegration::Simpson9;
+    const ThicknessRule sectionRule = simpson ? ThicknessRule::SimpsonHalves : ThicknessRule::Lobatto;
+    const int sectionLayers = ninePoints ? 9 : 5;
     const StrainMeasureKind measure = criterion.strainMeasure.value_or(kDefaultStrainMeasure);
     out.numerics.weldRotationSpring = model.numerics.weldRotationSpring;
-    out.numerics.thicknessRule = integration == ThicknessIntegration::Lobatto9 ? "lobatto9" : (integration == ThicknessIntegration::Simpson5 ? "simpson5" : "lobatto5");
+    out.numerics.thicknessRule = std::string(simpson ? "simpson" : "lobatto") + (ninePoints ? "9" : "5");
     out.numerics.strainMeasure = measure == StrainMeasureKind::NonlocalMean ? "equivalentPlasticNonlocalMean"
                                  : (measure == StrainMeasureKind::ElementMean ? "equivalentPlasticElementMean" : "equivalentPlasticPointPeak");
     out.numerics.strainLimit = *criterion.strainLimit;
@@ -564,6 +566,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     settings.minimumIncrement = 1e-7;
     settings.maximumIterations = 40;
     settings.preloadIncrements = 0;
+    if (!combined) {
+        settings.extent = 3.0;   // deslocamento imposto de ate 30 % do vao quando o criterio ainda nao foi atingido em 10 %
+    }
     for (const auto &g : model.boltGroups) {
         if (g.preload.value_or(0.0) > 0.0) {
             settings.preloadIncrements = 4;
@@ -807,8 +812,11 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     out.assumptions.push_back(std::string("criterio ") + (product ? "NBR 8800 (produto)" : "EN (comparacao)") + ": deformacao plastica equivalente de "
                               + text("%g %%", 100.0 * strainLimit)
                               + (measure == StrainMeasureKind::NonlocalMean ? " na media nao local (raio t/2)" : (measure == StrainMeasureKind::ElementMean ? " na media por elemento" : " no pico por ponto")) + (criterion.provisional ? " (PROVISORIO)" : ""));
-    out.assumptions.push_back("PROVISORIO: integracao na espessura " + std::string(integration == ThicknessIntegration::Simpson5 ? "Simpson" : "Lobatto") + " de "
+    out.assumptions.push_back("PROVISORIO: integracao na espessura " + std::string(simpson ? "Simpson" : "Lobatto") + " de "
                               + std::to_string(sectionLayers) + " pontos; incremento maximo de deformacao de 1 ey");
+    if (integration == ThicknessIntegration::Lobatto5) {
+        out.assumptions.push_back("opcao rapida (Lobatto de 5 pontos): na secao plastificada M / Mpl = 0,913, contra 1,000 do padrao (Simpson de 5 pontos)");
+    }
     if (model.meshRule.maximumElementSize) {
         out.assumptions.push_back((model.meshRule.provisional ? std::string("PROVISORIO: ") : std::string()) + "regra de malha: elementos de ate "
                                   + text("%g mm", *model.meshRule.maximumElementSize) + "; " + model.meshRule.declaredBias);

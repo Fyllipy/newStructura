@@ -617,8 +617,8 @@ void variants()
     fs::path job = jobFolder("variante-padrao", defaults.dump());
     Run r = run(job);
     Json out = readResult(job);
-    check(r.exit == 0 && out["version"] == 3 && out["variant"]["thicknessRule"] == "lobatto5" && out["variant"]["strainMeasure"] == "equivalentPlasticPointPeak"
-              && out["variant"]["strainLimit"] == 0.05, "resultado do padrao: variante lobatto5 / pico por ponto / 5 %");
+    check(r.exit == 0 && out["version"] == 3 && out["variant"]["thicknessRule"] == "simpson5" && out["variant"]["strainMeasure"] == "equivalentPlasticPointPeak"
+              && out["variant"]["strainLimit"] == 0.05, "resultado do padrao: variante simpson5 / pico por ponto / 5 %");
     job = jobFolder("variante-escolhida", json.dump());
     r = run(job);
     out = readResult(job);

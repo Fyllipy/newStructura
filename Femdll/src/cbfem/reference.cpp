@@ -253,7 +253,7 @@ std::vector<double> referenceFeatures(const JointModel &m)
         f.insert(f.end(), 3, -1.0);
     }
     f.insert(f.end(), {code(m.criterion.strainMeasure), opt(m.criterion.strainLimit), code(m.criterion.mode), opt(m.criterion.gammaPlate), opt(m.criterion.gammaConnector),
-                       opt(m.criterion.gammaWeld), opt(m.criterion.betaWeld), m.numerics.thickness ? static_cast<double>(*m.numerics.thickness) : -1.0,
+                       opt(m.criterion.gammaWeld), opt(m.criterion.betaWeld), static_cast<double>(m.numerics.thickness.value_or(kDefaultThicknessIntegration)),
                        m.numerics.weldRotationSpring ? 1.0 : 0.0, opt(m.mesh.elementSize), opt(m.mesh.secondaryElementSize), static_cast<double>(m.mesh.holeDivisions),
                        static_cast<double>(m.mesh.radialDivisions), opt(m.meshRule.maximumElementSize)});
     f.push_back(m.contacts.empty() ? -1.0 : opt(m.contacts[0].penaltyFactor));
