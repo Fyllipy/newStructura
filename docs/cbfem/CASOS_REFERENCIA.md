@@ -27,6 +27,16 @@ Dados (livro CBFEM 5.1, modo comparação): bf = 300, w = 165, tw = 20, b = 100,
 
 (Modo 1 sem arruela, método 1: 38,41 / 153,63 / 369,58 kN; a escolha do método 2 é a do cálculo de referência já usado nos testes do T-stub.)
 
+**NBR 8800:2024, 6.3.5.4 (placa flexível, modo produto), ao lado da EN.** Inversão da espessura mínima (p. 90), Ft,Rd = 0,75 Ab fub / γa2 = 201,06 kN, p = 100, b = 72,5, a = 67,5:
+
+| tf | EN, comparação (kN) | NBR, produto (kN) | NBR placa rígida 6.3.5.3 (kN) |
+|---|---|---|---|
+| 10 | 44,46 | 47,06 | 27,05 |
+| 20 | 177,85 | 188,25 | 108,19 |
+| 30 | 304,86 | 333,54 | 243,43 |
+
+A NBR cobre a força no parafuso com alavanca e a espessura da placa. O **mecanismo plástico da mesa** com comprimentos efetivos (modos 1 a 3 e leff de 6.2.4 a 6.2.6) só está na EN.
+
 ### 1.2 Chapa de extremidade, uma linha de parafusos tracionados
 T-stub equivalente: chapa t = 16, bf = 200, w = 100, alma da viga tw = 8,5, leff = 120, a = 6, fy = 355, M20 8.8 (As = 245, fub = 800), arruela 37 mm.
 m = 38,96; e = 50,00; n = 48,70; Mpl = 2 726 400 N·mm; modo 1 = 339,06; modo 2 = 219,00; modo 3 = 282,24 → **219,00 kN, modo 2**.
@@ -48,13 +58,29 @@ m = 38,96; e = 50,00; n = 48,70; Mpl = 2 726 400 N·mm; modo 1 = 339,06; modo 2 
 
 **Conclusão:** a capacidade vem do Ft,Rd do parafuso (calculado pelo gerador, com a área do M20 e fub 800), não de C1 e C2; ±25 % em qualquer um muda a capacidade em no máximo 0,11 % e a rigidez inicial em nada (1,025e5 em todas as linhas); o modo de falha não muda. O caso continua VALIDADO (+3,98 %), com a premissa dos coeficientes do M24 declarada e sem efeito mensurável.
 
+**NBR 8800:2024, ao lado da EN (modo produto):** 6.3.5.4 dá 246,45 kN para a placa e o parafuso, e a solda (6.2) dá 230,4 kN, que governa; a EN, em comparação, dá 219,00 kN (modo 2). Os leff da linha são da EN.
+
 ### 1.3 Solda em filete a 0°, 45° e 90° (NBR 8800:2024, Tabela 9, modo produto)
 Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator direcional: Rd = 0,6 fw a L / γw2 = 0,6 · 485 · 8 · 30 / 1,35 = **51,733 kN**, independente da direção da linha.
 
 **O que este caso valida e o que não valida (Adendo 10, 1.3a).** A capacidade do elemento de solda é calibrada pela MESMA fórmula do cálculo manual (Y = 0,6 fw / γw2 na garganta). Por isso a diferença de 0,00 % NÃO é independência e NÃO valida a resistência do material da solda. O caso valida só (i) a distribuição dos comprimentos tributários (soma exata do trecho, em qualquer ângulo) e (ii) o caminho de carga da chapa soldada até o cordão, sem perda nem ganho de resistência pela malha ou pela ligação ao nó da base.
 
 ### 1.4 Emenda parafusada em cisalhamento (EN 1993-1-8, Tab. 3.4)
-2 × M16 8.8 em cisalhamento simples, As = 157: Fv,Rd = 0,6 fub As / γM2 = 60,288 kN por parafuso → **120,576 kN**. A NBR 8800:2024 não foi usada porque o caso é de comparação (EN) com as mesmas entradas do teste existente.
+2 × M16 8.8 em cisalhamento simples; chapas de 20 mm, fu = 490, furo 18, distância livre do furo à borda na direção da força ℓf = 21 mm.
+
+**Norma de referência: a NBR 8800:2024 cobre** (parafuso em cisalhamento e pressão de contato são 6.3.3.2 e 6.3.3.3). Modo produto, γa2 = 1,35, Ab = 201,06 mm² (p. 84):
+
+| Leitura | Fórmula | Por parafuso (kN) | Ligação (kN) | CBFEM produto (kN) |
+|---|---|---|---|---|
+| Rosca no plano de corte (6.3.3.2-a) | 0,45 Ab fub / γa2 | 53,62 | **107,23** | 102,79 informado (−4,1 %); último passo 107,31 |
+| Rosca fora do plano (6.3.3.2-b) | 0,56 Ab fub / γa2 | 66,72 | **133,45** | 128,26 informado (−3,9 %); último passo 133,53 |
+| Pressão de contato, deformação limitada (6.3.3.3-a, p. 85) | 1,2 ℓf t fu / γa2 ≤ 2,4 db t fu / γa2 | 182,93 | 365,87 (não governa) | não verificada pelo CBFEM |
+
+O CBFEM recebe o coeficiente (0,45 ou 0,56) e a área como **dados de entrada**; portanto ele confirma a distribuição entre os parafusos e o caminho de carga, não a resistência do parafuso. A pressão de contato não é verificada pelo modelo: fica por conta do cálculo manual.
+
+A diferença entre o valor informado e o do último passo é erro de interpolação: os passos são largos (fator 0,90 → 1,07) e a lei do parafuso tem uma quina no patamar. Não corrigido.
+
+Comparação (EN 1993-1-8, Tab. 3.4, γM2 = 1,25, As = 157): Fv,Rd = 0,6 fub As / γM2 = 60,288 kN por parafuso → 120,576 kN.
 
 ### 1.5 Base de pilar tracionada, sem efeito alavanca (EN 1993-1-8, 6.2.4 e Tab. 6.2; gerador `buildBasePlate`)
 Uma alma (tw = 12) sobre placa de base tp = 30, bf = 300, leff = 100, chumbadores M24 (As = 353, fub = 800) a 165 mm, Lb = 450 mm, filete a = 10, fy = 235, apoio com Ec = 30000 e profundidade 200 mm. m = 0,5 (165 − 12) − 0,8 √2 · 10 = 65,19 mm; Mpl = 5 287 500 N·mm; Lb* = 8,8 m³ As / (leff tp³) = 319 mm < Lb, logo a norma dispensa a alavanca: F = min(2 Mpl/m; 2 Ft,Rd; N da alma) = min(**162,23**; 406,66; 282,00) kN, modo 1-2.
@@ -72,6 +98,17 @@ Diagnóstico (chumbador e apoio variados; não são casos de referência):
 | 40 | 450 | 200 | 293,11 | +1,6 % (governa a alma; +3,9 % sobre N da alma) | 1,000 |
 
 Leitura: a diferença vem principalmente do efeito alavanca, que o modelo desenvolve mesmo com Lb > Lb* (a fórmula da norma o despreza); sem alavanca restam +13 %, ainda fora da tolerância. A placa de 40 mm não valida a flexão da placa (quem governa é a alma) e por isso **não** foi registrada como caso validado. O teste `base-pilar` checa que o resultado fica entre 2 Mpl/m e 4 Mpl/m e que, com chumbador muito longo, a alavanca some (diferença < 15 %); esses limites foram escolhidos **depois** de ver os números.
+
+**NBR 8800:2024, ao lado da EN.** O caso está **fora de 6.7** (ver 1.6-c). Aplicando 6.3.5 como regra geral à placa (p = 100, b = 76,5, a = 67,5, fu = 360, γa1 = 1,10):
+
+| Norma | Resistência (kN) | O que é |
+|---|---|---|
+| EN, sem alavanca (6.2.6.11(2)) | 162,23 | mecanismo plástico da mesa |
+| NBR 6.3.5.3, placa rígida | 228,33 | carga até a qual a alavanca pode ser desprezada |
+| NBR 6.3.5.4, placa flexível | 324,28 | placa e chumbador, com alavanca |
+| NBR, alma (leff tw fy / γa1) | 256,36 | limita o conjunto |
+
+Pela NBR o conjunto vale **256,36 kN** (governa a alma) e a placa é verificada **com** alavanca, o contrário do que a EN 6.2.6.11(2) manda para placas de base. A 6.7, que é a regra da NBR para bases, não usa alavanca, mas não cobre esta geometria. Qual das duas leituras vale é decisão de engenharia do dono.
 
 **Fora do escopo:** resistência do concreto, arrancamento e ancoragem (o modelo declara "verificar o concreto à parte"); pilar H completo (o núcleo não tem solda alma–mesa); momento na base; chumbador em cisalhamento.
 
@@ -155,29 +192,96 @@ Manual (6.7.2.2 d e e): m = (ℓx − 0,95 d) / 2 = 83,75; Ft,Sd = N/nb + M/(a n
 
 **Atualização (Adendo 13, R3):** as seções 1.5 a 1.7 foram medidas com o chumbador duas vezes mais rígido que E As / Lb (defeito corrigido). Com a correção o caso do 1.5 dá **254,18 kN (+56,68 %)** e, com o k13, 255,20 kN (+57,30 %; malha 3 mm: 241,71). O veredito não muda: REPROVADO.
 
+### 1.10 Diagnóstico do caso 1.5 (13/12/2026, só entradas; nenhum parâmetro do projeto alterado)
+
+Rodado com o `cbfem_host` sobre entradas montadas fora do repositório. A entrada do caso reproduz os 254,18 kN.
+
+**(1) Onde está a deformação plástica no estado limite** (maior pico por ponto em cada região, em %; o critério é a média não local de 5 %):
+
+| Região | Lb 450 (254,18 kN) | Lb 267 (257,49 kN) |
+|---|---|---|
+| **Pé da solda** (v = 19,3; junto ao plano do chumbador, u = 1,9) | **7,63** | **7,63** |
+| Resto da placa (u = 48) | 1,83 | 1,79 |
+| Linha da alma (sob a alma) | 0,04 | 0,04 |
+| Borda do furo | 0,04 | 0,05 |
+| Alma | 0,02 | 0,03 |
+
+**(2) tp = 20 mm**, contra o ramo com alavanca (4 Mpl/m = 144,2 kN; método 2, com arruela de 44: 165,8 kN):
+
+| Lb (mm) | CBFEM (kN) | Contra 4 Mpl/m | Contra método 2 | 2 F_chumbador / F | Pé da solda / furo (%) |
+|---|---|---|---|---|---|
+| 267 | 152,28 | +5,6 % | −8,2 % | 1,50 | 7,64 / 2,05 |
+| 257 | 152,35 | +5,6 % | −8,1 % | 1,50 | 7,64 / 2,08 |
+
+(A fórmula 8d + 30 + tp + 5 + meia porca dá 257 para tp = 20; 267 é o valor para tp = 30.)
+
+**(3) Flexão de placa, t = 30, comprimento 200, momento puro; M/Mpl no centro com 5 % de deformação plástica:**
+
+| Integração na espessura | b = 100 | b = 300 (10 tp) | b = 900 | 300 / 100 |
+|---|---|---|---|---|
+| Lobatto 5 (**padrão**) | 0,984 | 1,056 | 1,077 | 1,073 |
+| Simpson 5 | 1,075 | 1,153 | 1,177 | 1,072 |
+| Lobatto 9 | 1,051 | 1,127 | 1,150 | 1,072 |
+
+Teoria para estado plano de deformação: 1,155 × 1,019 (encruamento) = 1,177, atingido pela placa de 900 com Simpson. Em b = 300 as bordas livres ainda pesam.
+
+**Achado: a integração padrão subestima o momento plástico.** Com a seção toda plastificada, Lobatto de 5 pontos integra |z| como 0,913 em vez de 1,000. Efeito nos casos:
+
+| Caso | Lobatto 5 (padrão) | Simpson 5 | Lobatto 9 |
+|---|---|---|---|
+| T-stub tf = 20 (manual 177,85) | 173,50 (−2,4 %) VALIDADO | 187,09 (+5,2 %) ATENÇÃO | 183,40 (+3,1 %) |
+| Base tp = 30, Lb 450 | 254,18 | 263,25 | 260,89 |
+| Base tp = 20, Lb 267 (método 2: 165,8) | 152,28 (−8,2 %) | 165,91 (+0,1 %) | 162,16 (−2,2 %) |
+
+Parte da concordância do T-stub com o manual vem de dois erros que se compensam. tf = 10 e tf = 30 não foram medidos com as outras regras.
+
+**(4) Rigidez do chumbador.** EN 1993-1-8, Tab. 6.11, p. 96: k16 = 1,6 As/Lb com alavanca e 2,0 As/Lb sem, para a fila. O R3 usa E As / Lb por chumbador; com dois na fila dá 2,0 E As / Lb, igual ao valor sem alavanca. O 1,6 é 20 % menor porque o método dos componentes embute a alavanca na rigidez; no CBFEM ela é calculada pelo contato, então não se aplica a redução. A página não diz que a fila tem dois: é a leitura adotada no R3.
+
+**(5) Reclassificação com as duas colunas** (Lb pela definição da EN = 267 mm ≤ Lb* = 318,7, há alavanca pelo critério da Tab. 6.11):
+
+| Caso | CBFEM (kN) | Sem alavanca: 162,23 | Com alavanca: 282,00 (governa a alma) |
+|---|---|---|---|
+| Lb 450 (dado do caso) | 254,18 | +56,7 % REPROVADO | −9,9 % |
+| Lb 267 (definição da EN) | 257,49 | +58,7 % REPROVADO | −8,7 % |
+
+Com alavanca, a diferença fica na faixa de ATENÇÃO, mas o modo não coincide (CBFEM: placa; manual: alma); contra a placa sozinha (modo 2, 286,57) dá −10,1 %. **Não passa a VALIDADO.** A EN 6.2.6.11(2) continua mandando desprezar a alavanca na espessura da placa de base, por isso o veredito oficial não foi mudado.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
 
-| Caso | Referência (kN) | CBFEM (a) | CBFEM (b) | CBFEM (c) | Modo CBFEM / manual | Veredito (b) |
-|---|---|---|---|---|---|---|
-| T-stub tf10 (4 mm, regra provisória) | 44,46 | 45,15 (+1,54 %) | 46,72 (+5,08 %) | 46,91 (+5,51 %) | mesa / 1 | ATENÇÃO |
-| T-stub tf10, malha 3 mm | 44,46 | 44,20 (−0,60 %) | 46,52 (+4,62 %) | 46,13 (+3,76 %) | mesa / 1 | VALIDADO |
-| T-stub tf20 | 177,85 | 168,66 (−5,17 %) | 173,50 (−2,44 %) | 174,26 (−2,02 %) | mesa / 1 | VALIDADO |
-| T-stub tf20, malha 3 mm | 177,85 | 165,38 (−7,01 %) | 172,95 (−2,76 %) | 171,62 (−3,50 %) | mesa / 1 | VALIDADO |
-| T-stub tf30 | 304,86 | 314,11 (+3,03 %) | 317,03 (+3,99 %) | 317,03 (+3,99 %) | parafuso / 2 | VALIDADO |
-| Chapa de extremidade (1 linha) | 219,00 | 227,72 (+3,98 %) | 227,72 (+3,98 %) | 227,72 (+3,98 %) | parafuso / 2 | VALIDADO |
-| Solda em filete 0° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
-| Solda em filete 45° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
-| Solda em filete 90° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO |
-| Emenda 2 × M16 (cisalhamento) | 120,576 | 119,54 (−0,86 %) | — | — | parafuso / parafuso | VALIDADO |
-| Base de pilar tracionada tp30 (1.5 e 1.6) | 162,23 (sem alavanca, EN 6.2.6.11(2)) | — | 254,18 (+56,68 %) | — | — / mesa 1-2 | REPROVADO |
+| Caso | Referência (kN) | CBFEM (a) | CBFEM (b) | CBFEM (c) | Modo CBFEM / manual | Veredito (b) | Norma de referência | Modo produto: NBR (kN) / CBFEM (diferença) |
+|---|---|---|---|---|---|---|---|---|
+| T-stub tf10 (4 mm, regra provisória) | 44,46 | 45,15 (+1,54 %) | 46,72 (+5,08 %) | 46,91 (+5,51 %) | mesa / 1 | ATENÇÃO | EN 6.2.4 (mecanismo da mesa); NBR 6.3.5.4 cobre a alavanca | 47,06 / 42,66 (−9,3 %) ATENÇÃO |
+| T-stub tf10, malha 3 mm | 44,46 | 44,20 (−0,60 %) | 46,52 (+4,62 %) | 46,13 (+3,76 %) | mesa / 1 | VALIDADO | EN 6.2.4 (mecanismo da mesa); NBR 6.3.5.4 cobre a alavanca | 47,06 / 42,66 (−9,3 %) ATENÇÃO |
+| T-stub tf20 | 177,85 | 168,66 (−5,17 %) | 173,50 (−2,44 %) | 174,26 (−2,02 %) | mesa / 1 | VALIDADO | idem | 188,25 / 159,96 (−15,0 %) REPROVADO |
+| T-stub tf20, malha 3 mm | 177,85 | 165,38 (−7,01 %) | 172,95 (−2,76 %) | 171,62 (−3,50 %) | mesa / 1 | VALIDADO | idem | 188,25 / 159,96 (−15,0 %) REPROVADO |
+| T-stub tf30 | 304,86 | 314,11 (+3,03 %) | 317,03 (+3,99 %) | 317,03 (+3,99 %) | parafuso / 2 | VALIDADO | idem | 333,54 / 306,75 (−8,0 %) ATENÇÃO |
+| Chapa de extremidade (1 linha) | 219,00 | 227,72 (+3,98 %) | 227,72 (+3,98 %) | 227,72 (+3,98 %) | parafuso / 2 | VALIDADO | EN 6.2.4 (mecanismo); NBR 6.3.5.4 (alavanca) e 6.2 (solda) | 230,4 / 201,20 (−12,7 %) REPROVADO |
+| Solda em filete 0° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO | NBR 8800:2024, Tab. 9 (cobre) | o próprio caso é NBR |
+| Solda em filete 45° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO | NBR 8800:2024, Tab. 9 (cobre) | o próprio caso é NBR |
+| Solda em filete 90° | 51,733 | 51,733 (0,00 %) | — | — | solda / solda | VALIDADO | NBR 8800:2024, Tab. 9 (cobre) | o próprio caso é NBR |
+| Emenda 2 × M16 (cisalhamento) | 120,576 | 119,54 (−0,86 %) | — | — | parafuso / parafuso | VALIDADO | NBR 6.3.3.2 e 6.3.3.3 (cobre); EN Tab. 3.4 só como comparação | ver 1.4 |
+| Base de pilar tracionada tp30 (1.5 e 1.6) | 162,23 (sem alavanca, EN 6.2.6.11(2)) | — | 254,18 (+56,68 %) | — | — / mesa 1-2 | REPROVADO | fora de NBR 6.7; EN 6.2.4/6.2.6; NBR 6.3.5 (alavanca) como regra geral | 256,36 / 243,97 (−4,8 %), governa a chapa |
+
+As colunas anteriores são do **modo comparação** (γ da EN). A última é do **modo produto** (γa1 = 1,10; γa2 = 1,35; Abe = 0,75 Ab) e prevalece onde a NBR cobre.
 
 Soldas e emenda não dependem da medida de deformação do plano da chapa (governam a solda e o parafuso); as colunas (b) e (c) só se aplicam aos casos em que a chapa participa.
 
 **Explicação do ATENÇÃO (tf10, malha da regra, medidas (b)/(c)):** a diferença de +5,08 % passa o limite de 5 % por 0,08 ponto percentual. Com a malha de 3 mm o mesmo caso dá +4,62 %. A regra de malha provisória (4 mm) já declara viés de cerca de +7 % contra a segurança em saída (ver RELATORIO_G1A.md); a diferença contra o cálculo manual está dentro dessa declaração. Não é erro do modo de falha (mesa, modo 1, igual ao manual).
 
 **tf30:** no CBFEM (b) e (c) governa o parafuso, no manual o modo 2 (chapa e parafuso juntos): consistente, e com (a) governa a mesa por 1 % de diferença na carga. O manual dá modo 2, que admite os dois.
+
+### 2.1 O que a NBR 8800:2024 não cobre nestes casos
+
+Onde a NBR não cobre, a referência declarada é a EN:
+
+1. Mecanismo plástico da mesa e da chapa em flexão (modos 1 a 3) e comprimentos efetivos leff: EN 1993-1-8, 6.2.4 a 6.2.6. A NBR traz a alavanca por larguras tributárias (6.3.5.2), sem padrões de linhas de plastificação.
+2. Rigidezes dos componentes (k5 a k19): EN 1993-1-8, Tab. 6.11. A NBR remete à EN (6.1.2.1).
+3. Base de pilar fora de 6.7 (uma alma, dois chumbadores, chumbador que não é A36): EN 1993-1-8, 6.2.6, justificado por 6.1.1.3.
+4. Critério de deformação plástica de 5 % e a análise por elementos finitos das chapas: EN 1993-1-5, Anexo C.
+
+A lista vale para os casos desta memória; não é um levantamento de toda a norma.
 
 ## 3. Viés por medida (2.2)
 
