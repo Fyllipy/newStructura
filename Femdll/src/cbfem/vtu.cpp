@@ -117,7 +117,17 @@ bool writeVtu(const std::string &path, const JointModel &model, const JointFe &f
     xml << field(appended.array("Int32", "structura.cbfem.fields.version", 1, version), 1);
     xml << field(appended.array("UInt8", "structura.cbfem.notes", 1, text), text.size());
     xml << "</FieldData>\n<Piece NumberOfPoints=\"" << points.size() / 3 << "\" NumberOfCells=\"" << types.size() << "\">\n";
-    xml << "<PointData>\n" << appended.array("Float64", "displacement", 3, displacement) << "</PointData>\n<CellData>\n";
+    xml << "<PointData>\n" << appended.array("Float64", "displacement", 3, displacement);
+    if (fe.bucklingMode.size() >= static_cast<Eigen::Index>(6 * mesh.nodes.size())) {
+        std::vector<double> mode(points.size(), 0.0);   // os nos extras dos parafusos ficam nulos
+        for (std::size_t n = 0; n < mesh.nodes.size(); ++n) {
+            for (int d = 0; d < 3; ++d) {
+                mode[3 * n + static_cast<std::size_t>(d)] = fe.bucklingMode(static_cast<Eigen::Index>(6 * n) + d);
+            }
+        }
+        xml << appended.array("Float64", "bucklingMode", 3, mode);
+    }
+    xml << "</PointData>\n<CellData>\n";
     xml << appended.array("Float64", "vonMisesMax", 1, mises) << appended.array("Float64", "equivalentPlasticStrain", 1, plastic)
         << appended.array("Float64", "principalMembraneStrain", 1, membrane) << appended.array("Float64", "contactPressure", 1, pressure)
         << appended.array("Float64", "utilization", 1, utilization) << appended.array("Float64", "connectorForce", 1, force)

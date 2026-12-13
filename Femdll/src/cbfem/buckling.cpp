@@ -80,7 +80,7 @@ bool condense(const AnalysisModel &m, double factor, Condensed &out, std::string
 
 } // namespace
 
-BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceFactor)
+BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceFactor, double preload)
 {
     BucklingResult out;
     const int n = 6 * model.nodeCount;
@@ -113,7 +113,7 @@ BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceF
                 local(i) = u(element->dofs[i]);
             }
             evaluation.converged = true;
-            element->evaluate(local, Stage {}, evaluation);
+            element->evaluate(local, Stage {preload, false}, evaluation);
             if (!evaluation.converged || !evaluation.force.allFinite()) {
                 out.message = "estado de referencia: um elemento nao convergiu";
                 return out;
@@ -130,6 +130,13 @@ BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceF
         stiffness = transposed * full * c.map;
         stiffness = Sparse(0.5 * (stiffness + Sparse(stiffness.transpose())));
         const Eigen::VectorXd residual = transposed * (load - internal);
+        out.referenceInternal = internal;
+        for (const auto &constraint : model.constraints) {
+            for (const auto &[dof, weight] : constraint.terms) {
+                out.referenceInternal(dof) += weight * internal(constraint.dependent);
+            }
+            out.referenceInternal(constraint.dependent) = 0.0;
+        }
         if (iteration > 0 && residual.norm() <= 1e-6 * std::max((transposed * internal).norm() + (transposed * load).norm(), 1e-9)) {
             converged = true;
             break;
@@ -183,7 +190,7 @@ BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceF
     }
 
     // B x = mu K x, maiores |mu| por subespaco; lambda = 1 / mu para mu > 0
-    const int block = std::min(free, std::max(2 * count + 8, 24));
+    const int block = std::min(free, std::max(2 * count + 6, 8));
     Eigen::MatrixXd x(free, block);
     unsigned seed = 12345u;
     for (int j = 0; j < block; ++j) {
@@ -210,7 +217,7 @@ BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceF
         mu = ritz.eigenvalues();   // crescentes
         x = basis * ritz.eigenvectors();
         const double top = mu(block - 1);
-        if (iteration > 3 && std::abs(top - previous) <= 1e-9 * std::max(std::abs(top), 1e-30)) {
+        if (iteration > 3 && std::abs(top - previous) <= 1e-6 * std::max(std::abs(top), 1e-30)) {
             break;
         }
         previous = top;

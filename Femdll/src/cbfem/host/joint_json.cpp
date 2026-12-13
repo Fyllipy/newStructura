@@ -691,6 +691,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     }
     j["utilization"] = r.utilization;
     j["loadFactorAtLimit"] = r.loadFactorAtLimit;
+    if (r.alphaCr > 0.0) {
+        j["alphaCr"] = r.alphaCr;
+    }
     j["governing"] = {{"component", r.governingComponent}};
     j["initialStiffness"] = r.initialStiffness;
     j["equilibriumError"] = r.equilibriumError;
@@ -716,6 +719,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         Json curve = curveJson(c.curve);
         j["cases"].push_back({{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization}, {"loadFactorAtLimit", c.loadFactorAtLimit},
                               {"governing", {{"component", c.governingComponent}}}, {"equilibriumError", c.equilibriumError}, {"bolts", bolts}, {"curve", curve}});
+        if (c.alphaCr > 0.0) {
+            j["cases"].back()["alphaCr"] = c.alphaCr;
+        }
         if (c.rigidity.valid) {
             j["cases"].back()["rigidity"] = rigidityJson(c.rigidity, classification);
         }

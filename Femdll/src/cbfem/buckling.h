@@ -14,10 +14,12 @@ struct BucklingResult {
     std::string message;
     std::vector<double> factors;            ///< multiplicadores das cargas do modelo, crescentes, so os positivos
     std::vector<Eigen::VectorXd> modes;     ///< 6 por no, maior translacao = 1; na ordem de `factors`
+    Eigen::VectorXd referenceInternal;      ///< forcas internas do estado de referencia, ja condensadas
 };
 
 /// `referenceFactor` e o fator das cargas e deslocamentos impostos no estado de referencia (deve ficar elastico).
 /// Os elementos sao avaliados sem `commit`: o historico deles nao muda.
-BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceFactor = 1.0);
+/// `preload` multiplica a protensao no estado de referencia (0 = fora da flambagem: ela nao cresce com o fator).
+BucklingResult linearBuckling(AnalysisModel &model, int count, double referenceFactor = 1.0, double preload = 1.0);
 
 } // namespace cbfem

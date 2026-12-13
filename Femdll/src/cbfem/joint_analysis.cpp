@@ -1,4 +1,5 @@
 #include "joint_analysis.h"
+#include "buckling.h"
 #include "coupling.h"
 #include "strain_measure.h"
 
@@ -596,6 +597,31 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
         return state;
     };
+    // flambagem linear (antes da analise nao linear: os elementos ainda sem historico). Protensao fora.
+    {
+        const double reference = combined ? 1e-3 : 1e-4;
+        const BucklingResult buckling = linearBuckling(analysis, 1, reference, 0.0);
+        if (buckling.ok && !buckling.factors.empty()) {
+            double multiplier = buckling.factors.front();
+            if (!combined) {   // o fator e do deslocamento imposto: converte para fator de carga pela reacao
+                double reaction = 0.0;
+                for (const int dof : fe.loadedDofs) {
+                    reaction += buckling.referenceInternal(dof);
+                }
+                multiplier *= fe.loadSign * reaction / reference / fe.reference;
+            }
+            if (multiplier > 0.0) {
+                out.alphaCr = multiplier;
+                fe.bucklingMode = buckling.modes.front();
+                if (multiplier < 15.0) {
+                    out.assumptions.push_back(text("flambagem linear: alphaCr = %.2f, abaixo de 15: efeitos de 2a ordem podem ser relevantes (informativo, nao altera o resultado)", multiplier));
+                }
+            }
+        } else if (!buckling.ok) {
+            out.assumptions.push_back("flambagem linear nao avaliada: " + buckling.message);
+        }
+    }
+
     out.solver = analyze(analysis, settings, [&](const StepRecord &record, const Eigen::VectorXd &u, const Eigen::VectorXd &internal) {
         double reaction = 0.0;
         for (const int dof : fe.loadedDofs) {
@@ -839,6 +865,7 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         r.governingComponent = each[c].governingComponent;
         r.maxPlateStrain = each[c].maxPlateStrain;
         r.equilibriumError = each[c].equilibriumError;
+        r.alphaCr = each[c].alphaCr;
         r.curve = each[c].curve;
         r.bolts = each[c].bolts;
         r.rigidity = each[c].rigidity;

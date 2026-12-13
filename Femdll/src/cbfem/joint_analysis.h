@@ -46,6 +46,7 @@ struct JointCaseResult {
     std::string governingComponent;
     double maxPlateStrain {0.0};
     double equilibriumError {0.0};
+    double alphaCr {0.0};   ///< fator critico da flambagem linear sobre as cargas; 0 = nao calculado ou sem compressao
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
     RigidityResult rigidity;   ///< curva momento-rotacao, quando o caso tem momento
@@ -63,6 +64,7 @@ struct JointResult {
     JointStatus status {JointStatus::Failed};
     std::vector<Issue> issues;            ///< motivo quando Unverifiable
     std::string failure;                  ///< motivo quando Failed
+    double alphaCr {0.0};                 ///< flambagem linear do caso governante; 0 = nao calculado ou sem compressao
     /// Adendo 10, 1.2: falso SOMENTE se o modelo veio de gerador, esta no dominio de um caso de referencia e o veredito desse caso e VALIDADO.
     bool indicative {true};
     ReferenceAssessment reference;        ///< caso de referencia mais proximo, dominio e motivo
@@ -91,6 +93,7 @@ struct JointFe {
     std::vector<ShellElement *> shells;      ///< na ordem de mesh.quads
     std::vector<ContactElement *> contacts;
     std::vector<int> contactNode;
+    Eigen::VectorXd bucklingMode;   ///< primeiro modo de flambagem linear (vazio = nao calculado)
     std::vector<double> contactArea;
     struct Bolt {
         BoltElement *element;

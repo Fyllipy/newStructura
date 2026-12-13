@@ -150,3 +150,9 @@ Antes: sem nenhum par de nós coincidentes o caso era "LIMITE DO METODO". Agora 
 Opção `numerics.loadEdgeCondensed` (desligada): a borda carregada com momento ou resultante é presa ao nó mestre por restrição exata, com a mesma cinemática do elo rígido por penalidade.
 **Medido no momento puro A2.1:** Mrd/Mp 1,057477 nos dois (variação 0,0000 %); rigidez inicial 8,81665e8 contra 8,81661e8.
 **Conclusão:** a penalidade não é a causa dos 5,7 % acima de Mp; com as sondas já feitas (sem encruamento e limite 1 %: 1,0014), o excesso vem do encruamento e do limite de deformação. Padrão sem mudança.
+
+## Flambagem linear (Adendo 14 S2)
+
+(K + λ Kg) φ = 0, com Kg das tensões de membrana (elásticas) das cascas, gradientes de u, v e w; K com as restrições condensadas exatamente; iteração por subespaço em Eigen (sem ARPACK, MKL nem Spectra). `alphaCr` no `result.json` (por caso e do governante) e o 1º modo no VTU (`bucklingMode`). Abaixo de 15, só um aviso informativo; o resultado não muda.
+**Validação:** placa apoiada comprimida (Timoshenko e Gere, k = 4), a/b = 1 e 2: 1,021 → 1,003 → 0,998 da teoria com 8, 16 e 32 elementos na largura. Ligação (chapa em balanço): 1,042 (controle de deslocamento) e 1,050 (carga no nó mestre) de Euler, entre a viga e a chapa larga.
+**Aproximações:** a protensão fica fora (não cresce com o fator); parafusos, soldas e elos não têm rigidez geométrica; o contato vale o do estado de referência. **Custo:** 3 % num grupo de base de pilar.

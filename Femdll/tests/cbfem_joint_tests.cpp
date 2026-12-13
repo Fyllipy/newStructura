@@ -358,6 +358,26 @@ JointModel stackedPlates(bool withBase, double forceZ, double gap, double bx = 0
     return m;
 }
 
+// Adendo 14, S2: alphaCr da ligacao contra Euler (chapa em balanco comprimida), nos dois caminhos de carga
+void jointBuckling()
+{
+    for (const bool combined : {false, true}) {
+        JointModel m = stackedPlates(false, 0.0, 0.0);
+        m.loadCases[0].loads[0].force = {-1000.0, 0.0, combined ? 1e-7 : 0.0};
+        const JointResult r = cbfem::analyzeJoint(m);
+        const cbfem::Plate &p = m.plates[0];
+        const double E = *m.materials[0].E, I = *p.height * std::pow(*p.thickness, 3) / 12.0;
+        const double euler = std::acos(-1.0) * std::acos(-1.0) * E * I / (4.0 * *p.width * *p.width);
+        const std::string path = combined ? "carga no mestre" : "controle de deslocamento";
+        check(r.alphaCr > 0.0, "flambagem da ligacao, " + path + ": alphaCr calculado (" + r.failure + ")");
+        std::printf("[medida] flambagem da ligacao, %s: alphaCr %.4f; Euler %.4f; razao %.4f\n", path.c_str(), r.alphaCr, euler / 1000.0, r.alphaCr * 1000.0 / euler);
+        check(r.alphaCr * 1000.0 / euler > 0.98 && r.alphaCr * 1000.0 / euler < 1.12, "flambagem da ligacao, " + path + ": entre Euler e Euler da chapa larga", r.alphaCr * 1000.0 / euler, 1.0);
+        check(!r.cases.empty() && r.cases[0].alphaCr == r.alphaCr, "flambagem da ligacao, " + path + ": alphaCr tambem no caso");
+        const bool warned = std::any_of(r.assumptions.begin(), r.assumptions.end(), [](const std::string &t) { return t.find("alphaCr") != std::string::npos; });
+        check(warned == (r.alphaCr < 15.0), "flambagem da ligacao, " + path + ": aviso so abaixo de 15");
+    }
+}
+
 void plateContact()
 {
     const JointResult alone = cbfem::analyzeJoint(stackedPlates(false, -5000.0, 0.0));
@@ -3081,6 +3101,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
