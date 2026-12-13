@@ -339,6 +339,42 @@ bool CbfemMainWindow::exportRigidityCsv(const QString &path) const
     return true;
 }
 
+namespace {
+
+/// Origem de um modelo vindo do Structura: ligacoes, barras, esforcos e o que falta informar.
+QString describeSource(const QJsonObject &source)
+{
+    if (source.isEmpty()) {
+        return {};
+    }
+    QStringList lines {QStringLiteral("Origem: nó %1 do projeto").arg(source.value(QLatin1String("nodeId")).toInt())};
+    for (const QJsonValue &v : source.value(QLatin1String("connections")).toArray()) {
+        const QJsonObject c = v.toObject();
+        lines << QStringLiteral("ligação %1 (%2), barra %3").arg(c["id"].toInt()).arg(c["typeName"].toString()).arg(c["memberId"].toInt());
+    }
+    for (const QJsonValue &v : source.value(QLatin1String("members")).toArray()) {
+        const QJsonObject m = v.toObject();
+        lines << QStringLiteral("barra %1, ponta %2: %3, %4").arg(m["memberId"].toInt()).arg(m["end"].toString(), m["section"].toString(), m["material"].toString());
+    }
+    for (const QJsonValue &v : source.value(QLatin1String("loadCases")).toArray()) {
+        const QJsonObject load = v.toObject();
+        for (const QJsonValue &e : load["members"].toArray()) {
+            const QJsonObject m = e.toObject();
+            QString line = QStringLiteral("%1, barra %2:").arg(load["combination"].toString()).arg(m["memberId"].toInt());
+            for (const char *key : {"N", "Vy", "Vz", "T", "My", "Mz"}) {
+                line += QStringLiteral(" %1=%2").arg(QLatin1String(key), QString::number(m[QLatin1String(key)].toDouble(), 'g', 12));
+            }
+            lines << line;
+        }
+    }
+    for (const QJsonValue &v : source.value(QLatin1String("missing")).toArray()) {
+        lines << QStringLiteral("falta informar: ") + v.toString();
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+} // namespace
+
 bool CbfemMainWindow::openModel(const QString &path)
 {
     QFile file(path);
@@ -355,8 +391,20 @@ bool CbfemMainWindow::openModel(const QString &path)
     m_calculate->setEnabled(!readOnly());
     m_dxf->setEnabled(true);   // nao calcula nada: vale tambem em somente leitura
     m_modelPage->showModel(o);
+    m_sourceText = describeSource(o.value(QLatin1String("source")).toObject());
+    if (!m_sourceText.isEmpty()) {
+        m_modelInfo->setText(m_modelInfo->text() + QLatin1Char('\n') + m_sourceText);
+    }
     m_calculate->setToolTip(readOnly() ? m_license.readOnlyReason() : QString());
     return true;
+}
+
+QJsonObject CbfemMainWindow::hostModel() const
+{
+    QFile in(m_modelPath);
+    QJsonObject model = !m_modelPath.isEmpty() && in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object() : QJsonObject();
+    model.remove(QLatin1String("source"));   // dados do Structura: o host recusa campo desconhecido
+    return model;
 }
 
 bool CbfemMainWindow::exportPlateDxf(const QString &path) const
@@ -375,11 +423,10 @@ bool CbfemMainWindow::calculate()
     if (readOnly() || m_modelPath.isEmpty()) {
         return false;
     }
-    QFile in(m_modelPath);
-    if (!in.open(QIODevice::ReadOnly)) {
+    QJsonObject model = hostModel();
+    if (model.isEmpty()) {
         return false;
     }
-    QJsonObject model = QJsonDocument::fromJson(in.readAll()).object();
     QJsonObject limits = model.value(QLatin1String("limits")).toObject();
     if (!limits.contains(QLatin1String("memoryMB"))) {
         limits.insert(QLatin1String("memoryMB"), 2048);

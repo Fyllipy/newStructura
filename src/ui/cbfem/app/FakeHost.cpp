@@ -15,6 +15,12 @@
 
 int wmain(int argc, wchar_t **argv)
 {
+    if (argc == 3 && std::wstring(argv[1]) == L"--model") {   // aberto pelo lancador com um arquivo
+        const std::wstring file = argv[2];
+        const bool exists = std::ifstream(file).good();
+        std::ofstream("launched.txt") << argc << (exists ? " existe" : " ausente");
+        return 0;
+    }
     // no papel do cbfem_generate: --describe, ou uma pasta com request.json
     if (argc == 2 && std::wstring(argv[1]) == L"--describe") {
         std::cout << R"({"templates":[{"id":"a","label":"Modelo A","fields":[{"name":"w","label":"Largura","unit":"mm"},{"name":"h","label":"Altura","unit":"mm"}]},)"

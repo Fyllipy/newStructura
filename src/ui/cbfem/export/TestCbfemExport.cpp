@@ -1,5 +1,6 @@
 // Exportacao para o CBFEM sobre um projeto sintetico em kN e m: campo a campo; dado ausente sai como falta, nunca zero.
 #include "CbfemExport.h"
+#include "CbfemExportDialog.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -103,6 +104,36 @@ private slots:
         QCOMPARE(chosen[0].toObject()["combination"].toString(), QStringLiteral("C3"));
     }
 
+    void dialog()
+    {
+        CbfemExportDialog d(source());
+        QCOMPARE(d.nodes()->count(), 2);   // so nos com ligacao
+        QCOMPARE(d.nodes()->currentData().toInt(), 36);
+        QCOMPARE(d.connections()->count(), 3);   // todas + duas
+        QCOMPARE(d.combinations()->count(), 3);
+        QCOMPARE(d.request().nodeId, 36);
+        QCOMPARE(d.request().connectionId, 0);
+        QCOMPARE(d.request().choice, CombinationChoice::Critical);
+        QVERIFY(!d.combinations()->isEnabled());
+        d.connections()->setCurrentIndex(1);
+        d.choice()->setCurrentIndex(2);
+        QVERIFY(d.combinations()->isEnabled());
+        d.combinations()->item(2)->setCheckState(Qt::Checked);
+        QCOMPARE(d.request().connectionId, 7);
+        QCOMPARE(d.request().chosen, QStringList {"C3"});
+        d.nodes()->setCurrentIndex(1);
+        QCOMPARE(d.connections()->count(), 2);
+
+        QTemporaryDir dir;
+        QString error;
+        const QString path = writeExport(source(), d.request(), dir.filePath("novo"), &error);
+        QVERIFY2(path.endsWith("no99.cbfem.json"), qPrintable(error));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(QJsonDocument::fromJson(file.readAll()).object()["source"].toObject()["nodeId"].toInt(), 99);
+        QVERIFY(writeExport(source(), {77, 0, CombinationChoice::All, {}}, dir.path(), &error).isEmpty());
+    }
+
     void missing()
     {
         ExportSource stale = source();
@@ -122,5 +153,5 @@ private slots:
     }
 };
 
-QTEST_APPLESS_MAIN(TestCbfemExport)
+QTEST_MAIN(TestCbfemExport)
 #include "TestCbfemExport.moc"

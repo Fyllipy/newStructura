@@ -71,6 +71,9 @@ public:
     [[nodiscard]] QString modelPath() const { return m_modelPath; }
     [[nodiscard]] bool readOnly() const { return !m_license.canCalculate(); }
     [[nodiscard]] FieldMapView *fieldMap() const { return m_map; }
+    /// Texto da origem (modelo vindo do Structura) e o modelo como vai para o host (sem o bloco `source`).
+    [[nodiscard]] QString sourceText() const { return m_sourceText; }
+    [[nodiscard]] QJsonObject hostModel() const;
 
 private:
     void buildHome();
@@ -95,6 +98,7 @@ private:
     ReportPage *m_report {nullptr};
     ModelPage *m_modelPage {nullptr};
     FieldMapView *m_map {nullptr};
+    QString m_sourceText;
     ProgressDialog *m_progress {nullptr};
     QString m_modelPath, m_resultFolder, m_hostExecutable;
     std::optional<RigidityData> m_rigidity;

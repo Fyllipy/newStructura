@@ -476,6 +476,45 @@ private slots:
         QCOMPARE(mark.readAll().trimmed(), QByteArray("1"));   // so o executavel, nenhum argumento
         mark.close();
         QTest::qWait(300);   // o processo falso sai antes de a pasta temporaria ser apagada
+        // Fase D: com um arquivo o modulo recebe --model <arquivo>; desistencia nao abre nada
+        QVERIFY(QFile::remove(dir.filePath("launched.txt")));
+        QFile model(dir.filePath("m com espaço.cbfem.json"));
+        QVERIFY(model.open(QIODevice::WriteOnly));
+        model.close();
+        std::optional<QString> answer;
+        std::unique_ptr<QAction> exporting(createLauncherAction(nullptr, dir.path(), [&answer] { return answer; }));
+        exporting->trigger();
+        QTest::qWait(500);
+        QVERIFY(!QFile::exists(dir.filePath("launched.txt")));
+        answer = model.fileName();
+        exporting->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("launched.txt")), 5000);
+        QTest::qWait(300);
+        QFile second(dir.filePath("launched.txt"));
+        QVERIFY(second.open(QIODevice::ReadOnly));
+        QCOMPARE(second.readAll().trimmed(), QByteArray("3 existe"));
+    }
+
+    void sourceImport()
+    {
+        // D4: o arquivo exportado pelo Structura e aberto com a origem, as ligacoes, os esforcos e o que falta
+        QTemporaryDir dir;
+        QFile f(dir.filePath("no36.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"schema":"structura.cbfem.input","version":3,"typology":"custom","materials":[],"plates":[],
+            "source":{"origin":"structura","nodeId":36,"connections":[{"id":7,"memberId":11,"typeName":"Cantoneira dupla"}],
+            "members":[{"memberId":11,"end":"J","section":"W310x38,7","material":"A572"}],
+            "loadCases":[{"combination":"C1","members":[{"memberId":11,"end":"J","N":106000,"Vy":107000,"Vz":0,"T":0,"My":0,"Mz":111000000}]}],
+            "missing":["materiais das chapas"]}})");
+        f.close();
+        CbfemMainWindow window(parseAppArgs({}), LicenseGate::fromStdinText("x"));
+        QVERIFY(window.openModel(f.fileName()));
+        const QString text = window.sourceText();
+        QVERIFY(text.contains("Origem: nó 36 do projeto"));
+        QVERIFY(text.contains("ligação 7 (Cantoneira dupla), barra 11"));
+        QVERIFY(text.contains("C1") && text.contains("106000") && text.contains("111000000"));
+        QVERIFY(text.contains("materiais das chapas"));
+        QCOMPARE(window.hostModel().contains("source"), false);   // o host nao recebe o bloco
     }
 
     void screenshotWithTolerance()
