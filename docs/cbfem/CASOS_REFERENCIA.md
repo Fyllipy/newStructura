@@ -170,12 +170,12 @@ Manual: inversão da espessura mínima de 6.3.5.4 (ver `REVISAO_MODELAGEM.md`). 
 
 | Caso | NBR placa/parafuso (kN) | NBR solda (kN) | Manual que governa (kN) | CBFEM produto (kN) | Diferença | Veredito |
 |---|---|---|---|---|---|---|
-| T-stub tf = 10 | 47,06 | 320 | 47,06 | 42,66 | −9,3 % | ATENÇÃO |
-| T-stub tf = 20 | 188,25 | 320 | 188,25 | 159,96 | −15,0 % | REPROVADO |
-| T-stub tf = 30 | 333,54 | 432 | 333,54 | 306,75 (parafuso) | −8,0 % | ATENÇÃO |
-| Chapa de extremidade | 246,45 | 230,4 | 230,4 | 201,20 (solda) | −12,7 % | REPROVADO |
+| T-stub tf = 10 | 47,06 | 320 | 47,06 | 46,49 | −1,2 % | VALIDADO |
+| T-stub tf = 20 | 188,25 | 320 | 188,25 | 172,55 | −8,3 % | ATENÇÃO |
+| T-stub tf = 30 | 333,54 | 432 | 333,54 | 314,22 (parafuso) | −5,8 % | ATENÇÃO |
+| Chapa de extremidade | 246,45 | 230,4 | 230,4 | 205,71 (solda) | −10,7 % | REPROVADO |
 
-Todas as diferenças são para menos. Este quadro é do **modo produto pela NBR** e não substitui o quadro da seção 2 (modo comparação, EN).
+Valores medidos com o padrão Simpson 5 (13/12/2026). Com Lobatto 5 eram 42,66 (−9,3 %), 159,96 (−15,0 %), 306,75 (−8,0 %) e 201,20 (−12,7 %). Todas as diferenças seguem para menos. Este quadro é do **modo produto pela NBR** e não substitui o quadro da seção 2 (modo comparação, EN). A última coluna da seção 2 ainda mostra os valores de Lobatto 5.
 
 ### 1.9 Base de pilar DENTRO do escopo da NBR 8800:2024, 6.7 (Adendo 13, R1)
 
