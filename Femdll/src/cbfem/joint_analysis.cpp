@@ -1,4 +1,5 @@
 #include "joint_analysis.h"
+#include "coupling.h"
 #include "strain_measure.h"
 
 #include <algorithm>
@@ -306,7 +307,52 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             const fem::Vec3 unitNormal = normal.normalized();
             const fem::Vec3 onMidPlane = mesh.nodes[b] - (mesh.nodes[b] - base.origin).dot(unitNormal) * unitNormal;   // a chapa soldada nasce na face da base
             const fem::Vec3 point = (obliqueWeld ? onMidPlane : mesh.nodes[a]) + 0.5 * *base.thickness * side;
-            auto element = std::make_unique<WeldElement>(a, b, point - mesh.nodes[a], point - mesh.nodes[b], side, other.axisU, mesh.weldLengths[k][i], law);
+            int anchorNode = a;   // lado da base (weldPairs: primeiro = base, segundo = chapa soldada)
+            fem::Vec3 anchorOffset = point - mesh.nodes[a];
+            if (model.numerics.weldDistributed) {
+                // trecho tributario do cordao (do meio ate o no anterior ao meio ate o seguinte), projetado no plano da base
+                const std::size_t plate = plateIndex(model, w.base);
+                const auto onBase = [&](std::size_t j) {
+                    const fem::Vec3 x = mesh.nodes[obliqueWeld ? mesh.weldPairs[k][j].second : mesh.weldPairs[k][j].first];
+                    return Eigen::Vector2d((x - base.origin).dot(base.axisU.normalized()), (x - base.origin).dot(base.axisV.normalized()));
+                };
+                const Eigen::Vector2d here = onBase(i);
+                const Eigen::Vector2d from = i > 0 ? Eigen::Vector2d(0.5 * (onBase(i - 1) + here)) : here;
+                const Eigen::Vector2d to = i + 1 < mesh.weldPairs[k].size() ? Eigen::Vector2d(0.5 * (onBase(i + 1) + here)) : here;
+                std::vector<int> local(mesh.nodes.size(), -1);
+                for (std::size_t j = 0; j < mesh.plateNodes[plate].size(); ++j) {
+                    local[static_cast<std::size_t>(mesh.plateNodes[plate][j])] = static_cast<int>(j);
+                }
+                std::vector<std::array<int, 4>> quads;
+                for (std::size_t e = 0; e < mesh.quads.size(); ++e) {
+                    if (static_cast<std::size_t>(mesh.quadPlate[e]) == plate) {
+                        std::array<int, 4> q {};
+                        for (std::size_t c = 0; c < 4; ++c) {
+                            q[c] = local[static_cast<std::size_t>(mesh.quads[e][c])];
+                        }
+                        quads.push_back(q);
+                    }
+                }
+                const auto weights = segmentWeights(mesh.local[plate], quads, from, to);
+                if (weights.empty()) {
+                    out.status = JointStatus::Unverifiable;
+                    out.issues.push_back({Issue::Kind::MethodLimit, "welds." + w.id, "LIMITE DO METODO: trecho do cordao fora da malha da chapa base (interpolacao)"});
+                    return out;
+                }
+                std::vector<int> nodes;
+                std::vector<double> shares;
+                std::vector<fem::Vec3> positions = mesh.nodes;
+                for (const auto &[node, share] : weights) {
+                    nodes.push_back(mesh.plateNodes[plate][static_cast<std::size_t>(node)]);
+                    shares.push_back(share);
+                }
+                anchorNode = analysis.nodeCount++;
+                anchorOffset = fem::Vec3::Zero();
+                for (LinearConstraint &row : rbe3Constraints(anchorNode, point, nodes, positions, shares)) {
+                    analysis.constraints.push_back(std::move(row));
+                }
+            }
+            auto element = std::make_unique<WeldElement>(anchorNode, b, anchorOffset, point - mesh.nodes[b], side, other.axisU, mesh.weldLengths[k][i], law);
             if (obliqueWeld) {
                 element->ignoreRotationAbout(unitNormal);   // o braco no plano da base nao pode passar pelo dof de perfuracao
             }
@@ -321,6 +367,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             analysis.elements.push_back(std::move(element));
         }
         out.assumptions.push_back("PROVISORIO: solda " + w.id + " com rigidez E/a e G/a e deformacao limite de 5 %");
+        if (model.numerics.weldDistributed) {
+            out.assumptions.push_back("solda " + w.id + " (opcao): lado da base ligado por interpolacao (RBE3) no trecho tributario, condensacao exata");
+        }
     }
 
     // apoios e garra

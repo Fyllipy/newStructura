@@ -121,3 +121,19 @@ E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
 **Sensibilidade e resultado:** tabela em `CASOS_REFERENCIA.md`, 1.8.
 **Quem governa:** a NBR. O CBFEM fica ABAIXO nos quatro casos (lado seguro). A NBR 6.3.5 usa fu da chapa na espessura mínima; o CBFEM escoa em fy com limite de 5 % de deformação.
 **Decisão:** nenhum padrão do modo produto foi alterado.
+
+## R2 — Solda ligada a vários nós (RBE3, Adendo 14 S1c)
+
+**Pergunta:** ligar o lado da base da solda a vários nós, por interpolação, permite retirar a mola de rotação?
+**Implementado como opção** `numerics.weldDistributed` (desligada): o ponto do cordão na face da base segue a média dos nós pelo trecho tributário (pesos pela integral das funções de forma), condensada sem penalidade.
+
+| Caso (opção ligada, mola desligada) | Resistência, variação (limite 1e-4) | Rigidez inicial, variação (limite 5e-4) |
+|---|---|---|
+| T-stub tf 10 | 1,1e-6 | 3,3e-4 |
+| T-stub tf 20 | 2,2e-5 | **7,8e-4 (passa do limite)** |
+| T-stub tf 30 | 7,8e-7 | 4,9e-4 |
+| My, haste em u = 15 | converge (fator 2,1555) | — |
+| My, haste em u = 30 | **não converge** | — |
+
+**Decisão:** pela regra do adendo, **parar e reportar**. A opção fica desligada e a mola continua sendo o padrão. A fonte do método é a descrição pública do CBFEM (elemento de solda ligado às chapas por restrições multiponto) e a interpolação RBE3 usual; referência bibliográfica a conferir.
+**O que muda se revertida:** nada no padrão; só a opção deixa de existir.

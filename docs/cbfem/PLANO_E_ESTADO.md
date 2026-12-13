@@ -52,7 +52,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | Item | Estado | Commit | Prova | Observação |
 |---|---|---|---|---|
 | R1 apoio da base | feito | (este commit) | FV (queda, 5 + 10 falhas); T1/T2 REPROVADO (+55 %/+60 %), INDICATIVO | o código já tem apoio só em compressão; falta derivar da geometria |
-| R2 solda à malha | a fazer | — | — | definitivo pelo S1c |
+| R2 solda à malha | **parado no limite** (opção desligada) | (este commit) | FV (5 falhas) | tf 20: rigidez 7,8e-4 > 5e-4; My em u = 30 não converge |
 | R3 rigidez do chumbador | feito | (este commit) | FV (3 falhas); base +56,7 % e pilar H +50 %, seguem REPROVADOS | — |
 | R4 Kv do parafuso | feito | (este commit) | FV (4 falhas); emenda 119,54 (informado) e 117,63 (k11) | — |
 | R5 tensão normal na solda | feito | (este commit) | FV (3 falhas); Femdll 10/10; selo inalterado | só modo comparação |
@@ -66,9 +66,9 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
-| S1 restrições multiponto, RBE3 | em andamento: (a) feito | (este commit) | FV (9 falhas); Femdll 10/10 |
+| S1 restrições multiponto, RBE3 | em andamento: (a), (b) feitos; (c) medido e parado; (d), (e) a fazer | (este commit) | FV (9 e 12 falhas) |
 | S2 flambagem linear | a fazer | — | — |
-| S3 testes de validação faltantes | a fazer | — | — |
+| S3 testes de validação faltantes | em andamento: patch já existia; travamento L/t 10 a 1000 feito; falta LBA | (este commit) | teste novo sobre código existente (sem fase vermelha) |
 | S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
 | S5 perfis de malha | a fazer | — | — |
 | Arco de comprimento (registrar que não) | feito | (este commit) | documento |

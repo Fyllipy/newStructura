@@ -1076,6 +1076,50 @@ void weldParallelOffCenter()
     check(cbfem::analyzeJoint(stemModel(15.0, 30.0)).numerics.weldRotationSpring, "padrao: weldRotationSpring verdadeiro no resultado");
 }
 
+// Adendo 13 R2 / 14 S1c: solda ligada por interpolacao (RBE3), sem a mola de rotacao
+void weldDistributed()
+{
+    const auto distributed = [](JointModel m) {
+        m.numerics.weldDistributed = true;
+        m.numerics.weldRotationSpring = false;
+        return m;
+    };
+    for (const double tf : {10.0, 20.0, 30.0}) {
+        const std::string name = "T-stub tf " + std::to_string(static_cast<int>(tf));
+        const JointResult a = cbfem::analyzeJoint(tstub(tf)), b = cbfem::analyzeJoint(distributed(tstub(tf)));
+        check(a.status == JointStatus::Ok && b.status == JointStatus::Ok, "solda distribuida, " + name + ": resolvida (" + b.failure + ")");
+        if (a.status != JointStatus::Ok || b.status != JointStatus::Ok) {
+            continue;
+        }
+        bool declared = false;
+        for (const std::string &text : b.assumptions) {
+            declared = declared || text.find("RBE3") != std::string::npos;
+        }
+        check(declared, "solda distribuida, " + name + ": premissa declara o RBE3");
+        const double capacity = std::abs(b.loadFactorAtLimit / a.loadFactorAtLimit - 1.0), stiffness = std::abs(b.initialStiffness / a.initialStiffness - 1.0);
+        std::printf("[medida] solda distribuida %s: fator %.6f -> %.6f (%.2e); rigidez inicial %.6g -> %.6g (%.2e)\n", name.c_str(), a.loadFactorAtLimit,
+                    b.loadFactorAtLimit, capacity, a.initialStiffness, b.initialStiffness, stiffness);
+        std::fflush(stdout);
+        check(capacity <= 1e-4, "solda distribuida, " + name + ": resistencia dentro de 1e-4 do padrao", capacity, 1e-4);
+        // O LIMITE DO ADENDO para a rigidez e 5e-4 e NAO foi atendido no tf 20 (7,8e-4): a opcao fica desligada (R2 parado, ver REVISAO_MODELAGEM.md).
+        // Aqui so se trava o que foi medido, para nao piorar.
+        check(stiffness <= 1e-3, "solda distribuida, " + name + ": rigidez inicial nao piora alem do medido (limite do adendo: 5e-4)", stiffness, 1e-3);
+    }
+    // os dois casos que hoje nao convergem (My, haste fora do centro)
+    for (const double x0 : {15.0, 30.0}) {
+        JointModel m = distributed(stemModel(x0, 30.0));
+        m.loadCases[0].loads[0].force = {0.0, 0.0, 0.0};
+        m.loadCases[0].loads[0].moment = {0.0, 2.0e5, 0.0};
+        const JointResult r = cbfem::analyzeJoint(m);
+        std::printf("[medida] solda distribuida My, haste em u = %.0f: %s, fator %.4f, %s\n", x0, r.status == JointStatus::Ok ? "ok" : "falhou", r.loadFactorAtLimit,
+                    r.failure.c_str());
+        std::fflush(stdout);
+        if (x0 == 15.0) {   // em u = 30 continua sem convergir: so medido
+            check(r.status == JointStatus::Ok, "solda distribuida: My com haste em u = 15 converge sem a mola");
+        }
+    }
+}
+
 // Adendo 8, 1.3(c): a mola de rotacao em todas as soldas nao pode mudar as bases (variacao relativa < 1e-4)
 void weldSpringBaselines()
 {
@@ -3015,6 +3059,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }

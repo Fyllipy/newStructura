@@ -1002,12 +1002,12 @@ void plateWithHole(int refine)
 
 // ---------------------------------------------------------------- placas de Mindlin
 
-void mindlinPlates()
+/// Flecha central de placa quadrada de lado 1000 sob pressao, dividida por q a^4 / D.
+double plateDeflectionCoefficient(double t, bool clamped, int n)
 {
-    const double a = 1000.0, t = 10.0, q = 0.01;
+    const double a = 1000.0, q = 0.01;
     const double D = kSteel.E * t * t * t / (12.0 * (1.0 - kSteel.nu * kSteel.nu));
-    for (const bool clamped : {false, true}) {
-        const int n = 16;
+    {
         Problem p;
         p.mesh = rectangle(a, a, n, n, false);
         p.section = {kSteel, t, 5.0 / 6.0, 5};
@@ -1042,9 +1042,29 @@ void mindlinPlates()
             }
         }
         const Solution s = solve(p, 1);
-        const double coefficient = clamped ? 0.00126 : 0.00406;
-        near(std::abs(s.u(6 * center + 2)), coefficient * q * std::pow(a, 4) / D, 0.02,
-             std::string("placa quadrada ") + (clamped ? "engastada" : "apoiada") + " (Timoshenko)");
+        return std::abs(s.u(6 * center + 2)) * D / (q * std::pow(a, 4));
+    }
+}
+
+void mindlinPlates()
+{
+    for (const bool clamped : {false, true}) {
+        near(plateDeflectionCoefficient(10.0, clamped, 16), clamped ? 0.00126 : 0.00406, 0.02, std::string("placa quadrada ") + (clamped ? "engastada" : "apoiada") + " (Timoshenko)");
+    }
+}
+
+// Adendo 14, S3: travamento por cisalhamento. L/t de 10 a 1000 contra Kirchhoff (0,00406 apoiada; 0,00126 engastada).
+// Com L/t = 10 a placa de Mindlin e mais flexivel que a de Kirchhoff: a tolerancia ali e de um lado so.
+void shearLocking()
+{
+    for (const bool clamped : {false, true}) {
+        const double kirchhoff = clamped ? 0.00126 : 0.00406;
+        for (const double slenderness : {10.0, 20.0, 50.0, 100.0, 1000.0}) {
+            const double ratio = plateDeflectionCoefficient(1000.0 / slenderness, clamped, 16) / kirchhoff;
+            std::printf("[medida] travamento %s L/t = %.0f: flecha / Kirchhoff = %.4f\n", clamped ? "engastada" : "apoiada", slenderness, ratio);
+            const double upper = slenderness < 15.0 ? (clamped ? 1.25 : 1.08) : (slenderness < 30.0 ? (clamped ? 1.08 : 1.03) : 1.02);
+            check(ratio > 0.98 && ratio < upper, std::string("travamento ") + (clamped ? "engastada" : "apoiada") + " L/t = " + std::to_string(static_cast<int>(slenderness)), ratio, upper);
+        }
     }
 }
 
@@ -1196,6 +1216,7 @@ int main(int argc, char **argv)
         {"mindlin", mindlinPlates},
         {"iteracao-local", localIterationRobustness},
         {"rbe3", rbe3Coupling},
+        {"travamento", shearLocking},
     };
     for (const auto &[name, run] : groups) {
         if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {

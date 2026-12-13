@@ -119,7 +119,7 @@ Json toJson(const Input &input)
     const JointModel &m = input.model;
     Json j;
     j["schema"] = kInputSchema;
-    bool variants = m.numerics.thickness.has_value() || !m.numerics.weldRotationSpring || anchorOptions(m) || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
+    bool variants = m.numerics.thickness.has_value() || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || anchorOptions(m) || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
     for (const auto &p : m.plates) {
         variants = variants || p.elementSize.has_value();
     }
@@ -231,7 +231,7 @@ Json toJson(const Input &input)
     put(mesh, "elementSize", m.mesh.elementSize);
     put(mesh, "secondaryElementSize", m.mesh.secondaryElementSize);
     j["mesh"] = mesh;
-    if (m.numerics.thickness || !m.numerics.weldRotationSpring || anchorOptions(m)) {
+    if (m.numerics.thickness || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || anchorOptions(m)) {
         j["numerics"] = Json::object();
         if (m.numerics.anchorGrossArea) {
             j["numerics"]["anchorGrossArea"] = true;
@@ -243,6 +243,9 @@ Json toJson(const Input &input)
         }
         if (!m.numerics.weldRotationSpring) {
             j["numerics"]["weldRotationSpring"] = false;
+        }
+        if (m.numerics.weldDistributed) {
+            j["numerics"]["weldDistributed"] = true;
         }
     }
     if (m.meshRule.maximumElementSize) {
@@ -454,7 +457,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.criterion.betaWeld = real(c, "betaWeld", "criterion");
         }
         if (j.contains("numerics")) {
-            const Json &n = object(j["numerics"], "numerics", {"thicknessRule", "weldRotationSpring", "anchorGrossArea", "anchorEn1992Yield", "anchorCutThreadFactor"});
+            const Json &n = object(j["numerics"], "numerics", {"thicknessRule", "weldRotationSpring", "weldDistributed", "anchorGrossArea", "anchorEn1992Yield", "anchorCutThreadFactor"});
             if (n.contains("anchorGrossArea")) {
                 if (!n["anchorGrossArea"].is_boolean()) {
                     fail("numerics.anchorGrossArea", "esperado booleano");
@@ -463,6 +466,12 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             }
             m.numerics.anchorEn1992Yield = real(n, "anchorEn1992Yield", "numerics");
             m.numerics.anchorCutThreadFactor = real(n, "anchorCutThreadFactor", "numerics");
+            if (n.contains("weldDistributed")) {
+                if (!n["weldDistributed"].is_boolean()) {
+                    fail("numerics.weldDistributed", "esperado booleano");
+                }
+                m.numerics.weldDistributed = n["weldDistributed"].get<bool>();
+            }
             if (n.contains("weldRotationSpring")) {
                 if (!n["weldRotationSpring"].is_boolean()) {
                     fail("numerics.weldRotationSpring", "esperado booleano");
