@@ -243,6 +243,32 @@ CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license
     }
 }
 
+namespace {
+
+/// Barra cuja emenda escolhida ja cobre `member` (colinear e oposta a ela); 0 = nenhuma.
+int spliceOver(const QJsonArray &members, const QJsonArray &options, const QMap<int, int> &chosen, int member)
+{
+    const auto axis = [&members](int id) {
+        for (const QJsonValue &v : members) {
+            if (v.toObject().value(QLatin1String("memberId")).toInt() == id) {
+                return v.toObject().value(QLatin1String("direction")).toArray();
+            }
+        }
+        return QJsonArray();
+    };
+    const QJsonArray mine = axis(member);
+    for (auto it = chosen.cbegin(); it != chosen.cend(); ++it) {
+        const QJsonArray other = axis(it.key());
+        if (it.key() != member && options[it.value()].toObject().value(QLatin1String("baseType")).toInt() == 3 && mine.size() == 3 && other.size() == 3
+            && mine[0].toDouble() * other[0].toDouble() + mine[1].toDouble() * other[1].toDouble() + mine[2].toDouble() * other[2].toDouble() < -0.985) {
+            return it.key();
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
 void CbfemMainWindow::buildHome()
 {
     auto *page = new QWidget;
@@ -604,9 +630,13 @@ void CbfemMainWindow::buildRigidity()
     auto *rightLayout = new QVBoxLayout(right);
     rightLayout->addWidget(styled(QStringLiteral("Resultados"), "section"));
     m_rigiditySummary = styled(QStringLiteral("Rigidez: ⊘ sem resultado aberto"), "summary");
+    m_rigidityValue = styled(QStringLiteral("Rigidez calculada: ⊘ sem resultado aberto"), "summary");
+    m_rigidityValue->setObjectName(QStringLiteral("rigidityValue"));
+    m_rigidityValue->setWordWrap(true);
     m_rigidityTable = grid({QStringLiteral("Momento (kN·m)"), QStringLiteral("Rotação (mrad)")});
     auto *point = new QCheckBox(QStringLiteral("CSV com ponto decimal e vírgula entre colunas"));
     point->setObjectName(QStringLiteral("csvPointOption"));
+    rightLayout->addWidget(m_rigidityValue);
     rightLayout->addWidget(m_rigiditySummary);
     rightLayout->addWidget(m_rigidityTable, 1);
     rightLayout->addWidget(point);
@@ -646,6 +676,7 @@ void CbfemMainWindow::clearNode()
     m_nodeView->setMembers({});
     m_homeView->setMembers({});
     m_gallery->clear();
+    m_chosen.clear();
     m_typologyButton->setEnabled(false);
     m_modelOperation = nullptr;
     m_tree->clear();
@@ -745,9 +776,22 @@ void CbfemMainWindow::showNode()
         }
     }
     m_typologyButton->setEnabled(!options.isEmpty());
-    if (existing >= 0) {
-        chooseTypology(existing);   // o no ja tem ligacao: abre como ela esta
-    } else if (!options.isEmpty()) {
+    // o no inteiro: cada barra ligada recebe a ligacao gravada ou, sem ela, a primeira sugestao; a emenda cobre os dois lados
+    m_chosen.clear();
+    for (const bool savedPass : {true, false}) {
+        for (int i = 0; i < options.size(); ++i) {
+            const QJsonObject o = options[i].toObject();
+            const int member = o.value(QLatin1String("memberId")).toInt();
+            if ((o.value(QLatin1String("connectionId")).toInt() > 0) == savedPass && !m_chosen.contains(member) && spliceOver(members, options, m_chosen, member) == 0) {
+                m_chosen.insert(member, i);
+            }
+        }
+    }
+    if (!m_chosen.isEmpty()) {
+        showAssembly();
+        m_tabs->setCurrentIndex(1);
+    }
+    if (existing < 0 && !options.isEmpty()) {
         m_galleryDialog->open();
     }
 }
@@ -759,22 +803,55 @@ void CbfemMainWindow::chooseTypology(int index)
         return;
     }
     const QJsonObject option = options[index].toObject();
+    const int member = option.value(QLatin1String("memberId")).toInt();
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    if (const int other = spliceOver(members, options, m_chosen, member)) {
+        m_chosen.remove(other);   // a emenda que vinha da barra colinear da lugar a escolha desta
+    }
+    m_chosen.insert(member, index);
     m_gallery->setCurrentRow(index);
-    m_nodeView->setMembers(m_source.value(QLatin1String("members")).toArray(), option);
-    m_modelPage->setOption(option);
+    showAssembly();
     m_tabs->setCurrentIndex(1);
-    if (m_modelOperation) {
-        m_modelOperation->setText(0, m_modelPage->templates()->isHidden() ? QStringLiteral("Modelo de cálculo: ainda não há")
-                                                                         : QStringLiteral("Modelo: ") + m_modelPage->templates()->currentText());
-        qDeleteAll(m_modelOperation->takeChildren());
-        auto *chosen = new QTreeWidgetItem(m_modelOperation, {option.value(QLatin1String("typeName")).toString()});
+}
+
+void CbfemMainWindow::showAssembly()
+{
+    const QJsonArray options = m_source.value(QLatin1String("options")).toArray();
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    QJsonArray chosen;
+    for (const int index : std::as_const(m_chosen)) {
+        chosen.append(options[index]);
+    }
+    m_nodeView->setMembers(members, chosen);
+    if (chosen.size() > 1) {
+        m_modelPage->setWholeNode(static_cast<int>(chosen.size()));
+    } else if (chosen.size() == 1) {
+        m_modelPage->setOption(chosen.first().toObject());
+    }
+    if (!m_modelOperation) {
+        return;
+    }
+    m_modelOperation->setText(0, m_modelPage->templates()->isHidden() ? QStringLiteral("Modelo de cálculo: ainda não há")
+                                                                     : QStringLiteral("Modelo: ") + m_modelPage->templates()->currentText());
+    qDeleteAll(m_modelOperation->takeChildren());
+    for (const QJsonValue &v : members) {
+        const int id = v.toObject().value(QLatin1String("memberId")).toInt();
+        if (!m_chosen.contains(id)) {
+            const int other = spliceOver(members, options, m_chosen, id);
+            new QTreeWidgetItem(m_modelOperation, {other ? QStringLiteral("barra %1: emenda com a barra %2").arg(id).arg(other)
+                                                         : QStringLiteral("barra %1: apoio ou sem tipologia compatível").arg(id)});
+            continue;
+        }
+        const QJsonObject option = options[m_chosen.value(id)].toObject();
+        auto *bar = new QTreeWidgetItem(m_modelOperation, {QStringLiteral("barra %1: %2 (%3)").arg(id).arg(option.value(QLatin1String("typeName")).toString(),
+            option.value(QLatin1String("connectionId")).toInt() > 0 ? QStringLiteral("do projeto") : QStringLiteral("sugerida"))});
         for (const QJsonValue &part : option.value(QLatin1String("parts")).toArray()) {
-            auto *item = new QTreeWidgetItem(chosen, {part.toString()});
+            auto *item = new QTreeWidgetItem(bar, {part.toString()});
             item->setToolTip(0, part.toString());
         }
-        m_modelOperation->setExpanded(true);
-        chosen->setExpanded(true);
+        bar->setExpanded(true);
     }
+    m_modelOperation->setExpanded(true);
 }
 
 bool CbfemMainWindow::openResultFolder(const QString &folder)
@@ -802,6 +879,7 @@ void CbfemMainWindow::showResult(const ResultData &result)
     showDetails(result);
     m_rigidityTable->setRowCount(0);
     m_rigidity.reset();
+    m_rigidityValue->setText(QStringLiteral("Rigidez calculada: ⊘ sem curva momento-rotação"));
     if (!result.valid) {
         m_rigiditySummary->setText(QStringLiteral("Rigidez: ⊘ ") + result.error);
         return;
@@ -816,6 +894,8 @@ void CbfemMainWindow::showResult(const ResultData &result)
         return;
     }
     const RigidityData &r = *m_rigidity;
+    m_rigidityValue->setText(QStringLiteral("Rigidez calculada: Sj,ini = %1 kN·m/rad\nSelo do resultado (resistência): %2\nAtenção: rigidez sem validação contra o livro · não gravada no projeto")
+                                 .arg(comma(r.sjIni / 1e6, 1), CbfemVerificationPage::sealText(result)));
     QString text = QStringLiteral("Mj,Rd = %1 kN·m · Sj,ini = %2 kN·m/rad · φCd = %3 mrad · 2/3 Mj,Rd: S = %4 kN·m/rad · MEd = %5 kN·m")
                        .arg(comma(r.mjRd / 1e6, 2), comma(r.sjIni / 1e6, 1), comma(r.phiCd * 1e3, 3), comma(r.secantTwoThirds / 1e6, 1), comma(r.med / 1e6, 2));
     if (r.hasClassification) {

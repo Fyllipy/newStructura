@@ -63,6 +63,11 @@ void NodeView::addTriangle(const Point &a, const Point &b, const Point &c, const
 
 void NodeView::setMembers(const QJsonArray &members, const QJsonObject &option)
 {
+    setMembers(members, option.isEmpty() ? QJsonArray() : QJsonArray {option});
+}
+
+void NodeView::setMembers(const QJsonArray &members, const QJsonArray &options)
+{
     m_faces.clear();
     m_labels.clear();
     m_count = 0;
@@ -71,25 +76,25 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonObject &option)
         deepest = std::max(deepest, v.toObject().value(QLatin1String("geometry")).toObject().value(QLatin1String("d")).toDouble());
     }
     m_extent = 2.5 * deepest;
-    const QJsonObject mesh = option.value(QLatin1String("mesh")).toObject();
-    const QJsonArray points = mesh.value(QLatin1String("points")).toArray();
-    const auto vertex = [&points](int i) { return Point {points[3 * i].toDouble(), points[3 * i + 1].toDouble(), points[3 * i + 2].toDouble()}; };
     double radius = 0.0;
-    for (int i = 0; i < points.size() / 3; ++i) {
-        const Point p = vertex(i);
-        radius = std::max(radius, std::sqrt(dot(p, p)));
+    for (const QJsonValue &o : options) {
+        const QJsonArray points = o.toObject().value(QLatin1String("mesh")).toObject().value(QLatin1String("points")).toArray();
+        for (int i = 0; i + 2 < points.size(); i += 3) {
+            const Point p {points[i].toDouble(), points[i + 1].toDouble(), points[i + 2].toDouble()};
+            radius = std::max(radius, std::sqrt(dot(p, p)));
+        }
     }
     if (radius > 0.0) {
         m_extent = std::max(1.25 * radius, 1.2 * deepest);
     }
-    const int connected = option.value(QLatin1String("memberId")).toInt();
-    const double trim = option.value(QLatin1String("trimMm")).toDouble();
-    Point connectedAxis {};
-    for (const QJsonValue &v : members) {
-        if (v.toObject().value(QLatin1String("memberId")).toInt() == connected) {
-            connectedAxis = read(v.toObject().value(QLatin1String("direction")));
+    const auto axisOf = [&members](int memberId) {
+        for (const QJsonValue &v : members) {
+            if (v.toObject().value(QLatin1String("memberId")).toInt() == memberId) {
+                return read(v.toObject().value(QLatin1String("direction")));
+            }
         }
-    }
+        return Point {};
+    };
     for (const QJsonValue &v : members) {
         const QJsonObject member = v.toObject();
         Point x = read(member.value(QLatin1String("direction")));
@@ -105,13 +110,23 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonObject &option)
         }
         const Point z = cross(x, y);
         const double drawn = member.value(QLatin1String("lengthMm")).toDouble(m_extent);
-        const bool isConnected = !option.isEmpty() && member.value(QLatin1String("memberId")).toInt() == connected;
-        const bool otherHalf = option.value(QLatin1String("baseType")).toInt() == 3 && dot(x, connectedAxis) < -0.985;   // emenda: os dois lados
-        const double start = isConnected || otherHalf ? trim : 0.0;
+        // a ligacao desta barra; sem ela, a emenda da barra colinear tambem encurta este lado
+        const int id = member.value(QLatin1String("memberId")).toInt();
+        QJsonObject own, splice;
+        for (const QJsonValue &o : options) {
+            const QJsonObject candidate = o.toObject();
+            const int connected = candidate.value(QLatin1String("memberId")).toInt();
+            if (connected == id) {
+                own = candidate;
+            } else if (candidate.value(QLatin1String("baseType")).toInt() == 3 && dot(x, axisOf(connected)) < -0.985) {
+                splice = candidate;
+            }
+        }
+        const double start = !own.isEmpty() ? own.value(QLatin1String("trimMm")).toDouble() : splice.value(QLatin1String("trimMm")).toDouble();
         const double length = std::min(drawn > 0.0 ? drawn : m_extent, std::max(m_extent, start + 300.0));
         double copeTop = 0.0, copeBottom = 0.0, depthTop = 0.0, depthBottom = 0.0;
-        if (isConnected) {
-            for (const QJsonValue &c : option.value(QLatin1String("copes")).toArray()) {
+        if (!own.isEmpty()) {
+            for (const QJsonValue &c : own.value(QLatin1String("copes")).toArray()) {
                 const QJsonObject cope = c.toObject();
                 const bool top = cope.value(QLatin1String("top")).toBool();
                 (top ? copeTop : copeBottom) = cope.value(QLatin1String("length")).toDouble();
@@ -153,15 +168,20 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonObject &option)
                                                          .arg(section.isEmpty() ? QStringLiteral("⊘ seção") : section)});
         ++m_count;
     }
-    const QJsonArray triangles = mesh.value(QLatin1String("triangles")).toArray();
-    const QJsonArray colors = mesh.value(QLatin1String("colors")).toArray();
-    for (int t = 0; t + 2 < triangles.size(); t += 3) {
-        const int a = triangles[t].toInt(), b = triangles[t + 1].toInt(), c = triangles[t + 2].toInt();
-        if (std::max({a, b, c}) * 3 + 2 >= points.size() || std::min({a, b, c}) < 0) {
-            continue;
+    for (const QJsonValue &o : options) {
+        const QJsonObject mesh = o.toObject().value(QLatin1String("mesh")).toObject();
+        const QJsonArray points = mesh.value(QLatin1String("points")).toArray();
+        const QJsonArray triangles = mesh.value(QLatin1String("triangles")).toArray();
+        const QJsonArray colors = mesh.value(QLatin1String("colors")).toArray();
+        const auto vertex = [&points](int i) { return Point {points[3 * i].toDouble(), points[3 * i + 1].toDouble(), points[3 * i + 2].toDouble()}; };
+        for (int t = 0; t + 2 < triangles.size(); t += 3) {
+            const int i = triangles[t].toInt(), j = triangles[t + 1].toInt(), k = triangles[t + 2].toInt();
+            if (std::max({i, j, k}) * 3 + 2 >= points.size() || std::min({i, j, k}) < 0) {
+                continue;
+            }
+            const QColor color = t + 2 < colors.size() ? QColor(colors[t].toInt(), colors[t + 1].toInt(), colors[t + 2].toInt()) : QColor(0xd8, 0x8a, 0x2c);
+            addTriangle(vertex(i), vertex(j), vertex(k), color, 0);
         }
-        const QColor color = t + 2 < colors.size() ? QColor(colors[t].toInt(), colors[t + 1].toInt(), colors[t + 2].toInt()) : QColor(0xd8, 0x8a, 0x2c);
-        addTriangle(vertex(a), vertex(b), vertex(c), color, 0);
     }
     update();
 }

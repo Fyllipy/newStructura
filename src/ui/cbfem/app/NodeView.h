@@ -20,6 +20,8 @@ public:
     /// `members` = source.members do arquivo exportado (memberId, section, direction, depthAxis, geometry, lengthMm).
     /// `option` = a ligacao escolhida (source.options): desenha a malha dela, encurta o perfil ligado e aplica os recortes.
     void setMembers(const QJsonArray &members, const QJsonObject &option = {});
+    /// O no inteiro: todas as ligacoes escolhidas ao mesmo tempo, cada barra com o seu recuo e os seus recortes.
+    void setMembers(const QJsonArray &members, const QJsonArray &options);
     [[nodiscard]] int memberCount() const { return m_count; }
     [[nodiscard]] int faceCount() const { return static_cast<int>(m_faces.size()); }
 

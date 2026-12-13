@@ -45,6 +45,8 @@ public:
     /// Ligacao escolhida (source.options): seleciona o modelo de calculo correspondente e preenche com os valores dela. Sem modelo
     /// correspondente, o calculo fica bloqueado com o motivo.
     void setOption(const QJsonObject &option);
+    /// Duas ou mais ligacoes no no: o calculo tem de ser do no inteiro, que ainda nao existe; nada e gerado por ligacao.
+    void setWholeNode(int connections);
     /// Copia fy e fu do aco da barra para a chapa (acao explicita do usuario: a chapa nao esta no projeto).
     bool useMemberSteel();
     /// Grava <folder>/request.json, roda o gerador e le input.json ou problems.json. Devolve o caminho do input.json; vazio se nao gerou.

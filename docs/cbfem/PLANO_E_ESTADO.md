@@ -100,7 +100,7 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | Item | Estado | Observação |
 |---|---|---|
 | 1a, 1d: desfazer, local da rigidez, blocos do `.dat` | feito (levantamento) | `FASE_D_PLANO.md` |
-| 1b: rigidez exibida com o selo, sem gravar | **a fazer** | teste escrito; falta compilar (fase vermelha) |
+| 1b: rigidez exibida com o selo, sem gravar | feito | fase vermelha (rótulo ausente), depois 31/31 |
 | 1c, 2a, 2c: rigidez, amostras do livro, critério proposto | feito | `CASOS_REFERENCIA.md`, 1.14 a 1.16; selos não reclassificados |
 | 2b: variação do parafuso no tf30 | feito | 1.14 |
 | 2b: tf10 e tf20 sem o furo | **a fazer** | falta compilar |
@@ -110,6 +110,8 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | 5: hashes, revogação da regra do IDEA, build dev | feito | `DECISOES_DO_DONO.md` |
 | 5: mutação (dívida do selo, RBE3, LBA, Simpson) | **a fazer** | exige build |
 | 6: plano da ligação inteira | feito | `PLANO_LIGACAO_INTEIRA.md` |
+| Correção do dono: o nó inteiro, todas as barras juntas | feito na tela; **cálculo a fazer** | a vista monta todas as ligações; com duas ou mais, gerar fica bloqueado |
+| Arquivos `.ideacon` | **recusado** | formato cifrado de terceiro; nada lido nem copiado |
 
 ## Commits depois da última linha registrada
 

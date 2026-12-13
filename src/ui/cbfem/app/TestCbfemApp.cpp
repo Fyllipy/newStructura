@@ -391,6 +391,26 @@ private slots:
         QVERIFY2(text.contains(QString::fromUtf8("Rigidez para a análise global: 3000000,0 kN·m/rad")), qPrintable(text));
     }
 
+    // Adendo 16, 1b: a rigidez calculada aparece com o selo ao lado e sem gravar nada no projeto
+    void rigidityShownWithSeal()
+    {
+        QTemporaryDir dir;
+        CbfemMainWindow window(AppArgs {}, LicenseGate());
+        const auto label = [&window] { return window.findChild<QLabel *>(QStringLiteral("rigidityValue")); };
+        QVERIFY(label());
+        QVERIFY(label()->text().contains(QString::fromUtf8("⊘")));
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("a"), baseResult("attention"))));
+        QString text = label()->text();
+        QVERIFY2(text.contains(QString::fromUtf8("Sj,ini = 100000,0 kN·m/rad")), qPrintable(text));
+        QVERIFY2(text.contains(QString::fromUtf8("ATENÇÃO")), qPrintable(text));
+        QVERIFY2(text.contains(QString::fromUtf8("rigidez sem validação")), qPrintable(text));
+        QVERIFY2(text.contains(QString::fromUtf8("não gravada no projeto")), qPrintable(text));
+        QVERIFY(window.openResultFolder(writeJson(dir.filePath("v"), baseResult("validated"))));
+        text = label()->text();
+        QVERIFY2(text.contains(QString::fromUtf8("validado contra cálculo manual")), qPrintable(text));
+        QVERIFY2(text.contains(QString::fromUtf8("rigidez sem validação")), qPrintable(text));
+    }
+
     void rigidityTabAndCsv()
     {
         QTemporaryDir dir;
@@ -597,6 +617,47 @@ private slots:
         QVERIFY(!window.headerText().contains("36") && window.sourceText().isEmpty());
     }
 
+    // correcao do dono (13/12/2026): o no e calculado com TODAS as barras e ligacoes juntas, nao uma ligacao por vez
+    void wholeNode()
+    {
+        QJsonObject root = QJsonDocument::fromJson(nodeFile()).object();
+        QJsonObject source = root["source"].toObject();
+        QJsonArray members = source["members"].toArray();
+        QJsonObject third = members[1].toObject();
+        third["memberId"] = 13;
+        third["direction"] = QJsonArray {0, 1, 0};
+        members.append(third);
+        source["members"] = members;
+        const auto option = [](int connectionId, int memberId, const QString &name, double z) {
+            return QJsonObject {{"connectionId", connectionId}, {"memberId", memberId}, {"atEnd", false}, {"type", 7}, {"baseType", 7}, {"typeName", name},
+                                {"group", "Momento"}, {"values", QJsonObject {}}, {"parts", QJsonArray {name + " peca"}}, {"trimMm", 20.0},
+                                {"mesh", QJsonObject {{"points", QJsonArray {0, 0, z, 100, 0, z, 0, 100, z}}, {"triangles", QJsonArray {0, 1, 2}}, {"colors", QJsonArray {200, 120, 20}}}}};
+        };
+        // barra 12 com ligacao gravada; barra 13 so com sugestoes; a barra 11 (pilar) e o apoio
+        source["options"] = QJsonArray {option(5, 12, "Gravada", 10), option(0, 12, "Outra 12", 20), option(0, 13, "Sugerida 13", 30), option(0, 13, "Segunda 13", 40)};
+        root["source"] = source;
+        QTemporaryDir dir;
+        writeJson(dir.path(), root, "no36.cbfem.json");
+        NodeView bare, single;
+        bare.setMembers(members);
+        single.setMembers(members, source["options"].toArray().first().toObject());
+        const int expected = bare.faceCount() + 2 * (single.faceCount() - bare.faceCount());
+        QVERIFY(single.faceCount() > bare.faceCount());
+        CbfemMainWindow window(AppArgs {dir.filePath("no36.cbfem.json"), {}, false, {}}, LicenseGate());
+        const auto found = [&window](const QString &text) { return window.modelTree()->findItems(text, Qt::MatchContains | Qt::MatchRecursive).size(); };
+        QCOMPARE(window.nodeView()->faceCount(), expected);   // as duas ligacoes juntas
+        QCOMPARE(found("Gravada peca"), 1);
+        QCOMPARE(found("Sugerida 13 peca"), 1);
+        QCOMPARE(found("barra 11: apoio"), 1);
+        window.chooseTypology(3);   // troca so a da barra 13
+        QCOMPARE(window.nodeView()->faceCount(), expected);
+        QCOMPARE(found("Gravada peca"), 1);
+        QCOMPARE(found("Segunda 13 peca"), 1);
+        QCOMPARE(found("Sugerida 13 peca"), 0);
+        QVERIFY(!window.modelPage()->generateButton()->isEnabled());
+        QVERIFY2(window.modelPage()->problems().contains(QString::fromUtf8("nó inteiro")), qPrintable(window.modelPage()->problems()));
+    }
+
     void typologyFromStructura()
     {
         QJsonObject root = QJsonDocument::fromJson(nodeFile()).object();
@@ -627,7 +688,9 @@ private slots:
             QJsonObject {{"id", "endplate"}, {"label", "Chapa"}, {"fields", fields({"plateThickness", "plateWidth", "gauge", "boltDiameter", "fy", "fu", "boltUltimate", "effectiveLength"})}}});
         QVERIFY(window.openModel(f.fileName()));
         QCOMPARE(window.gallery()->count(), 2);
-        const int bare = window.nodeView()->faceCount();
+        NodeView only;   // agora o no abre ja com a primeira sugestao; a base de comparacao e a vista sem ligacao
+        only.setMembers(source["members"].toArray());
+        const int bare = only.faceCount();
         window.chooseTypology(0);
         QVERIFY(window.nodeView()->faceCount() > 0 && window.nodeView()->faceCount() != bare);
         QCOMPARE(window.modelPage()->templates()->currentData().toString(), QStringLiteral("endplate"));

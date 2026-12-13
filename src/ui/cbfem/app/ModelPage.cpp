@@ -322,6 +322,17 @@ void ModelPage::setOption(const QJsonObject &option)
     m_problems->setVisible(!m_problems->toPlainText().isEmpty());
 }
 
+void ModelPage::setWholeNode(int connections)
+{
+    m_option = {};
+    m_generate->setEnabled(false);
+    m_fields->setVisible(false);
+    m_templates->setVisible(false);
+    m_mode->setVisible(false);
+    m_problems->setPlainText(QStringLiteral("O cálculo do nó inteiro (%1 ligações ao mesmo tempo) ainda não existe. O CBFEM não calcula uma ligação de cada vez, porque o resultado não seria o do nó. A vista mostra todas as barras e ligações.").arg(connections));
+    m_problems->setVisible(true);
+}
+
 void ModelPage::setNodeData(const QJsonObject &source, const QString &combination)
 {
     if (source != m_source) {

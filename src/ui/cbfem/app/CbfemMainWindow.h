@@ -10,6 +10,7 @@
 #include "NodeView.h"
 #include "ReportPage.h"
 
+#include <QMap>
 #include <QComboBox>
 #include <QDialog>
 #include <QLabel>
@@ -93,7 +94,7 @@ private:
 public:
     /// Galeria das tipologias do no (a do projeto primeiro) e escolha de uma delas.
     [[nodiscard]] QListWidget *gallery() const { return m_gallery; }
-    void chooseTypology(int index);
+    void chooseTypology(int index);   ///< troca a ligacao da barra dessa opcao; as das outras barras ficam
 private:
     void clearNode();
     void showBars(const ResultData &result);
@@ -107,7 +108,7 @@ private:
     AppArgs m_args;
     LicenseGate m_license;
     QTabWidget *m_tabs {nullptr}, *m_details {nullptr};
-    QLabel *m_banner {nullptr}, *m_status {nullptr}, *m_modelInfo {nullptr}, *m_rigiditySummary {nullptr};
+    QLabel *m_banner {nullptr}, *m_status {nullptr}, *m_modelInfo {nullptr}, *m_rigiditySummary {nullptr}, *m_rigidityValue {nullptr};
     QPushButton *m_calculate {nullptr}, *m_dxf {nullptr};
     CbfemVerificationPage *m_verification {nullptr};
     QTableWidget *m_rigidityTable {nullptr};
@@ -133,6 +134,8 @@ private:
     bool m_keepNode {false};
     QDialog *m_galleryDialog {nullptr};
     QListWidget *m_gallery {nullptr};
+    QMap<int, int> m_chosen;   ///< por barra: indice da opcao em source.options (o no inteiro)
+    void showAssembly();
     QPushButton *m_typologyButton {nullptr};
     NodeView *m_homeView {nullptr};
     QLabel *m_homeNode {nullptr};
