@@ -1,5 +1,7 @@
 # CBFEM — protocolo de comparação com o IDEA StatiCa (pré-registrado)
 
+> **Adendo 16 (12/12/2026) substitui o aviso abaixo sobre a licença.** O dono **tem** licença do IDEA StatiCa; ela **não cobre a API**. O IDEA é executado **só à mão, pelo dono**. Nenhum executável, endpoint `/api/` ou assembly do IDEA é chamado; `idea_client.py`, `idea_execucao.py` e `rodar_todos.py` saem ao serem carregados. Entradas: IOM XML gerado por `tools/validacao_idea/iom_gerar.py` (ver `IDEA_IMPORT_LOG.md`). No repositório entram só as nossas entradas e as tabelas numéricas que o dono entregar.
+
 > **A1 (IDEA StatiCa): CANCELADO por tempo indeterminado — SEM LICENÇA (decisão do dono, Adendo 8).** Nenhuma execução nem consulta ao IDEA. As ferramentas em `tools/validacao_idea/` ficam sem uso. A validação passa a ser pelo cálculo manual: ver `CASOS_REFERENCIA.md`.
 
 **Registrado em 09/12/2026, antes de qualquer resultado do IDEA ter sido lido.** O hash do commit que contém este arquivo prova a precedência. Mudanças posteriores só por decisão do dono e com nova data.

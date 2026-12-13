@@ -5,6 +5,9 @@ Fala somente com localhost. Documentacao usada: a publica (developer.ideastatica
 servico em execucao publica. Nada do IDEA e copiado para este repositorio: projetos, relatorios, JSON e malhas ficam
 em D:\\Validacao_IDEA\\.
 """
+
+# Adendo 16 (12/12/2026): o dono tem licenca do IDEA, mas ela NAO cobre a API. Nada abaixo e executado.
+raise SystemExit("IDEA: a licenca nao cobre a API; o IDEA e executado so a mao pelo dono (Adendo 16)")
 import json
 import urllib.error
 import urllib.parse

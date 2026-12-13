@@ -1,6 +1,9 @@
 """Executor REAL do IDEA (so e importado com autorizacao do dono por arquivo). NAO TESTADO contra o servico: os pontos marcados
 CONFIRMAR dependem da primeira execucao autorizada (um calculo, tf10). Servico so em localhost; para ao ver login, ativacao,
 cota, cobranca ou licenca Basic (StopItem) e nunca tenta contornar."""
+
+# Adendo 16 (12/12/2026): o dono tem licenca do IDEA, mas ela NAO cobre a API. Nada abaixo e executado.
+raise SystemExit("IDEA: a licenca nao cobre a API; o IDEA e executado so a mao pelo dono (Adendo 16)")
 import idea_client
 import idea_harness
 import gerador_idea

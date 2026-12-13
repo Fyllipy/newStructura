@@ -133,3 +133,10 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 3. Todo quadro de casos tem a coluna "norma de referência": NBR 8800 (item) ou EN (item) e o porquê; onde as duas cobrirem, as duas aparecem.
 
 **Arco de comprimento (Adendo 14):** não implementar nesta rodada.
+
+## Adendo 16 (12/12/2026)
+
+1. O dono **tem** licença do IDEA StatiCa; ela **não cobre a API**. O IDEA é executado só à mão, pelo dono. Substitui "A1 cancelado por falta de licença" (Adendo 8).
+2. Nenhuma execução de `IdeaStatiCa.ConnectionRestApi.exe`, de `/api/1/`, do IDEA ou de seus assemblies.
+3. Entradas pelo IOM XML (formato público). No repositório: só as nossas entradas e tabelas numéricas entregues pelo dono; nunca projeto, relatório ou captura de tela do IDEA.
+4. Autorizada a leitura das classes públicas do IOM (`idea-statica/ideastatica-public`, licença MIT) para acertar os nomes dos campos. Nada desse repositório foi copiado para o nosso.

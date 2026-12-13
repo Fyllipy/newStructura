@@ -8,7 +8,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gerador_idea  # noqa: E402
 import host_nosso  # noqa: E402
-import rodar_todos  # noqa: E402
 
 BASE_INPUT = {"schema": "structura.cbfem.input", "version": 1, "criterion": {"strainMeasure": "equivalentPlasticPointPeak", "strainLimit": 0.05},
               "plates": [{"id": "mesa"}, {"id": "alma"}], "loadCases": [{"id": "tracao", "loads": [{"id": "t", "force": [0, 0, 25000.0]}]}]}
@@ -76,14 +75,6 @@ class Runner(unittest.TestCase):
     def test_case_that_is_not_the_book_geometry_is_not_mapped(self):
         runner = host_nosso.make_runner(dump_input=lambda spec: None, run_host=lambda d, v: fake_result())
         self.assertIsNone(runner(gerador_idea.spec(gerador_idea.load_cases(), "tf10")))
-
-    def test_executor_uses_the_runner_without_nossos_table(self):
-        import tempfile
-        runner = host_nosso.make_runner(dump_input=lambda spec: BASE_INPUT, run_host=lambda d, v: fake_result())
-        with tempfile.TemporaryDirectory() as d:
-            res = rodar_todos.executar(["tf10"], idea_dir=d, our_runner=runner)
-        self.assertAlmostEqual(res[0]["ours"]["resistencia_kN"], 80.0)
-        self.assertEqual(res[0]["idea"]["status"], "aguardando autorizacao")
 
 
 if __name__ == "__main__":

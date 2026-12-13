@@ -1,4 +1,4 @@
-"""Testes da automacao do A1 (Adendo 6): fonte unica de casos, gerador, autorizacao por arquivo, cache, comparacao e relatorio.
+"""Testes da automacao do A1 (Adendo 6): fonte unica de casos, gerador, comparacao e relatorio.
 Nada aqui chama o IDEA: servicos e calculos sao injetados.   python -m unittest discover tests"""
 import json
 import os
@@ -9,10 +9,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import comparar  # noqa: E402
 import gerador_idea  # noqa: E402
-import rodar_todos  # noqa: E402
-
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 def fake_idea(spec):
     return {"resistencia_kN": 50.0, "componente": "plate", "forcas_parafuso_kN": [20.0, 20.0], "deformacao_max": 0.05,
@@ -79,131 +75,6 @@ class Cases(unittest.TestCase):
         self.assertEqual(len(h1), 64)
 
 
-class Authorization(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-
-    def test_no_file_no_permission(self):
-        self.assertEqual(rodar_todos.authorization(self.dir), "nenhuma")
-        self.assertFalse(rodar_todos.allowed("nenhuma", "tf10"))
-
-    def test_one_file_allows_only_the_10mm_tstub(self):
-        open(os.path.join(self.dir, "AUTORIZADO_1.txt"), "w").close()
-        a = rodar_todos.authorization(self.dir)
-        self.assertEqual(a, "um")
-        self.assertTrue(rodar_todos.allowed(a, "tf10"))
-        self.assertFalse(rodar_todos.allowed(a, "tf25"))
-
-    def test_batch_file_allows_everything(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        a = rodar_todos.authorization(self.dir)
-        self.assertEqual(a, "lote")
-        self.assertTrue(rodar_todos.allowed(a, "tf25") and rodar_todos.allowed(a, "w200"))
-
-    def test_a_directory_with_the_name_is_not_an_authorization(self):
-        os.mkdir(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"))
-        self.assertEqual(rodar_todos.authorization(self.dir), "nenhuma")
-
-    def test_missing_folder_means_no_permission(self):
-        self.assertEqual(rodar_todos.authorization(os.path.join(self.dir, "x")), "nenhuma")
-
-
-class Runner(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.calls = []
-
-        def idea(spec):
-            self.calls.append(spec["id"])
-            return fake_idea(spec)
-        self.idea = idea
-
-    def run_all(self, ids, **kw):
-        args = dict(idea_dir=self.dir, idea_runner=self.idea, our_runner=fake_ours, free_gb=lambda: 16.0, log_path=os.path.join(self.dir, "log.txt"),
-                    cache_dir=os.path.join(self.dir, "cache"))
-        args.update(kw)
-        return rodar_todos.executar(ids, **args)
-
-    def test_without_authorization_idea_is_not_called(self):
-        r = self.run_all(["tf10"])
-        self.assertEqual(self.calls, [])
-        self.assertEqual(r[0]["idea"]["status"], "aguardando autorizacao")
-        self.assertEqual(r[0]["ours"]["resistencia_kN"], 44.0)   # o nosso modulo roda sempre
-        self.assertIsNone(r[0]["comparacao"])
-
-    def test_one_authorization_runs_only_tf10(self):
-        open(os.path.join(self.dir, "AUTORIZADO_1.txt"), "w").close()
-        r = self.run_all(["tf10", "tf25"])
-        self.assertEqual(self.calls, ["tf10"])
-        self.assertEqual(r[0]["idea"]["status"], "ok")
-        self.assertEqual(r[1]["idea"]["status"], "aguardando autorizacao")
-
-    def test_batch_runs_all_one_at_a_time_and_compares(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        r = self.run_all(["tf10", "tf25"])
-        self.assertEqual(self.calls, ["tf10", "tf25"])
-        self.assertAlmostEqual(r[0]["comparacao"]["razao_resistencia"], 0.88)
-
-    def test_cache_by_input_hash_avoids_recalculation(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        self.run_all(["tf10"])
-        self.run_all(["tf10"])
-        self.assertEqual(self.calls, ["tf10"])
-
-    def test_cache_is_invalidated_by_a_changed_input(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        self.run_all(["tf10"])
-        self.run_all(["tf10"], overrides={"tf10": {"d0": 28.0}})
-        self.assertEqual(self.calls, ["tf10", "tf10"])
-
-    def test_low_memory_stops_before_each_calculation(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        r = self.run_all(["tf10"], free_gb=lambda: 5.9)
-        self.assertEqual(self.calls, [])
-        self.assertEqual(r[0]["idea"]["status"], "memoria insuficiente")
-
-    def test_memory_limit_is_exactly_six_gigabytes(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        self.run_all(["tf10"], free_gb=lambda: 6.0)
-        self.assertEqual(self.calls, ["tf10"])
-
-    def test_a_failure_stops_that_case_and_is_reported_not_hidden(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-
-        def broken(spec):
-            raise rodar_todos.StopItem("pediu login")
-        r = self.run_all(["tf10", "tf25"], idea_runner=broken)
-        self.assertEqual(r[0]["idea"]["status"], "parado: pediu login")
-        self.assertEqual(r[1]["idea"]["status"], "parado: pediu login")   # nao tenta contornar nem seguir: parada global
-
-    def test_quota_answer_stops_everything(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        count = []
-
-        def quota(spec):
-            count.append(1)
-            raise rodar_todos.StopItem("cota")
-        r = self.run_all(["tf10", "tf25", "tf30"], idea_runner=quota)
-        self.assertEqual(len(count), 1)
-        self.assertTrue(all(x["idea"]["status"].startswith("parado") for x in r))
-
-    def test_log_is_complete_and_the_summary_is_short(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        r = self.run_all(["tf10"])
-        log = open(os.path.join(self.dir, "log.txt"), encoding="utf-8").read()
-        self.assertIn("tf10", log)
-        self.assertLessEqual(len(rodar_todos.resumo(r).splitlines()), 22)
-
-    def test_idea_results_stay_outside_the_repository(self):
-        open(os.path.join(self.dir, "AUTORIZADO_LOTE.txt"), "w").close()
-        self.run_all(["tf10"])
-        self.assertTrue(os.listdir(os.path.join(self.dir, "cache")))
-        repo = os.path.abspath(os.path.join(HERE, "..", ".."))
-        self.assertFalse(os.path.abspath(self.dir).startswith(repo))
-        with self.assertRaises(ValueError):
-            rodar_todos.require_outside_repo(os.path.join(repo, "docs"), repo)
-
-
 class Comparison(unittest.TestCase):
     def test_resistance_ratio_bolts_and_governing_component(self):
         c = comparar.compare_case(fake_ours({}), fake_idea({}))
@@ -266,22 +137,6 @@ class Comparison(unittest.TestCase):
         self.assertEqual(len(lines), 3)   # cabecalho, uma linha, rodape: nenhuma quebra de linha vinda do IDEA
         for line in lines:
             self.assertLess(len(line), 120)
-
-
-@unittest.skipUnless(rodar_todos.authorization(rodar_todos.DEFAULT_IDEA_DIR) != "nenhuma", "NAO EXECUTADO: requer-idea-autorizado (sem AUTORIZADO_1.txt nem AUTORIZADO_LOTE.txt)")
-class IdeaSmoke(unittest.TestCase):
-    """requer-idea-autorizado: so roda com o arquivo do dono; sem ele aparece como NAO EXECUTADO, nunca como aprovado."""
-
-    def test_one_tstub_10mm(self):
-        import idea_execucao
-        try:
-            r = rodar_todos.executar(["tf10"], idea_dir=rodar_todos.DEFAULT_IDEA_DIR, idea_runner=idea_execucao.idea_runner_real)
-        except OSError as error:   # servico local fora do ar: nao e aprovacao nem reprovacao
-            self.skipTest("NAO EXECUTADO: servico do IDEA indisponivel (%s)" % type(error).__name__)
-        status = r[0]["idea"]["status"]
-        if status.startswith("parado") or status in ("memoria insuficiente",):
-            self.skipTest("NAO EXECUTADO: " + status)   # licenca/quota/login: parada obrigatoria, nunca aprovado
-        self.assertEqual(status, "ok", r[0]["idea"])
 
 
 if __name__ == "__main__":

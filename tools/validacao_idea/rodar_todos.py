@@ -3,6 +3,9 @@
 Sem D:\\Validacao_IDEA\\AUTORIZADO_1.txt (um calculo: tf10) ou AUTORIZADO_LOTE.txt o IDEA NAO e chamado: o resultado e "aguardando
 autorizacao". Se o IDEA pedir login/ativacao, ou responder cota, cobranca ou licenca Basic, para e relata (nao contorna).
 Tudo do IDEA (cache, projetos, logs) fica FORA do repositorio."""
+
+# Adendo 16 (12/12/2026): o dono tem licenca do IDEA, mas ela NAO cobre a API. Nada abaixo e executado.
+raise SystemExit("IDEA: a licenca nao cobre a API; o IDEA e executado so a mao pelo dono (Adendo 16)")
 import argparse
 import ctypes
 import json

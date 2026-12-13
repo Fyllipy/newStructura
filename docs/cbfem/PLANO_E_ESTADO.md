@@ -87,6 +87,16 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | P4 decomposição do caso 1.5 (seção 1.10) | a fazer | — | — |
 | P5 limite plástico em duas direções (só cálculo) | a fazer | — | — |
 
+## Adendo 16
+
+| Item | Estado | Commit | Prova |
+|---|---|---|---|
+| Licença registrada; módulos da API neutralizados | feito | (este commit) | FV (SystemExit ausente) |
+| G1 IOM do T-stub tf20 e validador | feito; **aguarda o retorno do dono no IDEA** | (este commit) | FV (16 de 17 falhando); 48 testes Python |
+| G2 IOM dos demais casos | bloqueado até G1 abrir | — | — |
+| G3 planilha de coleta e leitor | a fazer | — | — |
+| G4 onde ler cada configuração | a fazer | — | — |
+
 ## Pendências conhecidas
 
 | Pendência | Estado | Onde |
