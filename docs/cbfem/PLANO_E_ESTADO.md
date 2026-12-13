@@ -76,11 +76,13 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 ## Adendo 15 (depois do R6/R8; antes do resto do S1 e da C1)
 
+Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparação é sempre com o livro e os cálculos manuais; o selo e o memorial não ganham coluna do IDEA. As opções já implementadas continuam opcionais.
+
 | Item | Estado | Commit | Prova |
 |---|---|---|---|
 | Regra nova e correção (prioridade NBR) registradas | feito | (este commit) | documento |
 | Coluna "norma de referência" nos quadros de casos | a fazer | — | — |
-| Proveniência dos parâmetros; duas colunas no selo e no memorial | a fazer | — | — |
+| Proveniência dos parâmetros | feito (sem o efeito medido); coluna do IDEA cancelada | — | — |
 | P1 medida de deformação (pico, sem suavização) | a fazer | — | — |
 | P2 chumbador: área bruta, Lb, resistência (padrão NBR; IDEA como opção) | a fazer | — | — |
 | P3 apoio de Winkler (opção) | a fazer | — | — |
@@ -89,13 +91,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 
 ## Adendo 16
 
-| Item | Estado | Commit | Prova |
-|---|---|---|---|
-| Licença registrada; módulos da API neutralizados | feito | (este commit) | FV (SystemExit ausente) |
-| G1 IOM do T-stub tf20 e validador | feito; **aguarda o retorno do dono no IDEA** | (este commit) | FV (16 de 17 falhando); 48 testes Python |
-| G2 IOM dos demais casos | bloqueado até G1 abrir | — | — |
-| G3 planilha de coleta e leitor | feito em parte: falta a coluna no selo e no memorial | (este commit) | FV (8 de 10 falhando); 58 testes Python |
-| G4 onde ler cada configuração | feito; caminhos não vistos na versão do dono | (este commit) | documento |
+**Encerrado por decisão do dono (13/12/2026).** G1 (IOM do tf20) ficou pronto e abriu no IDEA 24.0; G2 a G4 não continuam. Os números lidos ficam em `RESULTADOS_IDEA.md` só como registro.
 
 ## Pendências conhecidas
 
