@@ -140,3 +140,7 @@ A prova de que o `Structura.exe` de release não mudou com a correção do app d
 2. Nenhuma execução de `IdeaStatiCa.ConnectionRestApi.exe`, de `/api/1/`, do IDEA ou de seus assemblies.
 3. Entradas pelo IOM XML (formato público). No repositório: só as nossas entradas e tabelas numéricas entregues pelo dono; nunca projeto, relatório ou captura de tela do IDEA.
 4. Autorizada a leitura das classes públicas do IOM (`idea-statica/ideastatica-public`, licença MIT) para acertar os nomes dos campos. Nada desse repositório foi copiado para o nosso.
+
+## Arco de comprimento (Adendo 14): não implementar
+
+O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e o controle de deslocamento cobre os casos com amolecimento. Revisar só se o dono pedir o trecho pós-limite.

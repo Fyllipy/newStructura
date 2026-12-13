@@ -52,3 +52,28 @@ Licença conferida por busca em 12/12/2026; o texto do `LICENSE` de cada uma dev
 1. Canto reentrante vivo concentra deformação sem limite ao refinar; a medida não local (média em raio t/2) atenua, e o efeito na resistência não foi medido.
 2. Nenhum caso de referência cobre contorno livre; validar exige solução fechada ou ensaio publicado.
 3. Malha não estruturada (C) precisa de estudo de convergência próprio antes de qualquer selo.
+
+## Elemento triangular de casca (Adendo 14, S4: só estudo, nada implementado)
+
+**Para que serve.** Um triângulo permitiria usar direto uma triangulação restrita (CDT, MPL-2.0) em chapas de contorno qualquer, sem subdividir em quadriláteros.
+
+**Candidatos** (referências citadas de memória, a conferir antes de implementar):
+
+| Parte | Opção | Fonte |
+|---|---|---|
+| Cisalhamento transversal | DSG3 (deslocamentos de cisalhamento discretos) | Bletzinger, Bischoff e Ramm, Computers & Structures 75 (2000) 321-334 |
+| Cisalhamento transversal | MITC3 (interpolação assumida) | Lee e Bathe, Computers & Structures 82 (2004) 945-962; MITC3+: Lee, Lee e Bathe, Computers & Structures 138 (2014) 12-23 |
+| Membrana | triângulo com giro de perfuração (tipo Allman) | Allman, Computers & Structures 19 (1984) 1-8 |
+| Membrana | formulação ANDES/OPT | Felippa, Computer Methods in Applied Mechanics and Engineering 192 (2003) 2125-2168 |
+
+**Recomendação.** MITC3+ no cisalhamento e OPT na membrana. O DSG3 é mais simples, mas o resultado depende da ordem dos nós do triângulo. A membrana de deformação constante (CST) não serve: é rígida demais em flexão no plano, que é o caso das almas e das chapas de gusset.
+
+**Custo.** Elemento novo com integração na espessura e J2 em tensão plana (o mesmo material da casca atual), rigidez geométrica para a flambagem, malha, VTU e interpolação para o acoplamento. É o item mais caro do contorno livre.
+
+**Riscos.** Membrana rígida em malha grossa; a regra de malha e o domínio do selo foram calibrados com Q4 e teriam de ser medidos de novo; mistura Q4/T3 na mesma chapa exige compatibilidade na aresta comum.
+
+**Plano de teste.** Patch test de membrana e flexão em malha distorcida; travamento com L/t de 10 a 1000; placa com furo; os casos de `CASOS_REFERENCIA.md` com T3 contra Q4.
+
+**Alternativa sem elemento novo.** Subdividir cada triângulo da CDT em três quadriláteros. Funciona com a casca atual, ao custo de mais nós e de elementos de forma pior.
+
+A decisão de implementar é do dono.

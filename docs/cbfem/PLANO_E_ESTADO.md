@@ -69,9 +69,9 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | S1 restrições multiponto, RBE3 | em andamento: (a) feito | (este commit) | FV (9 falhas); Femdll 10/10 |
 | S2 flambagem linear | a fazer | — | — |
 | S3 testes de validação faltantes | a fazer | — | — |
-| S4 triângulo (só estudo) | a fazer | — | — |
+| S4 triângulo (só estudo) | feito | (este commit) | documento, referências a conferir |
 | S5 perfis de malha | a fazer | — | — |
-| Arco de comprimento (registrar que não) | a fazer | — | — |
+| Arco de comprimento (registrar que não) | feito | (este commit) | documento |
 | 14-B este rastreador | feito | (este commit) | — |
 
 ## Adendo 15 (depois do R6/R8; antes do resto do S1 e da C1)
