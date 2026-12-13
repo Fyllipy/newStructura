@@ -79,3 +79,22 @@ A D3 cria o processo com `CreateProcessW` para que a E3 acrescente um `stdin` po
 | Bloco `source` retirado pelo app, sem mudar o host | passa a ser campo do `Femdll`, com mutação |
 | `custom` quando o gerador não representa a ligação | exige geradores novos antes da D4 |
 | Arquivo de troca em pasta temporária do usuário, um por lançamento | passa a ser escolhido num diálogo de salvar |
+
+## Fase E — proposta: o `cbfem_host` exige o token por padrão
+
+**Estado:** proposta registrada (pedido do dono, 13/12/2026). Nenhum código alterado e nada ligado em produção.
+
+**Hoje:** o host só confere o token se receber `--require-entitlement`. Quem tiver o executável calcula sem token; a proteção depende de quem o chama.
+
+**Proposta:**
+
+| Item | Mudança |
+|---|---|
+| Padrão | o host lê o token do stdin e recusa o cálculo sem direito válido, sem precisar de opção |
+| `--require-entitlement` | continua aceita, sem efeito, para não quebrar quem já a passa |
+| Calcular sem token | `--no-entitlement`, **compilada só no build de desenvolvimento** (opção do CMake desligada por padrão); no binário de produção ela não existe e é recusada como argumento desconhecido |
+| `HostRunner` | no `LicenseGate::development()` (já restrito a `STRUCTURA_DEV_BUILD`) passa `--no-entitlement`; nos demais casos envia o token |
+| Testes | `cbfem_host_tests` compila o host com a opção; um teste novo compila sem ela e confere a recusa; muda o caso "sem `--require-entitlement`: comportamento anterior" |
+| Scripts de medição | os que chamam o host direto passam a usar o host de desenvolvimento |
+
+**Ordem:** junto com a emissão do token do módulo (Fase E). Antes disso, ligar o padrão deixaria o produto sem como calcular.
