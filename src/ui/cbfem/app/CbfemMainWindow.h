@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QLabel>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QPlainTextEdit>
 #include <QProgressBar>
@@ -89,6 +90,11 @@ private:
     void buildRigidity();
     void buildReport();
     void showNode();
+public:
+    /// Galeria das tipologias do no (a do projeto primeiro) e escolha de uma delas.
+    [[nodiscard]] QListWidget *gallery() const { return m_gallery; }
+    void chooseTypology(int index);
+private:
     void clearNode();
     void showBars(const ResultData &result);
     void showRecent();
@@ -125,6 +131,9 @@ private:
     QJsonObject m_source;
     QString m_sourcePath;
     bool m_keepNode {false};
+    QDialog *m_galleryDialog {nullptr};
+    QListWidget *m_gallery {nullptr};
+    QPushButton *m_typologyButton {nullptr};
     NodeView *m_homeView {nullptr};
     QLabel *m_homeNode {nullptr};
     QTableWidget *m_homeConnections {nullptr}, *m_recent {nullptr};

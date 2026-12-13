@@ -4,6 +4,7 @@
 // (barras, ligacoes e esforcos do projeto) e a lista do que falta informar. O cbfem_app le `source` e o retira antes do calculo.
 #include <QHash>
 #include <QJsonObject>
+#include <functional>
 #include <QList>
 #include <QMap>
 #include <QString>
@@ -37,8 +38,28 @@ struct ExportCombination {
     QHash<int, std::array<double, 12>> localForces;   ///< por barra: N Vy Vz T My Mz na ponta I e depois na J, unidades do projeto
 };
 
+struct ExportCope {
+    bool top {true};
+    double length {0.0}, depth {0.0};   ///< mm
+};
+
+/// Uma ligacao que o no pode ter: a ja gravada no projeto (connectionId > 0) ou uma tipologia compativel montada pelo Structura com as
+/// dimensoes padrao dele. A malha 3D e a mesma da vista do Structura, em mm, relativa ao no.
+struct ExportOption {
+    int connectionId {0}, memberId {0}, type {0}, baseType {0};
+    bool atEnd {false};
+    QString typeName, group;
+    QMap<QString, double> values;
+    QStringList parts;              ///< chapas, parafusos e soldas, em texto
+    QList<double> points;           ///< x y z
+    QList<int> triangles, colors;   ///< 3 indices e 3 componentes RGB por triangulo
+    double trimMm {0.0};            ///< onde o perfil da barra comeca, a partir do no
+    QList<ExportCope> copes;
+};
+
 struct ExportSource {
     QList<ExportConnection> connections;
+    std::function<QList<ExportOption>(int nodeId)> optionsForNode;   ///< vazio = o projeto nao oferece tipologias
     QList<ExportMember> members;
     QList<ExportCombination> combinations;
     double forceToN {1.0};       ///< fator de forca das unidades do projeto para N

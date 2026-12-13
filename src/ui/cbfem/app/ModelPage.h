@@ -42,6 +42,9 @@ public:
     /// Preenche, com o que o projeto informa sobre o no (`source`) na combinacao dada, os campos do modelo escolhido. Nada e suposto:
     /// campo sem dado no projeto fica vazio. So escreve em campo vazio ou preenchido antes por esta funcao.
     void setNodeData(const QJsonObject &source, const QString &combination);
+    /// Ligacao escolhida (source.options): seleciona o modelo de calculo correspondente e preenche com os valores dela. Sem modelo
+    /// correspondente, o calculo fica bloqueado com o motivo.
+    void setOption(const QJsonObject &option);
     /// Copia fy e fu do aco da barra para a chapa (acao explicita do usuario: a chapa nao esta no projeto).
     bool useMemberSteel();
     /// Grava <folder>/request.json, roda o gerador e le input.json ou problems.json. Devolve o caminho do input.json; vazio se nao gerou.
@@ -66,6 +69,7 @@ private:
     QString m_executable;
     QJsonObject m_source;
     QString m_combination;
+    QJsonObject m_option;
     QJsonArray m_described;
     QComboBox *m_templates, *m_mode;
     QTableWidget *m_fields;

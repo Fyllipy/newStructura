@@ -150,6 +150,34 @@ QJsonObject buildExport(const ExportSource &source, const ExportRequest &request
         }
     }
 
+    QJsonArray options;
+    const QList<ExportOption> offered = source.optionsForNode ? source.optionsForNode(request.nodeId) : QList<ExportOption>();
+    for (const ExportOption &o : offered) {
+        QJsonObject values;
+        for (auto it = o.values.constBegin(); it != o.values.constEnd(); ++it) {
+            values.insert(it.key(), it.value());
+        }
+        const auto numbers = [](const auto &list) {
+            QJsonArray a;
+            for (const auto v : list) {
+                a.append(v);
+            }
+            return a;
+        };
+        QJsonArray copes;
+        for (const ExportCope &c : o.copes) {
+            copes.append(QJsonObject {{"top", c.top}, {"length", c.length}, {"depth", c.depth}});
+        }
+        options.append(QJsonObject {{"connectionId", o.connectionId}, {"memberId", o.memberId}, {"atEnd", o.atEnd}, {"type", o.type}, {"baseType", o.baseType},
+                                    {"typeName", o.typeName}, {"group", o.group}, {"values", values}, {"parts", QJsonArray::fromStringList(o.parts)},
+                                    {"mesh", QJsonObject {{"points", numbers(o.points)}, {"triangles", numbers(o.triangles)}, {"colors", numbers(o.colors)}}},
+                                    {"trimMm", o.trimMm}, {"copes", copes}});
+    }
+
+    if (!offered.isEmpty()) {   // a ligacao e as tipologias foram descritas; so o calculo completo dela ainda nao existe
+        missing.removeAll(QStringLiteral("chapas, parafusos e soldas do modelo (o Structura não os descreve como o módulo precisa)"));
+    }
+
     return {{"schema", "structura.cbfem.input"},
             {"version", 3},
             {"units", QJsonObject {{"length", "mm"}, {"force", "N"}, {"stress", "MPa"}}},
@@ -159,6 +187,7 @@ QJsonObject buildExport(const ExportSource &source, const ExportRequest &request
             {"source", QJsonObject {{"origin", "structura"},
                                     {"nodeId", request.nodeId},
                                     {"connections", connections},
+                                    {"options", options},
                                     {"members", memberList},
                                     {"loadCases", loadCases},
                                     {"axes", "esforços de ponta nos eixos locais de cada barra, como a análise os dá (N, N mm)"},

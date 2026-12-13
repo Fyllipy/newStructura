@@ -1,7 +1,9 @@
 #pragma once
 // Vista 3D do no vindo do Structura (mockup, aba Modelo): as barras saem do no com a secao I do projeto. Desenho proprio por QPainter
 // (projecao ortografica, faces ordenadas por profundidade). Arrastar gira; a roda aproxima. So leitura, nada e calculado.
+#include <QColor>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QPointF>
 #include <QWidget>
 
@@ -16,7 +18,8 @@ public:
     explicit NodeView(QWidget *parent = nullptr);
 
     /// `members` = source.members do arquivo exportado (memberId, section, direction, depthAxis, geometry, lengthMm).
-    void setMembers(const QJsonArray &members);
+    /// `option` = a ligacao escolhida (source.options): desenha a malha dela, encurta o perfil ligado e aplica os recortes.
+    void setMembers(const QJsonArray &members, const QJsonObject &option = {});
     [[nodiscard]] int memberCount() const { return m_count; }
     [[nodiscard]] int faceCount() const { return static_cast<int>(m_faces.size()); }
 
@@ -30,7 +33,9 @@ private:
     using Point = std::array<double, 3>;
     struct Face {
         std::vector<Point> corners;
+        QColor color;   ///< das pecas da ligacao; invalida = perfil
     };
+    void addTriangle(const Point &a, const Point &b, const Point &c, const QColor &color, int depth);
     struct Label {
         Point at;
         QString text;

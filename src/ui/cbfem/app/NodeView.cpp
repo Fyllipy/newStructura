@@ -1,5 +1,6 @@
 #include "NodeView.h"
 
+#include <QImage>
 #include <QJsonObject>
 #include <QMouseEvent>
 #include <QPainter>
@@ -38,7 +39,29 @@ bool normalize(Point &p)
 
 NodeView::NodeView(QWidget *parent) : QWidget(parent) { setMinimumSize(150, 96); }
 
-void NodeView::setMembers(const QJsonArray &members)
+void NodeView::addTriangle(const Point &a, const Point &b, const Point &c, const QColor &color, int depth)
+{
+    // triangulos grandes sao divididos: a ordenacao por profundidade erra com faces longas
+    const auto size = [](const Point &p, const Point &q) { return std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+    const double ab = size(a, b), bc = size(b, c), ca = size(c, a), longest = std::max({ab, bc, ca});
+    if (depth >= 5 || longest <= 90.0) {
+        m_faces.push_back({{a, b, c}, color});
+        return;
+    }
+    const auto middle = [](const Point &p, const Point &q) { return Point {(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2}; };
+    if (longest == ab) {
+        addTriangle(a, middle(a, b), c, color, depth + 1);
+        addTriangle(middle(a, b), b, c, color, depth + 1);
+    } else if (longest == bc) {
+        addTriangle(a, b, middle(b, c), color, depth + 1);
+        addTriangle(a, middle(b, c), c, color, depth + 1);
+    } else {
+        addTriangle(a, b, middle(c, a), color, depth + 1);
+        addTriangle(middle(c, a), b, c, color, depth + 1);
+    }
+}
+
+void NodeView::setMembers(const QJsonArray &members, const QJsonObject &option)
 {
     m_faces.clear();
     m_labels.clear();
@@ -48,6 +71,25 @@ void NodeView::setMembers(const QJsonArray &members)
         deepest = std::max(deepest, v.toObject().value(QLatin1String("geometry")).toObject().value(QLatin1String("d")).toDouble());
     }
     m_extent = 2.5 * deepest;
+    const QJsonObject mesh = option.value(QLatin1String("mesh")).toObject();
+    const QJsonArray points = mesh.value(QLatin1String("points")).toArray();
+    const auto vertex = [&points](int i) { return Point {points[3 * i].toDouble(), points[3 * i + 1].toDouble(), points[3 * i + 2].toDouble()}; };
+    double radius = 0.0;
+    for (int i = 0; i < points.size() / 3; ++i) {
+        const Point p = vertex(i);
+        radius = std::max(radius, std::sqrt(dot(p, p)));
+    }
+    if (radius > 0.0) {
+        m_extent = std::max(1.25 * radius, 1.2 * deepest);
+    }
+    const int connected = option.value(QLatin1String("memberId")).toInt();
+    const double trim = option.value(QLatin1String("trimMm")).toDouble();
+    Point connectedAxis {};
+    for (const QJsonValue &v : members) {
+        if (v.toObject().value(QLatin1String("memberId")).toInt() == connected) {
+            connectedAxis = read(v.toObject().value(QLatin1String("direction")));
+        }
+    }
     for (const QJsonValue &v : members) {
         const QJsonObject member = v.toObject();
         Point x = read(member.value(QLatin1String("direction")));
@@ -63,7 +105,19 @@ void NodeView::setMembers(const QJsonArray &members)
         }
         const Point z = cross(x, y);
         const double drawn = member.value(QLatin1String("lengthMm")).toDouble(m_extent);
-        const double length = std::min(drawn > 0.0 ? drawn : m_extent, m_extent);
+        const bool isConnected = !option.isEmpty() && member.value(QLatin1String("memberId")).toInt() == connected;
+        const bool otherHalf = option.value(QLatin1String("baseType")).toInt() == 3 && dot(x, connectedAxis) < -0.985;   // emenda: os dois lados
+        const double start = isConnected || otherHalf ? trim : 0.0;
+        const double length = std::min(drawn > 0.0 ? drawn : m_extent, std::max(m_extent, start + 300.0));
+        double copeTop = 0.0, copeBottom = 0.0, depthTop = 0.0, depthBottom = 0.0;
+        if (isConnected) {
+            for (const QJsonValue &c : option.value(QLatin1String("copes")).toArray()) {
+                const QJsonObject cope = c.toObject();
+                const bool top = cope.value(QLatin1String("top")).toBool();
+                (top ? copeTop : copeBottom) = cope.value(QLatin1String("length")).toDouble();
+                (top ? depthTop : depthBottom) = cope.value(QLatin1String("depth")).toDouble();
+            }
+        }
         const auto at = [&](double s, double h, double b) {
             return Point {s * x[0] + h * y[0] + b * z[0], s * x[1] + h * y[1] + b * z[1], s * x[2] + h * y[2] + b * z[2]};
         };
@@ -74,15 +128,22 @@ void NodeView::setMembers(const QJsonArray &members)
             // tres prismas (duas mesas e a alma), fatiados para a ordenacao por profundidade
             const double boxes[3][4] = {{d / 2 - tf, d / 2, -bf / 2, bf / 2}, {-d / 2, -d / 2 + tf, -bf / 2, bf / 2}, {-d / 2 + tf, d / 2 - tf, -tw / 2, tw / 2}};
             constexpr int kSlices = 8;
-            for (const auto &b : boxes) {
-                for (int k = 0; k < kSlices; ++k) {
-                    const double s0 = length * k / kSlices, s1 = length * (k + 1) / kSlices;
-                    m_faces.push_back({{at(s0, b[1], b[2]), at(s1, b[1], b[2]), at(s1, b[1], b[3]), at(s0, b[1], b[3])}});
-                    m_faces.push_back({{at(s0, b[0], b[2]), at(s1, b[0], b[2]), at(s1, b[0], b[3]), at(s0, b[0], b[3])}});
-                    m_faces.push_back({{at(s0, b[0], b[2]), at(s1, b[0], b[2]), at(s1, b[1], b[2]), at(s0, b[1], b[2])}});
-                    m_faces.push_back({{at(s0, b[0], b[3]), at(s1, b[0], b[3]), at(s1, b[1], b[3]), at(s0, b[1], b[3])}});
+            const auto prism = [&](double from, double to, double h0, double h1, double b0, double b1) {
+                for (int k = 0; k < kSlices && to > from; ++k) {
+                    const double s0 = from + (to - from) * k / kSlices, s1 = from + (to - from) * (k + 1) / kSlices;
+                    m_faces.push_back({{at(s0, h1, b0), at(s1, h1, b0), at(s1, h1, b1), at(s0, h1, b1)}, {}});
+                    m_faces.push_back({{at(s0, h0, b0), at(s1, h0, b0), at(s1, h0, b1), at(s0, h0, b1)}, {}});
+                    m_faces.push_back({{at(s0, h0, b0), at(s1, h0, b0), at(s1, h1, b0), at(s0, h1, b0)}, {}});
+                    m_faces.push_back({{at(s0, h0, b1), at(s1, h0, b1), at(s1, h1, b1), at(s0, h1, b1)}, {}});
                 }
-                m_faces.push_back({{at(length, b[0], b[2]), at(length, b[0], b[3]), at(length, b[1], b[3]), at(length, b[1], b[2])}});
+                m_faces.push_back({{at(to, h0, b0), at(to, h0, b1), at(to, h1, b1), at(to, h1, b0)}, {}});
+            };
+            prism(start + copeTop, length, boxes[0][0], boxes[0][1], boxes[0][2], boxes[0][3]);         // mesa superior, sem o trecho recortado
+            prism(start + copeBottom, length, boxes[1][0], boxes[1][1], boxes[1][2], boxes[1][3]);
+            const double web = std::max(copeTop, copeBottom);
+            prism(start + web, length, boxes[2][0], boxes[2][1], boxes[2][2], boxes[2][3]);
+            if (web > 0.0) {   // no trecho recortado a alma fica mais baixa
+                prism(start, start + web, -d / 2 + std::max(depthBottom, tf), d / 2 - std::max(depthTop, tf), -tw / 2, tw / 2);
             }
         } else {
             m_faces.push_back({{at(0, 0, 0), at(length, 0, 0)}});   // secao sem geometria: so o eixo
@@ -91,6 +152,16 @@ void NodeView::setMembers(const QJsonArray &members)
         m_labels.push_back({at(length * 1.08, 0, 0), QStringLiteral("%1 · %2").arg(member.value(QLatin1String("memberId")).toInt())
                                                          .arg(section.isEmpty() ? QStringLiteral("⊘ seção") : section)});
         ++m_count;
+    }
+    const QJsonArray triangles = mesh.value(QLatin1String("triangles")).toArray();
+    const QJsonArray colors = mesh.value(QLatin1String("colors")).toArray();
+    for (int t = 0; t + 2 < triangles.size(); t += 3) {
+        const int a = triangles[t].toInt(), b = triangles[t + 1].toInt(), c = triangles[t + 2].toInt();
+        if (std::max({a, b, c}) * 3 + 2 >= points.size() || std::min({a, b, c}) < 0) {
+            continue;
+        }
+        const QColor color = t + 2 < colors.size() ? QColor(colors[t].toInt(), colors[t + 1].toInt(), colors[t + 2].toInt()) : QColor(0xd8, 0x8a, 0x2c);
+        addTriangle(vertex(a), vertex(b), vertex(c), color, 0);
     }
     update();
 }
@@ -111,38 +182,77 @@ void NodeView::paintEvent(QPaintEvent *)
         const double x = p[0] * std::cos(a) - p[1] * std::sin(a), y = p[0] * std::sin(a) + p[1] * std::cos(a);
         return Point {width() / 2.0 + scale * x, height() / 2.0 - scale * (p[2] * std::cos(e) + y * std::sin(e)), y * std::cos(e) - p[2] * std::sin(e)};
     };
-    std::vector<std::pair<double, const Face *>> order;
-    for (const Face &f : m_faces) {
-        double depth = 0.0;
-        for (const Point &p : f.corners) {
-            depth += view(p)[2];
+    // profundidade por pixel (as pecas se atravessam: ordenar faces inteiras erra), com o dobro da resolucao para suavizar as bordas
+    constexpr int kSample = 2;
+    const int w = std::max(1, width() * kSample), h = std::max(1, height() * kSample);
+    QImage image(w, h, QImage::Format_RGB32);
+    image.fill(QColor(0xee, 0xf2, 0xf8));
+    std::vector<float> zbuffer(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 1e30f);
+    const auto put = [&](int x, int y, double z, QRgb color) {
+        if (x >= 0 && y >= 0 && x < w && y < h && z < zbuffer[static_cast<std::size_t>(y) * w + x]) {
+            zbuffer[static_cast<std::size_t>(y) * w + x] = static_cast<float>(z);
+            reinterpret_cast<QRgb *>(image.scanLine(y))[x] = color;
         }
-        order.emplace_back(depth / static_cast<double>(f.corners.size()), &f);
-    }
-    std::sort(order.begin(), order.end(), [](const auto &l, const auto &r) { return l.first > r.first; });
+    };
+    const auto triangle = [&](const Point &a, const Point &b, const Point &cc, QRgb color) {
+        const double area = (b[0] - a[0]) * (cc[1] - a[1]) - (cc[0] - a[0]) * (b[1] - a[1]);
+        if (std::abs(area) < 1e-9) {
+            return;
+        }
+        const int x0 = std::max(0, static_cast<int>(std::floor(std::min({a[0], b[0], cc[0]})))), x1 = std::min(w - 1, static_cast<int>(std::ceil(std::max({a[0], b[0], cc[0]}))));
+        const int y0 = std::max(0, static_cast<int>(std::floor(std::min({a[1], b[1], cc[1]})))), y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max({a[1], b[1], cc[1]}))));
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                const double px = x + 0.5, py = y + 0.5;
+                const double u = ((b[0] - px) * (cc[1] - py) - (cc[0] - px) * (b[1] - py)) / area;
+                const double v = ((cc[0] - px) * (a[1] - py) - (a[0] - px) * (cc[1] - py)) / area;
+                if (u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9) {
+                    put(x, y, u * a[2] + v * b[2] + (1.0 - u - v) * cc[2], color);
+                }
+            }
+        }
+    };
+    const auto line = [&](const Point &a, const Point &b, QRgb color) {
+        const int steps = static_cast<int>(std::max(std::abs(b[0] - a[0]), std::abs(b[1] - a[1]))) + 1;
+        for (int k = 0; k <= steps; ++k) {
+            const double t = static_cast<double>(k) / steps;
+            const double z = a[2] + t * (b[2] - a[2]) - 0.02 / std::max(scale, 1e-6);   // a aresta fica um pouco a frente da face
+            put(static_cast<int>(a[0] + t * (b[0] - a[0])), static_cast<int>(a[1] + t * (b[1] - a[1])), z, color);
+        }
+    };
     Point light {0.4, -0.7, 0.6};
     normalize(light);
-    for (const auto &[depth, face] : order) {
-        QPolygonF polygon;
-        for (const Point &p : face->corners) {
-            const Point s = view(p);
-            polygon << QPointF(s[0], s[1]);
+    for (const Face &face : m_faces) {
+        std::vector<Point> screen;
+        for (const Point &p : face.corners) {
+            Point q = view(p);
+            screen.push_back({q[0] * kSample, q[1] * kSample, q[2]});
         }
-        if (face->corners.size() < 3) {
-            painter.setPen(QPen(QColor(0x1b, 0x24, 0x30), 4));
-            painter.drawPolyline(polygon);
+        if (screen.size() < 3) {
+            line(screen.front(), screen.back(), qRgb(0x1b, 0x24, 0x30));
             continue;
         }
-        const Point &o = face->corners[0];
-        Point n = cross({face->corners[1][0] - o[0], face->corners[1][1] - o[1], face->corners[1][2] - o[2]},
-                        {face->corners[2][0] - o[0], face->corners[2][1] - o[1], face->corners[2][2] - o[2]});
+        const Point &o = face.corners[0];
+        Point n = cross({face.corners[1][0] - o[0], face.corners[1][1] - o[1], face.corners[1][2] - o[2]},
+                        {face.corners[2][0] - o[0], face.corners[2][1] - o[1], face.corners[2][2] - o[2]});
         normalize(n);
-        const int tone = static_cast<int>(150 + 70 * std::abs(dot(n, light)));
-        const QColor fill(tone - 12, tone, std::min(255, tone + 16));
-        painter.setPen(QPen(fill.darker(108), 1.0));
-        painter.setBrush(fill);
-        painter.drawPolygon(polygon);
+        const double facing = std::abs(dot(n, light));
+        const int tone = static_cast<int>(150 + 70 * facing);
+        const double lit = 0.55 + 0.45 * facing;
+        const QColor fill = face.color.isValid()
+                                ? QColor(static_cast<int>(face.color.red() * lit), static_cast<int>(face.color.green() * lit), static_cast<int>(face.color.blue() * lit))
+                                : QColor(tone - 12, tone, std::min(255, tone + 16));
+        for (std::size_t k = 1; k + 1 < screen.size(); ++k) {
+            triangle(screen[0], screen[k], screen[k + 1], fill.rgb());
+        }
+        if (!face.color.isValid()) {   // arestas so nos perfis (as pecas vem trianguladas)
+            const QRgb edge = fill.darker(122).rgb();
+            for (std::size_t k = 0; k < screen.size(); ++k) {
+                line(screen[k], screen[(k + 1) % screen.size()], edge);
+            }
+        }
     }
+    painter.drawImage(rect(), image.scaled(size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(0x0d, 0x7f, 0xb9));
     const Point node = view({0, 0, 0});

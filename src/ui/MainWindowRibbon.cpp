@@ -16,6 +16,13 @@
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionService.h"
 #include "app/services/SectionPropertiesService.h"
+#include "app/services/ConnectionCatalog.h"
+#include "app/services/ConnectionSolids.h"
+#include "app/services/FabricationModel.h"
+#include "app/services/MaterialLibrary.h"
+#include "app/services/TypologyCapabilityService.h"
+#include "design/Connections.h"
+#include <QScopeGuard>
 #endif
 
 #include <QAction>
@@ -649,6 +656,9 @@ void MainWindow::createRibbon()
                 source.connections.append({c.id, c.nodeId, c.memberId, c.atEnd, c.type, ConnectionService::typeName(c.type), c.grade, c.values});
             }
             const auto [forceFactor, lengthFactor] = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials);
+            source.optionsForNode =
+#include "cbfem/export/CbfemNodeOptions.inc"
+                ;   // a ligacao do no e as tipologias compativeis, so leitura
             source.forceToN = forceFactor;
             source.lengthToMm = lengthFactor;
             Structura::App::Services::AnalysisService analysis;

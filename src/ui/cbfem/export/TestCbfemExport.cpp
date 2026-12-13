@@ -55,6 +55,38 @@ class TestCbfemExport : public QObject
     }
 
 private slots:
+    void typologyOptions()
+    {
+        ExportSource s = source();
+        s.optionsForNode = [](int nodeId) {
+            ExportOption o;
+            o.connectionId = 0;
+            o.memberId = 12;
+            o.type = 7;
+            o.baseType = 7;
+            o.typeName = "Chapa de extremidade";
+            o.group = "Momento";
+            o.values = {{"plateT", double(nodeId)}};
+            o.parts = QStringList {"PL 22,4 x 170 x 450"};
+            o.points = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+            o.triangles = {0, 1, 2};
+            o.colors = {10, 20, 30};
+            o.trimMm = 22.4;
+            o.copes = {{true, 60.0, 25.0}};
+            return QList<ExportOption> {o};
+        };
+        const QJsonObject o = buildExport(s, {36, 0, CombinationChoice::All, {}})["source"].toObject()["options"].toArray().first().toObject();
+        QCOMPARE(o["memberId"].toInt(), 12);
+        QCOMPARE(o["typeName"].toString(), QStringLiteral("Chapa de extremidade"));
+        QCOMPARE(o["values"].toObject()["plateT"].toDouble(), 36.0);   // as sugestoes sao do no pedido
+        QCOMPARE(o["parts"].toArray().size(), 1);
+        QCOMPARE(o["mesh"].toObject()["points"].toArray().size(), 9);
+        QCOMPARE(o["mesh"].toObject()["triangles"].toArray().size(), 3);
+        QCOMPARE(o["mesh"].toObject()["colors"].toArray().size(), 3);
+        QCOMPARE(o["trimMm"].toDouble(), 22.4);
+        QCOMPARE(o["copes"].toArray().first().toObject()["length"].toDouble(), 60.0);
+    }
+
     void nodeWithoutConnection()
     {
         ExportSource s = source();

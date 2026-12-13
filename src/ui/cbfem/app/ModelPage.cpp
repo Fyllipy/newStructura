@@ -164,6 +164,8 @@ bool ModelPage::setGeneratorExecutable(const QString &path)
 
 void ModelPage::showFields(int index)
 {
+    m_fields->setVisible(true);
+    m_generate->setEnabled(true);
     const QJsonArray fields = index >= 0 && index < m_described.size() ? m_described[index].toObject().value(QLatin1String("fields")).toArray() : QJsonArray();
     m_fields->setRowCount(0);
     m_fields->setRowCount(static_cast<int>(fields.size()));
@@ -240,8 +242,95 @@ void ModelPage::setTemplates(const QJsonArray &described)
     m_generate->setEnabled(!m_described.isEmpty());
 }
 
+namespace {
+/// Modelo de calculo que corresponde a tipologia base do Structura; vazio = o modulo ainda nao calcula essa tipologia.
+QString templateFor(int baseType)
+{
+    switch (baseType) {
+    case 1: return QStringLiteral("doubleangle");
+    case 2: return QStringLiteral("gusset");
+    case 3: return QStringLiteral("splice");
+    case 4: return QStringLiteral("columnbase");
+    case 7: return QStringLiteral("endplate");
+    default: return {};
+    }
+}
+
+/// Parametros do modelo que a ligacao do Structura informa; o resto fica vazio.
+void fromConnection(const QString &id, const QJsonObject &v, QHash<QString, double> &known)
+{
+    const auto take = [&](const char *field, const char *key, double factor = 1.0) {
+        if (v.value(QLatin1String(key)).toDouble() > 0.0) {
+            known.insert(QLatin1String(field), v.value(QLatin1String(key)).toDouble() * factor);
+        }
+    };
+    const auto bolts = [&](const char *diameter, const char *ultimate) {
+        take("boltDiameter", diameter);
+        take("boltUltimate", ultimate);
+        const double db = v.value(QLatin1String(diameter)).toDouble();
+        if (db > 0.0) {
+            known.insert(QStringLiteral("holeDiameter"), db + (db <= 24.0 ? 1.5 : 3.0));   // furo padrao, NBR 8800 Tabela 14
+            known.insert(QStringLiteral("boltEffectiveArea"), std::round(0.75 * 3.14159265358979 * db * db / 4.0 * 10.0) / 10.0);
+        }
+    };
+    constexpr double kThroat = 0.7071067811865;   // garganta = perna x cos 45
+    if (id == QLatin1String("endplate")) {
+        take("plateThickness", "plateT"), take("plateWidth", "plateW"), take("gauge", "gauge"), take("beamWebThickness", "tw");
+        take("fy", "plateFy"), take("fu", "plateFu"), take("weldThroat", "weldW", kThroat), take("weldStrength", "weldFw");
+        bolts("db", "boltFub");
+    } else if (id == QLatin1String("doubleangle")) {
+        take("thickness", "angleT"), take("webThickness", "webT"), take("boltCount", "rows"), take("boltPitch", "pitch"), take("boltEdge", "edgeV");
+        take("boltGauge", "gaugeWeb"), take("fy", "angleFy"), take("fu", "angleFu");
+        if (v.contains(QLatin1String("rows"))) {
+            known.insert(QStringLiteral("legLength"), (v["rows"].toDouble() - 1.0) * v["pitch"].toDouble() + 2.0 * v["edgeV"].toDouble());
+            known.insert(QStringLiteral("legWidth"), v["gaugeWeb"].toDouble() + v["webEnd"].toDouble());
+        }
+        bolts("db", "boltFub");
+    } else if (id == QLatin1String("splice")) {
+        take("thickness", "opT"), take("plateWidth", "opW"), take("boltCount", "fLines"), take("boltPitch", "fGauge"), take("fy", "plateFy"), take("fu", "plateFu");
+        bolts("db", "boltFub");
+    } else if (id == QLatin1String("gusset")) {
+        take("gussetThickness", "gT"), take("gussetWidth", "gWidth"), take("weldThroat", "weldLeg", kThroat), take("weldStrength", "weldFw");
+        take("fy", "gFy"), take("fu", "gFu");
+    } else if (id == QLatin1String("columnbase")) {
+        take("plateThickness", "plateT"), take("fy", "plateFy"), take("fu", "plateFu"), take("weldThroat", "weldLeg", kThroat), take("weldStrength", "weldFw");
+        bolts("anchorD", "anchorFub");
+    }
+}
+} // namespace
+
+void ModelPage::setOption(const QJsonObject &option)
+{
+    m_option = option;
+    const int index = option.isEmpty() ? -1 : m_templates->findData(templateFor(option.value(QLatin1String("baseType")).toInt()));
+    if (index >= 0) {
+        m_templates->setCurrentIndex(index);
+        m_generate->setEnabled(true);
+        m_fields->setVisible(true);
+        m_templates->setVisible(true);
+        m_mode->setVisible(true);
+        prefill();
+        m_problems->setPlainText(QStringLiteral("Atenção: o cálculo usa o modelo simplificado \"%1\", não a ligação inteira mostrada na vista.").arg(m_templates->currentText()));
+    } else if (!option.isEmpty()) {
+        m_generate->setEnabled(false);
+        m_fields->setVisible(false);   // os campos sao de outra tipologia
+        m_templates->setVisible(false);
+        m_mode->setVisible(false);
+        m_problems->setPlainText(QStringLiteral("O CBFEM ainda não calcula \"%1\". A vista mostra a ligação como o Structura a descreve.")
+                                     .arg(option.value(QLatin1String("typeName")).toString()));
+    }
+    m_problems->setVisible(!m_problems->toPlainText().isEmpty());
+}
+
 void ModelPage::setNodeData(const QJsonObject &source, const QString &combination)
 {
+    if (source != m_source) {
+        m_option = {};
+        m_generate->setEnabled(true);
+        m_fields->setVisible(true);
+        m_templates->setVisible(true);
+        m_mode->setVisible(true);
+    }
     m_source = source;
     m_combination = combination;
     prefill();
@@ -250,7 +339,15 @@ void ModelPage::setNodeData(const QJsonObject &source, const QString &combinatio
 void ModelPage::prefill()
 {
     const QString id = m_templates->currentData().toString();
-    const QJsonObject member = id == QLatin1String("tstub") ? QJsonObject() : mainMember(m_source, id);
+    QJsonObject member = id == QLatin1String("tstub") ? QJsonObject() : mainMember(m_source, id);
+    const bool chosen = !m_option.isEmpty() && templateFor(m_option.value(QLatin1String("baseType")).toInt()) == id;
+    if (chosen) {   // a barra da ligacao escolhida prevalece sobre a escolha pela inclinacao
+        for (const QJsonValue &v : m_source.value(QLatin1String("members")).toArray()) {
+            if (v.toObject().value(QLatin1String("memberId")).toInt() == m_option.value(QLatin1String("memberId")).toInt()) {
+                member = v.toObject();
+            }
+        }
+    }
     const QJsonObject any = member.isEmpty() ? m_source.value(QLatin1String("members")).toArray().first().toObject() : member;
     const QJsonObject forces = member.isEmpty() ? QJsonObject() : internalForces(m_source, m_combination, member.value(QLatin1String("memberId")).toInt());
     const QJsonObject g = member.value(QLatin1String("geometry")).toObject();
@@ -280,6 +377,10 @@ void ModelPage::prefill()
         take("shear", forces, "Vy", true);
     } else if (id == QLatin1String("gusset") || id == QLatin1String("splice")) {
         take("force", forces, "N", true);
+    }
+
+    if (chosen) {
+        fromConnection(id, m_option.value(QLatin1String("values")).toObject(), known);
     }
 
     for (int row = 0; row < m_fields->rowCount(); ++row) {

@@ -597,6 +597,54 @@ private slots:
         QVERIFY(!window.headerText().contains("36") && window.sourceText().isEmpty());
     }
 
+    void typologyFromStructura()
+    {
+        QJsonObject root = QJsonDocument::fromJson(nodeFile()).object();
+        QJsonObject source = root["source"].toObject();
+        const auto option = [](int connectionId, int type, int baseType, const QString &name, const QJsonObject &values) {
+            return QJsonObject {{"connectionId", connectionId}, {"memberId", 12}, {"atEnd", false}, {"type", type}, {"baseType", baseType}, {"typeName", name},
+                                {"group", "Momento"}, {"values", values}, {"parts", QJsonArray {"PL 22,4 x 170 x 450", "4 x M20"}}, {"trimMm", 22.4},
+                                {"mesh", QJsonObject {{"points", QJsonArray {0, 0, 0, 100, 0, 0, 0, 100, 0}}, {"triangles", QJsonArray {0, 1, 2}}, {"colors", QJsonArray {200, 120, 20}}}}};
+        };
+        source["options"] = QJsonArray {option(0, 7, 7, "Chapa de extremidade", {{"plateT", 19.0}, {"plateW", 220.0}, {"gauge", 120.0}, {"db", 20.0}, {"plateFy", 250.0}, {"plateFu", 400.0}, {"boltFub", 825.0}}),
+                                        option(0, 0, 0, "Chapa de cisalhamento", {{"plateT", 9.5}})};
+        root["source"] = source;
+        QTemporaryDir dir;
+        QFile f(dir.filePath("no36.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(root).toJson());
+        f.close();
+        CbfemMainWindow window(AppArgs {f.fileName(), {}, false, {}}, LicenseGate());
+        const auto fields = [](const QStringList &names) {
+            QJsonArray a;
+            for (const QString &n : names) {
+                a.append(QJsonObject {{"name", n}, {"label", n}, {"unit", ""}});
+            }
+            return a;
+        };
+        window.modelPage()->setTemplates(QJsonArray {
+            QJsonObject {{"id", "tstub"}, {"label", "T-stub"}, {"fields", fields({"flangeThickness"})}},
+            QJsonObject {{"id", "endplate"}, {"label", "Chapa"}, {"fields", fields({"plateThickness", "plateWidth", "gauge", "boltDiameter", "fy", "fu", "boltUltimate", "effectiveLength"})}}});
+        QVERIFY(window.openModel(f.fileName()));
+        QCOMPARE(window.gallery()->count(), 2);
+        const int bare = window.nodeView()->faceCount();
+        window.chooseTypology(0);
+        QVERIFY(window.nodeView()->faceCount() > 0 && window.nodeView()->faceCount() != bare);
+        QCOMPARE(window.modelPage()->templates()->currentData().toString(), QStringLiteral("endplate"));
+        QCOMPARE(value(window.modelPage(), "plateThickness"), QStringLiteral("19"));
+        QCOMPARE(value(window.modelPage(), "fy"), QStringLiteral("250"));
+        QCOMPARE(value(window.modelPage(), "boltUltimate"), QStringLiteral("825"));
+        QCOMPARE(value(window.modelPage(), "effectiveLength"), QString());   // nao esta no projeto
+        QVERIFY(window.modelTree()->findItems("4 x M20", Qt::MatchContains | Qt::MatchRecursive).size() == 1);
+        window.chooseTypology(1);   // sem calculo para chapa de cisalhamento: nao deixa gerar um modelo de outra coisa
+        QVERIFY(!window.modelPage()->generateButton()->isEnabled());
+        QVERIFY(window.modelPage()->problems().contains(QStringLiteral("ainda não")));
+        QVERIFY(window.modelPage()->templates()->isHidden() && window.modelPage()->fields()->isHidden());   // nada de outra tipologia na tela
+        QVERIFY(window.modelTree()->findItems("Modelo de cálculo: ainda não", Qt::MatchContains | Qt::MatchRecursive).size() == 1);
+        window.chooseTypology(0);
+        QVERIFY(!window.modelPage()->templates()->isHidden() && !window.modelPage()->fields()->isHidden());
+    }
+
     void nodePrefill()
     {
         ModelPage page;

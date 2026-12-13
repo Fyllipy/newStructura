@@ -393,6 +393,27 @@ void CbfemMainWindow::buildModel()
             openModel(m_sourcePath);
         }
     });
+    m_typologyButton = command(QStringLiteral("Tipologia\ndo nó"));
+    m_typologyButton->setToolTip(QStringLiteral("A ligação do projeto e as tipologias compatíveis com as barras do nó"));
+    m_typologyButton->setEnabled(false);
+    m_galleryDialog = new QDialog(this);
+    m_galleryDialog->setWindowTitle(QStringLiteral("Tipologia da ligação"));
+    m_galleryDialog->resize(1000, 640);
+    m_gallery = new QListWidget;
+    m_gallery->setViewMode(QListView::IconMode);
+    m_gallery->setResizeMode(QListView::Adjust);
+    m_gallery->setMovement(QListView::Static);
+    m_gallery->setIconSize(QSize(220, 160));
+    m_gallery->setGridSize(QSize(240, 222));
+    m_gallery->setWordWrap(true);
+    auto *galleryLayout = new QVBoxLayout(m_galleryDialog);
+    galleryLayout->addWidget(styled(QStringLiteral("Escolha a tipologia. As dimensões das sugestões são as padrão do Structura, ainda sem verificação, e nada é gravado no projeto."), "muted"));
+    galleryLayout->addWidget(m_gallery);
+    connect(m_typologyButton, &QPushButton::clicked, m_galleryDialog, &QDialog::open);
+    connect(m_gallery, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        chooseTypology(m_gallery->row(item));
+        m_galleryDialog->accept();
+    });
     auto *steel = command(QStringLiteral("Aço da barra\nna chapa"));
     steel->setToolTip(QStringLiteral("Copia fy e fu do aço da barra para os campos da chapa. A chapa não está no projeto: confira."));
     connect(steel, &QPushButton::clicked, this, [this] {
@@ -418,6 +439,7 @@ void CbfemMainWindow::buildModel()
         }
     });
     layout->addWidget(ribbon({{QStringLiteral("Origem"), {reload, command(QStringLiteral("Devolver ao\nStructura"), QStringLiteral("depende de autorização: ainda não escreve no projeto"))}},
+                              {QStringLiteral("Ligação"), {m_typologyButton}},
                               {QStringLiteral("Barras"), {steel}},
                               {QStringLiteral("Operações de fabricação"), operations},
                               {QStringLiteral("Cargas (combinação)"), {m_combination}},
@@ -623,6 +645,8 @@ void CbfemMainWindow::clearNode()
     m_header->setText(QStringLiteral("Structura — CBFEM"));
     m_nodeView->setMembers({});
     m_homeView->setMembers({});
+    m_gallery->clear();
+    m_typologyButton->setEnabled(false);
     m_modelOperation = nullptr;
     m_tree->clear();
     m_forces->setRowCount(0);
@@ -700,6 +724,57 @@ void CbfemMainWindow::showNode()
     m_openNode->setEnabled(true);
     m_homeNode->setText(QStringLiteral("Nó %1\n%2").arg(node).arg(names.join(QLatin1Char('\n'))));
     m_modelInfo->setText(QStringLiteral("Origem: nó %1 do projeto").arg(node));
+
+    const QJsonArray options = m_source.value(QLatin1String("options")).toArray();
+    m_gallery->clear();
+    NodeView thumbnail;
+    thumbnail.resize(220, 160);
+    int existing = -1;
+    for (const QJsonValue &v : options) {
+        const QJsonObject o = v.toObject();
+        const bool saved = o.value(QLatin1String("connectionId")).toInt() > 0;
+        thumbnail.setMembers(members, o);
+        auto *item = new QListWidgetItem(QIcon(thumbnail.grab()),
+                                         QStringLiteral("%1\nbarra %2 · %3").arg(o.value(QLatin1String("typeName")).toString())
+                                             .arg(o.value(QLatin1String("memberId")).toInt())
+                                             .arg(saved ? QStringLiteral("no projeto") : o.value(QLatin1String("group")).toString()),
+                                         m_gallery);
+        item->setTextAlignment(Qt::AlignHCenter);
+        if (saved && existing < 0) {
+            existing = m_gallery->count() - 1;
+        }
+    }
+    m_typologyButton->setEnabled(!options.isEmpty());
+    if (existing >= 0) {
+        chooseTypology(existing);   // o no ja tem ligacao: abre como ela esta
+    } else if (!options.isEmpty()) {
+        m_galleryDialog->open();
+    }
+}
+
+void CbfemMainWindow::chooseTypology(int index)
+{
+    const QJsonArray options = m_source.value(QLatin1String("options")).toArray();
+    if (index < 0 || index >= options.size()) {
+        return;
+    }
+    const QJsonObject option = options[index].toObject();
+    m_gallery->setCurrentRow(index);
+    m_nodeView->setMembers(m_source.value(QLatin1String("members")).toArray(), option);
+    m_modelPage->setOption(option);
+    m_tabs->setCurrentIndex(1);
+    if (m_modelOperation) {
+        m_modelOperation->setText(0, m_modelPage->templates()->isHidden() ? QStringLiteral("Modelo de cálculo: ainda não há")
+                                                                         : QStringLiteral("Modelo: ") + m_modelPage->templates()->currentText());
+        qDeleteAll(m_modelOperation->takeChildren());
+        auto *chosen = new QTreeWidgetItem(m_modelOperation, {option.value(QLatin1String("typeName")).toString()});
+        for (const QJsonValue &part : option.value(QLatin1String("parts")).toArray()) {
+            auto *item = new QTreeWidgetItem(chosen, {part.toString()});
+            item->setToolTip(0, part.toString());
+        }
+        m_modelOperation->setExpanded(true);
+        chosen->setExpanded(true);
+    }
 }
 
 bool CbfemMainWindow::openResultFolder(const QString &folder)
