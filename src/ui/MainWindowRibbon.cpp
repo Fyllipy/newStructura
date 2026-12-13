@@ -648,27 +648,48 @@ void MainWindow::createRibbon()
             for (const auto &c : m_extras.connections) {
                 source.connections.append({c.id, c.nodeId, c.memberId, c.atEnd, c.type, ConnectionService::typeName(c.type), c.grade, c.values});
             }
-            if (source.connections.isEmpty()) {
-                return QString();
-            }
             const auto [forceFactor, lengthFactor] = Structura::App::Services::SectionPropertiesService::unitFactors(m_materials);
             source.forceToN = forceFactor;
             source.lengthToMm = lengthFactor;
             Structura::App::Services::AnalysisService analysis;
             const auto build = analysis.buildModel(m_sceneController, m_materials, m_sections, m_supports, m_nodalLoads, m_memberLoads, m_extras);
-            QHash<int, QPair<QString, QString>> names;   // barra -> (secao, material)
+            QHash<int, Structura::Cbfem::ExportMember> bars;   // secao, material e eixos de cada barra, como estao no projeto
             for (const auto &bar : m_sceneController->bars()) {
-                QString material;
+                Structura::Cbfem::ExportMember info;
+                const auto section = connectionSectionInfo(bar.sectionId);
+                info.section = section.name;
+                info.family = section.family;
+                info.geometry = section.geometry;
                 for (const auto &m : std::as_const(m_materials)) {
                     if (m.uuid == bar.materialId) {
-                        material = m.name;
+                        info.material = m.name;
+                        info.youngMpa = m.youngModulus * forceFactor / (lengthFactor * lengthFactor);
+                        info.fyMpa = m.fy;
+                        info.fuMpa = m.fu;
+                        info.poisson = m.shearModulus > 0.0 ? m.youngModulus / (2.0 * m.shearModulus) - 1.0 : 0.0;
                     }
                 }
-                names.insert(bar.externalId, {connectionSectionInfo(bar.sectionId).name, material});
+                if (const auto axes = connectionBarAxes(bar)) {
+                    info.direction = (*axes)[0];
+                    info.depthAxis = (*axes)[1];
+                }
+                double a[3] {}, b[3] {};
+                for (const auto &node : m_sceneController->nodeInfos()) {
+                    if (node.id == bar.startNodeId) {
+                        a[0] = node.x, a[1] = node.y, a[2] = node.z;
+                    } else if (node.id == bar.endNodeId) {
+                        b[0] = node.x, b[1] = node.y, b[2] = node.z;
+                    }
+                }
+                info.lengthMm = std::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * lengthFactor;
+                bars.insert(bar.externalId, info);
             }
             for (const auto &member : build.model.members) {
-                const auto name = names.value(member.id);
-                source.members.append({member.id, member.nodeI, member.nodeJ, name.first, name.second});
+                Structura::Cbfem::ExportMember info = bars.value(member.id);
+                info.memberId = member.id;
+                info.nodeI = member.nodeI;
+                info.nodeJ = member.nodeJ;
+                source.members.append(info);
             }
             for (const auto &view : std::as_const(m_resultViews)) {
                 if (!view.isCombination) {
@@ -687,7 +708,16 @@ void MainWindow::createRibbon()
             } else if (quickFingerprint() != m_resultsFingerprint) {
                 source.noResultsReason = tr("análise desatualizada");
             }
-            return Structura::Cbfem::runExportDialog(source, this);
+            int selectedNode = 0;   // um no selecionado vai direto para o modulo
+            const QSet<QUuid> picked = m_selectionModel ? m_selectionModel->selectedNodes() : QSet<QUuid>();
+            if (picked.size() == 1) {
+                for (const auto &node : m_sceneController->nodeInfos()) {
+                    if (picked.contains(node.id)) {
+                        selectedNode = node.externalId;
+                    }
+                }
+            }
+            return Structura::Cbfem::launchExport(source, selectedNode, this);
         });
         cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
         cbfemAction->setEnabled(cbfemAction->isEnabled() && Structura::App::Edition::kCommercial);   // o modulo e so da Comercial (D9)

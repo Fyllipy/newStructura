@@ -10,6 +10,7 @@
 #include "PlateDxf.h"
 #include "ReportPage.h"
 
+#include <QStandardPaths>
 #include <QCheckBox>
 #include <QAction>
 #include <QApplication>
@@ -114,6 +115,8 @@ class TestCbfemApp : public QObject
 {
     Q_OBJECT
 private slots:
+    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
     void arguments()
     {
         AppArgs a = parseAppArgs({"--model", "a.cbfem.json", "--result", "pasta", "--token-stdin"});
@@ -516,6 +519,113 @@ private slots:
         QFile second(dir.filePath("launched.txt"));
         QVERIFY(second.open(QIODevice::ReadOnly));
         QCOMPARE(second.readAll().trimmed(), QByteArray("3 existe"));
+    }
+
+    static QByteArray nodeFile()
+    {
+        return R"({"schema":"structura.cbfem.input","version":3,"typology":"custom","materials":[],"plates":[],
+            "source":{"origin":"structura","nodeId":36,"connections":[],
+            "members":[{"memberId":11,"end":"J","section":"HEB300","material":"S355","family":"W Laminado","direction":[0,0,-1],"depthAxis":[1,0,0],
+                        "lengthMm":3000,"geometry":{"d":300,"bf":300,"tf":19,"tw":11},"E":200000,"nu":0.3,"fy":355,"fu":490},
+                       {"memberId":12,"end":"I","section":"IPE360","material":"S355","family":"W Laminado","direction":[1,0,0],"depthAxis":[0,0,1],
+                        "lengthMm":6000,"geometry":{"d":360,"bf":170,"tf":12.7,"tw":8},"E":200000,"fy":355,"fu":490}],
+            "loadCases":[{"combination":"C1","members":[{"memberId":11,"end":"J","N":-86000,"Vy":12000,"Vz":0,"T":0,"My":0,"Mz":-124000000},
+                                                         {"memberId":12,"end":"I","N":12000,"Vy":86000,"Vz":0,"T":0,"My":0,"Mz":124000000}]}],
+            "missing":["materiais das chapas"]}})";
+    }
+
+    static QString value(const ModelPage *page, const char *name)
+    {
+        for (int row = 0; row < page->fields()->rowCount(); ++row) {
+            if (page->fields()->item(row, 0)->data(Qt::UserRole).toString() == QLatin1String(name)) {
+                return page->fields()->item(row, 1)->text();
+            }
+        }
+        return QStringLiteral("(sem campo)");
+    }
+
+    void nodeImport()
+    {
+        QTemporaryDir dir;
+        QFile f(dir.filePath("no36.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(nodeFile());
+        f.close();
+        CbfemMainWindow window(AppArgs {f.fileName(), {}, false, {}}, LicenseGate());
+        QStringList tabs;
+        for (int i = 0; i < window.tabs()->count(); ++i) {
+            tabs << window.tabs()->tabText(i);
+        }
+        QCOMPARE(tabs.join(','), QStringLiteral("Início,Modelo,Verificação,Rigidez,Relatório"));
+        QCOMPARE(window.tabs()->currentIndex(), 1);   // o no importado abre direto no Modelo
+        QVERIFY(window.headerText().contains("Nó 36"));
+        QVERIFY(window.nodeView() && window.nodeView()->memberCount() == 2 && window.nodeView()->faceCount() > 20);
+        QVERIFY(window.forcesTable());
+        QCOMPARE(window.forcesTable()->rowCount(), 2);
+        QCOMPARE(window.forcesTable()->item(0, 2)->text(), QStringLiteral("-86,0"));    // ponta J: N interno = +lf (compressao)
+        QCOMPARE(window.forcesTable()->item(1, 2)->text(), QStringLiteral("-12,0"));    // ponta I: N interno = -lf
+        QVERIFY(window.modelTree() && !window.modelTree()->findItems("IPE360", Qt::MatchContains | Qt::MatchRecursive).isEmpty());
+        if (qEnvironmentVariableIsSet("CBFEM_APP_SHOT_DIR")) {   // capturas para conferir com o mockup
+            window.resize(1440, 900);
+            window.show();
+            const QString result = qEnvironmentVariable("CBFEM_APP_SHOT_RESULT");
+            auto *templates = window.modelPage()->templates();
+            templates->setCurrentIndex(std::max(0, templates->findData(QStringLiteral("columnbase"))));
+            for (int i = 0; i < window.tabs()->count(); ++i) {
+                if (i == 2 && !result.isEmpty()) {
+                    window.openResultFolder(result);
+                }
+                window.tabs()->setCurrentIndex(i);
+                QTest::qWait(100);
+                window.grab().save(qEnvironmentVariable("CBFEM_APP_SHOT_DIR") + QStringLiteral("/tela%1.png").arg(i));
+            }
+        }
+    }
+
+    void otherModelClearsNode()
+    {
+        QTemporaryDir dir;
+        QFile f(dir.filePath("no36.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(nodeFile());
+        f.close();
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}}, "outro.cbfem.json");
+        CbfemMainWindow window(AppArgs {f.fileName(), {}, false, {}}, LicenseGate());
+        QVERIFY(window.openModel(dir.filePath("outro.cbfem.json")));
+        QCOMPARE(window.nodeView()->memberCount(), 0);
+        QCOMPARE(window.forcesTable()->rowCount(), 0);
+        QVERIFY(!window.headerText().contains("36") && window.sourceText().isEmpty());
+    }
+
+    void nodePrefill()
+    {
+        ModelPage page;
+        const auto fields = [](const QStringList &names) {
+            QJsonArray a;
+            for (const QString &n : names) {
+                a.append(QJsonObject {{"name", n}, {"label", n}, {"unit", ""}});
+            }
+            return a;
+        };
+        page.setTemplates(QJsonArray {
+            QJsonObject {{"id", "columnbase"}, {"label", "Base"}, {"fields", fields({"columnDepth", "columnFlangeWidth", "columnFlangeThickness", "columnWebThickness", "axialForce", "moment", "fy", "E", "plateThickness"})}},
+            QJsonObject {{"id", "doubleangle"}, {"label", "Cantoneira"}, {"fields", fields({"webThickness", "shear", "thickness"})}}});
+        const QJsonObject source = QJsonDocument::fromJson(nodeFile()).object()["source"].toObject();
+        page.setNodeData(source, "C1");
+        QCOMPARE(value(&page, "columnDepth"), QStringLiteral("300"));
+        QCOMPARE(value(&page, "columnFlangeThickness"), QStringLiteral("19"));
+        QCOMPARE(value(&page, "columnWebThickness"), QStringLiteral("11"));
+        QCOMPARE(value(&page, "axialForce"), QStringLiteral("-86000"));
+        QCOMPARE(value(&page, "moment"), QStringLiteral("124000000"));
+        QCOMPARE(value(&page, "E"), QStringLiteral("200000"));
+        QCOMPARE(value(&page, "fy"), QString());              // aco da chapa nao esta no projeto
+        QCOMPARE(value(&page, "plateThickness"), QString());
+        QVERIFY(page.useMemberSteel());
+        QCOMPARE(value(&page, "fy"), QStringLiteral("355"));
+        page.templates()->setCurrentIndex(1);                  // trocar de modelo preenche de novo, da viga
+        QCOMPARE(value(&page, "webThickness"), QStringLiteral("8"));
+        QCOMPARE(value(&page, "shear"), QStringLiteral("86000"));
+        QCOMPARE(value(&page, "thickness"), QString());
     }
 
     void sourceImport()

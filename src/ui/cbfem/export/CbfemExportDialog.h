@@ -34,6 +34,8 @@ private:
     bool m_without {false};
 };
 
+/// Botao CBFEM: com um no selecionado no modelo exporta direto (combinacoes criticas); sem selecao, o dialogo de escolha.
+std::optional<QString> launchExport(const ExportSource &source, int selectedNodeId, QWidget *parent);
 /// Para o botao do programa: nullopt = cancelado; vazio = abrir o modulo sem arquivo; senao o arquivo gravado.
 std::optional<QString> runExportDialog(const ExportSource &source, QWidget *parent);
 

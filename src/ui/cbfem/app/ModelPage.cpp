@@ -117,12 +117,19 @@ ModelPage::ModelPage(QWidget *parent)
     : QWidget(parent), m_templates(new QComboBox), m_mode(new QComboBox), m_fields(new QTableWidget(0, 3)),
       m_generate(new QPushButton(QStringLiteral("Gerar modelo"))), m_problems(new QPlainTextEdit), m_preview(new PlatePreview)
 {
-    auto *layout = new QHBoxLayout(this);
-    auto *left = new QVBoxLayout;
+    auto *layout = new QVBoxLayout(this);
+    auto *left = layout;
     m_mode->addItem(QStringLiteral("Produto (NBR 8800)"), QStringLiteral("product"));
     m_mode->addItem(QStringLiteral("Comparação (EN 1993-1-8)"), QStringLiteral("comparison"));
     m_fields->setHorizontalHeaderLabels({QStringLiteral("Parâmetro"), QStringLiteral("Valor"), QStringLiteral("Unidade")});
     m_fields->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_fields->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    m_fields->setColumnWidth(1, 90);
+    m_fields->setMinimumHeight(320);
+    m_fields->setWordWrap(true);
+    m_fields->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_problems->setVisible(false);   // so aparece quando ha o que dizer
+    connect(m_problems, &QPlainTextEdit::textChanged, this, [this] { m_problems->setVisible(!m_problems->toPlainText().isEmpty()); });
     m_fields->verticalHeader()->setVisible(false);
     m_problems->setReadOnly(true);
     m_problems->setMaximumHeight(90);
@@ -132,8 +139,8 @@ ModelPage::ModelPage(QWidget *parent)
     left->addWidget(m_fields, 1);
     left->addWidget(m_generate);
     left->addWidget(m_problems);
-    layout->addLayout(left, 3);
-    layout->addWidget(m_preview, 2);
+    m_preview->setMinimumHeight(150);
+    layout->addWidget(m_preview);
     connect(m_templates, &QComboBox::currentIndexChanged, this, &ModelPage::showFields);
 }
 
@@ -144,16 +151,14 @@ bool ModelPage::setGeneratorExecutable(const QString &path)
     m_generate->setEnabled(false);
     int code = -1;
     const QByteArray out = QFileInfo::exists(path) ? run(path, {QStringLiteral("--describe")}, &code) : QByteArray();
-    m_described = code == 0 ? QJsonDocument::fromJson(out).object().value(QLatin1String("templates")).toArray() : QJsonArray();
-    if (m_described.isEmpty()) {
+    const QJsonArray described = code == 0 ? QJsonDocument::fromJson(out).object().value(QLatin1String("templates")).toArray() : QJsonArray();
+    if (described.isEmpty()) {
+        m_described = {};
         m_problems->setPlainText(QStringLiteral("⊘ Gerador (cbfem_generate) não disponível: não é possível criar modelos aqui."));
         return false;
     }
     m_problems->clear();
-    for (const QJsonValue &t : m_described) {
-        m_templates->addItem(t.toObject().value(QLatin1String("label")).toString(), t.toObject().value(QLatin1String("id")).toString());
-    }
-    m_generate->setEnabled(true);
+    setTemplates(described);
     return true;
 }
 
@@ -173,6 +178,138 @@ void ModelPage::showFields(int index)
         m_fields->setItem(row, 1, new QTableWidgetItem);
         m_fields->setItem(row, 2, unit);
     }
+    prefill();
+}
+
+namespace {
+
+/// Barra principal do modelo: pilar (vertical), viga (horizontal) ou diagonal. Vazio se o no nao tem barra nesse papel.
+QJsonObject mainMember(const QJsonObject &source, const QString &templateId)
+{
+    const bool column = templateId == QLatin1String("columnbase") || templateId == QLatin1String("baseplate");
+    const bool diagonal = templateId == QLatin1String("gusset");
+    QJsonObject best;
+    double depth = -1.0;
+    for (const QJsonValue &v : source.value(QLatin1String("members")).toArray()) {
+        const QJsonObject m = v.toObject();
+        const QJsonArray direction = m.value(QLatin1String("direction")).toArray();
+        if (direction.size() != 3) {
+            continue;
+        }
+        const double vertical = std::abs(direction[2].toDouble());
+        const bool fits = column ? vertical >= 0.7 : diagonal ? vertical > 0.3 && vertical < 0.7 : vertical <= 0.3;
+        const double d = m.value(QLatin1String("geometry")).toObject().value(QLatin1String("d")).toDouble();
+        if (fits && d > depth) {
+            best = m;
+            depth = d;
+        }
+    }
+    return best;
+}
+
+/// Esforcos internos da barra na combinacao (N positivo = tracao): a analise da a acao sobre a barra; na ponta I troca o sinal.
+QJsonObject internalForces(const QJsonObject &source, const QString &combination, int memberId)
+{
+    for (const QJsonValue &v : source.value(QLatin1String("loadCases")).toArray()) {
+        if (v.toObject().value(QLatin1String("combination")).toString() != combination) {
+            continue;
+        }
+        for (const QJsonValue &e : v.toObject().value(QLatin1String("members")).toArray()) {
+            QJsonObject m = e.toObject();
+            if (m.value(QLatin1String("memberId")).toInt() == memberId) {
+                const double sign = m.value(QLatin1String("end")).toString() == QLatin1String("I") ? -1.0 : 1.0;
+                for (const char *key : {"N", "Vy", "Vz", "T", "My", "Mz"}) {
+                    m.insert(QLatin1String(key), sign * m.value(QLatin1String(key)).toDouble() + 0.0);
+                }
+                return m;
+            }
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+void ModelPage::setTemplates(const QJsonArray &described)
+{
+    m_described = described;
+    m_templates->clear();
+    for (const QJsonValue &t : m_described) {
+        m_templates->addItem(t.toObject().value(QLatin1String("label")).toString(), t.toObject().value(QLatin1String("id")).toString());
+    }
+    m_generate->setEnabled(!m_described.isEmpty());
+}
+
+void ModelPage::setNodeData(const QJsonObject &source, const QString &combination)
+{
+    m_source = source;
+    m_combination = combination;
+    prefill();
+}
+
+void ModelPage::prefill()
+{
+    const QString id = m_templates->currentData().toString();
+    const QJsonObject member = id == QLatin1String("tstub") ? QJsonObject() : mainMember(m_source, id);
+    const QJsonObject any = member.isEmpty() ? m_source.value(QLatin1String("members")).toArray().first().toObject() : member;
+    const QJsonObject forces = member.isEmpty() ? QJsonObject() : internalForces(m_source, m_combination, member.value(QLatin1String("memberId")).toInt());
+    const QJsonObject g = member.value(QLatin1String("geometry")).toObject();
+
+    QHash<QString, double> known;
+    const auto take = [&known](const char *field, const QJsonObject &from, const char *key, bool magnitude = false) {
+        const QJsonValue v = from.value(QLatin1String(key));
+        if (v.isDouble()) {
+            known.insert(QLatin1String(field), magnitude ? std::abs(v.toDouble()) : v.toDouble());
+        }
+    };
+    take("E", any, "E");
+    take("nu", any, "nu");
+    if (id == QLatin1String("columnbase")) {
+        take("columnDepth", g, "d");
+        take("columnFlangeWidth", g, "bf");
+        take("columnFlangeThickness", g, "tf");
+        take("columnWebThickness", g, "tw");
+        take("axialForce", forces, "N");
+        take("moment", forces, "Mz", true);   // momento no plano da alma = Mz do referencial das barras
+    } else if (id == QLatin1String("baseplate")) {
+        take("axialForce", forces, "N");
+    } else if (id == QLatin1String("endplate")) {
+        take("beamWebThickness", g, "tw");
+    } else if (id == QLatin1String("doubleangle")) {
+        take("webThickness", g, "tw");
+        take("shear", forces, "Vy", true);
+    } else if (id == QLatin1String("gusset") || id == QLatin1String("splice")) {
+        take("force", forces, "N", true);
+    }
+
+    for (int row = 0; row < m_fields->rowCount(); ++row) {
+        const QString name = m_fields->item(row, 0)->data(Qt::UserRole).toString();
+        QTableWidgetItem *value = m_fields->item(row, 1);
+        const bool automatic = value->data(Qt::UserRole).toString() == value->text() && !value->text().isEmpty();
+        if (!automatic && !value->text().isEmpty()) {
+            continue;   // o que o usuario digitou fica
+        }
+        const QString text = known.contains(name) ? QString::number(known.value(name), 'g', 12) : QString();
+        value->setData(Qt::UserRole, text);
+        value->setText(text);
+        value->setToolTip(text.isEmpty() ? QString() : QStringLiteral("do Structura (barra %1)").arg(any.value(QLatin1String("memberId")).toInt()));
+        value->setBackground(text.isEmpty() ? QBrush() : QBrush(QColor(0xdc, 0xec, 0xf7)));
+    }
+}
+
+bool ModelPage::useMemberSteel()
+{
+    const QJsonObject member = mainMember(m_source, m_templates->currentData().toString());
+    const QJsonObject any = member.isEmpty() ? m_source.value(QLatin1String("members")).toArray().first().toObject() : member;
+    bool used = false;
+    for (int row = 0; row < m_fields->rowCount(); ++row) {
+        const QString name = m_fields->item(row, 0)->data(Qt::UserRole).toString();
+        if ((name == QLatin1String("fy") || name == QLatin1String("fu")) && any.value(name).isDouble()) {
+            m_fields->item(row, 1)->setText(QString::number(any.value(name).toDouble(), 'g', 12));
+            used = true;
+        }
+    }
+    return used;
 }
 
 QString ModelPage::generate(const QString &folder)

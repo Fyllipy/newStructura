@@ -100,6 +100,29 @@ ExportRequest CbfemExportDialog::request() const
     return r;
 }
 
+namespace {
+
+std::optional<QString> exportToTemp(const ExportSource &source, const ExportRequest &request, QWidget *parent)
+{
+    QString error;
+    const QString path = writeExport(source, request, QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("structura-cbfem")), &error);
+    if (path.isEmpty()) {
+        QMessageBox::warning(parent, QStringLiteral("CBFEM"), error);
+        return std::nullopt;
+    }
+    return path;
+}
+
+} // namespace
+
+std::optional<QString> launchExport(const ExportSource &source, int selectedNodeId, QWidget *parent)
+{
+    if (selectedNodeId > 0) {
+        return exportToTemp(source, {selectedNodeId, 0, CombinationChoice::Critical, {}}, parent);   // direto, sem dialogo
+    }
+    return runExportDialog(source, parent);
+}
+
 std::optional<QString> runExportDialog(const ExportSource &source, QWidget *parent)
 {
     if (source.connections.isEmpty()) {
@@ -112,13 +135,7 @@ std::optional<QString> runExportDialog(const ExportSource &source, QWidget *pare
     if (dialog.openWithoutExporting()) {
         return QString();
     }
-    QString error;
-    const QString path = writeExport(source, dialog.request(), QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("structura-cbfem")), &error);
-    if (path.isEmpty()) {
-        QMessageBox::warning(parent, QStringLiteral("CBFEM"), error);
-        return std::nullopt;
-    }
-    return path;
+    return exportToTemp(source, dialog.request(), parent);
 }
 
 } // namespace Structura::Cbfem

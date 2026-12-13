@@ -46,7 +46,7 @@ set_tests_properties(TestCbfemExport PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=off
 if(WIN32)
     add_library(StructuraCbfemApp STATIC
         app/AppArgs.h app/AppArgs.cpp app/LicenseGate.h app/LicenseGate.cpp
-        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp app/FieldMapView.h app/FieldMapView.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
+        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp app/FieldMapView.h app/FieldMapView.cpp app/NodeView.h app/NodeView.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
     set_target_properties(StructuraCbfemApp PROPERTIES AUTOMOC ON)
     target_link_libraries(StructuraCbfemApp PUBLIC StructuraCbfemUi Qt6::Widgets)
     target_include_directories(StructuraCbfemApp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)

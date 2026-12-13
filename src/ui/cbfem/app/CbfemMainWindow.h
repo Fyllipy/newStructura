@@ -7,8 +7,10 @@
 #include "HostRunner.h"
 #include "LicenseGate.h"
 #include "ModelPage.h"
+#include "NodeView.h"
 #include "ReportPage.h"
 
+#include <QComboBox>
 #include <QDialog>
 #include <QLabel>
 #include <QMainWindow>
@@ -17,6 +19,7 @@
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTreeWidget>
 
 namespace Structura::Cbfem {
 
@@ -71,6 +74,10 @@ public:
     [[nodiscard]] QString modelPath() const { return m_modelPath; }
     [[nodiscard]] bool readOnly() const { return !m_license.canCalculate(); }
     [[nodiscard]] FieldMapView *fieldMap() const { return m_map; }
+    [[nodiscard]] NodeView *nodeView() const { return m_nodeView; }
+    [[nodiscard]] QTreeWidget *modelTree() const { return m_tree; }
+    [[nodiscard]] QTableWidget *forcesTable() const { return m_forces; }
+    [[nodiscard]] QString headerText() const { return m_header ? m_header->text() : QString(); }
     /// Texto da origem (modelo vindo do Structura) e o modelo como vai para o host (sem o bloco `source`).
     [[nodiscard]] QString sourceText() const { return m_sourceText; }
     [[nodiscard]] QJsonObject hostModel() const;
@@ -81,6 +88,11 @@ private:
     void buildVerification();
     void buildRigidity();
     void buildReport();
+    void showNode();
+    void clearNode();
+    void showBars(const ResultData &result);
+    void showRecent();
+    void remember(const QString &folder, const ResultData &result);
     void showResult(const ResultData &result);
     void showDetails(const ResultData &result);
     void showField(const QString &arrayName, double deformationScale);
@@ -99,7 +111,27 @@ private:
     ModelPage *m_modelPage {nullptr};
     FieldMapView *m_map {nullptr};
     QString m_sourceText;
+    NodeView *m_nodeView {nullptr};
+    QTreeWidget *m_tree {nullptr};
+    QTableWidget *m_forces {nullptr};
+    QLabel *m_header {nullptr};
     ProgressDialog *m_progress {nullptr};
+    struct Bar {
+        QString name;
+        QLabel *label;
+        QProgressBar *bar;
+    };
+    QList<Bar> m_bars;
+    QJsonObject m_source;
+    QString m_sourcePath;
+    bool m_keepNode {false};
+    NodeView *m_homeView {nullptr};
+    QLabel *m_homeNode {nullptr};
+    QTableWidget *m_homeConnections {nullptr}, *m_recent {nullptr};
+    QPushButton *m_openConnection {nullptr}, *m_openNode {nullptr};
+    QComboBox *m_combination {nullptr};
+    QTreeWidgetItem *m_modelOperation {nullptr};
+    CbfemMomentRotationWidget *m_chart {nullptr};
     QString m_modelPath, m_resultFolder, m_hostExecutable;
     std::optional<RigidityData> m_rigidity;
     int m_timeoutSeconds {1800}, m_maxSteps {0};

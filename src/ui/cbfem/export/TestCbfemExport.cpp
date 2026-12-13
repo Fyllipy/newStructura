@@ -55,6 +55,51 @@ class TestCbfemExport : public QObject
     }
 
 private slots:
+    void nodeWithoutConnection()
+    {
+        ExportSource s = source();
+        s.connections.clear();
+        QString error;
+        const QJsonObject o = buildExport(s, {36, 0, CombinationChoice::All, {}}, &error);
+        QVERIFY2(!o.isEmpty(), qPrintable(error));
+        QCOMPARE(o["source"].toObject()["members"].toArray().size(), 3);
+        QCOMPARE(o["source"].toObject()["loadCases"].toArray().size(), 3);
+        QVERIFY(o["source"].toObject()["connections"].toArray().isEmpty());
+        QVERIFY(buildExport(s, {999, 0, CombinationChoice::All, {}}).isEmpty());   // no sem barras
+    }
+
+    void memberData()
+    {
+        ExportSource s = source();
+        s.members[0].family = "W Laminado";
+        s.members[0].geometry = {{"d", 310.0}, {"tw", 5.8}};
+        s.members[0].direction = {1.0, 0.0, 0.0};   // de I para J
+        s.members[0].depthAxis = {0.0, 0.0, 1.0};
+        s.members[0].lengthMm = 6000.0;
+        s.members[0].fyMpa = 345.0;
+        s.members[0].youngMpa = 200000.0;
+        const QJsonArray members = buildExport(s, {36, 0, CombinationChoice::All, {}})["source"].toObject()["members"].toArray();
+        const QJsonObject m = members[0].toObject();   // barra 11 chega ao no pela ponta J
+        QCOMPARE(m["family"].toString(), QStringLiteral("W Laminado"));
+        QCOMPARE(m["geometry"].toObject()["d"].toDouble(), 310.0);
+        QCOMPARE(m["direction"].toArray()[0].toDouble(), -1.0);
+        QCOMPARE(m["depthAxis"].toArray()[2].toDouble(), 1.0);
+        QCOMPARE(m["lengthMm"].toDouble(), 6000.0);
+        QCOMPARE(m["fy"].toDouble(), 345.0);
+        QCOMPARE(m["E"].toDouble(), 200000.0);
+        QVERIFY(!m.contains("fu"));   // nao informado: nao vai zero
+        QVERIFY(!members[1].toObject().contains("geometry") && !members[1].toObject().contains("direction"));
+    }
+
+    void selectedNodeGoesStraight()
+    {
+        const std::optional<QString> path = launchExport(source(), 36, nullptr);   // um dialogo travaria o teste
+        QVERIFY(path && !path->isEmpty());
+        QFile f(*path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(QJsonDocument::fromJson(f.readAll()).object()["source"].toObject()["nodeId"].toInt(), 36);
+    }
+
     void connection()
     {
         QString error;

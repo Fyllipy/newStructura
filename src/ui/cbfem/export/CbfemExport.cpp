@@ -68,7 +68,7 @@ QJsonObject buildExport(const ExportSource &source, const ExportRequest &request
         }
         connections.append(QJsonObject {{"id", c.id}, {"memberId", c.memberId}, {"atEnd", c.atEnd}, {"type", c.type}, {"typeName", c.typeName}, {"grade", c.grade}, {"values", values}});
     }
-    if (connections.isEmpty()) {
+    if (connections.isEmpty() && request.connectionId != 0) {
         return fail(QStringLiteral("o nó %1 não tem a ligação pedida").arg(request.nodeId));
     }
     QStringList missing {QStringLiteral("chapas, parafusos e soldas do modelo (o Structura não os descreve como o módulo precisa)"),
@@ -80,14 +80,42 @@ QJsonObject buildExport(const ExportSource &source, const ExportRequest &request
             continue;
         }
         members.append(m);
-        memberList.append(QJsonObject {{"memberId", m.memberId}, {"nodeI", m.nodeI}, {"nodeJ", m.nodeJ}, {"end", m.nodeI == request.nodeId ? "I" : "J"},
-                                       {"section", m.section}, {"material", m.material}});
+        QJsonObject item {{"memberId", m.memberId}, {"nodeI", m.nodeI}, {"nodeJ", m.nodeJ}, {"end", m.nodeI == request.nodeId ? "I" : "J"},
+                          {"section", m.section}, {"material", m.material}};
+        if (!m.family.isEmpty()) {
+            item.insert(QStringLiteral("family"), m.family);
+        }
+        if (!m.geometry.isEmpty()) {
+            QJsonObject geometry;
+            for (auto it = m.geometry.constBegin(); it != m.geometry.constEnd(); ++it) {
+                geometry.insert(it.key(), it.value());
+            }
+            item.insert(QStringLiteral("geometry"), geometry);
+        }
+        const auto vector = [](const std::array<double, 3> &v, double sign) { return QJsonArray {sign * v[0], sign * v[1], sign * v[2]}; };
+        if (m.direction != std::array<double, 3> {}) {
+            item.insert(QStringLiteral("direction"), vector(m.direction, m.nodeI == request.nodeId ? 1.0 : -1.0));   // sempre do no para fora
+        }
+        if (m.depthAxis != std::array<double, 3> {}) {
+            item.insert(QStringLiteral("depthAxis"), vector(m.depthAxis, 1.0));
+        }
+        const std::pair<const char *, double> numbers[] = {{"lengthMm", m.lengthMm}, {"E", m.youngMpa}, {"fy", m.fyMpa}, {"fu", m.fuMpa}, {"nu", m.poisson}};
+        for (const auto &[key, value] : numbers) {
+            if (value > 0.0) {
+                item.insert(QLatin1String(key), value);
+            }
+        }
+        memberList.append(item);
         if (m.section.isEmpty()) {
             missing.append(QStringLiteral("barra %1: sem nome de seção").arg(m.memberId));
         }
         if (m.material.isEmpty()) {
             missing.append(QStringLiteral("barra %1: sem nome de material").arg(m.memberId));
         }
+    }
+
+    if (members.isEmpty() && connections.isEmpty()) {
+        return fail(QStringLiteral("o nó %1 não tem barras").arg(request.nodeId));
     }
 
     QJsonArray loadCases;

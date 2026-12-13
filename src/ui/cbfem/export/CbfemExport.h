@@ -24,6 +24,12 @@ struct ExportConnection {
 struct ExportMember {
     int memberId {0}, nodeI {0}, nodeJ {0};
     QString section, material;
+    // dados do projeto para o modulo desenhar o no e preencher os modelos; 0 ou vazio = nao informado (nao vai para o arquivo)
+    QString family;
+    QMap<QString, double> geometry;        ///< dimensoes da secao em mm, com as chaves do projeto (d, bf, tf, tw...)
+    std::array<double, 3> direction {};    ///< unitario, do no exportado para a outra ponta
+    std::array<double, 3> depthAxis {};    ///< eixo local y (altura da secao), global
+    double lengthMm {0.0}, youngMpa {0.0}, fyMpa {0.0}, fuMpa {0.0}, poisson {0.0};
 };
 
 struct ExportCombination {

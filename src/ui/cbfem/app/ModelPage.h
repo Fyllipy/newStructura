@@ -37,6 +37,13 @@ public:
 
     /// Le os modelos e campos do gerador (--describe). Falso, com o motivo, se nao puder.
     bool setGeneratorExecutable(const QString &path);
+    /// Lista de modelos no formato do --describe (usada pela leitura do gerador e pelos testes).
+    void setTemplates(const QJsonArray &described);
+    /// Preenche, com o que o projeto informa sobre o no (`source`) na combinacao dada, os campos do modelo escolhido. Nada e suposto:
+    /// campo sem dado no projeto fica vazio. So escreve em campo vazio ou preenchido antes por esta funcao.
+    void setNodeData(const QJsonObject &source, const QString &combination);
+    /// Copia fy e fu do aco da barra para a chapa (acao explicita do usuario: a chapa nao esta no projeto).
+    bool useMemberSteel();
     /// Grava <folder>/request.json, roda o gerador e le input.json ou problems.json. Devolve o caminho do input.json; vazio se nao gerou.
     QString generate(const QString &folder);
 
@@ -54,7 +61,11 @@ signals:
 private:
     void showFields(int index);
 
+    void prefill();
+
     QString m_executable;
+    QJsonObject m_source;
+    QString m_combination;
     QJsonArray m_described;
     QComboBox *m_templates, *m_mode;
     QTableWidget *m_fields;

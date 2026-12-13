@@ -38,6 +38,7 @@ CbfemVerificationPage::CbfemVerificationPage(QWidget *parent) : QWidget(parent)
     m_vtu = new QLabel;
     m_table = new QTableWidget(0, 3);
     m_table->setHorizontalHeaderLabels({QStringLiteral("Componente"), QStringLiteral("Aproveitamento"), QStringLiteral("Observação")});
+    m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_assumptions = new QPlainTextEdit;
