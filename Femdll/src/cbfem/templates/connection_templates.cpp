@@ -48,7 +48,9 @@ public:
         need(b.effectiveArea, "bolt.effectiveArea");
         need(b.shearArea, "bolt.shearArea");
         need(b.shearFactor, "bolt.shearFactor");
-        need(b.shearStiffness, "bolt.shearStiffness");
+        if (b.shearStiffness) {
+            need(b.shearStiffness, "bolt.shearStiffness");
+        }
         need(b.ultimate, "bolt.ultimate");
         need(b.yield, "bolt.yield");
         need(b.ultimateElongation, "bolt.ultimateElongation");

@@ -54,7 +54,7 @@ Estados: feito, em andamento, a fazer, bloqueado.
 | R1 apoio da base | feito | (este commit) | FV (queda, 5 + 10 falhas); T1/T2 REPROVADO (+55 %/+60 %), INDICATIVO | o código já tem apoio só em compressão; falta derivar da geometria |
 | R2 solda à malha | a fazer | — | — | definitivo pelo S1c |
 | R3 rigidez do chumbador | feito | (este commit) | FV (3 falhas); base +56,7 % e pilar H +50 %, seguem REPROVADOS | — |
-| R4 Kv do parafuso | a fazer | — | — | — |
+| R4 Kv do parafuso | feito | (este commit) | FV (4 falhas); emenda 119,54 (informado) e 117,63 (k11) | — |
 | R5 tensão normal na solda | a fazer | — | — | só modo comparação |
 | R6 penalidade do contato | a fazer | — | — | — |
 | R7 limite de 5 % e aços | a fazer | — | — | — |

@@ -52,6 +52,13 @@ E As / Lb com As da rosca e Lb = 8 d + 30 mm (exemplo; E = 210 000):
 **Efeito:** base tp = 30: 258,98 → 254,18 kN (+59,6 % → +56,7 %, segue REPROVADA; registro do selo atualizado). T-stub tf = 10: inalterado. Sensibilidade da base à malha passou de 1,5 % para 5,6 % (3 mm: 241,71; 4 mm: 255,20).
 **Se revertida:** volta o chumbador com o dobro da rigidez.
 
+## R4 — Rigidez do parafuso ao cisalhamento
+
+**Fonte:** EN 1993-1-8, Tab. 6.11, k11 = 16 nb d² fub / (E d_M16), fila de dois parafusos: por parafuso K = 8 d² fub / 16 mm (M16 8.8: 102,4 kN/mm).
+**Código:** `joint_analysis.cpp`: `shearStiffness` ausente passa a usar esse valor (antes: FALTA INFORMAR); informado prevalece. A parcela de esmagamento (k12) não entra.
+**Sensibilidade (emenda 2 × M16 8.8, manual 120,58 kN):** informado 200 kN/mm: 119,54 kN (inalterado); padrão k11: 117,63 kN (−2,4 %).
+**Se revertida:** o campo volta a ser obrigatório.
+
 ## R9 — Classificação pela NBR
 
 **Pergunta:** qual rigidez e quais limites no modo NBR?

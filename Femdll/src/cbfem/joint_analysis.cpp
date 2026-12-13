@@ -248,7 +248,12 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                         nut.push_back(mesh.plateNodes[other][i]);
                     }
                 }
-                law.shearStiffness = share * *g.shearStiffness;
+                // EN 1993-1-8, Tab. 6.11, k11 = 16 nb d2 fub / (E d M16) para uma fila de DOIS parafusos: por parafuso 8 d2 fub / 16 mm
+                const double standard = 8.0 * *g.diameter * *g.diameter * *g.fub / 16.0;
+                if (!g.shearStiffness && k == 0) {
+                    out.assumptions.push_back("parafusos " + g.id + ": rigidez ao cisalhamento por parafuso = 8 d2 fub / d M16 (EN 1993-1-8, Tab. 6.11, k11), sem a parcela de esmagamento (k12)");
+                }
+                law.shearStiffness = share * g.shearStiffness.value_or(standard);
                 law.shearResistance = share * shearResistance;
                 law.slipGap = 0.5 * (2.0 * hole - *g.diameter) + 0.5 * (2.0 * holeB - *g.diameter);   // (d0A - d) / 2 + (d0B - d) / 2
             }

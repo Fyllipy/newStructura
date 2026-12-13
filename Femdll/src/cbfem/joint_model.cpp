@@ -151,7 +151,9 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         if (!g.otherPlate.empty()) {
             positive(g.shearArea, p + ".shearArea");
             positive(g.shearFactor, p + ".shearFactor");
-            positive(g.shearStiffness, p + ".shearStiffness");
+            if (g.shearStiffness) {   // ausente = k11 da EN 1993-1-8 (padrao documentado, Adendo 13, R4)
+                positive(g.shearStiffness, p + ".shearStiffness");
+            }
             const Plate *a = model.plate(g.plate), *b = model.plate(g.otherPlate);
             if (a && b && g.plate == g.otherPlate) {
                 add(Issue::Kind::Invalid, p + ".otherPlate", "DADO INVALIDO: igual a chapa do grupo");

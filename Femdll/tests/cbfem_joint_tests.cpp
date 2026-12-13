@@ -798,6 +798,26 @@ JointModel lapSplice(bool restrained, bool contact, double holeDiameter = 18.0)
     return m;
 }
 
+// Adendo 13, R4: rigidez ao cisalhamento pela EN 1993-1-8, Tab. 6.11, k11 (fila de dois parafusos): por parafuso 8 d2 fub / d M16
+void boltShearStiffness()
+{
+    JointModel absent = lapSplice(true, false);
+    absent.boltGroups[0].shearStiffness.reset();
+    check(cbfem::validateJointModel(absent).empty(), "kv: ausente e aceito");
+    JointModel informed = lapSplice(true, false);
+    informed.boltGroups[0].shearStiffness = 8.0 * 16.0 * 16.0 * 800.0 / 16.0;   // M16 8.8: 102 400 N/mm
+    const JointResult a = cbfem::analyzeJoint(absent), b = cbfem::analyzeJoint(informed), other = cbfem::analyzeJoint(lapSplice(true, false));
+    check(a.status == JointStatus::Ok && b.status == JointStatus::Ok && other.status == JointStatus::Ok, "kv: as tres analises concluem (" + a.failure + ")");
+    near(a.initialStiffness, b.initialStiffness, 1e-9, "kv: o padrao e o valor da EN");
+    check(std::abs(other.initialStiffness / b.initialStiffness - 1.0) > 0.01, "kv: o valor informado sobrescreve", other.initialStiffness, b.initialStiffness);
+    bool declared = false;
+    for (const std::string &text : a.assumptions) {
+        declared = declared || text.find("k11") != std::string::npos;
+    }
+    check(declared, "kv: premissa declara o padrao");
+    std::printf("[medida] emenda 2 x M16 8.8: com k11 %.2f kN; com 200 kN/mm %.2f kN; calculo manual 120,58 kN\n", a.loadFactorAtLimit * 100.0, other.loadFactorAtLimit * 100.0);
+}
+
 void boltBetweenPlates()
 {
     // (d) calculo manual: dois parafusos M16 8.8 em cisalhamento simples, EN 1993-1-8, Tab. 3.4: Fv,Rd = 0,6 fub As / gama M2
@@ -1731,8 +1751,8 @@ void analysisMore()
     other.plates.back().id = "tampa";
     other.boltGroups[0].otherPlate = "tampa";
     const JointResult two = cbfem::analyzeJoint(other);
-    check(two.status == JointStatus::Unverifiable && has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearArea") && has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearStiffness"),
-          "parafuso entre duas chapas sem dados de cisalhamento: FALTA INFORMAR");
+    check(two.status == JointStatus::Unverifiable && has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearArea") && !has(two.issues, Issue::Kind::Missing, "boltGroups[0].shearStiffness"),
+          "parafuso entre duas chapas sem dados de cisalhamento: FALTA INFORMAR a area; a rigidez tem padrao (R4)");
 
     // solda fraca governa, e a resistencia fica abaixo da obtida com solda forte
     auto weak = bookTStub(20);
@@ -2782,6 +2802,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"recortes", cutouts}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-pilar-h", columnBaseTests}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
                      argc, argv);
 }
