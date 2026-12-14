@@ -2993,6 +2993,18 @@ void sealFingerprint()
         std::printf("[medida] assinatura sem integracao escolhida: %s\n", pinned.c_str());
         check(pinned == "6da9f43d1b05a211", "assinatura fixada do modelo sem integracao escolhida");
     }
+    {   // e a de um modelo com todas as opcoes ligadas (os rotulos tambem fazem parte do contrato)
+        JointModel m = base;
+        m.boltGroups[0].anchor = true;
+        m.numerics.weldDistributed = true;
+        m.numerics.loadEdgeCondensed = true;
+        m.numerics.anchorGrossArea = true;
+        m.numerics.anchorEn1992Yield = 640.0;
+        m.numerics.anchorCutThreadFactor = 0.85;
+        const std::string pinned = cbfem::modelFingerprint(m);
+        std::printf("[medida] assinatura com todas as opcoes: %s\n", pinned.c_str());
+        check(pinned == "69ed07decbc6fcdb", "assinatura fixada do modelo com todas as opcoes");
+    }
     {   // sem caso de carga, ou caso sem carga: direcao nula, sem tocar em elemento inexistente
         JointModel m = base;
         m.loadCases.clear();
