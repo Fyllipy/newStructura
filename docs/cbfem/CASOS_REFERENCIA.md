@@ -340,6 +340,46 @@ O parafuso muda a resistência em proporção ao Ft,Rd enquanto governa (de 256 
 
 **Sem o furo da linha do parafuso (tf10 e tf20):** ainda não medido (falta compilar).
 
+### 1.14b Manual corrigido do T-stub (14/12/2026) — proposta, sem reclassificar selos
+
+"Manual corrigido": momento plástico da mesa multiplicado por 2/√3 (hipótese de placa em estado plano de deformação, von Mises) nos modos 1 e 2; modo 3 inalterado. O nosso é o mesmo da 1.14 (modo comparação; a mudança de parafuso de `b624b1e` só atinge o modo produto).
+
+| Amostra | Manual EN / modo | Manual corrigido / modo | Nosso | Nosso contra manual EN | Nosso contra corrigido | ±5 % |
+|---|---|---|---|---|---|---|
+| tf10 | 44,46 / 1 | 51,34 / 1 | 50,91 | +14,5 % | −0,8 % | dentro |
+| tf12 | 64,03 / 1 | 73,93 / 1 | 72,74 | +13,6 % | −1,6 % | dentro |
+| tf15 | 100,04 / 1 | 115,52 / 1 | 112,07 | +12,0 % | −3,0 % | dentro |
+| tf20 | 177,85 / 1 | 205,36 / 1 | 187,09 | +5,2 % | −8,9 % | fora |
+| tf25 | 278,95 / 2 | 288,06 / 2 | 296,04 | +6,1 % | +2,8 % | dentro |
+| tf30 | 304,86 / 2 | 317,98 / 2 | 325,30 | +6,7 % | +2,3 % | dentro |
+| tf35 | 335,48 / 2 | 353,33 / 2 | 362,49 | +8,1 % | +2,6 % | dentro |
+| tf40 | 370,81 / 2 | 394,12 / 2 | 405,92 | +9,5 % | +3,0 % | dentro |
+| tf45 | 406,66 / 3 | 406,66 / 3 | 405,05 | −0,4 % | −0,4 % | dentro |
+| tf50 | 406,66 / 3 | 406,66 / 3 | 406,26 | −0,1 % | −0,1 % | dentro |
+| M16 8.8 | 151,94 / 2 | 160,76 / 2 | 163,56 | +7,6 % | +1,7 % | dentro |
+| M20 8.8 | 205,11 / 2 | 213,94 / 2 | 218,29 | +6,4 % | +2,0 % | dentro |
+| M24 8.8 | 270,37 / 2 | 279,20 / 2 | 278,05 | +2,8 % | −0,4 % | dentro |
+| M27 8.8 | 284,30 / 1 | 328,28 / 1 | 282,33 | −0,7 % | −14,0 % | fora |
+| M24 4.8 | 163,72 / 2 | 172,55 / 2 | 176,05 | +7,5 % | +2,0 % | dentro |
+| M24 5.8 | 190,38 / 2 | 199,21 / 2 | 202,89 | +6,6 % | +1,8 % | dentro |
+| M24 6.8 | 217,04 / 2 | 225,87 / 2 | 229,90 | +5,9 % | +1,8 % | dentro |
+| M24 10.9 | 277,89 / 1 | 320,88 / 1 | 286,33 | +3,0 % | −10,8 % | fora |
+| w110 | 282,25 / 2 | 290,97 / 2 | 299,16 | +6,0 % | +2,8 % | dentro |
+| w150 | 191,56 / 1 | 221,19 / 1 | 200,60 | +4,7 % | −9,3 % | fora |
+| w200 | 131,50 / 1 | 151,84 / 1 | 137,75 | +4,8 % | −9,3 % | fora |
+| w240 | 109,65 / 1 | 126,62 / 1 | 108,99 | −0,6 % | −13,9 % | fora |
+| b100 | 325,32 / 1 | 347,45 / 2 | 317,08 | −2,5 % | −8,7 % | fora |
+| b250 | 423,24 / 2 | 445,02 / 2 | 466,01 | +10,1 % | +4,7 % | dentro |
+| b300 | 451,40 / 2 | 477,55 / 2 | 483,43 | +7,1 % | +1,2 % | dentro |
+| b400 | 507,74 / 2 | 508,32 / 3 | 502,50 | −1,0 % | −1,1 % | dentro |
+| tf30 M20 8.8 | 237,53 / 2 | 250,65 / 2 | 256,16 | +7,8 % | +2,2 % | dentro |
+| tf30 M20 10.9 | 275,72 / 2 | 288,83 / 2 | 294,66 | +6,9 % | +2,0 % | dentro |
+| tf30 M24 10.9 | 359,88 / 2 | 373,00 / 2 | 380,86 | +5,8 % | +2,1 % | dentro |
+| tf30 M27 8.8 | 370,95 / 2 | 384,06 / 2 | 393,12 | +6,0 % | +2,4 % | dentro |
+| tf30 M27 10.9 | 441,59 / 1 | 455,60 / 2 | 429,14 | −2,8 % | −5,8 % | fora |
+
+**Dentro de ±5 %: 23 das 31 amostras (contra 11 com o manual EN).** Faixa: −14,0 % a +4,7 %. Por modo do manual corrigido: modo 1, 3 de 9; modo 2, 17 de 19; modo 3, 3 de 3. As que ficam fora estão todas do lado da segurança (nosso abaixo): tf20, M27 8.8, M24 10.9, w150, w200, w240, b100 e tf30 M27 10.9. No modo 1 o fator 2/√3 passa do ponto em várias amostras. **Não proponho reclassificar nada antes de o dono decidir a referência.**
+
 ### 1.15 Rigidez inicial contra a Tab. 5.1.3 (Adendo 17, 1c)
 
 Nosso modelo é um quarto; k = força de um quarto / abertura de um quarto. **Par** = dois T-stubs (2 k): abertura total entre as almas. **Uma mesa** = 4 k. O CM do livro equivale a uma mesa mais o parafuso inteiro: 1/(1/k4 + 1/k10) reproduz 80,0 (tf10) e 484,7 (tf20). **O livro não informa entre quais pontos mede o deslocamento no CBFEM e no RM** (⊘). O nosso inclui o alongamento de 100 mm de alma por lado (cerca de 2100 kN/mm no par), que pesa nas mesas grossas. Unidade: kN/mm.
@@ -358,6 +398,25 @@ Nosso modelo é um quarto; k = força de um quarto / abertura de um quarto. **Pa
 | tf50 | 882,4 | 239,3 | 553,8 | 470,8 | 449,2 | 941,6 | +96,7 % |
 
 **Leitura:** com a definição de par, o nosso fica entre o CBFEM do livro e o RM em todas as espessuras, sempre acima do CBFEM do livro (+11 % a +97 %); a diferença para ele cresce com a espessura. Contra o CM, nenhuma das duas definições coincide em toda a faixa. **A rigidez não está validada**; a gravação no projeto (D5) continua sem autorização.
+
+### 1.15b Rigidez pelo método dos componentes da EN (14/12/2026) — só comparação
+
+EN 1993-1-8, Tab. 6.11: k4 = 0,9 leff tf³/m³ (mesa; leff = b = 100 mm), k10 = 1,6 As/Lb (linha de dois parafusos; As = 353 mm², Lb = 2 tf + 25, premissa não impressa no livro). E = 210 000 MPa. **Par** (duas mesas e os parafusos) = E/(2/k4 + 1/k10), a mesma definição do nosso "par". **Uma mesa + parafuso** = E/(1/k4 + 1/k10). Nosso "uma mesa" contém meio parafuso, e a comparação equivalente da EN é 2 × par. Unidade: kN/mm.
+
+| Amostra | EN uma mesa + parafuso | Livro CM | EN par | Nosso par (inicial) | Nosso contra EN par | Nosso par (secante) | Secante contra EN par | 2 × EN par | Nosso uma mesa | Alavanca (Lb ≤ Lb*) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tf10 | 80,0 | 80,0 | 40,6 | 36,7 | −9,6 % | 34,5 | −15,1 % | 81,2 | 73,4 | sim |
+| tf12 | 134,6 | 134,6 | 69,2 | 56,8 | −18,0 % | 53,5 | −22,7 % | 138,5 | 113,6 | sim |
+| tf15 | 246,6 | 246,6 | 130,8 | 93,8 | −28,3 % | 89,4 | −31,6 % | 261,6 | 187,6 | sim |
+| tf20 | 484,7 | 484,7 | 279,5 | 167,9 | −39,9 % | 162,4 | −41,9 % | 559,0 | 335,8 | sim |
+| tf25 | 789,3 | 789,3 | 525,9 | 264,2 | −49,8 % | 256,6 | −51,2 % | 1051,8 | 528,4 | sim |
+| tf30 | 922,6 | 922,6 | 689,1 | 329,4 | −52,2 % | 313,6 | −54,5 % | 1378,2 | 658,8 | sim |
+| tf35 | 968,8 | 968,8 | 791,4 | 377,4 | −52,3 % | 347,2 | −56,1 % | 1582,9 | 754,8 | sim |
+| tf40 | 961,3 | 961,3 | 836,7 | 413,6 | −50,6 % | 372,8 | −55,4 % | 1673,4 | 827,2 | não |
+| tf45 | 927,3 | 927,3 | 842,3 | 443,6 | −47,3 % | 418,0 | −50,4 % | 1684,6 | 887,2 | não |
+| tf50 | 882,4 | 882,4 | 824,7 | 470,8 | −42,9 % | 449,2 | −45,5 % | 1649,4 | 941,6 | não |
+
+**Leitura:** a coluna "EN uma mesa + parafuso" difere do CM do livro em no máximo 0,0 %; é assim que o livro calcula o CM. Com a mesma definição (par), o nosso difere da EN entre −52,3 % e −9,6 %. A rigidez continua **INDICATIVA** e a D5 continua bloqueada.
 
 ### 1.16 Critério de aceite proposto para o T-stub (Adendo 17, 2c) — **proposta, não aplicada**
 
@@ -466,6 +525,19 @@ Onde a NBR não cobre, a referência declarada é a EN:
 4. Critério de deformação plástica de 5 % e a análise por elementos finitos das chapas: EN 1993-1-5, Anexo C.
 
 A lista vale para os casos desta memória; não é um levantamento de toda a norma.
+
+### 1.20b Contorno livre: proposta de referência (14/12/2026) — não aplicada
+
+Proposta: a referência principal passa a ser o escoamento da seção líquida, An fy/γa1, que é o que o critério de 5 % de deformação com fy representa. **An fy/γa1 não é uma fórmula da NBR 8800 para barra tracionada; é a referência proposta para o modelo.** A ruptura por fu da NBR 8800:2024, 6.5, é verificada à parte, analiticamente.
+
+| Caso | An fy/γa1 (kN) | CBFEM (kN) | Diferença | Classe proposta | Ruptura NBR 6.5 (kN) | CBFEM / ruptura | Verificação analítica |
+|---|---|---|---|---|---|---|---|
+| Janela 40, S355 | 258,18 | 265,00 | +2,6 % | VALIDADO | 290,37 | 0,91 | atende (CBFEM abaixo da ruptura) |
+| Janela 40, S235 | 170,91 | 177,68 | +4,0 % | VALIDADO | 213,33 | 0,83 | atende (CBFEM abaixo da ruptura) |
+| Janela 20, S355 | 322,73 | 330,88 | +2,5 % | VALIDADO | 362,96 | 0,91 | atende (CBFEM abaixo da ruptura) |
+| Sem janela, S355 | 387,27 (= Ag fy/γa1) | 397,80 | +2,7 % | VALIDADO | — | — | governa o escoamento bruto |
+
+Nos três casos com janela o CBFEM fica de 2,5 % a 4,0 % **acima** de An fy/γa1 e abaixo da ruptura. A ruptura por fu não é vista pelo CBFEM: a verificação analítica separada continua necessária sempre que ela puder governar (An fu/γa2 < An fy/γa1 não ocorre nestes aços).
 
 ### 1.21 Parafuso no modo produto pela NBR 8800:2024 (decisão do dono, 13/12/2026)
 
