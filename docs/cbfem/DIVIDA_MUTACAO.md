@@ -68,3 +68,23 @@ Nota: a primeira passada de `shell_ep.cpp` usou os grupos de espessura, que não
 | assinatura | remover `h.add(p.axisU)` | não executado nesta rodada (teto de 25) |
 
 Sobreviventes de `rigidity.cpp` da rodada anterior continuam sem reconfirmação. Pelo 11-C o selo deveria mostrar INDICATIVO; o código ainda mostra VALIDADO/ATENÇÃO (decisão do dono pendente). O espelho `build-cbfem-mut/` e os registros ficam fora do repositório.
+
+## 14/12/2026, segunda parte: dívida do selo PAGA
+
+Por decisão do dono o selo saiu INDICATIVO (tela, memorial e JSON) até a dívida ser paga (`kSealDebtPaid` em `reference.h`). Depois de paga, a porta foi reaberta.
+
+| Item | Resultado com os testes novos |
+|---|---|
+| `rigidity.cpp`, 4 reais | 4 mortos (`rigidez-curva`) |
+| `reference.cpp`: `&&` → `\|\|`, sentinela `-1.0` → `-2`, laço do domínio a partir de 1 | 3 mortos (`referencia-selo-assinatura`) |
+| `reference.cpp`: `holeDivisions` e `axisU` (não executados) | 2 mortos |
+| `reference.cpp`: linhas novas | 11 executados e mortos; 3 não compilam |
+| `reference.cpp`: `force.norm() > 0.0` → `>= 0.0` | **equivalente**: o vetor nulo normalizado pelo Eigen continua nulo |
+
+**Nenhum sobrevivente real em `reference.cpp` nem em `rigidity.cpp`.**
+
+`buckling.cpp` (grupo novo `flambagem-limites`): 8 reais mortos; 7 equivalentes: tamanho do subespaço (L193), semente aleatória (L197, L198, L199), critério de parada pelo segundo autovalor (L219), sentinela `-1` da coluna (L58), 30 → 31 iterações de Newton (L105).
+
+`elements.cpp` (grupo novo `parafuso-lei-limites`): 4 reais mortos; 4 equivalentes: 60 → 61 iterações da bisseção (duas formas), fronteira `elastic <= 1` e `outside(kBeyond) < 2` (a bisseção converge para o mesmo estágio).
+
+`coupling.cpp` (3) e `shell_ep.cpp` (8) seguem como na rodada anterior.
