@@ -27,6 +27,7 @@ struct JointBoltResult {
     double force {0.0};          ///< tracao no parafuso INTEIRO
     double ratio {0.0};          ///< deformacao / ultima (>= 1: atingido)
     double shear {0.0};          ///< cisalhamento no parafuso INTEIRO (so parafuso entre duas chapas)
+    double bearing {0.0};        ///< maior Fv,Sd / Fc,Rd das duas paredes de furo (NBR 8800:2024, 6.3.3.3; so no modo produto)
 };
 
 struct JointWeldResult {
@@ -102,6 +103,12 @@ struct JointFe {
         double share;                         ///< 1, 0,5 (simetria) ou 0,25
         int headNode;
         fem::Vec3 tail;                       ///< ponta da linha na visualizacao
+        /// Parede de furo conferida a pressao de contato: chapa, centro e raio do furo (u, v) e `sign` do deslizamento nela.
+        struct Wall {
+            std::size_t plate;
+            double u, v, radius, sign;
+        };
+        std::vector<Wall> walls {};
     };
     std::vector<Bolt> bolts;
     std::vector<WeldElement *> welds;

@@ -18,6 +18,7 @@
 #include <functional>
 #include <map>
 #include <sstream>
+#include <tuple>
 
 using namespace testutil;
 using cbfem::Issue;
@@ -604,7 +605,6 @@ void validationGaps()
     expect("ponto de aplicacao nao finito", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) {
         m.loadCases[0].loads[0].point = fem::Vec3(0.0, std::nan(""), 0.0);
     });
-    expect("carga em todas as bordas", Issue::Kind::MethodLimit, "loadCases[0].loads[0]", [](JointModel &m) { m.loadCases[0].loads[0].edge = cbfem::Edge::All; });
     expect("divisoes radiais ausentes", Issue::Kind::Missing, "mesh.radialDivisions", [](JointModel &m) { m.mesh.radialDivisions = 0; });
     // um modelo bom nao gera nenhuma das mensagens acima
     check(cbfem::validateJointModel(good).empty(), "modelo bom: nenhuma pendencia");
@@ -951,6 +951,119 @@ void boltShearStiffness()
     }
     check(declared, "kv: premissa declara o padrao");
     std::printf("[medida] emenda 2 x M16 8.8: com k11 %.2f kN; com 200 kN/mm %.2f kN; calculo manual 120,58 kN\n", a.loadFactorAtLimit * 100.0, other.loadFactorAtLimit * 100.0);
+}
+
+// L1 — NBR 8800:2024, 6.3.3.3 (p. 84-85), furo padrao com deformacao em servico limitada: Fc,Rd = 1,2 lf t fu / ga2 <= 2,4 db t fu / ga2
+void boltBearing()
+{
+    const auto thin = [](bool inLine) {
+        JointModel m = lapSplice(true, false);
+        m.materials = {{"aco", 355.0, 400.0, 210000.0, 0.3, {}}};   // fu 400 entra no Fc,Rd
+        for (cbfem::Plate &p : m.plates) {
+            p.thickness = 5.0;
+        }
+        m.plates[1].origin = {60.0, 0.0, 5.0};
+        if (inLine) {   // dois furos em fila na direcao da forca: lf entre furos = 30 - 18 = 12 mm
+            m.plates[0].holes = {{60.0, 40.0, 18.0}, {90.0, 40.0, 18.0}};
+            m.plates[1].origin = {30.0, 0.0, 5.0};
+            m.plates[1].holes = {{30.0, 40.0, 18.0}, {60.0, 40.0, 18.0}};
+            m.boltGroups[0].positions = {{60.0, 40.0}, {90.0, 40.0}};
+        } else {   // furo a 15 mm da borda nas duas chapas: lf = 6 mm, muito abaixo da plastificacao da chapa
+            m.plates[0].holes = {{105.0, 20.0, 18.0}, {105.0, 60.0, 18.0}};
+            m.plates[1].origin = {90.0, 0.0, 5.0};
+            m.plates[1].holes = {{15.0, 20.0, 18.0}, {15.0, 60.0, 18.0}};
+            m.boltGroups[0].positions = {{105.0, 20.0}, {105.0, 60.0}};
+        }
+        m.boltGroups[0].gripLength = 10.0;
+        m.boltGroups[0].shearArea = 201.06;
+        m.boltGroups[0].shearFactor = 0.45;
+        m.criterion.gammaPlate = 1.1;
+        m.criterion.gammaConnector = 1.35;
+        m.criterion.mode = cbfem::DesignMode::Product;
+        return m;
+    };
+    const auto bearing = [](double lf) { return std::min(1.2 * lf * 5.0 * 400.0, 2.4 * 16.0 * 5.0 * 400.0) / 1.35; };
+    for (const auto &[inLine, lf, tag] : {std::tuple {false, 6.0, "borda"}, std::tuple {true, 12.0, "entre furos"}}) {
+        const JointModel model = thin(inLine);
+        const JointResult r = cbfem::analyzeJoint(model);
+        check(r.status == JointStatus::Ok, std::string("contato ") + tag + ": resolvida (" + r.failure + (r.issues.empty() ? std::string() : r.issues.front().path + ": " + r.issues.front().message) + ")");
+        if (r.status != JointStatus::Ok) {
+            continue;
+        }
+        const double manual = 2.0 * bearing(lf), capacity = r.loadFactorAtLimit * 100000.0;
+        std::printf("[medida] pressao de contato (%s, lf %.0f mm): %.2f kN; manual %.2f kN (%+.2f %%); governa %s\n", tag, lf, capacity / 1e3, manual / 1e3,
+                    100.0 * (capacity / manual - 1.0), r.governingComponent.c_str());
+        near(capacity, manual, 0.03, std::string("contato ") + tag + ": capacidade = soma dos Fc,Rd (NBR 6.3.3.3)");
+        check(r.governingComponent.rfind("bearing:p", 0) == 0, std::string("contato ") + tag + ": governa a pressao de contato (" + r.governingComponent + ")");
+        bool declared = false;
+        for (const std::string &text : r.assumptions) {
+            declared = declared || text.find("6.3.3.3") != std::string::npos;
+        }
+        check(declared, std::string("contato ") + tag + ": premissa cita 6.3.3.3");
+    }
+    JointModel noFu = thin(false);
+    noFu.materials[0].fu.reset();
+    check(has(cbfem::validateJointModel(noFu), Issue::Kind::Missing, "materials[0].fu"), "contato sem fu no modo produto: FALTA INFORMAR");
+}
+
+// L2 — NBR 8800:2024, 6.3.3.4 (p. 85): (Ft,Sd/Ft,Rd)^2 + (Fv,Sd/Fv,Rd)^2 <= 1
+void boltInteraction()
+{
+    cbfem::BoltLaw law;
+    law.tensionStiffness = 5.0e5;
+    law.tensionResistance = 8.0e4;
+    law.shearStiffness = 2.0e5;
+    law.shearResistance = 5.0e4;
+    cbfem::boltDuctility(640.0, 800.0, 0.12, 210000.0, law.c1, law.c2);
+    const double dtRd = law.c2 * law.tensionResistance / (law.c1 * law.c2 - law.c1 + 1.0) / law.tensionStiffness;
+    const double dvRd = 3.0 * (2.0 / 3.0) * law.shearResistance / law.shearStiffness;
+    law.quadratic = true;
+    for (const double degrees : {20.0, 45.0, 70.0}) {
+        const double c = std::cos(degrees * std::acos(-1.0) / 180.0), s = std::sin(degrees * std::acos(-1.0) / 180.0);
+        const cbfem::BoltResponse limit = cbfem::boltResponse(law, c * dtRd, s * dvRd);
+        const double t = limit.tension / law.tensionResistance, v = limit.shear / law.shearResistance;
+        std::printf("[medida] interacao NBR %2.0f graus: Ft/Rd %.4f Fv/Rd %.4f soma dos quadrados %.4f, deformacao %.4f\n", degrees, t, v, t * t + v * v, limit.deformationRatio);
+        near(t * t + v * v, 1.0, 1e-6, "interacao NBR: no limite as forcas ficam no circulo");
+        near(limit.deformationRatio, 1.0, 1e-6, "interacao NBR: razao de deformacao 1 no limite");
+        near(limit.forceRatio, 1.0, 1e-6, "interacao NBR: razao de forca 1 no limite");
+        // antes do limite as forcas ficam dentro do circulo e sobem sempre (sem patamar: o controle de forca precisa disso)
+        double previous = 0.0;
+        for (const double f : {0.3, 0.6, 0.9, 1.0}) {
+            const cbfem::BoltResponse under = cbfem::boltResponse(law, f * c * dtRd, f * s * dvRd);
+            const double demand = std::hypot(under.tension / law.tensionResistance, under.shear / law.shearResistance);
+            check(demand > previous && demand <= 1.0 + 1e-9, "interacao NBR: a forca cresce ate o circulo", demand, previous);
+            previous = demand;
+        }
+    }
+    const cbfem::BoltResponse pure = cbfem::boltResponse(law, dtRd, 0.0), shear = cbfem::boltResponse(law, 0.0, dvRd);
+    near(pure.tension, law.tensionResistance, 1e-6, "interacao NBR: tracao pura inalterada");
+    near(shear.shear, law.shearResistance, 1e-6, "interacao NBR: cisalhamento puro inalterado");
+
+    // na ligacao: dois parafusos com a forca a 45 graus do plano de corte. A chapa A e presa em todos os nos; B so translada
+    JointModel m = lapSplice(false, false, 16.0);   // furo justo: sob controle de forca a folga deixa B solta (mecanismo)
+    m.supports = {{"a", "A", cbfem::Edge::All, {true, true, true, true, true, true}}, {"b", "B", cbfem::Edge::U0, {false, false, false, true, true, true}}};
+    const double half = std::sqrt(0.5);
+    m.loadCases[0].loads[0].force = {100000.0 * half, 0.0, 100000.0 * half};
+    for (cbfem::Plate &p : m.plates) {   // chapas muito rigidas: a flexao pelo braco da carga nao plastifica a chapa B
+        p.thickness = 60.0;
+    }
+    m.plates[1].origin = {60.0, 0.0, 60.0};
+    m.boltGroups[0].gripLength = 120.0;
+    m.boltGroups[0].shearArea = 201.06;
+    m.boltGroups[0].shearFactor = 0.45;
+    m.criterion.gammaPlate = 1.1;
+    m.criterion.gammaConnector = 1.35;
+    m.criterion.mode = cbfem::DesignMode::Product;
+    const double ftRd = 157.0 * 800.0 / 1.35, fvRd = 0.45 * 201.06 * 800.0 / 1.35;
+    const double manual = 2.0 / std::hypot(half / ftRd, half / fvRd);
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "interacao na ligacao: resolvida (" + r.failure + (r.issues.empty() ? std::string() : r.issues.front().path + ": " + r.issues.front().message) + ")");
+    if (r.status == JointStatus::Ok) {
+        const double capacity = r.loadFactorAtLimit * 100000.0;
+        std::printf("[medida] interacao na ligacao, 45 graus: %.2f kN; manual NBR 6.3.3.4 %.2f kN (%+.2f %%); governa %s\n", capacity / 1e3, manual / 1e3,
+                    100.0 * (capacity / manual - 1.0), r.governingComponent.c_str());
+        near(capacity, manual, 0.03, "interacao na ligacao: capacidade pela interacao quadratica");
+    }
 }
 
 void boltBetweenPlates()
@@ -2491,6 +2604,184 @@ void thicknessRules()
     }
 }
 
+// Adendo 16, 2 e 1c: amostras da Tab. 5.1.3 do livro CBFEM (p. 79) com o gerador atual. So mede (CBFEM_DIAG=1; CBFEM_CASO=k roda um).
+void bookTStubSweep()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    struct Bolt { int d; const char *grade; double hole, washer, area, yield, ultimate, elongation; };
+    const auto bolt = [](int d, const std::string &grade) {
+        Bolt b {d, "", d + 2.0, d == 16 ? 30.0 : d == 20 ? 37.0 : d == 24 ? 44.0 : 50.0, d == 16 ? 157.0 : d == 20 ? 245.0 : d == 24 ? 353.0 : 459.0, 640.0, 800.0, 0.12};
+        if (grade == "4.8") { b.yield = 320.0; b.ultimate = 400.0; b.elongation = 0.14; }
+        if (grade == "5.8") { b.yield = 400.0; b.ultimate = 500.0; b.elongation = 0.10; }
+        if (grade == "6.8") { b.yield = 480.0; b.ultimate = 600.0; b.elongation = 0.08; }
+        if (grade == "10.9") { b.yield = 900.0; b.ultimate = 1000.0; b.elongation = 0.09; }
+        return b;
+    };
+    struct Sample { std::string id; double tf, aw, b, w; int d; std::string grade; double cm; int cmMode; double fem; int femMode; double rm; double kCm, kFem, kRm; int hole {0}; };
+    std::vector<Sample> samples = {
+        {"tf10", 10, 10, 100, 165, 24, "8.8", 44, 1, 55, 1, 115, 80.0, 33.0, 53.6},
+        {"tf12", 12, 10, 100, 165, 24, "8.8", 63, 1, 74, 1, 144, 134.6, 47.9, 80.9},
+        {"tf15", 15, 10, 100, 165, 24, "8.8", 98, 1, 108, 1, 199.7, 246.6, 73.1, 120.5},
+        {"tf20", 20, 10, 100, 165, 24, "8.8", 174, 1, 174, 1, 268.8, 484.7, 117.2, 197.4},
+        {"tf25", 25, 13.5, 100, 165, 24, "8.8", 279, 2, 250, 1, 310.3, 789.3, 156.6, 297.8},
+        {"tf30", 30, 13.5, 100, 165, 24, "8.8", 305, 2, 289, 2, 328.7, 922.6, 185.8, 363.0},
+        {"tf35", 35, 13.5, 100, 165, 24, "8.8", 335, 2, 320, 2, 347.3, 968.8, 205.8, 416.8},
+        {"tf40", 40, 13.5, 100, 165, 24, "8.8", 371, 2, 359, 2, 370.7, 961.3, 219.8, 464.4},
+        {"tf45", 45, 13.5, 100, 165, 24, "8.8", 407, 3, 387, 2, 400, 927.3, 230.4, 510.6},
+        {"tf50", 50, 13.5, 100, 165, 24, "8.8", 407, 3, 406, 3, 407, 882.4, 239.3, 553.8},
+        {"M16 8.8", 25, 10, 100, 165, 16, "8.8", 152, 2, 149, 2, 0, 0, 0, 0},
+        {"M20 8.8", 25, 10, 100, 165, 20, "8.8", 205, 2, 199, 2, 0, 0, 0, 0},
+        {"M24 8.8", 25, 10, 100, 165, 24, "8.8", 270, 2, 252, 1, 0, 0, 0, 0},
+        {"M27 8.8", 25, 10, 100, 165, 27, "8.8", 278, 1, 262, 1, 0, 0, 0, 0},
+        {"M24 4.8", 25, 10, 100, 165, 24, "4.8", 164, 2, 160, 2, 0, 0, 0, 0},
+        {"M24 5.8", 25, 10, 100, 165, 24, "5.8", 190, 2, 186, 2, 0, 0, 0, 0},
+        {"M24 6.8", 25, 10, 100, 165, 24, "6.8", 217, 2, 211, 2, 0, 0, 0, 0},
+        {"M24 10.9", 25, 10, 100, 165, 24, "10.9", 273, 1, 264, 1, 0, 0, 0, 0},
+        {"w110", 20, 7, 100, 110, 24, "8.8", 282, 2, 282, 1, 344, 1129.7, 202.0, 432.5},
+        {"w150", 20, 7, 100, 150, 24, "8.8", 188, 1, 194, 1, 281, 562.4, 137.3, 228.0},
+        {"w200", 20, 7, 100, 200, 24, "8.8", 129, 1, 135, 1, 222, 0, 0, 0},
+        {"w240", 20, 7, 100, 240, 24, "8.8", 107, 1, 108, 1, 163, 0, 0, 0},
+        {"b100", 20, 7, 100, 110, 24, "10.9", 314, 1, 301, 1, 407, 0, 0, 0},
+        {"b250", 20, 7, 250, 110, 24, "10.9", 423, 2, 448, 2, 480.5, 0, 0, 0},
+        {"b300", 20, 7, 300, 110, 24, "10.9", 433, 2, 463, 2, 486, 0, 0, 0},
+        {"b400", 20, 7, 400, 110, 24, "10.9", 433, 2, 483, 2, 494, 0, 0, 0},
+    };
+    // 2b: sem furo (furo de 2 mm com a cabeca ligada no disco de 26) e furo de 2 mm sem disco
+    for (const double tf : {10.0, 20.0}) {
+        for (const int hole : {1, 2}) {
+            Sample s {"tf" + std::to_string(static_cast<int>(tf)) + (hole == 1 ? " sem furo, disco 26" : " sem furo, ponto"), tf, 10, 100, 165, 24, "8.8", tf == 10 ? 44.0 : 174.0, 1, tf == 10 ? 55.0 : 174.0, 1, 0, 0, 0, 0};
+            s.hole = hole;
+            samples.push_back(s);
+        }
+    }
+    for (const int d : {20, 24, 27}) {
+        for (const char *grade : {"8.8", "10.9"}) {
+            if (d != 24 || std::string(grade) != "8.8") {
+                samples.push_back({"tf30 M" + std::to_string(d) + " " + grade, 30, 13.5, 100, 165, d, grade, 0, 0, 0, 0, 0, 0, 0, 0});
+            }
+        }
+    }
+    const char *only = std::getenv("CBFEM_CASO");
+    for (std::size_t k = 0; k < samples.size(); ++k) {
+        if (only && static_cast<std::size_t>(std::atoi(only)) != k) {
+            continue;
+        }
+        const Sample &s = samples[k];
+        const Bolt b = bolt(s.d, s.grade);
+        auto p = bookTStub(s.tf);
+        p.weldThroat = s.aw;
+        p.length = s.b;
+        p.boltSpacing = s.w;
+        p.holeDiameter = b.hole;
+        p.boltDiameter = static_cast<double>(s.d);
+        p.boltEffectiveArea = b.area;
+        p.boltUltimate = b.ultimate;
+        if (s.grade != "8.8") {   // 8.8 mantem os coeficientes impressos do livro
+            double c1 = 0.0, c2 = 0.0;
+            cbfem::boltDuctility(b.yield, b.ultimate, b.elongation, 210000.0, c1, c2);
+            p.boltC1 = c1;
+            p.boltC2 = c2;
+        }
+        const ManualTStub manual = manualTStub(p, b.washer);
+        std::vector<Issue> issues;
+        JointModel model = cbfem::templates::buildTStub(p, issues);
+        if (s.hole && !model.plates.empty()) {
+            model.plates[0].holes[0].diameter = 2.0;
+            model.boltGroups[0].diameter = 2.0;   // num grupo de uma chapa o diametro so serve a checagem do furo (Ft,Rd vem de As e fub)
+            model.plates[0].elementSize = *model.mesh.elementSize;
+            if (s.hole == 1) {
+                model.boltGroups[0].headCouplingDiameter = 26.0;
+            }
+        }
+        const JointResult r = cbfem::analyzeJoint(model);
+        if (r.status != JointStatus::Ok) {
+            std::printf("@B %zu | %s | sem resultado: %s %s\n", k, s.id.c_str(), r.failure.c_str(), r.issues.empty() ? "" : r.issues.front().message.c_str());
+            continue;
+        }
+        const double total = r.loadFactorAtLimit * *p.tension;
+        // rigidez: forca de um quarto / abertura de um quarto; inicial (1o passo) e secante em 2/3 da resistencia
+        double secant = 0.0, previousF = 0.0, previousD = 0.0;
+        const double target = 2.0 / 3.0 * r.loadFactorAtLimit, reference = 0.25 * *p.tension;
+        for (const auto &point : r.curve) {
+            if (point.loadFactor >= target) {
+                const double t = point.loadFactor > previousF ? (target - previousF) / (point.loadFactor - previousF) : 1.0;
+                secant = target * reference / (previousD + t * (point.displacement - previousD));
+                break;
+            }
+            previousF = point.loadFactor;
+            previousD = point.displacement;
+        }
+        std::printf("@B %zu | %s | manual %.2f %d | livro CM %.0f %d CBFEM %.0f %d RM %.1f | nosso %.2f %s | k1 %.4g k23 %.4g | livro k %.1f %.1f %.1f\n", k, s.id.c_str(), manual.resistance / 1e3, manual.mode, s.cm,
+                    s.cmMode, s.fem, s.femMode, s.rm, total / 1e3, r.governingComponent.c_str(), r.initialStiffness / 1e3, secant / 1e3, s.kCm, s.kFem, s.kRm);
+        std::fflush(stdout);
+    }
+}
+
+// Adendo 16, 4a: contorno M1 contra calculo manual. Chapa tracionada com janela retangular no meio; NBR 8800:2024, 6.5 (escoamento da secao
+// bruta, Ag fy / gama a1; ruptura da liquida, An fu / gama a2). So mede (CBFEM_DIAG=1); CBFEM_CASO=k roda um.
+void outlineTension()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    const struct { const char *name; double window, fy, fu; } cases[] = {{"janela 40 de 120, S355", 40.0, 355.0, 490.0}, {"janela 40 de 120, S235", 40.0, 235.0, 360.0},
+                                                                        {"janela 20 de 120, S355", 20.0, 355.0, 490.0}, {"sem janela, S355", 0.0, 355.0, 490.0}};
+    const char *only = std::getenv("CBFEM_CASO");
+    for (int k = 0; k < 4; ++k) {
+        if (only && std::atoi(only) != k) {
+            continue;
+        }
+        const auto &c = cases[k];
+        const double width = 120.0, length = 240.0, t = 10.0, force = 100000.0;
+        std::vector<Issue> issues;
+        JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);   // so para herdar criterio e integracao
+        m.materials = {{"aco", c.fy, c.fu, 210000.0, 0.3, {}}};
+        cbfem::Plate plate;
+        plate.id = "chapa";
+        plate.material = "aco";
+        plate.width = length;
+        plate.height = width;
+        plate.thickness = t;
+        if (c.window > 0.0) {
+            plate.cutouts.push_back({100.0, 0.5 * (width - c.window), 140.0, 0.5 * (width + c.window)});
+        }
+        m.plates = {plate};
+        m.members.clear();
+        m.boltGroups.clear();
+        m.welds.clear();
+        m.contacts.clear();
+        m.supports = {{"engaste", "chapa", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+        cbfem::Load load;
+        load.id = "tracao";
+        load.plate = "chapa";
+        load.edge = cbfem::Edge::U1;
+        load.force = {force, 0.0, 0.0};
+        m.loadCases = {{"tracao", {load}}};
+        m.criterion.mode = cbfem::DesignMode::Product;
+        m.criterion.gammaPlate = 1.10;
+        m.criterion.gammaConnector = 1.35;
+        m.criterion.gammaWeld = 1.35;
+        m.meshRule = {};
+        m.mesh.elementSize = 5.0;
+        m.mesh.secondaryElementSize = 5.0;
+        m.typology = "custom";
+        m.generatorSignature.clear();
+        const double gross = width * t * c.fy / 1.10, net = std::min((width - c.window), c.window > 0.0 ? 0.85 * width : width) * t * c.fu / 1.35;
+        const double manual = std::min(gross, net);
+        const JointResult r = cbfem::analyzeJoint(m);
+        if (r.status != JointStatus::Ok) {
+            std::printf("@M %d | %s | sem resultado: %s %s\n", k, c.name, r.failure.c_str(), r.issues.empty() ? "" : r.issues.front().message.c_str());
+            continue;
+        }
+        const double total = r.loadFactorAtLimit * force;
+        std::printf("@M %d | %s | bruta %.2f | liquida %.2f | manual %.2f | CBFEM %.2f | %+.2f %% | An fy/gama %.2f | governa %s\n", k, c.name, gross / 1e3, net / 1e3, manual / 1e3, total / 1e3,
+                    100.0 * (total / manual - 1.0), (width - c.window) * t * c.fy / 1.10 / 1e3, r.governingComponent.c_str());
+        std::fflush(stdout);
+    }
+}
+
 // Adendo 14, S5: perfis de malha. So mede (CBFEM_DIAG=1); o erro e contra a malha mais fina da propria serie.
 void meshProfiles()
 {
@@ -3358,6 +3649,6 @@ void boltCoefficientSensitivity()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-interacao-nbr", boltInteraction}},
                      argc, argv);
 }

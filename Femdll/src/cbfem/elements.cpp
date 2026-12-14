@@ -158,6 +158,35 @@ BoltResponse surfaces(const BoltLaw &law, double dt, double dv)
     const auto shearAt = [&](double s) { return std::pair {dvEl + s * (dvRd - dvEl), fvEl + s * (fvRd - fvEl)}; };   // (desloc., forca)
     const auto tensionAt = [&](double s) { return std::pair {dtEl + s * (dtRd - dtEl), ftEl + s * (ftRd - ftEl)}; };
 
+    if (law.quadratic && hasShear) {
+        // NBR 8800:2024, 6.3.3.4. Familia de elipses, como a familia de retas da figura 3.6: no estagio s o alongamento e o deslizamento
+        // estao na elipse de eixos Dt(s), Dv(s) e as forcas na de eixos Ft(s), Fv(s). Em s = 1 (razao de deformacao 1) e o circulo da norma.
+        // s > 1 so continua o endurecimento para o solver atravessar o limite; o resultado e o interpolado na razao 1.
+        constexpr double kBeyond = 2.0;
+        const double elastic = std::hypot(tension / dtEl, slip / dvEl);
+        if (elastic <= 1.0) {
+            out.tension = law.tensionStiffness * tension;
+            out.shear = law.shearStiffness * slip;
+        } else {
+            const auto outside = [&](double s) { return std::hypot(tension / tensionAt(s).first, slip / shearAt(s).first); };
+            double s = kBeyond;
+            if (outside(kBeyond) < 1.0) {
+                double low = 0.0, high = kBeyond;
+                for (int i = 0; i < 60; ++i) {
+                    const double mid = 0.5 * (low + high);
+                    (outside(mid) > 1.0 ? low : high) = mid;
+                }
+                s = 0.5 * (low + high);
+            }
+            const double scale = 1.0 / std::max(outside(s), 1.0);
+            out.tension = scale * tensionAt(s).second * tension / tensionAt(s).first;
+            out.shear = scale * shearAt(s).second * slip / shearAt(s).first;
+        }
+        out.deformationRatio = std::hypot(tension / dtRd, slip / dvRd);
+        out.forceRatio = std::hypot(out.tension / ftRd, out.shear / fvRd);
+        return out;
+    }
+
     const double tau0 = tension / dtEl;
     const double sT = std::clamp((tension - dtEl) / (dtRd - dtEl), 0.0, 1.0);
     if (!hasShear) {
@@ -251,6 +280,7 @@ void BoltElement::evaluate(const Eigen::VectorXd &u, const Stage &stage, Element
     const double axial = relative.dot(m_axis);
     const fem::Vec3 transverse = relative - axial * m_axis;
     const double travel = transverse.norm();
+    m_slip = travel > 0.0 ? fem::Vec3(transverse / travel) : fem::Vec3::Zero();
     const double slip = m_law.slipGap > 0.0 ? std::max(0.0, travel - m_law.slipGap) : travel;
     const Eigen::Matrix3d along = m_axis * m_axis.transpose();
     const Eigen::Matrix3d across = Eigen::Matrix3d::Identity() - along;

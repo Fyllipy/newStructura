@@ -3,6 +3,8 @@
 #include "coupling.h"
 #include "strain_measure.h"
 
+#include <array>
+#include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -72,6 +74,70 @@ std::string text(const char *format, double value)
     char buffer[200];
     std::snprintf(buffer, sizeof buffer, format, value);
     return buffer;
+}
+
+/// Distancia livre lf (NBR 8800:2024, 6.3.3.3) do bordo do furo ate a borda da chapa, recorte ou furo vizinho na direcao (du, dv).
+double clearDistance(const Plate &plate, double u, double v, double radius, double du, double dv)
+{
+    double best = std::numeric_limits<double>::max();
+    // trecho do raio dentro da caixa; a borda que passa pelo centro do furo (plano de simetria) nao conta
+    const auto box = [&](double u0, double v0, double u1, double v1, bool leaving) {
+        double enter = -best, exit = best;
+        for (const auto &[from, direction, low, high] : {std::array {u, du, u0, u1}, std::array {v, dv, v0, v1}}) {
+            if (std::abs(direction) < 1e-12) {
+                if (from <= low || from >= high) {
+                    if (!leaving) {
+                        return;
+                    }
+                }
+                continue;
+            }
+            const double first = (low - from) / direction, second = (high - from) / direction;
+            enter = std::max(enter, std::min(first, second));
+            exit = std::min(exit, std::max(first, second));
+        }
+        const double distance = leaving ? exit : enter;
+        if (exit > enter && distance > 1e-9) {
+            best = std::min(best, distance - radius);
+        }
+    };
+    box(0.0, 0.0, *plate.width, *plate.height, true);
+    for (const auto &c : plateCutouts(plate)) {
+        box(c.u0, c.v0, c.u1, c.v1, false);
+    }
+    for (const auto &h : plate.holes) {
+        const double along = (h.u - u) * du + (h.v - v) * dv, across = std::abs((h.u - u) * dv - (h.v - v) * du);
+        if (along > 1e-9 && across < radius + 0.5 * h.diameter) {
+            best = std::min(best, along - radius - 0.5 * h.diameter);
+        }
+    }
+    return std::max(best, 1e-6);
+}
+
+/// Maior Fv,Sd / Fc,Rd entre as paredes de furo do parafuso (0 sem verificacao).
+double bearingRatio(const JointModel &model, const JointFe::Bolt &bolt)
+{
+    const double shear = bolt.element->response().shear / bolt.share;
+    const fem::Vec3 slip = bolt.element->slipDirection();
+    double ratio = 0.0;
+    if (!(shear > 0.0) || slip.squaredNorm() == 0.0) {
+        return ratio;
+    }
+    const auto group = std::find_if(model.boltGroups.begin(), model.boltGroups.end(), [&](const BoltGroup &g) { return g.id == bolt.group; });
+    for (const auto &wall : bolt.walls) {
+        const Plate &plate = model.plates[wall.plate];
+        double du = wall.sign * slip.dot(plate.axisU), dv = wall.sign * slip.dot(plate.axisV);
+        const double length = std::hypot(du, dv);
+        if (!(length > 1e-9)) {
+            continue;
+        }
+        du /= length, dv /= length;
+        const double t = *plate.thickness, fu = *model.material(plate.material)->fu;
+        const double lf = clearDistance(plate, wall.u, wall.v, wall.radius, du, dv);
+        const double resistance = std::min(1.2 * lf * t * fu, 2.4 * *group->diameter * t * fu) / *model.criterion.gammaConnector;
+        ratio = std::max(ratio, shear / resistance);
+    }
+    return ratio;
 }
 
 } // namespace
@@ -252,6 +318,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     }
 
     // parafusos
+    bool bearingDeclared = false;
     for (const auto &g : model.boltGroups) {
         const std::size_t p = plateIndex(model, g.plate);
         const Plate &plate = model.plates[p];
@@ -299,6 +366,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             const double stretched = g.anchor && model.numerics.anchorGrossArea ? grossArea : *g.effectiveArea;   // P2a
             law.tensionStiffness = (twoPlates || g.anchor ? 1.0 : 2.0) * share * *model.material(plate.material)->E * stretched / *g.gripLength;
             std::vector<int> nut;
+            std::vector<JointFe::Bolt::Wall> walls;
             if (twoPlates) {
                 // o furo da outra chapa esta no mesmo ponto global; a porca liga so aos nos do bordo desse furo
                 const fem::Vec3 point = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
@@ -323,6 +391,10 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                 }
                 law.shearStiffness = share * g.shearStiffness.value_or(standard);
                 law.shearResistance = share * shearResistance;
+                law.quadratic = product;
+                if (product) {   // o parafuso empurra a parede de A contra o deslizamento e a de B a favor
+                    walls = {{p, g.positions[k].first, g.positions[k].second, hole, -1.0}, {other, u0, v0, holeB, 1.0}};
+                }
                 law.slipGap = 0.5 * (2.0 * hole - *g.diameter) + 0.5 * (2.0 * holeB - *g.diameter);   // (d0A - d) / 2 + (d0B - d) / 2
             }
             law.tensionResistance = share * resistance;
@@ -331,8 +403,13 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             law.preload = share * preload;
             auto element = std::make_unique<BoltElement>(head, nut, boltAxis, law);
             const fem::Vec3 centre = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
-            fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * boltAxis});
+            fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * boltAxis, walls});
             analysis.elements.push_back(std::move(element));
+        }
+        if (twoPlates && !bearingDeclared) {
+            bearingDeclared = true;
+            out.assumptions.push_back(product ? "parafusos: pressao de contato nos furos pela NBR 8800:2024, 6.3.3.3 (1,2 lf t fu <= 2,4 db t fu, deformacao em servico limitada), lf na direcao da forca, bordas das chapas tratadas como livres; tracao e cisalhamento pela interacao quadratica de 6.3.3.4"
+                                              : "parafusos: pressao de contato nos furos NAO verificada no modo comparacao");
         }
         if (!g.headCouplingDiameter) {
             out.assumptions.push_back("parafusos " + g.id + ": cabeca ligada so aos nos do bordo do furo");
@@ -590,7 +667,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         std::vector<JointBoltResult> state;
         for (const auto &bolt : fe.bolts) {
             state.push_back({bolt.group, bolt.position, bolt.element->response().tension / bolt.share, bolt.element->response().deformationRatio,
-                             bolt.element->response().shear / bolt.share});
+                             bolt.element->response().shear / bolt.share, bearingRatio(model, bolt)});
         }
         return state;
     };
@@ -656,6 +733,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         consider(plateStrain / strainLimit, "plate:" + model.plates[peakPlate].id);
         for (const auto &bolt : fe.bolts) {
             consider(bolt.element->response().deformationRatio, "bolt:" + bolt.group + "#" + std::to_string(bolt.position));
+            consider(bearingRatio(model, bolt), "bearing:" + bolt.group + "#" + std::to_string(bolt.position));
         }
         for (std::size_t i = 0; i < fe.welds.size(); ++i) {
             consider(fe.welds[i]->equivalentPlasticStrain() / 0.05, "weld:" + model.welds[fe.weldIndex[i]].id);
@@ -712,6 +790,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                 limitBolts[i].force = at(before ? previousBolts[i].force : 0.0, bolts[i].force);
                 limitBolts[i].ratio = at(before ? previousBolts[i].ratio : 0.0, bolts[i].ratio);
                 limitBolts[i].shear = at(before ? previousBolts[i].shear : 0.0, bolts[i].shear);
+                limitBolts[i].bearing = at(before ? previousBolts[i].bearing : 0.0, bolts[i].bearing);
             }
             limitWelds = welds;
             for (std::size_t i = 0; i < limitWelds.size(); ++i) {

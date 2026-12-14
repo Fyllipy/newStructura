@@ -85,6 +85,8 @@ struct BoltLaw {
     /// folga do furo: deslizamento (modulo) ate o parafuso encostar nas duas chapas. Antes dela so resta uma rigidez numerica
     /// minuscula (`kGapRegularization` vezes Kv) para a analise nao ter mecanismo. 0 = sem folga (comportamento anterior).
     double slipGap {0.0};
+    /// NBR 8800:2024, 6.3.3.4: (Ft/FtRd)^2 + (Fv/FvRd)^2 <= 1 (modo produto). falso = reta da EN (eq. 3.6.1, modo comparacao).
+    bool quadratic {false};
 };
 
 /// c1 e c2 (eq. 3.5.3 e 3.5.5) a partir do escoamento Re, da ruptura Rm, do alongamento A (fracao) e de E.
@@ -117,12 +119,15 @@ public:
     bool requiresPreloadPhase() const override { return m_law.preload > 0.0; }
     void commit() override { m_lock = m_trialLock; }
     const BoltResponse &response() const { return m_last; }
+    /// Direcao global do deslizamento da cabeca em relacao a porca (nula sem deslizamento).
+    const fem::Vec3 &slipDirection() const { return m_slip; }
 
 private:
     int m_heads, m_nuts;
     fem::Vec3 m_axis;
     BoltLaw m_law;
     BoltResponse m_last;
+    fem::Vec3 m_slip {fem::Vec3::Zero()};
     double m_lock {0.0}, m_trialLock {0.0};   // alongamento introduzido pela protensao
 };
 

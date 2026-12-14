@@ -52,3 +52,23 @@ Cada etapa: cálculo manual escrito **antes** (NBR 8800:2024; EN só onde a NBR 
 ## Fora deste plano
 
 Concreto e ancoragem da base, fadiga, sismo, chapas não planas, contorno inclinado ou em arco (`CONTORNO_LIVRE.md`, M2 e M3).
+
+## Situação de L1 e L2 (13/12/2026)
+
+Feitos e conferidos contra cálculo manual (`CASOS_REFERENCIA.md`, 1.18). O item da interação na NBR 8800:2024 é o **6.3.3.4, p. 85**; o da pressão de contato é o **6.3.3.3, p. 84–85**. L3 em diante só começa depois de entregues a tabela dos T-stubs (1.14) e a base de pilar (1.17).
+
+## Limite de tempo por cálculo em L4 e L5 (proposta, a fixar antes de implementar)
+
+**Medido nesta máquina, um processo:** T-stub tf10 27,8 s; tf30 14,1 s. Uma chapa tracionada de 240 × 120 mm levada ao escoamento geral, com malha de 5 mm, chegou a 1 546 s: o tempo cresce muito mais com a extensão plastificada do que com o tamanho.
+
+| Etapa | Limite proposto | Ao estourar |
+|---|---|---|
+| L4 (chapa soldada e furada isolada) | **120 s** | sem resultado, estado `timeout`; nunca um número parcial |
+| L5 (nó inteiro com tala) | **600 s**, com progresso e cancelar | idem |
+
+O hospedeiro já aceita `limits.timeSeconds` e o aplicativo já encerra o processo no tempo. Se L5 não couber em 600 s, a saída é reduzir o custo (malha por região, paralelismo), e não aumentar o limite sem decisão do dono.
+
+## Risco novo para L5: folga do furo sob controle de força
+
+Com várias cargas e folga no furo, a peça presa só por parafusos é um mecanismo até encostar, e a análise não converge. L2b precisa resolver isso (encostar primeiro por deslocamento, ou protensão, ou rigidez de estabilização declarada e medida).
+

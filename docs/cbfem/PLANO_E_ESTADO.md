@@ -103,15 +103,18 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | 1b: rigidez exibida com o selo, sem gravar | feito | fase vermelha (rótulo ausente), depois 31/31 |
 | 1c, 2a, 2c: rigidez, amostras do livro, critério proposto | feito | `CASOS_REFERENCIA.md`, 1.14 a 1.16; selos não reclassificados |
 | 2b: variação do parafuso no tf30 | feito | 1.14 |
-| 2b: tf10 e tf20 sem o furo | **a fazer** | falta compilar |
+| 2b: tf10 e tf20 sem o furo | feito (medição) | `CASOS_REFERENCIA.md`, 1.19 |
 | 3: base de pilar, colunas por norma e γ | feito | 1.17 |
-| 4a: validação M1 por cálculo manual | **a fazer** | caso escrito; falta compilar |
+| 4a: validação M1 por cálculo manual | feito | 1.20: ATENÇÃO, REPROVADO (lado seguro) e VALIDADO |
 | 4b: o que falta para M2 e M3 | feito | `CONTORNO_LIVRE.md` |
 | 5: hashes, revogação da regra do IDEA, build dev | feito | `DECISOES_DO_DONO.md` |
 | 5: mutação (dívida do selo, RBE3, LBA, Simpson) | **a fazer** | exige build |
 | 6: plano da ligação inteira | feito | `PLANO_LIGACAO_INTEIRA.md` |
 | Correção do dono: o nó inteiro, todas as barras juntas | feito na tela; **cálculo a fazer** | a vista monta todas as ligações; com duas ou mais, gerar fica bloqueado |
 | Arquivos `.ideacon` | **recusado** | formato cifrado de terceiro; nada lido nem copiado |
+| Ligação inteira L1: pressão de contato NBR 6.3.3.3 | feito | fase vermelha 107 kN contra 21 kN; depois +0,38 % e +0,10 % |
+| Ligação inteira L2: interação NBR 6.3.3.4 no modo produto | feito | 0,00 % contra o manual a 45° |
+| Fase E: host exigir token por padrão | proposta registrada | `FASE_D_PLANO.md`; nada ligado |
 
 ## Commits depois da última linha registrada
 

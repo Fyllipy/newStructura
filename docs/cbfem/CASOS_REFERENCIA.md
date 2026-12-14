@@ -390,6 +390,46 @@ Os fora são quase todos **modo 2** (mesa plastifica e o parafuso rompe): o CBFE
 
 **Mapa de deformação (1.10):** pico no pé da solda (7,63 %); borda do furo 0,04 %. **Pendência do dono:** modelar ou não o contato de topo entre pilar e placa.
 
+### 1.18 Parafusos: pressão de contato (L1) e interação tração–cisalhamento (L2) pela NBR 8800:2024
+
+Modo produto. Grupos `parafuso-contato` e `parafuso-interacao-nbr`. **L1**, 6.3.3.3 (p. 84–85): Fc,Rd = 1,2 ℓf t fu/γa2 ≤ 2,4 db t fu/γa2 (deformação em serviço limitada, o ramo mais severo). **L2**, 6.3.3.4 (p. 85): (Ft,Sd/Ft,Rd)² + (Fv,Sd/Fv,Rd)² ≤ 1,0.
+
+| Caso | Manual (kN) | CBFEM (kN) | Diferença | Governa | Veredito |
+|---|---|---|---|---|---|
+| Emenda 2 × M16, chapas 5 mm, ℓf = 6 mm até a borda | 21,33 | 21,41 | +0,38 % | pressão de contato | VALIDADO |
+| Emenda 2 × M16 em fila, ℓf = 12 mm entre furos | 42,67 | 42,71 | +0,10 % | pressão de contato | VALIDADO |
+| 2 × M16 com a força a 45° do plano de corte | 131,39 | 131,39 | 0,00 % | parafuso | VALIDADO |
+
+**Fase vermelha (antes do código):** 107,23 e 106,63 kN nos dois casos de contato, contra 21,33 e 42,67 kN (5 e 2,5 vezes o permitido, contra a segurança); a lei antiga (reta da EN) entregava 68 % do círculo a 45°.
+
+**Como ficou a lei quadrática:** uma família de elipses, como a família de retas da figura 3.6 do livro, que alcança o círculo da NBR exatamente na razão de deformação 1; tração pura e cisalhamento puro não mudam. O modo comparação continua com a reta da EN.
+
+**Limites declarados:** só furo padrão; bordas das chapas tratadas como livres (conservador junto a solda ou chapa contínua; borda que passa pelo centro do furo, plano de simetria, não conta); o modo comparação não verifica pressão de contato; a área de tração do parafuso comum continua a informada (As), e não 0,75 Ab (pergunta aberta ao dono).
+
+**Achado:** com carga combinada (controle de força) e folga no furo, uma chapa presa só por parafusos é um mecanismo até encostar e a análise **não converge** (vale também para a lei antiga). O caso de 45° usa furo justo. Precisa de solução antes de L5.
+
+### 1.19 T-stub sem o furo da linha do parafuso (Adendo 17, 2b) — só medição
+
+| Amostra | Com furo | Sem furo, disco de 26 mm | Sem furo, ponto | Manual EN | Livro CM / CBFEM |
+|---|---|---|---|---|---|
+| tf10 | 50,91 | 54,66 (+7,4 %) | 45,75 (−10,1 %) | 44,46 | 44 / 55 |
+| tf20 | 187,09 | 197,67 (+5,7 %) | 182,92 (−2,2 %) | 177,85 | 174 / 174 |
+
+Na chapa fina, o modo de ligar o parafuso à mesa muda a resistência em cerca de 20 % entre disco e ponto. Nenhum parâmetro do modelo foi alterado.
+
+### 1.20 Contorno livre M1: chapa tracionada com janela retangular (Adendo 17, 4a)
+
+Chapa 240 × 120 × 10 mm, modo produto, malha 5 mm. Grupo `contorno-tracao`.
+
+| Caso | Norma de referência | Manual (kN) | CBFEM (kN) | Diferença | An fy/γa1 (kN) | Veredito |
+|---|---|---|---|---|---|---|
+| Janela 40, S355 | NBR 8800:2024, 6.5 (ruptura da seção líquida) | 290,37 | 265,00 | −8,74 % | 258,18 | ATENÇÃO |
+| Janela 40, S235 | idem | 213,33 | 177,68 | −16,71 % | 170,91 | REPROVADO (lado seguro) |
+| Janela 20, S355 | idem | 362,96 | 330,88 | −8,84 % | 322,73 | ATENÇÃO |
+| Sem janela, S355 | NBR 8800:2024, 6.5 (escoamento da seção bruta) | 387,27 | 397,80 | +2,72 % | 387,27 | VALIDADO |
+
+Com janela, o CBFEM fica entre o escoamento e a ruptura da seção líquida: o critério de 5 % de deformação com fy não enxerga a ruptura por fu. O desvio é a favor da segurança. O veredito de modo de falha não se aplica da mesma forma, e a classificação acima é só pela resistência.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.

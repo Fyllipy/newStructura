@@ -722,6 +722,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         if (b.shear != 0.0) {
             j["bolts"].back()["shear"] = b.shear;
         }
+        if (b.bearing != 0.0) {
+            j["bolts"].back()["bearingRatio"] = b.bearing;
+        }
     }
     j["welds"] = Json::array();
     for (const auto &w : r.welds) {

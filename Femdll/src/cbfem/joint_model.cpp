@@ -201,6 +201,19 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         if (!g.otherPlate.empty()) {
             positive(g.shearArea, p + ".shearArea");
             positive(g.shearFactor, p + ".shearFactor");
+            // L1: a pressao de contato (NBR 8800:2024, 6.3.3.3) usa o fu do aco da parede do furo
+            if (model.criterion.mode == DesignMode::Product) {
+                for (const std::string &id : {g.plate, g.otherPlate}) {
+                    for (const Plate &plate : model.plates) {
+                        for (std::size_t i = 0; plate.id == id && i < model.materials.size(); ++i) {
+                            const std::string path = "materials[" + std::to_string(i) + "].fu";
+                            if (model.materials[i].id == plate.material && !model.materials[i].fu) {
+                                add(Issue::Kind::Missing, path, "FALTA INFORMAR: fu para a pressao de contato nos furos");
+                            }
+                        }
+                    }
+                }
+            }
             if (g.shearStiffness) {   // ausente = k11 da EN 1993-1-8 (padrao documentado, Adendo 13, R4)
                 positive(g.shearStiffness, p + ".shearStiffness");
             }
