@@ -1261,6 +1261,120 @@ void costStudy()
 
 } // namespace
 
+// Mutacao de 14/12 (buckling.cpp): placa apoiada comprimida, pequena, e as regras das restricoes lineares
+cbfem::AnalysisModel compressedPlate()
+{
+    const double a = 1000.0, b = 1000.0, t = 10.0;
+    const int nx = 8, ny = 8;
+    Mesh mesh = rectangle(a, b, nx, ny, false);
+    cbfem::AnalysisModel model;
+    model.nodeCount = static_cast<int>(mesh.nodes.size());
+    cbfem::ShellEpSection section {kSteel, t, 5.0 / 6.0, 5};
+    section.material.yield = 1e30;
+    for (const auto &q : mesh.quads) {
+        model.elements.push_back(std::make_unique<cbfem::ShellElement>(q, std::array<fem::Vec3, 4> {mesh.nodes[q[0]], mesh.nodes[q[1]], mesh.nodes[q[2]], mesh.nodes[q[3]]}, section));
+    }
+    model.load = Eigen::VectorXd::Zero(6 * model.nodeCount);
+    for (int i = 0; i < model.nodeCount; ++i) {
+        const fem::Vec3 &x = mesh.nodes[static_cast<std::size_t>(i)];
+        const bool left = x.x() < 1e-9, right = x.x() > a - 1e-9, side = x.y() < 1e-9 || x.y() > b - 1e-9;
+        const double tributary = b / ny * (side ? 0.5 : 1.0);
+        if (left) {
+            model.load(6 * i) += tributary;
+        }
+        if (right) {
+            model.load(6 * i) -= tributary;
+        }
+        if (left || right || side) {
+            model.prescribed.emplace_back(6 * i + 2, 0.0);
+        }
+        if (std::abs(x.x() - a / 2) < 1e-9 && x.y() < 1e-9) {
+            model.prescribed.emplace_back(6 * i, 0.0);
+        }
+        if (std::abs(x.y() - b / 2) < 1e-9 && (left || right)) {
+            model.prescribed.emplace_back(6 * i + 1, 0.0);
+        }
+    }
+    return model;
+}
+
+void bucklingLimits()
+{
+    cbfem::AnalysisModel plain = compressedPlate();
+    const cbfem::BucklingResult one = cbfem::linearBuckling(plain, 1), three = cbfem::linearBuckling(plain, 3);
+    check(one.ok && three.ok, "flambagem: placa resolvida");
+    check(one.factors.size() == 1 && one.modes.size() == 1 && three.factors.size() == 3, "flambagem: devolve exatamente a quantidade pedida de fatores");
+    if (!one.ok || one.factors.empty()) {
+        return;
+    }
+    const double reference = one.factors.front();
+
+    // um dof de elemento amarrado a um no virtual (sem elemento) e so uma troca de nome: mesmo fator
+    for (const int dof : {0, 6}) {
+        cbfem::AnalysisModel m = compressedPlate();
+        const int virtualDof = 6 * m.nodeCount + (dof % 6);
+        const double load = m.load(dof);
+        m.nodeCount += 1;
+        Eigen::VectorXd grown = Eigen::VectorXd::Zero(6 * m.nodeCount);
+        grown.head(m.load.size()) = m.load;
+        grown(dof) = 0.0;
+        grown(virtualDof) = load;
+        m.load = grown;
+        m.constraints.push_back({dof, {{virtualDof, 1.0}}});
+        const cbfem::BucklingResult r = cbfem::linearBuckling(m, 1);
+        check(r.ok && !r.factors.empty(), "flambagem: dof amarrado a um no virtual resolve (" + r.message + ")");
+        if (r.ok && !r.factors.empty()) {
+            near(r.factors.front(), reference, 1e-6, "flambagem: amarrar a um no virtual nao muda o fator");
+            check(r.referenceInternal(dof) == 0.0, "flambagem: a forca interna do dof dependente passa ao independente");
+        }
+    }
+
+    // deslocamento imposto passado por restricao vale o mesmo que imposto direto
+    std::vector<int> right;
+    for (int i = 0; i < plain.nodeCount; ++i) {
+        if (plain.load(6 * i) < 0.0) {
+            right.push_back(6 * i);
+        }
+    }
+    const auto shortened = [&](bool tied) {
+        cbfem::AnalysisModel m = compressedPlate();
+        std::vector<std::pair<int, double>> keep;
+        for (const auto &[dof, value] : m.prescribed) {
+            keep.emplace_back(dof, value);
+        }
+        for (int i = 0; i < m.nodeCount; ++i) {
+            if (m.load(6 * i) > 0.0) {
+                keep.emplace_back(6 * i, 0.0);   // borda esquerda presa
+            }
+        }
+        m.load.resize(0);
+        for (std::size_t k = 0; k < right.size(); ++k) {
+            if (!tied || k == 0) {
+                keep.emplace_back(right[k], -0.01);
+            } else {
+                m.constraints.push_back({right[k], {{right[0], 1.0}}});
+            }
+        }
+        m.prescribed = keep;
+        return cbfem::linearBuckling(m, 1);
+    };
+    const cbfem::BucklingResult direct = shortened(false), tied = shortened(true);
+    check(direct.ok && tied.ok && !direct.factors.empty() && !tied.factors.empty(), "flambagem: encurtamento imposto resolve (" + direct.message + tied.message + ")");
+    if (!direct.factors.empty() && !tied.factors.empty()) {
+        near(tied.factors.front(), direct.factors.front(), 1e-6, "flambagem: imposto por restricao = imposto direto");
+    }
+
+    // entradas invalidas sao recusadas com a mensagem certa
+    cbfem::AnalysisModel twice = compressedPlate();
+    twice.constraints = {{0, {{6, 1.0}}}, {0, {{12, 1.0}}}};
+    check(cbfem::linearBuckling(twice, 1).message == "restricao linear invalida", "flambagem: dof dependente duas vezes e recusado");
+    cbfem::AnalysisModel onDependent = compressedPlate();
+    onDependent.constraints = {{0, {{6, 1.0}}}};
+    onDependent.prescribed.emplace_back(0, 0.0);
+    const cbfem::BucklingResult rejected = cbfem::linearBuckling(onDependent, 1);
+    check(!rejected.ok && rejected.message == "restricao fora do modelo", "flambagem: deslocamento imposto em dof dependente e recusado (" + rejected.message + ")");
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && std::strcmp(argv[1], "--custo") == 0) {
@@ -1285,6 +1399,7 @@ int main(int argc, char **argv)
         {"rbe3", rbe3Coupling},
         {"travamento", shearLocking},
         {"flambagem", linearBucklingPlates},
+        {"flambagem-limites", bucklingLimits},
     };
     for (const auto &[name, run] : groups) {
         if (argc > 1 ? std::strcmp(argv[1], name) != 0 : std::strcmp(name, "furo-fino") == 0) {

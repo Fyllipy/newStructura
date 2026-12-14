@@ -1010,6 +1010,33 @@ void boltBearing()
     check(has(cbfem::validateJointModel(noFu), Issue::Kind::Missing, "materials[0].fu"), "contato sem fu no modo produto: FALTA INFORMAR");
 }
 
+// Mutacao de 14/12 (elements.cpp, L1/L2): a lei quadratica so no modo produto, continuacao alem do limite e direcao sem deslizamento
+void boltLawLimits()
+{
+    cbfem::BoltLaw law;
+    law.tensionStiffness = 5.0e5;
+    law.tensionResistance = 8.0e4;
+    law.shearStiffness = 2.0e5;
+    law.shearResistance = 5.0e4;
+    cbfem::boltDuctility(640.0, 800.0, 0.12, 210000.0, law.c1, law.c2);
+    const double ftEl = law.tensionResistance / (law.c1 * law.c2 - law.c1 + 1.0), dtEl = ftEl / law.tensionStiffness;
+    const double fvEl = 2.0 / 3.0 * law.shearResistance, dvEl = fvEl / law.shearStiffness;
+    // comparacao (EN, figura 3.6): 0,5 da tracao elastica com 0,8 do deslizamento elastico ja passou do trecho linear
+    const cbfem::BoltResponse line = cbfem::boltResponse(law, 0.5 * dtEl, 0.8 * dvEl);
+    check(line.shear < law.shearStiffness * 0.8 * dvEl * (1.0 - 1e-6), "comparacao: fora do trecho linear da reta da EN", line.shear, law.shearStiffness * 0.8 * dvEl);
+    // produto, muito alem do limite: a forca fica na elipse do estagio 2 (continuacao numerica)
+    law.quadratic = true;
+    const double dtRd = law.c2 * dtEl, dvRd = 3.0 * dvEl;
+    const cbfem::BoltResponse far = cbfem::boltResponse(law, 10.0 * dtRd, 10.0 * dvRd);
+    const double ft2 = ftEl + 2.0 * (law.tensionResistance - ftEl), fv2 = fvEl + 2.0 * (law.shearResistance - fvEl);
+    near(std::hypot(far.tension / ft2, far.shear / fv2), 1.0, 1e-9, "produto: alem do estagio 2 a forca nao passa da elipse dele");
+    // sem deslizamento a direcao e nula, nao indefinida
+    cbfem::BoltElement bolt({0}, {1}, fem::Vec3::UnitZ(), law);
+    cbfem::ElementEvaluation evaluation;
+    bolt.evaluate(Eigen::VectorXd::Zero(6), cbfem::Stage {1.0, false}, evaluation);
+    check(bolt.slipDirection().allFinite() && bolt.slipDirection().norm() == 0.0, "parafuso sem deslizamento: direcao nula");
+}
+
 // L2 — NBR 8800:2024, 6.3.3.4 (p. 85): (Ft,Sd/Ft,Rd)^2 + (Fv,Sd/Fv,Rd)^2 <= 1
 void boltInteraction()
 {
@@ -2768,8 +2795,9 @@ void outlineTension()
         m.criterion.gammaConnector = 1.35;
         m.criterion.gammaWeld = 1.35;
         m.meshRule = {};
-        m.mesh.elementSize = 5.0;
-        m.mesh.secondaryElementSize = 5.0;
+        const char *size = std::getenv("CBFEM_MALHA");   // so para o estudo de desempenho; padrao 5 mm
+        m.mesh.elementSize = size ? std::atof(size) : 5.0;
+        m.mesh.secondaryElementSize = *m.mesh.elementSize;
         m.typology = "custom";
         m.generatorSignature.clear();
         const double gross = width * t * c.fy / 1.10, net = std::min((width - c.window), c.window > 0.0 ? 0.85 * width : width) * t * c.fu / 1.35;
@@ -2782,6 +2810,9 @@ void outlineTension()
         const double total = r.loadFactorAtLimit * force;
         std::printf("@M %d | %s | bruta %.2f | liquida %.2f | manual %.2f | CBFEM %.2f | %+.2f %% | An fy/gama %.2f | governa %s\n", k, c.name, gross / 1e3, net / 1e3, manual / 1e3, total / 1e3,
                     100.0 * (total / manual - 1.0), (width - c.window) * t * c.fy / 1.10 / 1e3, r.governingComponent.c_str());
+        std::printf("@P %d | malha %.1f | %zu elem %zu gdl | passos %zu, cortes %d, iteracoes %d, montagens %d | montagem %.1f s, resolucao %.1f s | naozeros %zu | LU %d\n", k, *m.mesh.elementSize,
+                    r.elements, r.dofs, r.solver.steps.size(), r.solver.cutbacks, r.solver.iterations, r.solver.assemblies, r.solver.assemblySeconds, r.solver.solveSeconds, r.solver.matrixNonZeros,
+                    r.solver.usedLu ? 1 : 0);
         std::fflush(stdout);
     }
 }
@@ -2931,6 +2962,12 @@ void sealFingerprint()
         {"numerics.thickness", [](JointModel &m) { m.numerics.thickness = cbfem::ThicknessIntegration::Simpson5; }},
         {"numerics.thickness ausente", [](JointModel &m) { m.numerics.thickness.reset(); }},
         {"numerics.spring", [](JointModel &m) { m.numerics.weldRotationSpring = !m.numerics.weldRotationSpring; }},
+        {"bolt.anchor", [](JointModel &m) { m.boltGroups[0].anchor = true; }},
+        {"numerics.weldDistributed", [](JointModel &m) { m.numerics.weldDistributed = true; }},
+        {"numerics.loadEdgeCondensed", [](JointModel &m) { m.numerics.loadEdgeCondensed = true; }},
+        {"numerics.anchorGrossArea", [](JointModel &m) { m.numerics.anchorGrossArea = true; }},
+        {"numerics.anchorEn1992Yield", [](JointModel &m) { m.numerics.anchorEn1992Yield = 640.0; }},
+        {"numerics.anchorCutThreadFactor", [](JointModel &m) { m.numerics.anchorCutThreadFactor = 0.85; }},
         {"mesh.size", [](JointModel &m) { *m.mesh.elementSize += 1; }},
         {"mesh.secondary", [](JointModel &m) { m.mesh.secondaryElementSize = m.mesh.secondaryElementSize.value_or(0.0) + 1; }},
         {"mesh.holeDivisions", [](JointModel &m) { m.mesh.holeDivisions += 1; }},
@@ -3722,6 +3759,6 @@ void boltNbrAreas()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-interacao-nbr", boltInteraction}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
                      argc, argv);
 }
