@@ -345,6 +345,10 @@ ReferenceAssessment assessReference(const JointModel &m)
     } else {
         a.status = "validated";
     }
+    if (!kSealDebtPaid && a.status != "indicative") {
+        a.status = "indicative";
+        a.reason = "divida de mutacao do selo nao paga (Adendo 11-C); caso " + a.caseId + " com veredito " + a.verdict;
+    }
     return a;
 }
 

@@ -1,6 +1,7 @@
 // M2: modelo generico, validacao, malha, template do T-stub, analise e campos VTU.
 #include "cbfem/joint_analysis.h"
 #include "cbfem/rigidity.h"
+#include "cbfem/reference.h"
 #include "cbfem/elements.h"
 #include "cbfem/weld.h"
 #include "cbfem/vtu.h"
@@ -47,6 +48,9 @@ bool contains(const std::vector<std::string> &list, const std::string &part)
     }
     return false;
 }
+
+// o estado esperado enquanto a divida de mutacao do selo estiver aberta
+std::string sealed(const char *status) { return cbfem::kSealDebtPaid ? status : "indicative"; }
 
 JointModel tstub(double tf)
 {
@@ -2945,6 +2949,35 @@ void sealFingerprint()
         change(m);
         check(cbfem::modelFingerprint(m) == print, std::string("assinatura NAO muda com ") + name);
     }
+    {   // a assinatura de um modelo sem integracao escolhida e um contrato: modelos salvos continuam reconhecidos (sentinela -1)
+        JointModel m = base;
+        m.numerics.thickness.reset();
+        const std::string pinned = cbfem::modelFingerprint(m);
+        std::printf("[medida] assinatura sem integracao escolhida: %s\n", pinned.c_str());
+        check(pinned == "6da9f43d1b05a211", "assinatura fixada do modelo sem integracao escolhida");
+    }
+    {   // sem caso de carga, ou caso sem carga: direcao nula, sem tocar em elemento inexistente
+        JointModel m = base;
+        m.loadCases.clear();
+        const auto none = cbfem::referenceFeatures(m);
+        m.loadCases = {{"vazio", {}}};
+        const auto empty = cbfem::referenceFeatures(m);
+        const auto names0 = cbfem::referenceFeatureNames();
+        for (std::size_t i = 0; i < names0.size(); ++i) {
+            if (names0[i].rfind("forceDir", 0) == 0) {
+                check(none[i] == 0.0 && empty[i] == 0.0, "sem carga: direcao nula em " + names0[i], empty[i], 0.0);
+            }
+        }
+    }
+    {   // o primeiro parametro tambem define o dominio: T-stub com uma chapa a mais, assinado de novo
+        JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        cbfem::Plate extra = m.plates.back();
+        extra.id = "extra";
+        m.plates.push_back(extra);
+        m.generatorSignature = cbfem::modelFingerprint(m);
+        const cbfem::ReferenceAssessment a = cbfem::assessReference(m);
+        check(a.fromGenerator && !a.inDomain && contains(a.outside, "plates"), "chapa a mais: o numero de chapas esta fora do dominio");
+    }
     // parametros ausentes sao -1, sempre no mesmo numero de posicoes
     const std::size_t count = cbfem::referenceFeatureNames().size();
     JointModel bare = base;
@@ -3020,7 +3053,7 @@ void basePlateTests()
         parameters.anchorEffectiveLength = 267.0;
         en = cbfem::templates::buildBasePlate(parameters, issues);
         const cbfem::ReferenceAssessment seal = cbfem::assessReference(en);
-        check(seal.inDomain && seal.caseId == "baseplate-tf30" && seal.status == "attention", "base com Lb da EN: ATENCAO, caso do selo (" + seal.status + ": " + seal.reason + ")");
+        check(seal.inDomain && seal.caseId == "baseplate-tf30" && seal.status == sealed("attention"), "base com Lb da EN: ATENCAO, caso do selo (" + seal.status + ": " + seal.reason + ")");
         const cbfem::ReferenceAssessment other = cbfem::assessReference(m);
         check(!other.inDomain && other.status == "indicative", "base com Lb = 450: indicativo, fora do dominio (" + other.reason + ")");
     }
@@ -3530,13 +3563,13 @@ void sealAnalysis()
     }
     {   // tf20: ATENCAO na malha padrao e VALIDADO na de 3 mm
         const JointResult coarse = cbfem::analyzeJoint(cbfem::templates::buildTStub(bookTStub(20.0), issues));
-        check(coarse.status == JointStatus::Ok && coarse.reference.status == "attention" && coarse.reference.inDomain,
+        check(coarse.status == JointStatus::Ok && coarse.reference.status == sealed("attention") && coarse.reference.inDomain,
               "T-stub tf20 na malha padrao: ATENCAO (" + cbfem::referenceStatusText(coarse.reference) + ")");
         auto parameters = bookTStub(20.0);
         parameters.elementSize = 3.0;
         const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildTStub(parameters, issues));
-        check(r.status == JointStatus::Ok && !r.indicative && r.reference.status == "validated" && r.reference.inDomain, "T-stub tf20 de 3 mm: validado, nao indicativo");
-        check(cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m3)", "texto: " + cbfem::referenceStatusText(r.reference));
+        check(r.status == JointStatus::Ok && r.indicative == !cbfem::kSealDebtPaid && r.reference.status == sealed("validated") && r.reference.inDomain, "T-stub tf20 de 3 mm: estado do selo");
+        check(!cbfem::kSealDebtPaid || cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m3)", "texto: " + cbfem::referenceStatusText(r.reference));
     }
     {
         const JointModel g = cbfem::templates::buildGusset(gussetParameters(90.0), issues);
@@ -3547,6 +3580,14 @@ void sealAnalysis()
 
 void sealTests()
 {
+    {   // divida do selo: sem pagar, o caso que seria VALIDADO sai INDICATIVO e diz o motivo (tela, memorial e JSON leem daqui)
+        std::vector<Issue> issues;
+        auto parameters = bookTStub(20.0);
+        parameters.elementSize = 3.0;
+        const cbfem::ReferenceAssessment a = cbfem::assessReference(cbfem::templates::buildTStub(parameters, issues));
+        check(a.status == (cbfem::kSealDebtPaid ? "validated" : "indicative") && a.caseId == "tstub-tf20-m3", "divida do selo: estado " + a.status);
+        check(cbfem::kSealDebtPaid || (a.reason.find("11-C") != std::string::npos && a.verdict == "VALIDADO"), "divida do selo: motivo e veredito do caso: " + a.reason);
+    }
     const auto &registry = cbfem::referenceCases();
     check(registry.size() == sealCases().size(), "registro: um caso por modelo de referencia", static_cast<double>(registry.size()), static_cast<double>(sealCases().size()));
     for (const auto &c : sealCases()) {
@@ -3569,7 +3610,7 @@ void sealTests()
         check(entry->typology == c.model.typology, "tipologia do gerador = a do registro (" + c.id + ")");
         const cbfem::ReferenceAssessment a = cbfem::assessReference(c.model);
         check(a.fromGenerator && a.inDomain && a.distanceToDomain == 0.0 && a.caseId == c.id, "o proprio caso: gerado, dentro do dominio, distancia 0, caso " + c.id + " (" + a.caseId + ")");
-        check(a.status == (entry->verdict == "VALIDADO" ? "validated" : (entry->verdict == "REPROVADO" ? "indicative" : "attention")), "estado do proprio caso (" + c.id + "): " + a.status);
+        check(a.status == sealed(entry->verdict == "VALIDADO" ? "validated" : (entry->verdict == "REPROVADO" ? "indicative" : "attention")), "estado do proprio caso (" + c.id + "): " + a.status);
     }
     // T-stub tf20 na malha padrao: validado, indicative = false
     {
