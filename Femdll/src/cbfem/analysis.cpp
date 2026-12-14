@@ -6,6 +6,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#ifdef _MSC_VER
+#include <execution>
+#include <numeric>
+#endif
 
 namespace cbfem {
 
@@ -128,17 +132,11 @@ public:
         strainRatio = 0.0;
         limitRatio = 0.0;
         bool ok = true;
-        for (auto &element : m.elements) {
-            const auto &dofs = element->dofs;
+        evaluate(u, stage);
+        for (std::size_t e = 0; e < m.elements.size(); ++e) {   // soma serial, sempre na ordem dos elementos
+            const auto &dofs = m.elements[e]->dofs;
             const int size = static_cast<int>(dofs.size());
-            local.resize(size);
-            for (int i = 0; i < size; ++i) {
-                local(i) = u(dofs[i]);
-            }
-            evaluation.converged = true;
-            evaluation.strainIncrementRatio = 0.0;
-            evaluation.limitRatio = 0.0;
-            element->evaluate(local, stage, evaluation);
+            const ElementEvaluation &evaluation = evaluations[e];
             ++r.elementEvaluations;
             r.elementFailures += evaluation.converged ? 0 : 1;
             ok = ok && evaluation.converged && evaluation.force.allFinite() && evaluation.tangent.allFinite();
@@ -182,6 +180,52 @@ public:
         return ok;
     }
 
+    /// Cada elemento grava so no proprio espaco (`evaluations[e]`, `locals[e]`) e nos proprios membros: nada e compartilhado.
+    void evaluate(const Eigen::VectorXd &u, const Stage &stage)
+    {
+        const std::size_t count = m.elements.size();
+        evaluations.resize(count);
+        locals.resize(count);
+        const auto one = [&](std::size_t e) {
+            Element &element = *m.elements[e];
+            Eigen::VectorXd &local = locals[e];
+            local.resize(static_cast<Eigen::Index>(element.dofs.size()));
+            for (std::size_t i = 0; i < element.dofs.size(); ++i) {
+                local(static_cast<Eigen::Index>(i)) = u(element.dofs[i]);
+            }
+            ElementEvaluation &out = evaluations[e];
+            out.converged = true;
+            out.strainIncrementRatio = 0.0;
+            out.limitRatio = 0.0;
+            element.evaluate(local, stage, out);
+        };
+#ifdef _MSC_VER
+        if (s.parallelElements) {
+            if (order.size() != count) {
+                order.resize(count);
+                std::iota(order.begin(), order.end(), std::size_t {0});
+            }
+            std::for_each(std::execution::par, order.begin(), order.end(), one);
+            return;
+        }
+#endif
+        for (std::size_t e = 0; e < count; ++e) {
+            one(e);
+        }
+    }
+
+    /// Verdadeiro se `k` tem o padrao de nao zeros ja analisado; senao guarda o novo padrao.
+    bool samePattern(const Eigen::SparseMatrix<double> &k)
+    {
+        const std::vector<int> outer(k.outerIndexPtr(), k.outerIndexPtr() + k.outerSize() + 1), inner(k.innerIndexPtr(), k.innerIndexPtr() + k.nonZeros());
+        if (outer == patternOuter && inner == patternInner) {
+            return true;
+        }
+        patternOuter = outer;
+        patternInner = inner;
+        return false;
+    }
+
     /// Fatora a tangente e resolve para um ou dois lados direitos.
     bool solve(const Eigen::VectorXd &first, Eigen::VectorXd &x, const Eigen::VectorXd *second, Eigen::VectorXd *y)
     {
@@ -197,8 +241,10 @@ public:
         k.setFromTriplets(triplets.begin(), triplets.end());
         bool ok = false;
         if (r.usedLu) {
-            Eigen::SparseLU<Eigen::SparseMatrix<double>> lu;
-            lu.compute(k);
+            if (!samePattern(k)) {   // a analise simbolica so e refeita quando o padrao muda
+                lu.analyzePattern(k);
+            }
+            lu.factorize(k);
             if (lu.info() == Eigen::Success) {
                 x = lu.solve(first);
                 if (second) {
@@ -211,7 +257,10 @@ public:
                 const Eigen::SparseMatrix<double> transposed = k.transpose();
                 k = 0.5 * (k + transposed);
             }
-            Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt(k);
+            if (!samePattern(k)) {
+                ldlt.analyzePattern(k);
+            }
+            ldlt.factorize(k);
             if (ldlt.info() == Eigen::Success) {
                 x = ldlt.solve(first);
                 if (second) {
@@ -453,9 +502,14 @@ public:
     int n {0}, free {0};
     bool symmetric {true};
     std::vector<int> map, dependentOf;
-    Eigen::VectorXd external, applied, internal, dependentInternal, magnitude, local;
+    Eigen::VectorXd external, applied, internal, dependentInternal, magnitude;
     std::vector<Eigen::Triplet<double>> triplets, coupling;   // coupling: (linha livre, dof restrito)
-    ElementEvaluation evaluation;
+    std::vector<ElementEvaluation> evaluations;
+    std::vector<Eigen::VectorXd> locals;
+    std::vector<std::size_t> order;
+    Eigen::SparseLU<Eigen::SparseMatrix<double>> lu;          // um dos dois e usado (r.usedLu)
+    Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt;
+    std::vector<int> patternOuter, patternInner;
     double strainRatio {0.0}, limitRatio {0.0};
 };
 

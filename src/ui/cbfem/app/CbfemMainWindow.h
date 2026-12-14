@@ -55,6 +55,8 @@ public:
     void setCalculationLimits(int timeoutSeconds, int maxSteps) { m_timeoutSeconds = timeoutSeconds; m_maxSteps = maxSteps; }
     /// Roda o host sobre o modelo aberto (so com direito de uso).
     bool calculate();
+    /// Arquivo .ini das configuracoes do app (pasta de configuracao do usuario)
+    [[nodiscard]] static QString settingsFile();
     bool exportRigidityCsv(const QString &path) const;
     /// DXF das chapas do modelo aberto. Falso sem modelo, sem chapa desenhavel ou se nao der para gravar.
     bool exportPlateDxf(const QString &path) const;

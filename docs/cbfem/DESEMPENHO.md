@@ -53,3 +53,29 @@ A rodada anterior da mesma chapa a 5 mm deu 1 546 s.
 
 Com 1 480 s num no de uma chapa, os limites propostos (120 s e 600 s) nao sao atendidos a 5 mm. A decisao do
 limite continua com o dono. Sugestao: fazer A e B, medir de novo e so entao discutir E.
+
+## Depois de A e B (14/12/2026)
+
+A: a analise simbolica e reaproveitada enquanto o padrao de nao zeros nao muda (LDLT e LU). B: os elementos sao
+avaliados em paralelo (`std::execution::par`, so MSVC) e somados em serie, na ordem dos elementos.
+
+**Verificacao.** Os casos de referencia (T-stub, chapa de extremidade, emenda, base de pilar e solda obliqua)
+impressos em hexadecimal antes e depois: **809 linhas, 0 diferentes** (grupo `bits`). O grupo `paralelo` compara
+serial e paralelo nos dois solvers. **Estado compartilhado:** cada `evaluate` (casca, contato, parafuso, solda,
+elo rigido, mola) le `u` e os proprios parametros e escreve so nos proprios membros; nao ha estado estatico
+nem `mutable` no caminho (conferido por leitura).
+
+| chapa 240 x 120 | 10 mm antes | 10 mm depois | 5 mm antes | 5 mm depois |
+| --- | --- | --- | --- | --- |
+| montagem | 46,3 s | 12,6 s | 563,7 s | 137,3 s |
+| solucao linear | 37,6 s | 26,9 s | 904,8 s | 737,9 s |
+| total | 86 s | **42 s** | 1 480 s | **887 s** |
+| CPU | 84 s | 108 s | 1 469 s | 1 638 s |
+| resultado | 398,86 kN | 398,86 kN | 397,80 kN | 397,80 kN |
+
+A solucao linear, que e de um so nucleo, passa a ser 83 % do tempo a 5 mm. Os casos de referencia juntos cairam
+de 262 para 152 s.
+
+**Limite de tempo.** Passou a ser configuracao do app (`cbfem.ini`, `calculation/timeLimitSeconds`), com o padrao
+que ja era usado, 1 800 s. A chapa a 5 mm (887 s) cabe nele e nao cabe em 600 s. **O padrao novo e decisao do
+dono**; minha sugestao e manter 1 800 s ate medir o no com tala.

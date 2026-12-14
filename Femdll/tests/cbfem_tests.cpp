@@ -846,6 +846,54 @@ void pureBendingInPlane()
 
 // ---------------------------------------------------------------- balanco em flexao no plano (secao retangular)
 
+// Adendo 19, item 4: avaliar os elementos em paralelo nao muda nenhum bit, nos dois solvers (que reaproveitam a analise simbolica)
+void parallelAssembly()
+{
+    const int nx = 24, ny = 4;
+    const double L = 600.0, H = 100.0;
+    const auto run = [&](bool parallel, cbfem::LinearSolver solver) {
+        const Mesh mesh = rectangle(L, H, nx, ny, false);
+        cbfem::AnalysisModel model;
+        model.nodeCount = static_cast<int>(mesh.nodes.size());
+        for (const auto &quad : mesh.quads) {
+            std::array<fem::Vec3, 4> corners;
+            for (std::size_t c = 0; c < 4; ++c) {
+                corners[c] = mesh.nodes[static_cast<std::size_t>(quad[c])];
+            }
+            model.elements.push_back(std::make_unique<cbfem::ShellElement>(quad, corners, cbfem::ShellEpSection {kSteel, 10.0, 5.0 / 6.0, 3, cbfem::ThicknessRule::Lobatto}));
+        }
+        for (std::size_t n = 0; n < mesh.nodes.size(); ++n) {
+            const int node = static_cast<int>(n);
+            for (int d : {2, 3, 4}) {
+                model.prescribed.emplace_back(6 * node + d, 0.0);
+            }
+            if (mesh.nodes[n].x() < 1e-9) {
+                model.prescribed.emplace_back(6 * node + 0, 0.0);
+                model.prescribed.emplace_back(6 * node + 1, 0.0);
+            }
+            if (mesh.nodes[n].x() > L - 1e-9) {
+                model.prescribed.emplace_back(6 * node + 1, -12.0);
+            }
+        }
+        cbfem::SolverSettings settings;
+        settings.parallelElements = parallel;
+        settings.linearSolver = solver;
+        return cbfem::analyze(model, settings);
+    };
+    const auto same = [](const cbfem::AnalysisResult &a, const cbfem::AnalysisResult &b) {
+        return a.status == b.status && a.iterations == b.iterations && a.steps.size() == b.steps.size() && a.factor == b.factor && a.u.size() == b.u.size() && (a.u - b.u).cwiseAbs().maxCoeff() == 0.0
+            && (a.internal - b.internal).cwiseAbs().maxCoeff() == 0.0;
+    };
+    const cbfem::AnalysisResult serial = run(false, cbfem::LinearSolver::Ldlt);
+    check(serial.status == cbfem::AnalysisStatus::Completed && serial.iterations > 0, "paralelo: o modelo serial converge", serial.iterations, 1);
+    for (int i = 0; i < 3; ++i) {
+        check(same(serial, run(true, cbfem::LinearSolver::Ldlt)), "paralelo: LDLT igual bit a bit ao serial, repeticao " + std::to_string(i));
+    }
+    const cbfem::AnalysisResult lu = run(false, cbfem::LinearSolver::Lu);
+    check(lu.status == cbfem::AnalysisStatus::Completed && same(lu, run(true, cbfem::LinearSolver::Lu)), "paralelo: LU igual bit a bit ao serial");
+    near(lu.factor, serial.factor, 1e-12, "paralelo: os dois solvers chegam ao mesmo fator");
+}
+
 void cantileverInPlane()
 {
     const double L = 600.0, H = 100.0, t = 10.0;
@@ -1383,6 +1431,7 @@ int main(int argc, char **argv)
     }
     const std::vector<std::pair<const char *, void (*)()>> groups = {
         {"lobatto", lobattoIntegratesPolynomials},
+        {"paralelo", parallelAssembly},
         {"retorno", returnMappingAgainstSubincrements},
         {"tangente-material", materialTangentAgainstFiniteDifferences},
         {"elastico", elasticElementMatchesFemCore},

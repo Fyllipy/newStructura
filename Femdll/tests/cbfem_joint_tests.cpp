@@ -2945,6 +2945,40 @@ void meshProfiles()
 }
 
 /// Gera as linhas de `reference_table.inc` (copiar a saida para o arquivo).
+// Adendo 19, item 4: todos os numeros dos casos de referencia em hexadecimal, para comparar bit a bit antes e depois de mudar o solver (CBFEM_DIAG=1)
+void resultBits()
+{
+    if (!std::getenv("CBFEM_DIAG")) {
+        return;
+    }
+    std::vector<SealCase> cases = sealCases();
+    for (const double tp : {20.0, 30.0}) {
+        std::vector<Issue> issues;
+        SealCase c;
+        c.id = "base-tp" + std::to_string(static_cast<int>(tp));
+        c.model = cbfem::templates::buildBasePlate(basePlate(tp, 100000.0), issues);
+        cases.push_back(std::move(c));
+    }
+    SealCase weld;
+    weld.id = "solda-obliqua-45";
+    weld.model = obliqueStem(45.0);
+    cases.push_back(std::move(weld));
+    for (const auto &c : cases) {
+        const JointResult r = cbfem::analyzeJoint(c.model);
+        std::printf("@# %s status %d fator %a rigidez %a alphaCr %a def %a eq %a governa %s iter %d passos %zu\n", c.id.c_str(), static_cast<int>(r.status), r.loadFactorAtLimit, r.initialStiffness,
+                    r.alphaCr, r.maxPlateStrain, r.equilibriumError, r.governingComponent.c_str(), r.solver.iterations, r.solver.steps.size());
+        for (const auto &point : r.curve) {
+            std::printf("@# %s curva %a %a %a\n", c.id.c_str(), point.loadFactor, point.displacement, point.rotation);
+        }
+        for (const auto &bolt : r.bolts) {
+            std::printf("@# %s parafuso %a %a %a %a\n", c.id.c_str(), bolt.force, bolt.ratio, bolt.shear, bolt.bearing);
+        }
+        for (const auto &w : r.welds) {
+            std::printf("@# %s solda %a\n", c.id.c_str(), w.maxEquivalentPlasticStrain);
+        }
+    }
+}
+
 void sealData()
 {
     const auto names = cbfem::referenceFeatureNames();
@@ -3875,6 +3909,6 @@ void boltNbrAreas()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
                      argc, argv);
 }

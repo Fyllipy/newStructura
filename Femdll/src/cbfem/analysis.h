@@ -83,6 +83,9 @@ struct SolverSettings {
     double maximumStrainIncrementRatio {1.0};
     LinearSolver linearSolver {LinearSolver::Auto};
     int preloadIncrements {0};             ///< > 0: fase inicial aplicando a protensao antes das cargas
+    /// Avalia os elementos em paralelo (so MSVC; em outros compiladores e serial). A soma e sempre na ordem dos elementos,
+    /// e o resultado e o mesmo bit a bit. Cada Element::evaluate so pode escrever nos proprios membros.
+    bool parallelElements {true};
     Control control {Control::Load};
     std::vector<std::pair<int, double>> controlDofs;   ///< controle de deslocamento: soma peso * u
     double controlTarget {0.0};                        ///< valor final da soma

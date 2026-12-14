@@ -16,6 +16,8 @@
 #include <QHeaderView>
 #include <QProgressBar>
 #include <QScrollArea>
+#include <QSettings>
+#include <QSpinBox>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QJsonArray>
@@ -454,6 +456,19 @@ void CbfemMainWindow::buildModel()
     m_combination->setMinimumWidth(150);
     m_combination->setToolTip(QStringLiteral("Combinação que preenche os esforços do modelo"));
     connect(m_combination, &QComboBox::currentTextChanged, this, [this](const QString &name) { m_modelPage->setNodeData(m_source, name); });
+    auto *timeLimit = new QSpinBox;
+    timeLimit->setObjectName(QStringLiteral("timeLimit"));
+    timeLimit->setRange(30, 86400);
+    timeLimit->setSingleStep(60);
+    timeLimit->setSuffix(QStringLiteral(" s"));
+    timeLimit->setPrefix(QStringLiteral("limite "));
+    timeLimit->setToolTip(QStringLiteral("Tempo máximo de um cálculo. Ao estourar, não há resultado (nunca um número parcial)."));
+    m_timeoutSeconds = QSettings(settingsFile(), QSettings::IniFormat).value(QStringLiteral("calculation/timeLimitSeconds"), m_timeoutSeconds).toInt();
+    timeLimit->setValue(m_timeoutSeconds);
+    connect(timeLimit, &QSpinBox::valueChanged, this, [this](int seconds) {
+        m_timeoutSeconds = seconds;
+        QSettings(settingsFile(), QSettings::IniFormat).setValue(QStringLiteral("calculation/timeLimitSeconds"), seconds);
+    });
     m_calculate = primary(QStringLiteral("Calcular"));
     connect(m_calculate, &QPushButton::clicked, this, [this] { calculate(); });
     m_dxf = command(QStringLiteral("DXF das\nchapas"));
@@ -469,7 +484,7 @@ void CbfemMainWindow::buildModel()
                               {QStringLiteral("Barras"), {steel}},
                               {QStringLiteral("Operações de fabricação"), operations},
                               {QStringLiteral("Cargas (combinação)"), {m_combination}},
-                              {QStringLiteral("Cálculo"), {m_calculate}},
+                              {QStringLiteral("Cálculo"), {m_calculate, timeLimit}},
                               {QStringLiteral("Saída"), {m_dxf}}}));
 
     auto *middle = new QSplitter(Qt::Horizontal);
@@ -1082,6 +1097,11 @@ bool CbfemMainWindow::exportPlateDxf(const QString &path) const
     const QString dxf = buildPlateDxf(QJsonDocument::fromJson(in.readAll()).object());
     QFile out(path);
     return !dxf.isEmpty() && out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(dxf.toLatin1()) == dxf.size();
+}
+
+QString CbfemMainWindow::settingsFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/cbfem.ini");
 }
 
 bool CbfemMainWindow::calculate()

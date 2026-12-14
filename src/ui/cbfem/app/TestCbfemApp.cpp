@@ -10,6 +10,7 @@
 #include "PlateDxf.h"
 #include "ReportPage.h"
 
+#include <QSpinBox>
 #include <QStandardPaths>
 #include <QCheckBox>
 #include <QAction>
@@ -116,6 +117,33 @@ class TestCbfemApp : public QObject
     Q_OBJECT
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
+    // Adendo 19, item 4: o limite de tempo do calculo e configuracao do app, guardada entre execucoes e enviada ao host
+    void timeLimitIsAnAppSetting()
+    {
+        QFile::remove(CbfemMainWindow::settingsFile());
+        QTemporaryDir dir;
+        const QString model = dir.filePath("m.cbfem.json");
+        writeJson(dir.path(), QJsonObject {{"schema", "structura.cbfem.input"}, {"version", 3}, {"typology", "tstub"}}, "m.cbfem.json");
+        writeMode(model + ".job", "ok");
+        {
+            CbfemMainWindow window(AppArgs {model, {}, true, {}}, LicenseGate::fromStdinText(tokenJson()));
+            auto *box = window.findChild<QSpinBox *>(QStringLiteral("timeLimit"));
+            QVERIFY(box);
+            QCOMPARE(box->value(), 1800);   // padrao ate o dono decidir
+            box->setValue(2400);
+        }
+        CbfemMainWindow window(AppArgs {model, {}, true, {}}, LicenseGate::fromStdinText(tokenJson()));
+        QCOMPARE(window.findChild<QSpinBox *>(QStringLiteral("timeLimit"))->value(), 2400);
+        window.setHostExecutable(fakeHost());
+        QSignalSpy finished(window.runner(), &HostRunner::finished);
+        QVERIFY(window.calculate());
+        QFile input(model + QStringLiteral(".job/input.json"));
+        QVERIFY(input.open(QIODevice::ReadOnly));
+        QCOMPARE(QJsonDocument::fromJson(input.readAll()).object().value("limits").toObject().value("timeSeconds").toInt(), 2400);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 6000);
+        QFile::remove(CbfemMainWindow::settingsFile());
+    }
 
     void arguments()
     {
