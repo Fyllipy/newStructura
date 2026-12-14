@@ -139,12 +139,19 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | `c09facd` | 13/12 16:54 | CBFEM: Adendo 15 medido; efeitos na proveniencia e no rastreador |
 | `5c3a5c6` | 13/12 16:54 | CBFEM: rastreador atualizado (Fase D, mockup, integracao) |
 | `c969b99` | 13/12 19:23 | CBFEM: o no traz a ligacao do projeto e as tipologias compativeis, desenhadas como no Structura |
+| `7b38336` | 13/12 | CBFEM: documentos do Adendo 17 (amostras do livro, rigidez, critério proposto, base por norma, plano da ligação inteira) |
+| `444e1bc` | 13/12 | CBFEM app: o nó inteiro na tela e rigidez exibida com o selo, sem gravar |
+| `198fae9` | 13/12 | CBFEM Fase E: proposta de o host exigir o token por padrão (só registro) |
+| `18ab286` | 13/12 | CBFEM: L1 e L2 (NBR 8800:2024, 6.3.3.3 e 6.3.3.4) e medições 2b e 4a |
+| `b624b1e` | 13/12 | CBFEM: parafuso no modo produto pela NBR 8800:2024 (0,75 Ab; 0,45 ou 0,56) |
+
+**Testes em `b624b1e` e anteriores:** solver 10/10 (3 lentos pulados); Structura com o módulo ligado 75/75 com o golden; desligado 72/72 (9 pulados) em três rodadas, com uma falha isolada de `TestConnectionMarks` em paralelo, que não se repetiu em 10 execuções sozinho (instabilidade a investigar). Os testes do Structura foram rodados antes de `b624b1e`, que só muda o CBFEM.
 
 ## Pendências conhecidas
 
 | Pendência | Estado | Onde |
 |---|---|---|
-| Dívida de mutação (selo primeiro) | aberta | `DIVIDA_MUTACAO.md` |
+| Dívida de mutação (selo primeiro) | aberta: rodada de 14/12 feita, 38 sobreviventes; selo ainda não pago | `DIVIDA_MUTACAO.md` |
 | My fora do centro não converge | aberta (R2) | `CASOS_REFERENCIA.md`, 4 |
 | Base de pilar (1.5): Simpson 5, −5,35 % com alavanca (EN, referência principal); governa a placa no CBFEM e a alma no manual. Pico no pé da solda 7,63 %, furo 0,04 % | aberta: contato de topo é decisão do dono | `CASOS_REFERENCIA.md`, 1.10, 1.13 e 1.17 |
 | Contorno livre | aberta (C3) | `CONTORNO_LIVRE.md` |

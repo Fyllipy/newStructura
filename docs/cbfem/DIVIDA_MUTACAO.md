@@ -39,3 +39,32 @@ Os 27 sobreviventes são anteriores ao grupo de teste `referencia-selo-assinatur
 **Enquanto esta dívida do selo não for paga, o 11-C manda o selo mostrar INDICATIVO.**
 
 Registros brutos (fora do repositório, pasta temporária da sessão): `mut_a10_reference.log`, `mut_a10_rigidity.log`, `reconf_rigidity.log`.
+
+## Rodada de 14/12/2026 (Adendo 17, item 5; código em `b624b1e`)
+
+120 mutantes compiláveis em 162 min, no teto do 11-C (25 por arquivo, 120 por rodada).
+
+| Arquivo | Grupos de teste | Executados | Mortos | Sobreviventes | Candidatos não executados |
+|---|---|---|---|---|---|
+| `reference.cpp` (dívida do selo) | `referencia-selo*`, `mutantes` | 25 | 21 | 4 | 2 da dívida e 8 linhas novas |
+| `coupling.cpp` (RBE3) | `rbe3`, `contato-chapas`, `solda-distribuida` | 25 | 22 | 3 | 103 |
+| `buckling.cpp` | `flambagem`, `flambagem-ligacao` | 25 | 10 | 15 | 166 |
+| `shell_ep.cpp` (rigidez geométrica) | `flambagem`, `flambagem-ligacao` (ver nota) | 25 | 17 | 8 | 9 |
+| `elements.cpp` (L1/L2) | `parafuso-*` | 20 (+1 que não compilou) | 12 | 8 | 9 |
+| `joint_analysis.cpp` | — | 0 | — | — | 318 (não iniciado) |
+| **Total** | | **120** | **82** | **38** | |
+
+Nota: a primeira passada de `shell_ep.cpp` usou os grupos de espessura, que não chamam `shellEpGeometricStiffness` (0 de 25). Os 25 foram reexecutados com os testes de flambagem (17 mortos, 8 sobreviventes); vale este número.
+
+**Selo: a dívida NÃO está paga.**
+
+| Item | Mutante | Situação |
+|---|---|---|
+| `dir` com carga nula | `force.norm() > 0.0` → `>= 0.0` | candidato a equivalente (vetor nulo normalizado continua nulo) |
+| domínio | laço das características a partir de 1 | candidato a equivalente (a primeira é constante na tipologia) |
+| `dir` sem carga | `&&` → `\|\|` | sobrevivente; só muda em modelo degenerado, sem caso de carga |
+| assinatura | sentinela de `numerics.thickness` ausente `-1.0` → `-2` | sobrevivente real |
+| assinatura | remover `h.add(m.mesh.holeDivisions)` | não executado nesta rodada (teto de 25) |
+| assinatura | remover `h.add(p.axisU)` | não executado nesta rodada (teto de 25) |
+
+Sobreviventes de `rigidity.cpp` da rodada anterior continuam sem reconfirmação. Pelo 11-C o selo deveria mostrar INDICATIVO; o código ainda mostra VALIDADO/ATENÇÃO (decisão do dono pendente). O espelho `build-cbfem-mut/` e os registros ficam fora do repositório.
