@@ -65,6 +65,21 @@ Haste de 30 mm de largura, garganta 8 mm, fw = 485 MPa, γw2 = 1,35, sem fator d
 
 **O que este caso valida e o que não valida (Adendo 10, 1.3a).** A capacidade do elemento de solda é calibrada pela MESMA fórmula do cálculo manual (Y = 0,6 fw / γw2 na garganta). Por isso a diferença de 0,00 % NÃO é independência e NÃO valida a resistência do material da solda. O caso valida só (i) a distribuição dos comprimentos tributários (soma exata do trecho, em qualquer ângulo) e (ii) o caminho de carga da chapa soldada até o cordão, sem perda nem ganho de resistência pela malha ou pela ligação ao nó da base.
 
+### 1.3b Solda por direção da carga (14/12/2026)
+
+O caso 1.3 gira só a linha do cordão e carrega sempre na normal à base: **não exercita o cisalhamento**. O grupo `solda-direcoes` carrega o cordão (a = 3 mm, L = 30 mm, chapas elásticas) por direção:
+
+| Modo e direção | Manual (kN) | CBFEM (kN) | Situação |
+|---|---|---|---|
+| Produto, normal (NBR 8800:2024, Tabela 9) | 19,40 | 19,40 | confere |
+| Produto, cisalhamento longitudinal | 19,40 | 19,40 | confere |
+| Comparação, longitudinal (EN, fu/(√3 β γM2)) | 23,33 | 23,33 | confere |
+| Comparação, normal | 28,58 (EN direcional) | 39,62 | **ACHADO ABERTO** |
+
+**Achado (modo comparação).** O modelo aplica sqrt(σ² + 3τ²) ≤ fu/(β γM2) nos eixos da chapa (normal à base), não no plano da garganta. Para tração normal isso dá fu a L/(β γM2) = 1,41 vez o método direcional da EN 4.5.3.2 e 1,70 vez o simplificado (4.5.3.3): **contra a segurança**. O modo produto (NBR, sem fator direcional) não é afetado. Nos casos de T-stub a solda não governa. Nada foi mudado: corrigir altera resultados e depende do dono. O teste só mede esse valor, não o fixa.
+
+**Haste alta.** Com a haste de 80 mm no lugar de 30 mm, o produto longitudinal dá 18,29 kN (−5,7 %), igual nas duas malhas; a introdução da carga deixa tensões normais no cordão. A causa não foi isolada além disso.
+
 ### 1.4 Emenda parafusada em cisalhamento (EN 1993-1-8, Tab. 3.4)
 2 × M16 8.8 em cisalhamento simples; chapas de 20 mm, fu = 490, furo 18, distância livre do furo à borda na direção da força ℓf = 21 mm.
 

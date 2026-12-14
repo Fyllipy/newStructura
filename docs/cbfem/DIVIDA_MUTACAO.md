@@ -103,3 +103,15 @@ Classificacao por leitura do codigo (nao confirmada por teste):
 
 Prioridade sugerida: L435, L602/L603/L605, L461/L470, L700. Este arquivo nao condiciona o selo
 (a condicao vale para `reference.cpp` e `rigidity.cpp`).
+
+## 14/12/2026, `joint_analysis.cpp`: L435 e os prioritarios
+
+**Regra (dono):** `joint_analysis.cpp` condiciona o selo das soldas ate o mutante L435 (fator direcional da solda no modo produto) morrer.
+**Cumprida em 14/12/2026:** L435 morre em `solda-direcoes`.
+
+- L435: sobrevive a `solda-angulos` (o grupo do caso 1.3). Era **falta de cobertura**: nenhum caso carregava o cordao em cisalhamento. No teste novo, o longitudinal cai 29,3 % (1/raiz de 2) e o mutante morre.
+- L602, L603, L605 (borda carregada condensada): o teste so imprimia a comparacao com a penalidade. Agora verifica; os tres morrem em `borda-condensada`.
+- L461, L470: **ja morriam** em `solda-distribuida` (lento), que nao estava no conjunto de grupos da rodada anterior. A contagem de 20 sobreviventes incluia esses dois indevidamente.
+- L700: morre em `flambagem-ligacao` (caso novo com alphaCr menor que 1).
+
+Restam 8 reais sem teste: L95, L104, L411, L487, L490, L670, L797, L807. Eles podem, como L461 e L470, ja morrer em um grupo lento fora do conjunto usado; nao foi conferido.

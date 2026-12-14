@@ -380,6 +380,11 @@ void jointBuckling()
         check(!r.cases.empty() && r.cases[0].alphaCr == r.alphaCr, "flambagem da ligacao, " + path + ": alphaCr tambem no caso");
         const bool warned = std::any_of(r.assumptions.begin(), r.assumptions.end(), [](const std::string &t) { return t.find("alphaCr") != std::string::npos; });
         check(warned == (r.alphaCr < 15.0), "flambagem da ligacao, " + path + ": aviso so abaixo de 15");
+        // alphaCr menor que 1 tambem e informado, e escala com o inverso da carga (L700)
+        const double scale = 2.0 * r.alphaCr;
+        JointModel heavy = m;
+        heavy.loadCases[0].loads[0].force = scale * m.loadCases[0].loads[0].force;
+        near(cbfem::analyzeJoint(heavy).alphaCr, 0.5, 1e-3, "flambagem da ligacao, " + path + ": alphaCr abaixo de 1");
     }
 }
 
@@ -822,6 +827,67 @@ JointModel obliqueStem(double degrees)
         m.welds[0].lineV = {};   // a linha vem da geometria da chapa soldada
     }
     return m;
+}
+
+// Adendo 19, item 5 (L435): resistencia do cordao por DIRECAO DA CARGA, contra o manual. Garganta 3 mm e material da chapa elastico
+// (so o cordao pode governar); a resultante atua no centro da linha, sem momento no cordao.
+void weldLoadDirections()
+{
+    const double throat = 3.0, length = 30.0, fw = 485.0, gamma = 1.35, fuBase = 6000.0;
+    const struct { const char *name; fem::Vec3 force; bool product; double manual; } cases[] = {
+        // produto: NBR 8800:2024, Tabela 9: 0,6 fw a L / gama w2, em qualquer direcao
+        {"produto, normal", {0.0, 0.0, 10000.0}, true, 0.6 * fw * throat * length / gamma},
+        {"produto, longitudinal", {10000.0, 0.0, 0.0}, true, 0.6 * fw * throat * length / gamma},
+        // comparacao: EN 1993-1-8, 4.5.3: sqrt(sigma2 + 3 tau2) <= fu / (beta gama), e sigma <= 0,9 fu (parte fraca) / gama
+        {"comparacao, longitudinal", {10000.0, 0.0, 0.0}, false, fw * throat * length / (std::sqrt(3.0) * 0.8 * gamma)},
+        // so medida (manual = 0): ACHADO ABERTO, o modelo aceita mais que o metodo direcional da EN (CASOS_REFERENCIA.md, 1.3b)
+        {"comparacao, normal", {0.0, 0.0, 10000.0}, false, 0.0},
+    };
+    for (const auto &c : cases) {
+        JointModel m = stemModel(15.0, length);
+        m.materials[0].fy = 5000.0;
+        m.materials[0].fu = fuBase;
+        m.welds[0].throat = throat;
+        m.plates[1].height = 30.0;   // com 80 mm a introducao da carga deixa o produto longitudinal 5,7 % abaixo (CASOS_REFERENCIA.md, 1.3)
+        m.loadCases[0].loads[0].force = c.force;
+        if (c.force.z() == 0.0) {   // cisalhamento puro no cordao; a normal ja passa pelo centro da borda (controle de deslocamento)
+            m.loadCases[0].loads[0].point = fem::Vec3 {30.0, 100.0, 6.25};
+        }
+        if (!c.product) {
+            m.criterion.mode = cbfem::DesignMode::Comparison;
+            m.criterion.betaWeld = 0.8;
+        }
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, std::string("solda por direcao: ") + c.name + " resolvido (" + r.failure + ")");
+        const double capacity = r.loadFactorAtLimit * 10000.0;
+        below(r.equilibriumError, 1e-5, std::string("solda por direcao: ") + c.name + " equilibrio");
+        if (c.manual == 0.0) {
+            std::printf("[medida] solda %s: CBFEM %.2f kN; EN direcional %.2f kN\n", c.name, capacity / 1000.0, fw * throat * length / (std::sqrt(2.0) * 0.8 * gamma) / 1000.0);
+            continue;
+        }
+        near(capacity, c.manual, 0.01, std::string("solda por direcao: ") + c.name + " contra o manual");
+        std::printf("[medida] solda %s: CBFEM %.2f kN, manual %.2f kN (%+.2f %%)\n", c.name, capacity / 1000.0, c.manual / 1000.0, 100.0 * (capacity / c.manual - 1.0));
+    }
+}
+
+// Adendo 19, item 5 (L602, L603, L605): a borda carregada condensada no no mestre tem a mesma cinematica do elo rigido por penalidade
+void condensedLoadEdge()
+{
+    const struct { const char *name; fem::Vec3 force, moment; } loads[] = {{"momento", {0, 0, 0}, {0, 0, 1.0e6}}, {"axial e cortante com braco", {20000.0, 5000.0, 0}, {0, 0, 0}},
+                                                                          {"fora do plano", {0, 0, 500.0}, {2.0e4, 0, 0}}};
+    for (const auto &l : loads) {
+        JointModel m = cantilever(l.force, l.moment);
+        const JointResult penalty = cbfem::analyzeJoint(m);
+        m.numerics.loadEdgeCondensed = true;
+        const JointResult exact = cbfem::analyzeJoint(m);
+        const std::string tag = std::string("borda condensada, ") + l.name;
+        check(penalty.status == JointStatus::Ok && exact.status == JointStatus::Ok, tag + ": resolvida (" + exact.failure + penalty.failure + ")");
+        std::printf("[medida] %s: fator %.6f contra %.6f; rigidez %.6g contra %.6g\n", tag.c_str(), exact.loadFactorAtLimit, penalty.loadFactorAtLimit, exact.initialStiffness,
+                    penalty.initialStiffness);
+        near(exact.loadFactorAtLimit, penalty.loadFactorAtLimit, 2e-3, tag + ": mesma capacidade da penalidade");
+        near(exact.initialStiffness, penalty.initialStiffness, 2e-3, tag + ": mesma rigidez inicial");
+        below(exact.equilibriumError, 1e-5, tag + ": equilibrio");
+    }
 }
 
 void weldAngles()
@@ -3771,6 +3837,6 @@ void boltNbrAreas()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
                      argc, argv);
 }
