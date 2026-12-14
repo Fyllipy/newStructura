@@ -153,3 +153,5 @@ O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e
 4. Os selos **não** são reclassificados pelo critério de aceite novo do T-stub até o dono aprovar.
 
 **Build de desenvolvimento sem token (confirmação).** O `cbfem_app` só calcula sem token quando compilado com `STRUCTURA_DEV_BUILD` (os três trechos, em `LicenseGate.h`, `LicenseGate.cpp` e `main.cpp`, estão sob `#if`; a opção é OFF por padrão e o build de produção não a define). **Ressalva:** o `cbfem_host` em qualquer build só exige o token quando recebe `--require-entitlement`; quem o executar à mão, sem a opção, calcula. O módulo está fora do build de produção (`STRUCTURA_CBFEM_UI` OFF por padrão), mas isso precisa ser resolvido antes de distribuí-lo.
+
+5. **Parafuso no modo produto pela NBR 8800:2024** (13/12/2026): área de tração 0,75 Ab também no parafuso comum e fatores de cisalhamento da edição 2024 (0,45 e 0,56, sobre a área bruta).

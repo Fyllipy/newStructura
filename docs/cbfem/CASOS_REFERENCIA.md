@@ -404,7 +404,7 @@ Modo produto. Grupos `parafuso-contato` e `parafuso-interacao-nbr`. **L1**, 6.3.
 
 **Como ficou a lei quadrática:** uma família de elipses, como a família de retas da figura 3.6 do livro, que alcança o círculo da NBR exatamente na razão de deformação 1; tração pura e cisalhamento puro não mudam. O modo comparação continua com a reta da EN.
 
-**Limites declarados:** só furo padrão; bordas das chapas tratadas como livres (conservador junto a solda ou chapa contínua; borda que passa pelo centro do furo, plano de simetria, não conta); o modo comparação não verifica pressão de contato; a área de tração do parafuso comum continua a informada (As), e não 0,75 Ab (pergunta aberta ao dono).
+**Limites declarados:** só furo padrão; bordas das chapas tratadas como livres (conservador junto a solda ou chapa contínua; borda que passa pelo centro do furo, plano de simetria, não conta); o modo comparação não verifica pressão de contato; a área do parafuso comum no modo produto passou a ser a da NBR em 13/12/2026 (1.21); os valores de 45° desta seção foram medidos antes, com As.
 
 **Achado:** com carga combinada (controle de força) e folga no furo, uma chapa presa só por parafusos é um mecanismo até encostar e a análise **não converge** (vale também para a lei antiga). O caso de 45° usa furo justo. Precisa de solução antes de L5.
 
@@ -466,6 +466,20 @@ Onde a NBR não cobre, a referência declarada é a EN:
 4. Critério de deformação plástica de 5 % e a análise por elementos finitos das chapas: EN 1993-1-5, Anexo C.
 
 A lista vale para os casos desta memória; não é um levantamento de toda a norma.
+
+### 1.21 Parafuso no modo produto pela NBR 8800:2024 (decisão do dono, 13/12/2026)
+
+- Tração: Ft,Rd = Abe fub/γa2, Abe = 0,75 Ab (6.3.2.2, p. 83; 6.3.3.1, p. 84). Vale para parafuso comum e chumbador; antes o comum usava a As informada.
+- Cisalhamento por plano de corte (6.3.3.2, p. 84): Fv,Rd = 0,45 Ab fub/γa2 (comum, ou rosca no plano de corte) ou 0,56 Ab fub/γa2 (rosca fora). Ab é a área bruta; a área de cisalhamento informada não vale neste modo. Outros fatores (0,4, 0,5, 0,6) são recusados como DADO INVÁLIDO.
+- Não muda: modo comparação (EN) e a rigidez do parafuso (As).
+
+| Caso | Antes | Depois | Manual NBR |
+|---|---|---|---|
+| Emenda 2 × M16, área de cisalhamento informada 157 mm² | 83,81 kN | = manual (tolerância 1,5 %) | 107,23 kN |
+| T-stub modo 3 (2 × M24) | 415,99 kN | = manual (tolerância 2 %) | 402,12 kN |
+| 2 × M16 a 45° | 131,39 kN | 130,04 kN | 130,04 kN |
+
+Testes: `cbfem_joint_tests parafuso-area-nbr`, `template` e `parafuso-interacao-nbr`.
 
 ## 3. Viés por medida (2.2)
 

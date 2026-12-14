@@ -328,17 +328,22 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         // eixo da porca para a cabeca: a outra chapa fica do lado +normal => a porca esta la e o eixo aponta para -normal
         const fem::Vec3 boltAxis = twoPlates && (model.plates[other].origin - plate.origin).dot(axis) > 1e-9 ? fem::Vec3(-axis) : axis;
         // NBR 8800:2024, 6.3.3.1: Ft,Rd = Abe fub / gama a2. EN 1993-1-8, Tab. 3.4: 0,9 fub As / gama M2
-        // chumbador no modo produto: a area e a da norma, Abe = 0,75 Ab (NBR 8800:2024, 6.3.2.2), e nao a As informada
+        // no modo produto a area e a da norma, Abe = 0,75 Ab (NBR 8800:2024, 6.3.2.2), e nao a As informada (parafuso e chumbador)
         const double grossArea = 0.25 * std::acos(-1.0) * *g.diameter * *g.diameter;
-        const double tensionArea = product && g.anchor ? 0.75 * grossArea : *g.effectiveArea;
+        const double tensionArea = product ? 0.75 * grossArea : *g.effectiveArea;
         double resistance = (product ? 1.0 : 0.9) * tensionArea * *g.fub / *criterion.gammaConnector;
         if (g.anchor && model.numerics.anchorEn1992Yield) {   // opcao, Adendo 15, P2 (alinhado ao IDEA, decisao do dono, 12/12/2026, id P2c)
             const double gamma = std::max(1.4, 1.2 * *g.fub / *model.numerics.anchorEn1992Yield);
             resistance = model.numerics.anchorCutThreadFactor.value_or(0.85) * *g.fub * *g.effectiveArea / gamma;
             out.assumptions.push_back("chumbadores " + g.id + ": OPCAO EN 1992-4 para a tracao (nao e a NBR 8800), Ft,Rd = k fu As / max(1,4; 1,2 fu/fy)");
         }
-        // cisalhamento (so entre duas chapas): Fv,Rd = fator * A * fub / gama (fator dado pelo chamador: NBR 0,4 ou 0,5; EN 0,5 ou 0,6)
-        const double shearResistance = twoPlates ? *g.shearFactor * *g.shearArea * *g.fub / *criterion.gammaConnector : 0.0;
+        // cisalhamento (so entre duas chapas): Fv,Rd = fator * A * fub / gama (fator dado pelo chamador: NBR 8800:2024, 6.3.3.2, 0,45 ou 0,56, sobre
+        // a area bruta Ab; EN 0,5 ou 0,6, sobre a area informada)
+        const double shearResistance = twoPlates ? *g.shearFactor * (product ? grossArea : *g.shearArea) * *g.fub / *criterion.gammaConnector : 0.0;
+        if (product) {
+            out.assumptions.push_back("parafusos " + g.id + ": Ft,Rd = Abe fub / ga2 com Abe = 0,75 Ab (NBR 8800:2024, 6.3.2.2 e 6.3.3.1)"
+                                      + (twoPlates ? std::string("; Fv,Rd = " + text("%g", *g.shearFactor) + " Ab fub / ga2 por plano de corte (6.3.3.2), com a area bruta") : std::string()));
+        }
         const double preload = g.preload.value_or(0.0);
         if (preload >= resistance) {
             out.status = JointStatus::Unverifiable;

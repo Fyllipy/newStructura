@@ -85,7 +85,7 @@ void addShearBolt(std::vector<Field<P>> &f)
     add("holeDiameter", "Diâmetro do furo", "mm", &tpl::ShearBoltParameters::holeDiameter);
     add("boltEffectiveArea", "Parafuso: área efetiva à tração", "mm²", &tpl::ShearBoltParameters::effectiveArea);
     add("boltShearArea", "Parafuso: área de cisalhamento", "mm²", &tpl::ShearBoltParameters::shearArea);
-    add("boltShearFactor", "Parafuso: fator de cisalhamento", "", &tpl::ShearBoltParameters::shearFactor);
+    add("boltShearFactor", "Parafuso: fator de cisalhamento (NBR 8800:2024: 0,45 ou 0,56)", "", &tpl::ShearBoltParameters::shearFactor);
     add("boltShearStiffness", "Parafuso: rigidez ao cisalhamento (opcional)", "N/mm", &tpl::ShearBoltParameters::shearStiffness);
     add("boltUltimate", "Parafuso: fub", "MPa", &tpl::ShearBoltParameters::ultimate);
     add("boltYield", "Parafuso: fyb", "MPa", &tpl::ShearBoltParameters::yield);

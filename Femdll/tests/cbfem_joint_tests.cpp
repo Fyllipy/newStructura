@@ -194,7 +194,7 @@ void handBuilt()
     check(r.indicative && contains(r.warnings, "sem regra de malha"), "sem regra de malha validada: INDICATIVO, com aviso");
     check(contains(r.assumptions, "NBR 8800"), "modo produto declarado nas premissas");
     // NBR 8800:2024, 6.3.3.1: Ft,Rd = Abe fub / gama a2; o parafuso nao passa disso
-    below(r.bolts.empty() ? 1e9 : r.bolts[0].force, 157.0 * 825.0 / 1.35 * (1.0 + 1e-9), "tracao no parafuso limitada por Abe fub / gama a2");
+    below(r.bolts.empty() ? 1e9 : r.bolts[0].force, 0.75 * 0.25 * std::acos(-1.0) * 16.0 * 16.0 * 825.0 / 1.35 * (1.0 + 1e-9), "tracao no parafuso limitada por Abe fub / gama a2");
     near(r.utilization * r.loadFactorAtLimit, 1.0, 1e-12, "aproveitamento = 1 / fator no limite");
     std::printf("[medida] modelo a mao: %.1f kN, governa %s, %zu elementos, %zu gdl\n", r.loadFactorAtLimit * 50.0, r.governingComponent.c_str(),
                 r.elements, r.dofs);
@@ -1054,7 +1054,7 @@ void boltInteraction()
     m.criterion.gammaPlate = 1.1;
     m.criterion.gammaConnector = 1.35;
     m.criterion.mode = cbfem::DesignMode::Product;
-    const double ftRd = 157.0 * 800.0 / 1.35, fvRd = 0.45 * 201.06 * 800.0 / 1.35;
+    const double ftRd = 0.75 * 0.25 * std::acos(-1.0) * 16.0 * 16.0 * 800.0 / 1.35, fvRd = 0.45 * 201.06 * 800.0 / 1.35;
     const double manual = 2.0 / std::hypot(half / ftRd, half / fvRd);
     const JointResult r = cbfem::analyzeJoint(m);
     check(r.status == JointStatus::Ok, "interacao na ligacao: resolvida (" + r.failure + (r.issues.empty() ? std::string() : r.issues.front().path + ": " + r.issues.front().message) + ")");
@@ -1834,7 +1834,7 @@ void templateResults()
         JointModel model;
         double boltResistance;   // N, um parafuso
     } bolted[] = {{"comparacao", tstub(50), 0.9 * 353.0 * 800.0 / 1.25},
-                  {"produto", cbfem::templates::buildTStub(product, issues), 353.0 * 800.0 / 1.35}};
+                  {"produto", cbfem::templates::buildTStub(product, issues), 0.75 * 0.25 * std::acos(-1.0) * std::pow(*product.boltDiameter, 2) * 800.0 / 1.35}};
     for (const auto &c : bolted) {
         const JointResult r = cbfem::analyzeJoint(c.model);
         const std::string name = std::string("modo 3, ") + c.name + ": ";
@@ -3646,9 +3646,41 @@ void boltCoefficientSensitivity()
 
 } // namespace
 
+// Decisao do dono (13/12/2026): parafuso no modo produto pela NBR 8800:2024. Tracao: Abe = 0,75 Ab (6.3.2.2, p. 83; 6.3.3.1, p. 84).
+// Cisalhamento (6.3.3.2, p. 84): Fv,Rd = 0,45 Ab fub / ga2 (comum, ou rosca no plano de corte) ou 0,56 (rosca fora do plano)
+void boltNbrAreas()
+{
+    const double ab = 0.25 * std::acos(-1.0) * 16.0 * 16.0;
+    JointModel m = lapSplice(true, false);
+    m.boltGroups[0].shearArea = 157.0;   // nao vale no modo produto: a norma usa a area bruta
+    m.boltGroups[0].shearFactor = 0.45;
+    m.criterion.gammaConnector = 1.35;
+    m.criterion.mode = cbfem::DesignMode::Product;
+    const JointResult r = cbfem::analyzeJoint(m);
+    const double manual = 2.0 * 0.45 * ab * 800.0 / 1.35;
+    check(r.status == JointStatus::Ok, "area NBR, cisalhamento: resolvida (" + r.failure + ")");
+    near(r.loadFactorAtLimit * 100000.0, manual, 0.015, "cisalhamento no modo produto: k Ab fub / ga2 com a area bruta");
+    bool declared = false;
+    for (const std::string &text : r.assumptions) {
+        declared = declared || text.find("6.3.3.2") != std::string::npos;
+    }
+    check(declared, "cisalhamento no modo produto: premissa cita 6.3.3.2");
+    for (const double factor : {0.4, 0.5, 0.6}) {
+        m.boltGroups[0].shearFactor = factor;
+        check(has(cbfem::validateJointModel(m), Issue::Kind::Invalid, "boltGroups[0].shearFactor"), "modo produto: fator fora de 0,45 e 0,56 e DADO INVALIDO", factor, 0.45);
+    }
+    for (const double factor : {0.45, 0.56}) {
+        m.boltGroups[0].shearFactor = factor;
+        check(cbfem::validateJointModel(m).empty(), "modo produto: 0,45 e 0,56 aceitos", factor, factor);
+    }
+    m.boltGroups[0].shearFactor = 0.6;
+    m.criterion.mode = cbfem::DesignMode::Comparison;
+    check(cbfem::validateJointModel(m).empty(), "modo comparacao: fator da EN continua aceito");
+}
+
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-interacao-nbr", boltInteraction}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-interacao-nbr", boltInteraction}},
                      argc, argv);
 }

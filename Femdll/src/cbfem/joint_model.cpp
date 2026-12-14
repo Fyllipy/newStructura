@@ -201,6 +201,10 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         if (!g.otherPlate.empty()) {
             positive(g.shearArea, p + ".shearArea");
             positive(g.shearFactor, p + ".shearFactor");
+            if (model.criterion.mode == DesignMode::Product && g.shearFactor && std::abs(*g.shearFactor - 0.45) > 1e-9 && std::abs(*g.shearFactor - 0.56) > 1e-9) {
+                add(Issue::Kind::Invalid, p + ".shearFactor",
+                    "DADO INVALIDO: no modo produto o fator e 0,45 (parafuso comum ou rosca no plano de corte) ou 0,56 (rosca fora do plano), NBR 8800:2024, 6.3.3.2");
+            }
             // L1: a pressao de contato (NBR 8800:2024, 6.3.3.3) usa o fu do aco da parede do furo
             if (model.criterion.mode == DesignMode::Product) {
                 for (const std::string &id : {g.plate, g.otherPlate}) {
