@@ -32,8 +32,8 @@ struct ReferenceCase {
 const std::vector<ReferenceCase> &referenceCases();
 
 /// Adendo 11-C e decisao do dono (14/12/2026): enquanto a divida de mutacao do selo (reference.cpp e rigidity.cpp) tiver sobrevivente
-/// real, nenhum resultado sai VALIDADO nem ATENCAO (docs/cbfem/DIVIDA_MUTACAO.md)
-inline constexpr bool kSealDebtPaid = false;
+/// real, nenhum resultado sai VALIDADO nem ATENCAO. Paga em 14/12/2026: restam so equivalentes (docs/cbfem/DIVIDA_MUTACAO.md)
+inline constexpr bool kSealDebtPaid = true;
 
 struct ReferenceAssessment {
     std::string status {"indicative"};   ///< "validated" | "attention" | "indicative"
