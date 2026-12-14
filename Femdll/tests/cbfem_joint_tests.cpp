@@ -1522,9 +1522,21 @@ const char *verdict(double difference, bool sameMode)
     return a <= kAttention ? "ATENCAO" : "REPROVADO";
 }
 
+/// T-stub, regra aprovada pelo dono em 14/12/2026: VALIDADO entre o manual EN - 5 % e o manual corrigido + 5 % (e mesmo modo); ATENCAO ate
+/// mais 5 % para cada lado; fora disso REPROVADO.
+const char *tstubVerdict(double value, double manualEn, double manualCorrected, bool sameMode)
+{
+    const auto within = [&](double tolerance) { return value >= (1.0 - tolerance) * manualEn && value <= (1.0 + tolerance) * manualCorrected; };
+    if (within(kValidated) && sameMode) {
+        return "VALIDADO";
+    }
+    return within(kAttention) ? "ATENCAO" : "REPROVADO";
+}
+
 /// Calculo manual do T-stub, EN 1993-1-8, 6.2.4 (leff = b), modo 1 pelo metodo 2 (arruela, ew = dw / 4); modo 3 = 2 Ft,Rd. Devolve N e o modo (1, 2 ou 3).
 struct ManualTStub {
     double m, e, n, Mpl, FtRd, mode1, mode1Simple, mode2, mode3, resistance;
+    double corrected;   ///< "manual corrigido": Mpl x 2/raiz(3) nos modos 1 e 2; modo 3 inalterado
     int mode;
 };
 
@@ -1544,6 +1556,8 @@ ManualTStub manualTStub(const cbfem::templates::TStubParameters &p, double washe
     r.mode3 = r.FtRd;
     r.resistance = std::min({r.mode1, r.mode2, r.mode3});
     r.mode = r.resistance == r.mode3 ? 3 : (r.resistance == r.mode2 ? 2 : 1);
+    const double gain = 2.0 / std::sqrt(3.0);   // placa: deformacao impedida ao longo da charneira (von Mises)
+    r.corrected = std::min({gain * r.mode1, (2.0 * gain * r.Mpl + r.n * r.FtRd) / (r.m + r.n), r.mode3});
     return r;
 }
 
@@ -2557,6 +2571,7 @@ struct SealCase {
     JointModel model;
     double manualN {0.0}, loadN {0.0};
     int manualMode {0};
+    double correctedN {0.0};   ///< > 0: T-stub, veredito pela faixa entre o manual EN e o corrigido
     std::string governs;   ///< nao vazio: o modo so coincide se este componente governar
 };
 
@@ -2576,11 +2591,12 @@ std::vector<SealCase> sealCases()
             SealCase c;
             c.id = "tstub-tf" + std::to_string(static_cast<int>(tf)) + (fine ? "-m3" : "-m4");
             c.typology = "tstub";
-            c.manual = "EN 1993-1-8, 6.2.4 (T-stub, memoria em CASOS_REFERENCIA.md, 1.1)";
+            c.manual = "EN 1993-1-8, 6.2.4, aceite de EN - 5 % a manual corrigido + 5 % (CASOS_REFERENCIA.md, 1.16)";
             c.model = cbfem::templates::buildTStub(parameters, issues);
             const ManualTStub manual = manualTStub(parameters, 44.0);
             c.manualN = manual.resistance;
             c.manualMode = manual.mode;
+            c.correctedN = manual.corrected;
             c.loadN = *parameters.tension;
             list.push_back(std::move(c));
         }
@@ -2641,6 +2657,9 @@ std::pair<double, std::string> sealMeasure(const SealCase &c)
     const double difference = (r.loadFactorAtLimit * c.loadN - c.manualN) / c.manualN;
     const bool boltGoverns = r.governingComponent.rfind("bolt", 0) == 0;
     const bool sameMode = !c.governs.empty() ? r.governingComponent == c.governs : (c.manualMode == 2 ? true : (c.manualMode == 3) == boltGoverns);
+    if (c.correctedN > 0.0) {
+        return {difference, tstubVerdict(r.loadFactorAtLimit * c.loadN, c.manualN, c.correctedN, sameMode)};
+    }
     return {difference, verdict(difference, sameMode)};
 }
 
@@ -3668,23 +3687,13 @@ void sealAnalysis()
         }
     }
     std::vector<Issue> issues;
-    // T-stub tf10, malha padrao: REPROVADO com o padrao Simpson 5, indicativo, com o motivo
-    {
-        const JointModel m = cbfem::templates::buildTStub(bookTStub(10.0), issues);
-        const JointResult r = cbfem::analyzeJoint(m);
-        check(r.status == JointStatus::Ok && r.indicative && r.reference.status == "indicative" && r.reference.verdict == "REPROVADO",
-              "T-stub tf10 na malha padrao: REPROVADO, indicativo (" + cbfem::referenceStatusText(r.reference) + ")");
-        check(cbfem::referenceStatusText(r.reference).rfind("INDICATIVO (caso tstub-tf10-m4 REPROVADO (diferenca +14.5 %)", 0) == 0, "texto: " + cbfem::referenceStatusText(r.reference));
-    }
-    {   // tf20: ATENCAO na malha padrao e VALIDADO na de 3 mm
-        const JointResult coarse = cbfem::analyzeJoint(cbfem::templates::buildTStub(bookTStub(20.0), issues));
-        check(coarse.status == JointStatus::Ok && coarse.reference.status == sealed("attention") && coarse.reference.inDomain,
-              "T-stub tf20 na malha padrao: ATENCAO (" + cbfem::referenceStatusText(coarse.reference) + ")");
-        auto parameters = bookTStub(20.0);
-        parameters.elementSize = 3.0;
-        const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildTStub(parameters, issues));
-        check(r.status == JointStatus::Ok && r.indicative == !cbfem::kSealDebtPaid && r.reference.status == sealed("validated") && r.reference.inDomain, "T-stub tf20 de 3 mm: estado do selo");
-        check(!cbfem::kSealDebtPaid || cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso tstub-tf20-m3)", "texto: " + cbfem::referenceStatusText(r.reference));
+    // T-stub tf10 (+14,5 % sobre o manual EN, -0,8 % sobre o corrigido): VALIDADO pela faixa aprovada em 14/12/2026
+    for (const double tf : {10.0, 20.0}) {
+        const JointResult r = cbfem::analyzeJoint(cbfem::templates::buildTStub(bookTStub(tf), issues));
+        const std::string id = "tstub-tf" + std::to_string(static_cast<int>(tf)) + "-m4";
+        check(r.status == JointStatus::Ok && r.indicative == !cbfem::kSealDebtPaid && r.reference.status == sealed("validated") && r.reference.inDomain && r.reference.caseId == id,
+              id + ": validado (" + cbfem::referenceStatusText(r.reference) + ")");
+        check(!cbfem::kSealDebtPaid || cbfem::referenceStatusText(r.reference) == "validado contra calculo manual (caso " + id + ")", "texto: " + cbfem::referenceStatusText(r.reference));
     }
     {
         const JointModel g = cbfem::templates::buildGusset(gussetParameters(90.0), issues);
@@ -3695,6 +3704,35 @@ void sealAnalysis()
 
 void sealTests()
 {
+    {   // faixa do T-stub: [0,95 EN; 1,05 corrigido] valida; [0,90 EN; 1,10 corrigido] atencao
+        const auto v = [](double value, bool sameMode = true) { return std::string(tstubVerdict(value, 100.0, 120.0, sameMode)); };
+        check(v(95.0) == "VALIDADO" && v(126.0) == "VALIDADO", "faixa do T-stub: bordas validadas");
+        check(v(94.9) == "ATENCAO" && v(126.1) == "ATENCAO" && v(90.0) == "ATENCAO" && v(132.0) == "ATENCAO", "faixa do T-stub: atencao");
+        check(v(89.9) == "REPROVADO" && v(132.1) == "REPROVADO", "faixa do T-stub: reprovado");
+        check(v(110.0, false) == "ATENCAO", "faixa do T-stub: modo diferente nao valida");
+        const ManualTStub m1 = manualTStub(bookTStub(10.0), 44.0), m2 = manualTStub(bookTStub(30.0), 44.0), m3 = manualTStub(bookTStub(50.0), 44.0);
+        near(m1.corrected, 51.34e3, 2e-4, "manual corrigido, modo 1 (tf10)");
+        near(m2.corrected, 317.98e3, 2e-4, "manual corrigido, modo 2 (tf30)");
+        near(m3.corrected, m3.resistance, 1e-12, "manual corrigido, modo 3 inalterado (tf50)");
+    }
+    {   // estado e texto de cada veredito
+        const struct { const char *verdict, *status, *reason; } rows[] = {{"VALIDADO", "validated", ""}, {"ATENCAO", "attention", "caso x com veredito ATENCAO (diferenca +6.0 %)"},
+                                                                         {"REPROVADO", "indicative", "caso x REPROVADO (diferenca +6.0 %)"}};
+        for (const auto &row : rows) {
+            cbfem::ReferenceAssessment a;
+            a.caseId = "x";
+            a.verdict = row.verdict;
+            a.differencePercent = 6.0;
+            a.inDomain = true;
+            cbfem::classifyVerdict(a);
+            check(a.status == sealed(row.status) && (!cbfem::kSealDebtPaid || a.reason == row.reason), std::string("veredito ") + row.verdict + ": " + a.status + " / " + a.reason);
+        }
+        cbfem::ReferenceAssessment out;
+        out.outside = {"material.fy"};
+        out.verdict = "VALIDADO";
+        cbfem::classifyVerdict(out);
+        check(out.status == "indicative" && out.reason == "fora do dominio de validacao (material.fy)", "fora do dominio prevalece: " + out.reason);
+    }
     {   // divida do selo: sem pagar, o caso que seria VALIDADO sai INDICATIVO e diz o motivo (tela, memorial e JSON leem daqui)
         std::vector<Issue> issues;
         auto parameters = bookTStub(20.0);

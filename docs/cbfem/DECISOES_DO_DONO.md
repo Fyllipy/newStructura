@@ -155,3 +155,11 @@ O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e
 **Build de desenvolvimento sem token (confirmação).** O `cbfem_app` só calcula sem token quando compilado com `STRUCTURA_DEV_BUILD` (os três trechos, em `LicenseGate.h`, `LicenseGate.cpp` e `main.cpp`, estão sob `#if`; a opção é OFF por padrão e o build de produção não a define). **Ressalva:** o `cbfem_host` em qualquer build só exige o token quando recebe `--require-entitlement`; quem o executar à mão, sem a opção, calcula. O módulo está fora do build de produção (`STRUCTURA_CBFEM_UI` OFF por padrão), mas isso precisa ser resolvido antes de distribuí-lo.
 
 5. **Parafuso no modo produto pela NBR 8800:2024** (13/12/2026): área de tração 0,75 Ab também no parafuso comum e fatores de cisalhamento da edição 2024 (0,45 e 0,56, sobre a área bruta).
+
+## Adendo 19 (14/12/2026)
+
+1. **Critério do T-stub aprovado:** VALIDADO entre o manual EN − 5 % e o manual corrigido (Mpl × 2/√3 nos modos 1 e 2) + 5 %. Aplicado aos selos; regra e dedução em `CASOS_REFERENCIA.md`, 1.16. **Leitura minha:** o mesmo modo de falha continua exigido, e ATENÇÃO vai até EN − 10 % / corrigido + 10 %.
+2. **Contorno livre (1.20b) aprovado:** An fy/γa1 é referência do modelo, não fórmula da NBR; a ruptura por fu (NBR 8800:2024, 6.5) é verificada à parte.
+3. **Rigidez INDICATIVA; D5 segue bloqueada.**
+4. **Desempenho:** fazer só A (analyzePattern uma vez) e B (elementos em paralelo, somando na mesma ordem), com comparação bit a bit. Sem malha por região. O limite de tempo vira configuração do app; o padrão só depois da nova medição.
+5. **`joint_analysis.cpp` condiciona o selo das soldas** até o mutante L435 morrer (morreu em 14/12/2026).

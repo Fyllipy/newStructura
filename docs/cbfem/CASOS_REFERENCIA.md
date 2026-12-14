@@ -393,7 +393,7 @@ O parafuso muda a resistência em proporção ao Ft,Rd enquanto governa (de 256 
 | tf30 M27 8.8 | 370,95 / 2 | 384,06 / 2 | 393,12 | +6,0 % | +2,4 % | dentro |
 | tf30 M27 10.9 | 441,59 / 1 | 455,60 / 2 | 429,14 | −2,8 % | −5,8 % | fora |
 
-**Dentro de ±5 %: 23 das 31 amostras (contra 11 com o manual EN).** Faixa: −14,0 % a +4,7 %. Por modo do manual corrigido: modo 1, 3 de 9; modo 2, 17 de 19; modo 3, 3 de 3. As que ficam fora estão todas do lado da segurança (nosso abaixo): tf20, M27 8.8, M24 10.9, w150, w200, w240, b100 e tf30 M27 10.9. No modo 1 o fator 2/√3 passa do ponto em várias amostras. **Não proponho reclassificar nada antes de o dono decidir a referência.**
+**Dentro de ±5 %: 23 das 31 amostras (contra 11 com o manual EN).** Faixa: −14,0 % a +4,7 %. Por modo do manual corrigido: modo 1, 3 de 9; modo 2, 17 de 19; modo 3, 3 de 3. As que ficam fora estão todas do lado da segurança (nosso abaixo): tf20, M27 8.8, M24 10.9, w150, w200, w240, b100 e tf30 M27 10.9. No modo 1 o fator 2/√3 passa do ponto em várias amostras. O dono decidiu em 14/12/2026: ver 1.16.
 
 ### 1.15 Rigidez inicial contra a Tab. 5.1.3 (Adendo 17, 1c)
 
@@ -433,16 +433,25 @@ EN 1993-1-8, Tab. 6.11: k4 = 0,9 leff tf³/m³ (mesa; leff = b = 100 mm), k10 = 
 
 **Leitura:** a coluna "EN uma mesa + parafuso" difere do CM do livro em no máximo 0,0 %; é assim que o livro calcula o CM. Com a mesma definição (par), o nosso difere da EN entre −52,3 % e −9,6 %. A rigidez continua **INDICATIVA** e a D5 continua bloqueada.
 
-### 1.16 Critério de aceite proposto para o T-stub (Adendo 17, 2c) — **proposta, não aplicada**
+### 1.16 Critério de aceite do T-stub — **aprovado pelo dono em 14/12/2026 e aplicado**
 
-- Governado pela flexão da mesa: de **−5 % a +15,5 %** sobre o manual EN.
-- Governado por parafuso ou solda: **±5 %**.
+**Regra.** O CBFEM é VALIDADO quando fica entre **o manual EN menos 5 %** e **o manual corrigido mais 5 %**, com o mesmo modo de falha. ATENÇÃO: fora disso, até mais 5 pontos de cada lado (EN − 10 % a corrigido + 10 %), ou dentro da faixa com modo diferente. REPROVADO: além disso. A faixa de ATENÇÃO mantém os dois níveis de antes; o dono só fixou a de validação.
 
-**Dedução do teto.** O manual usa o momento plástico de viga, Mpl = t² fy / 4 por unidade de largura (tensão uniaxial fy). Numa charneira reta de placa larga, a deformação ao longo da charneira é impedida (ε_y = 0). No escoamento com volume constante, isso dá σ_y = σ_x / 2. Von Mises: σ_x² − σ_x σ_y + σ_y² = fy² → (3/4) σ_x² = fy² → **σ_x = 2 fy / √3 = 1,155 fy**. O momento da charneira é 2/√3 vezes o do manual: +15,5 %. É um teto para a plasticidade sem encruamento e sem efeito de membrana; o encruamento do nosso material (E/1000) soma cerca de 2 % (1.10), e a membrana, em mesas finas, pode somar mais. O piso de −5 % é o mesmo do critério atual.
+**Manual corrigido.** O mesmo cálculo da EN 1993-1-8, 6.2.4, com o momento plástico da mesa multiplicado por 2/√3 nos modos 1 e 2 (no modo 2, só a parcela da mesa; o parafuso não muda); o modo 3 fica igual.
 
-**O que a proposta daria** (classificando pelo componente que governa no CBFEM): dentro 18 de 31. Fora: tf25 (parafuso, +6,1 %); tf30 (parafuso, +6,7 %); tf35 (parafuso, +8,1 %); tf40 (parafuso, +9,5 %); M16 8.8 (parafuso, +7,6 %); M20 8.8 (parafuso, +6,4 %); M24 4.8 (parafuso, +7,5 %); M24 5.8 (parafuso, +6,6 %); M24 6.8 (parafuso, +5,9 %); tf30 M20 8.8 (parafuso, +7,8 %); tf30 M20 10.9 (parafuso, +6,9 %); tf30 M24 10.9 (parafuso, +5,8 %); tf30 M27 8.8 (parafuso, +6,0 %).
+**Dedução.** O manual usa o momento plástico de viga, Mpl = t² fy / 4 por unidade de largura (tensão uniaxial fy). Numa charneira reta de placa larga, a deformação ao longo da charneira é impedida (ε_y = 0). No escoamento com volume constante, isso dá σ_y = σ_x / 2. Von Mises: σ_x² − σ_x σ_y + σ_y² = fy² → (3/4) σ_x² = fy² → **σ_x = 2 fy / √3 = 1,155 fy**. O momento da charneira é 2/√3 vezes o do manual. O manual EN é o piso (viga) e o corrigido é o teto (placa larga), sem encruamento e sem efeito de membrana.
 
-Os fora são quase todos **modo 2** (mesa plastifica e o parafuso rompe): o CBFEM os chama de parafuso, mas parte da resistência vem da mesa, sujeita ao mesmo ganho de 2/√3. Ponto a decidir pelo dono: aplicar ±5 % só ao modo 3 (parafuso puro) e à solda. **Os selos não foram reclassificados.**
+**Aplicação aos casos do selo** (modo comparação; a diferença gravada continua sendo contra o manual EN):
+
+| Caso | Manual EN | Corrigido | CBFEM contra EN | Antes | Agora |
+|---|---|---|---|---|---|
+| tstub-tf10-m4 | 44,46 | 51,34 | +14,5 % | REPROVADO | VALIDADO |
+| tstub-tf10-m3 | 44,46 | 51,34 | +13,9 % | REPROVADO | VALIDADO |
+| tstub-tf20-m4 | 177,85 | 205,36 | +5,2 % | ATENÇÃO | VALIDADO |
+| tstub-tf20-m3 | 177,85 | 205,36 | +4,8 % | VALIDADO | VALIDADO |
+| tstub-tf30-m4 | 304,86 | 317,98 | +6,7 % | ATENÇÃO | VALIDADO |
+
+A chapa de extremidade (`endplate-1linha`, +6,7 %) **não** foi alcançada: a regra é do T-stub. Amostras do livro fora do domínio do selo continuam INDICATIVAS. Pelos valores da 1.14b, **as 31 amostras cabem na faixa** (a menor contra o manual EN é −2,8 %; a maior contra o corrigido é +4,7 %), contra 23 dentro de ±5 % só do corrigido.
 
 ### 1.17 Base de pilar 1.5: colunas por norma e γ (Adendo 17, 3)
 
@@ -541,11 +550,11 @@ Onde a NBR não cobre, a referência declarada é a EN:
 
 A lista vale para os casos desta memória; não é um levantamento de toda a norma.
 
-### 1.20b Contorno livre: proposta de referência (14/12/2026) — não aplicada
+### 1.20b Contorno livre: referência do modelo — **aprovada pelo dono em 14/12/2026**
 
-Proposta: a referência principal passa a ser o escoamento da seção líquida, An fy/γa1, que é o que o critério de 5 % de deformação com fy representa. **An fy/γa1 não é uma fórmula da NBR 8800 para barra tracionada; é a referência proposta para o modelo.** A ruptura por fu da NBR 8800:2024, 6.5, é verificada à parte, analiticamente.
+A referência principal é o escoamento da seção líquida, An fy/γa1, que é o que o critério de 5 % de deformação com fy representa. **An fy/γa1 é referência do modelo, não fórmula da NBR 8800.** A ruptura por fu da NBR 8800:2024, 6.5, é verificada à parte, analiticamente.
 
-| Caso | An fy/γa1 (kN) | CBFEM (kN) | Diferença | Classe proposta | Ruptura NBR 6.5 (kN) | CBFEM / ruptura | Verificação analítica |
+| Caso | An fy/γa1 (kN) | CBFEM (kN) | Diferença | Classe | Ruptura NBR 6.5 (kN) | CBFEM / ruptura | Verificação analítica |
 |---|---|---|---|---|---|---|---|
 | Janela 40, S355 | 258,18 | 265,00 | +2,6 % | VALIDADO | 290,37 | 0,91 | atende (CBFEM abaixo da ruptura) |
 | Janela 40, S235 | 170,91 | 177,68 | +4,0 % | VALIDADO | 213,33 | 0,83 | atende (CBFEM abaixo da ruptura) |
@@ -609,7 +618,7 @@ Sem fórmula de cálculo manual disponível (resultado continua INDICATIVO; nenh
 | Solda em filete (qualquer direção no plano da base) | 1.3 |
 | Emenda parafusada em cisalhamento | 1.4 |
 
-Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **FEITO (Adendo 10, 1.2):** o modelo e o JSON de entrada v3 carregam `typology`, `origin` e a assinatura do gerador; o resultado traz `reference` e `indicative` (falso só com estado `validated`). Estados exibidos: "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" e "INDICATIVO (motivo)". O T-stub tf10 na malha padrão sai como ATENÇÃO (+5,08 %). A tela de Verificação do `cbfem_app` exibe o selo (2.2, feito).
+Texto da tela de Verificação para essas tipologias: "validado contra cálculo manual (caso X)". O status global do módulo só deixa de ser INDICATIVO nessas tipologias; nas demais continua INDICATIVO. **FEITO (Adendo 10, 1.2):** o modelo e o JSON de entrada v3 carregam `typology`, `origin` e a assinatura do gerador; o resultado traz `reference` e `indicative` (falso só com estado `validated`). Estados exibidos: "validado contra cálculo manual (caso X)", "ATENÇÃO (caso X, diferença +5,1 %)" e "INDICATIVO (motivo)". Com a regra de 1.16, os cinco casos de T-stub do selo saem como VALIDADO. A tela de Verificação do `cbfem_app` exibe o selo (2.2, feito).
 
 ### 5.1 Domínio de validade por tipologia (Adendo 10, 1.2)
 O domínio de uma tipologia é a **caixa envolvente** (mínimo e máximo de cada um dos 59 parâmetros; o 59º é a rigidez do apoio) dos seus casos de referência, em `Femdll/src/cbfem/reference_table.inc` (gerado por `cbfem_joint_tests referencia-selo-dados` e conferido por `referencia-selo`). Parâmetro igual em todos os casos é um ponto (o modelo precisa ter exatamente esse valor, com folga relativa de 1e-9). Entram também: número de chapas, parafusos e soldas, direção da força do caso, presença de momento, medida de deformação, limite de deformação, gamas, malha e regra de malha. **A carga não entra na assinatura do gerador, mas entra no domínio** (direção e momento).

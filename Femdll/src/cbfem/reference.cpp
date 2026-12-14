@@ -330,6 +330,12 @@ ReferenceAssessment assessReference(const JointModel &m)
     a.caseId = best->id;
     a.verdict = best->verdict;
     a.differencePercent = best->differencePercent;
+    classifyVerdict(a);
+    return a;
+}
+
+void classifyVerdict(ReferenceAssessment &a)
+{
     if (!a.inDomain) {
         a.reason = "fora do dominio de validacao (" + a.outside.front() + (a.outside.size() > 1 ? " e outros" : "") + ")";
     } else if (a.verdict == "REPROVADO") {
@@ -349,7 +355,6 @@ ReferenceAssessment assessReference(const JointModel &m)
         a.status = "indicative";
         a.reason = "divida de mutacao do selo nao paga (Adendo 11-C); caso " + a.caseId + " com veredito " + a.verdict;
     }
-    return a;
 }
 
 std::string referenceStatusText(const ReferenceAssessment &a)

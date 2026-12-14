@@ -49,6 +49,9 @@ struct ReferenceAssessment {
 
 ReferenceAssessment assessReference(const JointModel &model);
 
+/// Estado e motivo a partir do caso mais proximo (caseId, verdict, differencePercent) e do dominio (inDomain, outside).
+void classifyVerdict(ReferenceAssessment &assessment);
+
 /// Texto de estado para a tela e o memorial (ASCII; a interface acentua).
 std::string referenceStatusText(const ReferenceAssessment &assessment);
 
