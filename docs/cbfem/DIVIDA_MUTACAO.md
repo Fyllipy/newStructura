@@ -88,3 +88,18 @@ Por decisão do dono o selo saiu INDICATIVO (tela, memorial e JSON) até a dívi
 `elements.cpp` (grupo novo `parafuso-lei-limites`): 4 reais mortos; 4 equivalentes: 60 → 61 iterações da bisseção (duas formas), fronteira `elastic <= 1` e `outside(kBeyond) < 2` (a bisseção converge para o mesmo estágio).
 
 `coupling.cpp` (3) e `shell_ep.cpp` (8) seguem como na rodada anterior.
+
+## 14/12/2026, `joint_analysis.cpp` (aberta)
+
+Linhas novas desde `6122a40`: 318 candidatos, 25 mutantes compilaveis, **5 mortos, 20 sobreviventes**.
+Classificacao por leitura do codigo (nao confirmada por teste):
+
+- Equivalentes (4): L114, L131, L690, L756.
+- Sem efeito observavel por teste (1): L253, leitura fora do vetor.
+- Reais, sem teste (15): L95, L104 (recorte do contorno da chapa), L411 (centro do furo guardado no parafuso),
+  L435 (fator direcional da solda no produto), L461, L470 (area tributaria do cordao), L487, L490 (ancoragem
+  RBE3 da solda), L602, L603, L605 (acoplamento rigido do no mestre), L670, L797, L807 (interpolacao no estado
+  limite), L700 (alphaCr menor que 1).
+
+Prioridade sugerida: L435, L602/L603/L605, L461/L470, L700. Este arquivo nao condiciona o selo
+(a condicao vale para `reference.cpp` e `rigidity.cpp`).

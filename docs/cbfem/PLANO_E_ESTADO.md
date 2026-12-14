@@ -144,14 +144,25 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | `198fae9` | 13/12 | CBFEM Fase E: proposta de o host exigir o token por padrão (só registro) |
 | `18ab286` | 13/12 | CBFEM: L1 e L2 (NBR 8800:2024, 6.3.3.3 e 6.3.3.4) e medições 2b e 4a |
 | `b624b1e` | 13/12 | CBFEM: parafuso no modo produto pela NBR 8800:2024 (0,75 Ab; 0,45 ou 0,56) |
+| `c32a7fe` | 14/12 | CBFEM: selo INDICATIVO enquanto a dívida do selo estava aberta |
+| `30446ab` | 14/12 | CBFEM: propostas 1.14b (T-stub), 1.15b (rigidez EN) e 1.20b (contorno livre) |
+| `cc4e42d` | 14/12 | CBFEM: testes para sobreviventes de mutação e medidas de desempenho |
+| `dd23622` | 14/12 | CBFEM: assinatura fixada também com todas as opções ligadas |
+| `5d085d6` | 14/12 | CBFEM: dívida de mutação do selo paga; o selo volta |
+| `296d793` | 14/12 | CBFEM: dívida do selo registrada como paga |
 
 **Testes em `b624b1e` e anteriores:** solver 10/10 (3 lentos pulados); Structura com o módulo ligado 75/75 com o golden; desligado 72/72 (9 pulados) em três rodadas, com uma falha isolada de `TestConnectionMarks` em paralelo, que não se repetiu em 10 execuções sozinho (instabilidade a investigar). Os testes do Structura foram rodados antes de `b624b1e`, que só muda o CBFEM.
+
+**Testes em `296d793` (14/12):** solver 10/10 (3 lentos pulados); Structura com o módulo ligado 75/75 com o golden; desligado 72/72 (9 pulados). `TestConnectionMarks`: 5 execuções isoladas, 5 em paralelo e 240 sob carga (20 ondas de 12), nenhuma falha; a falha única anterior não foi reproduzida e a função que falhou não ficou registrada.
 
 ## Pendências conhecidas
 
 | Pendência | Estado | Onde |
 |---|---|---|
-| Dívida de mutação (selo primeiro) | aberta: rodada de 14/12 feita, 38 sobreviventes; selo ainda não pago | `DIVIDA_MUTACAO.md` |
+| Dívida de mutação do selo (`reference.cpp`, `rigidity.cpp`) | paga em 14/12 (1 sobrevivente equivalente) | `DIVIDA_MUTACAO.md` |
+| Dívida de mutação de `joint_analysis.cpp` | aberta: 25 mutantes, 20 sobreviventes, 15 reais (leitura, sem teste) | `DIVIDA_MUTACAO.md` |
+| Desempenho antes da L4 | medido; nenhum parâmetro mudado; propostas A a E aguardam o dono | `DESEMPENHO.md` |
+| Propostas T-stub, rigidez EN e contorno livre | aguardam o dono | `CASOS_REFERENCIA.md`, 1.14b, 1.15b, 1.20b |
 | My fora do centro não converge | aberta (R2) | `CASOS_REFERENCIA.md`, 4 |
 | Base de pilar (1.5): Simpson 5, −5,35 % com alavanca (EN, referência principal); governa a placa no CBFEM e a alma no manual. Pico no pé da solda 7,63 %, furo 0,04 % | aberta: contato de topo é decisão do dono | `CASOS_REFERENCIA.md`, 1.10, 1.13 e 1.17 |
 | Contorno livre | aberta (C3) | `CONTORNO_LIVRE.md` |
