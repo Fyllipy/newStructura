@@ -78,6 +78,8 @@ O caso 1.3 gira só a linha do cordão e carrega sempre na normal à base: **nã
 
 **Achado (modo comparação).** O modelo aplica sqrt(σ² + 3τ²) ≤ fu/(β γM2) nos eixos da chapa (normal à base), não no plano da garganta. Para tração normal isso dá fu a L/(β γM2) = 1,41 vez o método direcional da EN 4.5.3.2 e 1,70 vez o simplificado (4.5.3.3): **contra a segurança**. O modo produto (NBR, sem fator direcional) não é afetado. Nos casos de T-stub a solda não governa. Nada foi mudado: corrigir altera resultados e depende do dono. O teste só mede esse valor, não o fixa.
 
+**Diagnóstico (14/12/2026, sem mudar parâmetro).** `WeldElement` calcula σ e τ nos eixos da interface (σ na normal à chapa de base, τ no plano dela), com a área a·L. A EN 4.5.3.2 define σ⊥ e τ⊥ no **plano da garganta**, a 45°: para uma força por comprimento (n, t, l), σ⊥ e τ⊥ = (n ± t)/(√2 a) e τ∥ = l/a. Carga normal: a EN dá √(1+3)·n/(√2 a) = √2 n/a; o modelo usa n/a. Previsto pelo modelo: fu a L/(β γ) = 40,42 kN (medido 39,62); EN: 40,42/√2 = 28,58. Pela mesma conta (não medido), a carga transversal no plano da base é o oposto: o modelo usa √3 t/a contra √2 t/a da EN, a favor da segurança. Longitudinal coincide. No modo produto o critério é o módulo da tensão, que não muda com a rotação dos eixos. Correção a aprovar: decompor no plano da garganta (rotação de 45° em torno da linha do cordão, com o lado do filete). **Até lá a comparação da solda sai INDICATIVA** (selo e premissa do memorial).
+
 **Haste alta.** Com a haste de 80 mm no lugar de 30 mm, o produto longitudinal dá 18,29 kN (−5,7 %), igual nas duas malhas; a introdução da carga deixa tensões normais no cordão. A causa não foi isolada além disso.
 
 ### 1.4 Emenda parafusada em cisalhamento (EN 1993-1-8, Tab. 3.4)
@@ -529,7 +531,7 @@ Com janela, o CBFEM fica entre o escoamento e a ruptura da seção líquida: o c
 | oblíquo no plano | 107,22 | 107,30 (+0,06 %) | 107,23 |
 | 45° com o plano de corte | 130,04 | 130,12 (+0,06 %) | 130,04 |
 
-**Várias cargas.** Cada carga tem o seu nó mestre; o fator é comum. Recusadas: duas cargas na mesma borda ou sobre um mesmo nó. **Manual:** duas hastes soldadas independentes na mesma base (a = 3, L = 30, fw = 485): Rd = 0,6·485·3·30/1,35 = 19,40 kN por cordão; fator = 19,40 kN sobre a maior carga. A referência do plano (viga contínua e portal) **não** foi usada: ela exige a junta entre chapas da L3. O cálculo manual desta parte e o teste foram escritos antes do código, mas a fase vermelha **não foi executada** (antes do código o caso era recusado com "uma carga por caso").
+**Várias cargas.** Cada carga tem o seu nó mestre; o fator é comum. Recusadas: duas cargas na mesma borda ou sobre um mesmo nó. **Manual:** duas hastes soldadas independentes na mesma base (a = 3, L = 30, fw = 485): Rd = 0,6·485·3·30/1,35 = 19,40 kN por cordão; fator = 19,40 kN sobre a maior carga. A referência do plano (viga contínua e portal) **não** foi usada: ela exige a junta entre chapas da L3. O cálculo manual desta parte e o teste foram escritos antes do código; a fase vermelha **não foi executada na época**. Feita depois (15/12/2026), repondo na cópia de build a recusa antiga "uma carga por caso": `varias-cargas` com **15 falhas** (os quatro casos sem resultado, fator 0 contra 1,94); com o código atual, nenhuma.
 
 | Caso | Fator | Manual | Governa | Equilíbrio forças / momentos |
 |---|---|---|---|---|
@@ -540,7 +542,79 @@ Com janela, o CBFEM fica entre o escoamento e a ruptura da seção líquida: o c
 
 No patamar plástico com dois cordões, o Newton alternava carga e descarga e rejeitava passos com resíduo de 2e-6 N. Com várias cargas, o passo vale quando o resíduo está abaixo de 1/1000 da tolerância, sem os critérios de correção e de energia (`residualAlone = 1e-3`). Casos de carga única: saída hexadecimal dos casos de referência idêntica à anterior (809 linhas, 0 diferentes).
 
-**ACHADO ABERTO: equilíbrio de momentos não fecha em parafuso com cortante.** Na emenda parafusada o resíduo de momento é 0,5 (relativo a força × vão) e é igual ao binário dos parafusos (−3,86e6; 5,15e6 N·mm; o resto soma 0,06 N·mm). `BoltElement` mede o deslizamento entre os planos médios das chapas sem usar as rotações: o cortante passa de um plano ao outro sem o binário F·d, e uma rotação de corpo rígido do conjunto produz deslizamento falso. O defeito é anterior à L2b (vale desde os primeiros casos com parafuso ao cisalhamento). **Veredito da L2b: cordões VALIDADO; ligação parafusada com cortante REPROVADO no requisito de equilíbrio nos seis graus de liberdade.** O efeito na resistência e na rigidez não foi medido.
+**ACHADO ABERTO: equilíbrio de momentos não fecha em parafuso com cortante.** Na emenda parafusada o resíduo de momento é 0,5 (relativo a força × vão) e é igual ao binário dos parafusos (−3,86e6; 5,15e6 N·mm; o resto soma 0,06 N·mm). `BoltElement` mede o deslizamento entre os planos médios das chapas sem usar as rotações: o cortante passa de um plano ao outro sem o binário F·d, e uma rotação de corpo rígido do conjunto produz deslizamento falso. O defeito é anterior à L2b (vale desde os primeiros casos com parafuso ao cisalhamento). **Veredito da L2b: cordões VALIDADO; ligação parafusada com cortante REPROVADO no requisito de equilíbrio nos seis graus de liberdade.** O efeito na resistência e na rigidez não foi medido. **Corrigido em 14/12/2026: ver 1.23.**
+
+### 1.23 Parafuso: deslizamento medido num plano de corte comum (autorizado pelo dono em 14/12/2026)
+
+`cbfem_joint_tests parafuso-momento parafuso-chapas varias-cargas folga`.
+
+**Correção.** Em parafuso que liga duas chapas, cada lado passa a ser levado ao plano de corte comum (meio caminho entre as faces em contato) antes da subtração: `u + θ × (h·a)`, h = distância do plano médio daquele lado ao plano de corte, a = eixo do parafuso. Parafuso em chapa única sobre apoio não tem cisalhamento e não muda (T-stubs, bases, chapa de extremidade): inalterado por construção.
+
+**Manual.** (1) Duas chapas com contato, F = 20 kN na direção v aplicada em (180, 40, 20), planos médios distantes d = 20: a reação em momento é F × vão, M = (F·d, 0, −F·180) = (20F, 0, −180F) N·mm. (2) Giro de corpo rígido, u = U + W × X e rotação W: deslizamento e alongamento nulos, força zero.
+
+**Fase vermelha (antes do código).** Sem contato: M = (0; 0; −4,708e6), faltando o binário 523132 N·mm, erro relativo de momento 0,167; giro rígido com forças de até 100 N. Com o contato e o elemento antigo: binário 0 e equilíbrio 0,167. (O erro 0,5 citado na 1.22 é o da emenda em tração, outra geometria.) Depois: M = (507049; 0; −4,563e6), igual ao manual; giro rígido ~1e-12 N; emenda parafusada em várias cargas com erro de momento 2e-9 (antes 0,5).
+
+**Emenda excêntrica: limite estático.** O binário F·d só fecha com tração nos parafusos: cada chapa leva F·10 em relação ao plano de corte e o braço do contato é no máximo 30, logo tração por parafuso ≥ F/6 e, pela interação linear EN (Fv = 60,29 kN, Ft = 90,43 kN), F ≤ 104,1 kN (estimativa com pressão triangular: 97,4 kN). O elemento antigo dava 119,5 kN com tração zero, **acima do limite estático (contra a segurança)**. O corrigido dá 95,2 kN, com tração média de 26,45 kN.
+
+**Antes × depois** (capacidade = fator no limite × carga; rigidez secante a 2/3 da capacidade de cada análise):
+
+| Caso | Comparação antes (kN) | depois | Δ | Produto antes (kN) | depois | Δ | Δ rigidez inicial (comp. / prod.) | Δ rigidez secante (comp. / prod.) |
+|---|---|---|---|---|---|---|---|---|
+| 1.4 emenda 2xM16 | 119,54 | 120,11 | +0,5 % | 107,31 | 107,31 | 0 | 0 | 0 / -0,5 % |
+| 1.18 contato borda lf 6 | 117,91 | 115,31 | -2,2 % | 21,41 | 21,41 | 0 | 0 | -2,6 % / -0,1 % |
+| 1.18 contato entre furos lf 12 | 134,75 | 132,21 | -1,9 % | 42,71 | 42,71 | 0 | 0 | -2,5 % / -1,0 % |
+| 1.18 45 graus | 134,98 | 135,17 | +0,1 % | 130,04 | 130,04 | 0 | +2,1 % | +1,6 % / +2,5 % |
+| 1.4 emenda excêntrica com contato | 119,54 | 95,20 | -20,4 % | 107,31 | 101,80 | -5,1 % | 0 | -25,3 % / -13,6 % |
+| chapa de extremidade | 58,43 | 58,43 | 0 | 51,47 | 51,47 | 0 | 0 | 0 |
+| 1.5 base tp30 | 65,81 | 65,81 | 0 | 63,18 | 63,18 | 0 | 0 | 0 |
+| 1.5 base tp20 | 41,14 | 41,14 | 0 | 37,62 | 37,62 | 0 | 0 | 0 |
+| 1.9 T1 | 191,49 | 191,49 | 0 | 186,41 | 186,41 | 0 | 0 | 0 |
+| 1.9 T2 | 136,60 | 136,60 | 0 | 131,59 | 131,59 | 0 | 0 | 0 |
+| 1.12 compressão e = 150 | 242,38 | 242,38 | 0 | 213,50 | 213,50 | 0 | 0 | 0 |
+| 1.12 compressão e = 300 | 86,48 | 86,48 | 0 | 82,15 | 82,15 | 0 | 0 | 0 |
+| 1.12 tração e = 150 | 83,42 | 83,42 | 0 | 80,30 | 80,30 | 0 | 0 | 0 |
+| 1.12 compressão centrada | sem convergência | sem convergência | — | 772,61 | 772,61 | 0 | — / 0 | — / 0 |
+| T-stub tf10 | 12,73 | 12,73 | 0 | 11,62 | 11,62 | 0 | 0 | 0 |
+| T-stub tf12 | 18,19 | 18,19 | 0 | 16,62 | 16,62 | 0 | 0 | 0 |
+| T-stub tf15 | 28,02 | 28,02 | 0 | 25,63 | 25,63 | 0 | 0 | 0 |
+| T-stub tf20 | 46,77 | 46,77 | 0 | 43,15 | 43,15 | 0 | 0 | 0 |
+| T-stub tf25 | 74,01 | 74,01 | 0 | 68,29 | 68,29 | 0 | 0 | 0 |
+| T-stub tf30 | 81,33 | 81,33 | 0 | 78,47 | 78,47 | 0 | 0 | 0 |
+| T-stub tf35 | 90,62 | 90,62 | 0 | 86,92 | 86,92 | 0 | 0 | 0 |
+| T-stub tf40 | 101,48 | 101,48 | 0 | 96,60 | 96,60 | 0 | 0 | 0 |
+| T-stub tf45 | 101,26 | 101,26 | 0 | 100,17 | 100,17 | 0 | 0 | 0 |
+| T-stub tf50 | 101,56 | 101,56 | 0 | 99,96 | 99,96 | 0 | 0 | 0 |
+| T-stub M16 8.8 | 40,89 | 40,89 | 0 | 39,16 | 39,16 | 0 | 0 | 0 |
+| T-stub M20 8.8 | 54,57 | 54,57 | 0 | 52,68 | 52,68 | 0 | 0 | 0 |
+| T-stub M24 8.8 | 69,51 | 69,51 | 0 | 63,79 | 63,79 | 0 | 0 | 0 |
+| T-stub M27 8.8 | 70,58 | 70,58 | 0 | 65,05 | 65,05 | 0 | 0 | 0 |
+| T-stub M24 4.8 | 44,01 | 44,01 | 0 | 42,25 | 42,25 | 0 | 0 | 0 |
+| T-stub M24 5.8 | 50,72 | 50,72 | 0 | 48,86 | 48,86 | 0 | 0 | 0 |
+| T-stub M24 6.8 | 57,48 | 57,48 | 0 | 55,54 | 55,54 | 0 | 0 | 0 |
+| T-stub M24 10.9 | 71,58 | 71,58 | 0 | 66,20 | 66,20 | 0 | 0 | 0 |
+| T-stub w110 | 74,79 | 74,79 | 0 | 55,82 | 55,82 | 0 | 0 | 0 |
+| T-stub w150 | 50,15 | 50,15 | 0 | 46,36 | 46,36 | 0 | 0 | 0 |
+| T-stub w200 | 34,44 | 34,44 | 0 | 31,68 | 31,68 | 0 | 0 | 0 |
+| T-stub w240 | 27,25 | 27,25 | 0 | 25,02 | 25,02 | 0 | 0 | 0 |
+| T-stub b100 | 79,27 | 79,27 | 0 | 55,82 | 55,82 | 0 | 0 | 0 |
+| T-stub b250 | 116,50 | 116,50 | 0 | 86,69 | 86,69 | 0 | 0 | 0 |
+| T-stub b300 | 120,86 | 120,86 | 0 | 91,23 | 91,23 | 0 | 0 | 0 |
+| T-stub b400 | 125,62 | 125,62 | 0 | 94,96 | 94,96 | 0 | 0 | 0 |
+| T-stub tf30 M20 8.8 | 64,04 | 64,04 | 0 | 61,42 | 61,42 | 0 | 0 | 0 |
+| T-stub tf30 M20 10.9 | 73,67 | 73,67 | 0 | 70,95 | 70,95 | 0 | 0 | 0 |
+| T-stub tf30 M24 10.9 | 95,22 | 95,22 | 0 | 92,14 | 92,14 | 0 | 0 | 0 |
+| T-stub tf30 M27 8.8 | 98,28 | 98,28 | 0 | 93,26 | 93,26 | 0 | 0 | 0 |
+| T-stub tf30 M27 10.9 | 107,28 | 107,28 | 0 | 99,11 | 99,11 | 0 | 0 | 0 |
+
+**Efeito na resistência.** Nenhum nos 31 T-stubs, nas bases de pilar e na chapa de extremidade. Emenda em cisalhamento (1.4): +0,5 % na comparação (diferença contra o manual de −0,86 % para −0,38 %) e nada no produto. 1.18 com contato de borda: −1,9 % a −2,2 % na comparação (governa a chapa), nada no produto (governa a pressão de contato). Emenda excêntrica: **−20,4 % na comparação e −5,1 % no produto**; o valor antigo era contra a segurança.
+
+**Efeito na rigidez.** Inicial inalterada, salvo o 2 × M16 a 45° (+2,1 %). Secante: emenda excêntrica −25 % (comparação) e −14 % (produto); 1.18 com contato de borda até −2,5 %; 45° +1,6 % (comparação) e +2,5 % (produto). Rigidez dos T-stubs (1.15b) inalterada.
+
+**1.12, compressão centrada no modo comparação:** não converge, antes e depois; não vem desta correção.
+
+**Critério de convergência (item 4).** Com o elemento corrigido, `loadFloor` de volta a 0 e também 1e-3 (resíduo contra 1/1000 da carga): o furo 18 continua sem convergir nos três carregamentos. Confirmada a hipótese do **arredondamento** (dentro da folga as forças são da ordem de 1 N), e não a do defeito do parafuso. `loadFloor = 1e-2` permanece, só nos casos com folga e esforços combinados.
+
+**Selos.** Todo modelo com parafuso sai INDICATIVO, "a revalidar", até o dono aprovar esta tabela (`kBoltSealsApproved = false`). Nenhum veredito foi reclassificado e o registro dos casos não mudou.
 
 ## 2. Resultados
 

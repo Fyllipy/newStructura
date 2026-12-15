@@ -48,6 +48,7 @@ struct JointCaseResult {
     double maxPlateStrain {0.0};
     double equilibriumError {0.0};
     double momentEquilibriumError {0.0};
+    fem::Vec3 supportForce {fem::Vec3::Zero()}, supportMoment {fem::Vec3::Zero()};
     double alphaCr {0.0};   ///< fator critico da flambagem linear sobre as cargas; 0 = nao calculado ou sem compressao
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
@@ -79,6 +80,8 @@ struct JointResult {
     /// |soma dos momentos externos| / (|F| vao + |M|), so com esforcos combinados; -1 = nao calculado. O parafuso entre planos afastados
     /// transmite cortante sem o binario correspondente, e isso aparece aqui.
     double momentEquilibriumError {0.0};
+    /// Resultante e momento (na origem) das reacoes dos apoios e do chao, so com esforcos combinados.
+    fem::Vec3 supportForce {fem::Vec3::Zero()}, supportMoment {fem::Vec3::Zero()};
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
     std::vector<JointWeldResult> welds;

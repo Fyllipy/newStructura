@@ -255,12 +255,17 @@ BoltResponse boltResponse(const BoltLaw &law, double elongation, double slip)
     return out;
 }
 
-BoltElement::BoltElement(const std::vector<int> &headNodes, const std::vector<int> &nutNodes, const fem::Vec3 &axis, const BoltLaw &law)
+BoltElement::BoltElement(const std::vector<int> &headNodes, const std::vector<int> &nutNodes, const fem::Vec3 &axis, const BoltLaw &law,
+                         const std::optional<std::array<double, 2>> &shearPlane)
     : m_heads(static_cast<int>(headNodes.size())), m_nuts(static_cast<int>(nutNodes.size())), m_axis(axis.normalized()), m_law(law)
 {
+    if (shearPlane) {
+        m_stride = 6;
+        m_lever = *shearPlane;
+    }
     for (const auto *set : {&headNodes, &nutNodes}) {
         for (int node : *set) {
-            for (int d = 0; d < 3; ++d) {
+            for (int d = 0; d < m_stride; ++d) {
                 dofs.push_back(6 * node + d);
             }
         }
@@ -274,7 +279,13 @@ void BoltElement::evaluate(const Eigen::VectorXd &u, const Stage &stage, Element
     Eigen::MatrixXd b = Eigen::MatrixXd::Zero(3, size);
     for (int i = 0; i < m_heads + m_nuts; ++i) {
         const double weight = i < m_heads ? 1.0 / m_heads : -1.0 / m_nuts;
-        b.block<3, 3>(0, 3 * i) = weight * Eigen::Matrix3d::Identity();
+        b.block<3, 3>(0, m_stride * i) = weight * Eigen::Matrix3d::Identity();
+        if (m_stride == 6) {   // theta x (h a) = -(h a) x theta; nao entra na parcela axial
+            const fem::Vec3 r = m_lever[i < m_heads ? 0 : 1] * m_axis;
+            Eigen::Matrix3d skew;
+            skew << 0.0, -r.z(), r.y(), r.z(), 0.0, -r.x(), -r.y(), r.x(), 0.0;
+            b.block<3, 3>(0, m_stride * i + 3) = -weight * skew;
+        }
     }
     const fem::Vec3 relative = b * u;
     const double axial = relative.dot(m_axis);

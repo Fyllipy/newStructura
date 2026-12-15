@@ -161,12 +161,18 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 
 **L2b (14/12):** solver 10/10 (3 lentos pulados); Structura desligado 72/72 (9 pulados) e ligado com golden 75/75. A etapa **parou no equilíbrio de momentos do parafuso com cortante** (`CASOS_REFERENCIA.md`, 1.22); L3 a L6 não foram iniciadas.
 
+**Correção do parafuso (14–15/12):** o deslizamento passa a ser medido num plano de corte comum (`CASOS_REFERENCIA.md`, 1.23); o equilíbrio de momentos da L2b fecha. L3 não iniciada.
+
+**Selos "a revalidar":** todos os casos com parafuso (T-stubs, chapa de extremidade, emendas, base de pilar) até o dono aprovar a tabela da 1.23. Sem reclassificação.
+
 ## Pendências conhecidas
 
 | Pendência | Estado | Onde |
 |---|---|---|
 | Dívida de mutação do selo (`reference.cpp`, `rigidity.cpp`) | paga em 14/12 (1 sobrevivente equivalente) | `DIVIDA_MUTACAO.md` |
 | Dívida de mutação de `joint_analysis.cpp` | aberta: 25 mutantes, 20 sobreviventes, 15 reais (leitura, sem teste) | `DIVIDA_MUTACAO.md` |
+| Aprovar a tabela antes × depois do parafuso e liberar os selos | aguarda o dono | `CASOS_REFERENCIA.md`, 1.23 |
+| Solda no modo comparação (INDICATIVA): rotação para o plano da garganta | diagnosticada; aguarda o dono | `CASOS_REFERENCIA.md`, 1.3b |
 | Desempenho antes da L4 | medido; nenhum parâmetro mudado; propostas A a E aguardam o dono | `DESEMPENHO.md` |
 | Propostas T-stub, rigidez EN e contorno livre | aguardam o dono | `CASOS_REFERENCIA.md`, 1.14b, 1.15b, 1.20b |
 | My fora do centro não converge | aberta (R2) | `CASOS_REFERENCIA.md`, 4 |

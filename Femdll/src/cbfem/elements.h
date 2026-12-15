@@ -4,6 +4,7 @@
 #include "shell_ep.h"
 
 #include <array>
+#include <optional>
 
 /// Elementos do motor: casca, contato no-no e parafuso. Unidades coerentes do chamador (N, mm, MPa).
 namespace cbfem {
@@ -114,7 +115,11 @@ constexpr double kGapRegularization = 1e-4;
 
 class BoltElement : public Element {
 public:
-    BoltElement(const std::vector<int> &headNodes, const std::vector<int> &nutNodes, const fem::Vec3 &axis, const BoltLaw &law);
+    /// `shearPlane` (duas chapas com cisalhamento): distancia, ao longo do eixo e com sinal, do plano medio dos nos da cabeca e dos da porca
+    /// ate o plano de corte comum. Cada lado leva o seu deslocamento ate la (u + rotacao x braco): sem isso um giro de corpo rigido produz
+    /// deslizamento e o cortante passa de uma chapa a outra sem o binario F x d.
+    BoltElement(const std::vector<int> &headNodes, const std::vector<int> &nutNodes, const fem::Vec3 &axis, const BoltLaw &law,
+                const std::optional<std::array<double, 2>> &shearPlane = std::nullopt);
     void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
     bool symmetricTangent() const override { return m_law.shearStiffness <= 0.0; }
     bool requiresPreloadPhase() const override { return m_law.preload > 0.0; }
@@ -127,7 +132,8 @@ public:
     const fem::Vec3 &slipDirection() const { return m_slip; }
 
 private:
-    int m_heads, m_nuts;
+    int m_heads, m_nuts, m_stride {3};
+    std::array<double, 2> m_lever {0.0, 0.0};   // braco ate o plano de corte: cabeca, porca
     fem::Vec3 m_axis;
     BoltLaw m_law;
     BoltResponse m_last;

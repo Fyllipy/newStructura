@@ -331,6 +331,15 @@ ReferenceAssessment assessReference(const JointModel &m)
     a.verdict = best->verdict;
     a.differencePercent = best->differencePercent;
     classifyVerdict(a);
+    if (a.status != "indicative") {
+        if (!kBoltSealsApproved && !m.boltGroups.empty()) {
+            a.status = "indicative";
+            a.reason = "a revalidar: elemento de parafuso corrigido em 14/12/2026; caso " + a.caseId + " com veredito " + a.verdict;
+        } else if (m.criterion.mode == DesignMode::Comparison && !m.welds.empty()) {
+            a.status = "indicative";
+            a.reason = "comparacao da solda em revisao (14/12/2026); caso " + a.caseId + " com veredito " + a.verdict;
+        }
+    }
     return a;
 }
 

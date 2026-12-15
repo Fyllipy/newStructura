@@ -317,6 +317,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         out.assumptions.push_back("contato " + c.id + ": penalidade E A / t vezes " + text("%g", c.penaltyFactor.value_or(1.0)) + ", sem atrito");
     }
 
+    if (!product && !model.welds.empty()) {
+        out.assumptions.push_back("solda no modo comparacao: INDICATIVA ate a revisao do metodo direcional (14/12/2026); o modo produto nao e afetado");
+    }
     // parafusos
     bool bearingDeclared = false;
     for (const auto &g : model.boltGroups) {
@@ -406,7 +409,15 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             law.c1 = *g.c1;
             law.c2 = *g.c2;
             law.preload = share * preload;
-            auto element = std::make_unique<BoltElement>(head, nut, boltAxis, law);
+            // duas chapas com cisalhamento: os dois lados sao comparados no plano de corte comum, a meio caminho entre as faces em contato
+            std::optional<std::array<double, 2>> shearPlane;
+            if (twoPlates) {
+                const Plate &second = model.plates[other];
+                const double headAt = plate.origin.dot(boltAxis), nutAt = second.origin.dot(boltAxis);
+                const double common = 0.5 * ((headAt - 0.5 * *plate.thickness) + (nutAt + 0.5 * *second.thickness));
+                shearPlane = std::array<double, 2> {common - headAt, common - nutAt};
+            }
+            auto element = std::make_unique<BoltElement>(head, nut, boltAxis, law, shearPlane);
             const fem::Vec3 centre = plate.origin + g.positions[k].first * plate.axisU + g.positions[k].second * plate.axisV;
             fe.bolts.push_back({element.get(), g.id, static_cast<int>(k), share, head.front(), centre - 0.5 * *g.gripLength * boltAxis, walls});
             analysis.elements.push_back(std::move(element));
@@ -861,13 +872,14 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     if (out.solver.u.size() && combined) {
         // equilibrio vetorial nos tres eixos: resultante transmitida pelo mestre + apoios + contatos + parafusos
         const Eigen::VectorXd &u = out.solver.u;
-        fem::Vec3 applied = fem::Vec3::Zero(), others = fem::Vec3::Zero(), moment = fem::Vec3::Zero();
+        fem::Vec3 applied = fem::Vec3::Zero(), others = fem::Vec3::Zero(), moment = fem::Vec3::Zero(), appliedMoment = fem::Vec3::Zero();
         double forceScale = 0.0, momentScale = 0.0;
         for (std::size_t k = 0; k < masters.size(); ++k) {
             const fem::Vec3 f = out.solver.internal.segment<3>(6 * masters[k]), m = out.solver.internal.segment<3>(6 * masters[k] + 3);
             applied += f;
             forceScale += f.norm();
             moment += points[k].cross(f) + m;
+            appliedMoment += points[k].cross(f) + m;
             momentScale += f.norm() * span + m.norm();
         }
         bool momentKnown = true;   // apoio ou elemento preso ao chao em no virtual nao tem posicao: momento nao e calculado
@@ -926,6 +938,8 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         const double scale = std::max({forceScale, out.solver.factor * momentSum / span, 1e-12});
         out.equilibriumError = (applied + others).norm() / scale;
         out.momentEquilibriumError = momentKnown ? moment.norm() / std::max(momentScale, 1e-12) : -1.0;
+        out.supportForce = others;
+        out.supportMoment = moment - appliedMoment;
     } else if (out.solver.u.size()) {
         // equilibrio na direcao da carga: garra + apoios + contatos + parafusos tem de se anular
         double applied = 0.0, others = 0.0;
@@ -1056,6 +1070,8 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         r.maxPlateStrain = each[c].maxPlateStrain;
         r.equilibriumError = each[c].equilibriumError;
         r.momentEquilibriumError = each[c].momentEquilibriumError;
+        r.supportForce = each[c].supportForce;
+        r.supportMoment = each[c].supportMoment;
         r.alphaCr = each[c].alphaCr;
         r.curve = each[c].curve;
         r.bolts = each[c].bolts;

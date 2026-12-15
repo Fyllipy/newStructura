@@ -128,3 +128,32 @@ Restam 8 reais sem teste: L95, L104, L411, L487, L490, L670, L797, L807. Eles po
 | `momentKnown = false` para `true` | caminho defensivo (apoio em nó sem posição), não alcançado |
 | rotação da curva com momento nulo (`> 0` para `>= 0`) | **sem teste**: só a marca de rotação da curva |
 
+## `joint_analysis.cpp`: os 8 reais sem teste (registro de 14/12/2026)
+
+Linhas da versão `9d7b020`. Todos identificados por leitura e sobreviventes na rodada de 25; nenhum foi conferido contra os grupos lentos.
+
+| Linha | O que o mutante toca |
+|---|---|
+| L95 | recorte do contorno da chapa |
+| L104 | recorte do contorno da chapa |
+| L411 | centro do furo guardado no parafuso |
+| L487 | ancoragem RBE3 da solda |
+| L490 | ancoragem RBE3 da solda |
+| L670 | interpolação no estado limite |
+| L797 | interpolação no estado limite |
+| L807 | interpolação no estado limite |
+
+## Correção do parafuso (15/12/2026): linhas novas e as 5 sobreviventes da L2b
+
+25 mutantes (20 das linhas novas de `elements.cpp`, `joint_analysis.cpp` e `reference.cpp`; A2, A3, J8, J13 e J14 da L2b). Primeira rodada: 15 mortos, 10 sobreviventes. Com testes novos (giro rígido com eixo inclinado, cortante com momento aplicado, ausência da ressalva da solda no modo produto) morrem também E6, C5 e C8: **18 mortos, 7 sobreviventes**. A3 e J14, sobreviventes na L2b, agora morrem.
+
+| Sobrevivente | Mutação | Situação |
+|---|---|---|
+| A2 | `residualAlone > 0` por `>= 0` | equivalente |
+| R2 | `&&` por `\|\|` na ressalva da solda do selo | equivalente hoje: os casos do selo têm parafuso, e esse ramo vem antes |
+| R4 | `==` por `!=` no modo da mesma ressalva | equivalente hoje, pelo mesmo motivo |
+| C2 | posição do plano de corte comum (meia espessura da chapa da cabeça com sinal trocado) | **real, sem teste**: o equilíbrio fecha com qualquer plano comum; só muda a repartição do binário entre as chapas quando as rotações diferem. Falta um manual com essa repartição |
+| C7 | reação em momento não copiada no caminho de vários casos | real, sem teste (só diagnóstico) |
+| J8 | escala do erro de momento | real, sem teste |
+| J13 | `momentKnown` | real, sem teste |
+
