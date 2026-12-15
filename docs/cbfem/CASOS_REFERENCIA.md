@@ -513,6 +513,35 @@ Chapa 240 × 120 × 10 mm, modo produto, malha 5 mm. Grupo `contorno-tracao`.
 
 Com janela, o CBFEM fica entre o escoamento e a ruptura da seção líquida: o critério de 5 % de deformação com fy não enxerga a ruptura por fu. O desvio é a favor da segurança. O veredito de modo de falha não se aplica da mesma forma, e a classificação acima é só pela resistência.
 
+### 1.22 Nó inteiro, L2b: folga do furo e várias cargas por caso (14/12/2026)
+
+`cbfem_joint_tests folga varias-cargas`.
+
+**Manual, folga.** A folga do furo não muda a resistência. Emenda com 2 parafusos M16, plano de corte único: Fv,Rd = 0,45·201,06·800/1,35 = 53,62 kN por parafuso, 2·Fv,Rd = **107,23 kN**; força a 45° com o plano de corte (parcela axial sem cortante): **130,04 kN**.
+
+**Fase vermelha (antes do código):** furo 18 sem convergência nos 3 carregamentos ("sem convergencia no menor passo"); furo 16 convergia.
+
+**Causa e escolha.** Dentro da folga as forças são da ordem de 1 N, e o arredondamento do elo rígido (1e-4 N) ficava acima da tolerância relativa. Não é falta de rigidez. Nenhuma das três opções cogitadas foi usada (protensão não fecha folga ao cisalhamento sem atrito; encostar por deslocamento exige saber a direção; rigidez de estabilização altera a força). Ficou um **critério numérico**: nos casos com folga e esforços combinados, o resíduo é comparado com pelo menos 1/100 da carga do caso (`loadFloor = 1e-2`). Com 1/1000 o cisalhamento oblíquo no plano não convergia. O modelo não muda.
+
+| Carregamento | Furo 16 | Furo 18 | Manual |
+|---|---|---|---|
+| cisalhamento puro | 107,23 | 107,31 (+0,08 %) | 107,23 |
+| oblíquo no plano | 107,22 | 107,30 (+0,06 %) | 107,23 |
+| 45° com o plano de corte | 130,04 | 130,12 (+0,06 %) | 130,04 |
+
+**Várias cargas.** Cada carga tem o seu nó mestre; o fator é comum. Recusadas: duas cargas na mesma borda ou sobre um mesmo nó. **Manual:** duas hastes soldadas independentes na mesma base (a = 3, L = 30, fw = 485): Rd = 0,6·485·3·30/1,35 = 19,40 kN por cordão; fator = 19,40 kN sobre a maior carga. A referência do plano (viga contínua e portal) **não** foi usada: ela exige a junta entre chapas da L3. O cálculo manual desta parte e o teste foram escritos antes do código, mas a fase vermelha **não foi executada** (antes do código o caso era recusado com "uma carga por caso").
+
+| Caso | Fator | Manual | Governa | Equilíbrio forças / momentos |
+|---|---|---|---|---|
+| duas trações iguais | 1,9400 | 1,9400 | weld:c2 | 3e-11 / 2e-11 |
+| opostas (soma nula) | 1,9400 | 1,9400 | weld:c | 1e-11 / 1e-11 |
+| segunda com metade | 1,9400 | 1,9400 | weld:c | 5e-11 / 3e-11 |
+| primeira com metade | 1,9400 | 1,9400 | weld:c2 | 3e-11 / 2e-11 |
+
+No patamar plástico com dois cordões, o Newton alternava carga e descarga e rejeitava passos com resíduo de 2e-6 N. Com várias cargas, o passo vale quando o resíduo está abaixo de 1/1000 da tolerância, sem os critérios de correção e de energia (`residualAlone = 1e-3`). Casos de carga única: saída hexadecimal dos casos de referência idêntica à anterior (809 linhas, 0 diferentes).
+
+**ACHADO ABERTO: equilíbrio de momentos não fecha em parafuso com cortante.** Na emenda parafusada o resíduo de momento é 0,5 (relativo a força × vão) e é igual ao binário dos parafusos (−3,86e6; 5,15e6 N·mm; o resto soma 0,06 N·mm). `BoltElement` mede o deslizamento entre os planos médios das chapas sem usar as rotações: o cortante passa de um plano ao outro sem o binário F·d, e uma rotação de corpo rígido do conjunto produz deslizamento falso. O defeito é anterior à L2b (vale desde os primeiros casos com parafuso ao cisalhamento). **Veredito da L2b: cordões VALIDADO; ligação parafusada com cortante REPROVADO no requisito de equilíbrio nos seis graus de liberdade.** O efeito na resistência e na rigidez não foi medido.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.

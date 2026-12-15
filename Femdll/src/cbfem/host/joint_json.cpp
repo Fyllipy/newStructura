@@ -715,6 +715,7 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
     j["governing"] = {{"component", r.governingComponent}};
     j["initialStiffness"] = r.initialStiffness;
     j["equilibriumError"] = r.equilibriumError;
+    j["momentEquilibriumError"] = r.momentEquilibriumError;
     j["curve"] = curveJson(r.curve);
     j["bolts"] = Json::array();
     for (const auto &b : r.bolts) {

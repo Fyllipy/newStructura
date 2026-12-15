@@ -115,3 +115,16 @@ Prioridade sugerida: L435, L602/L603/L605, L461/L470, L700. Este arquivo nao con
 - L700: morre em `flambagem-ligacao` (caso novo com alphaCr menor que 1).
 
 Restam 8 reais sem teste: L95, L104, L411, L487, L490, L670, L797, L807. Eles podem, como L461 e L470, ja morrer em um grupo lento fora do conjunto usado; nao foi conferido.
+
+## L2b (14/12/2026): linhas novas
+
+20 mutantes em `analysis.cpp`, `joint_analysis.cpp` e `joint_model.cpp`, contra `varias-cargas`, `folga`, `esforcos-combinados`, `borda-condensada`, `flambagem-ligacao` e `validacao`. Morreram 15 (o do sinal do momento só depois de um caso com momento). Sobrevivem 5:
+
+| Mutante | Leitura |
+|---|---|
+| `residualAlone > 0` para `>= 0` | equivalente (só difere com resíduo exatamente zero) |
+| limiar do ruído sem o fator 1/1000 | **sem teste**: nenhum caso distingue aceitar no nível da tolerância |
+| `momentScale +=` para `=` | muda só a escala do erro (menos de 2 vezes com duas barras) |
+| `momentKnown = false` para `true` | caminho defensivo (apoio em nó sem posição), não alcançado |
+| rotação da curva com momento nulo (`> 0` para `>= 0`) | **sem teste**: só a marca de rotação da curva |
+

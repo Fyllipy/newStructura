@@ -150,10 +150,16 @@ Decisão do dono (13/12/2026): **o IDEA deixa de ser referência**. A comparaç�
 | `dd23622` | 14/12 | CBFEM: assinatura fixada também com todas as opções ligadas |
 | `5d085d6` | 14/12 | CBFEM: dívida de mutação do selo paga; o selo volta |
 | `296d793` | 14/12 | CBFEM: dívida do selo registrada como paga |
+| `9d7b020` | 14/12 | CBFEM: estudo de desempenho, mutação de joint_analysis e bateria |
+| `f50a639` | 14/12 | CBFEM: testes do fator direcional da solda, borda condensada e alphaCr menor que 1 |
+| `1381f5e` | 14/12 | CBFEM: critério de aceite do T-stub e referência do contorno livre |
+| `7551822` | 14/12 | CBFEM: análise simbólica reaproveitada, elementos em paralelo; limite de tempo no app |
 
 **Testes em `b624b1e` e anteriores:** solver 10/10 (3 lentos pulados); Structura com o módulo ligado 75/75 com o golden; desligado 72/72 (9 pulados) em três rodadas, com uma falha isolada de `TestConnectionMarks` em paralelo, que não se repetiu em 10 execuções sozinho (instabilidade a investigar). Os testes do Structura foram rodados antes de `b624b1e`, que só muda o CBFEM.
 
 **Testes em `296d793` (14/12):** solver 10/10 (3 lentos pulados); Structura com o módulo ligado 75/75 com o golden; desligado 72/72 (9 pulados). `TestConnectionMarks`: 5 execuções isoladas, 5 em paralelo e 240 sob carga (20 ondas de 12), nenhuma falha; a falha única anterior não foi reproduzida e a função que falhou não ficou registrada.
+
+**L2b (14/12):** solver 10/10 (3 lentos pulados); Structura desligado 72/72 (9 pulados) e ligado com golden 75/75. A etapa **parou no equilíbrio de momentos do parafuso com cortante** (`CASOS_REFERENCIA.md`, 1.22); L3 a L6 não foram iniciadas.
 
 ## Pendências conhecidas
 

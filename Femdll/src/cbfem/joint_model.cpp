@@ -324,8 +324,13 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         if (lc.loads.empty()) {
             add(Issue::Kind::Missing, cp + ".loads", "FALTA INFORMAR: nenhum carregamento");
         }
-        if (lc.loads.size() > 1) {
-            add(Issue::Kind::MethodLimit, cp + ".loads", "LIMITE DO METODO: uma carga por caso nesta fase");
+        // L2b: varias cargas por caso, cada uma na sua borda (a analise ainda recusa cantos repartidos entre bordas)
+        for (std::size_t i = 0; i < lc.loads.size(); ++i) {
+            for (std::size_t j = 0; j < i; ++j) {
+                if (lc.loads[i].plate == lc.loads[j].plate && lc.loads[i].edge == lc.loads[j].edge) {
+                    add(Issue::Kind::MethodLimit, cp + ".loads", "LIMITE DO METODO: duas cargas na mesma borda");
+                }
+            }
         }
         for (std::size_t i = 0; i < lc.loads.size(); ++i) {
             const auto &l = lc.loads[i];

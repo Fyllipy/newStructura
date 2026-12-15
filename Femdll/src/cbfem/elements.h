@@ -39,6 +39,7 @@ public:
     ContactElement(int nodeA, int nodeB, const fem::Vec3 &normalFromAToB, double initialGap, double stiffness);
     void evaluate(const Eigen::VectorXd &u, const Stage &stage, ElementEvaluation &out) override;
     double force() const { return m_force; }   ///< compressao (>= 0) da ultima avaliacao
+    bool grounded() const { return m_ground; }
 
 private:
     bool m_ground;
@@ -119,6 +120,9 @@ public:
     bool requiresPreloadPhase() const override { return m_law.preload > 0.0; }
     void commit() override { m_lock = m_trialLock; }
     const BoltResponse &response() const { return m_last; }
+    bool grounded() const { return m_nuts == 0; }
+    /// Folga no furo com cisalhamento: a rigidez cresce de repente quando o parafuso encosta.
+    bool hasClearance() const { return m_law.slipGap > 0.0 && m_law.shearStiffness > 0.0; }
     /// Direcao global do deslizamento da cabeca em relacao a porca (nula sem deslizamento).
     const fem::Vec3 &slipDirection() const { return m_slip; }
 

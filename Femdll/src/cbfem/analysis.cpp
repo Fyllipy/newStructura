@@ -393,14 +393,15 @@ public:
             if (iteration == 0) {
                 energy0 = energy;
             } else if (!pending) {
-                const double reference = std::max({forceNorm(a.factor * external), forceNorm(internal), 1e-3 * forceNorm(magnitude), 1e-9});
+                const double reference = std::max({forceNorm(a.factor * external), forceNorm(internal), 1e-3 * forceNorm(magnitude), s.loadFloor * forceNorm(external), 1e-9});
                 const double step = std::max(displacementNorm(u - start), 1e-12);
                 const bool residualOk = forceNorm(unbalanced) <= s.residualTolerance * reference;
                 const bool displacementOk = displacementNorm(correction) <= s.displacementTolerance * step;
                 const bool energyOk = energy <= s.energyTolerance * std::max(energy0, 1e-300);
                 const bool controlOk = !displacementControl
                     || std::abs(target * s.controlTarget - controlValue(u)) <= 1e-8 * std::abs(s.controlTarget);
-                if (elementsOk && residualOk && displacementOk && energyOk && controlOk) {
+                const bool noise = s.residualAlone > 0.0 && forceNorm(unbalanced) <= s.residualAlone * s.residualTolerance * reference;
+                if (elementsOk && controlOk && (noise || (residualOk && displacementOk && energyOk))) {
                     a.strainRatio = strainRatio;
                     a.limitRatio = limitRatio;
                     a.converged = true;

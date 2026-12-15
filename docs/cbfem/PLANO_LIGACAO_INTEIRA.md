@@ -72,3 +72,6 @@ O hospedeiro já aceita `limits.timeSeconds` e o aplicativo já encerra o proces
 
 Com várias cargas e folga no furo, a peça presa só por parafusos é um mecanismo até encostar, e a análise não converge. L2b precisa resolver isso (encostar primeiro por deslocamento, ou protensão, ou rigidez de estabilização declarada e medida).
 
+## Situação da L2b (14/12/2026): parada no equilíbrio de momentos
+
+Feitos: convergência com folga no furo e várias cargas por caso (`CASOS_REFERENCIA.md`, 1.22). **Não passou:** o equilíbrio de momentos em ligação parafusada com cortante, por defeito do elemento de parafuso (não usa as rotações). L3 a L6 não foram iniciadas. Correção proposta, a aprovar: medir o deslizamento num plano de corte comum, `u + θ × (p − x)`, em cada lado, o que devolve a invariância a movimento de corpo rígido; depois repetir os casos com parafuso (T-stubs, bases, 1.18) e o selo.

@@ -890,6 +890,86 @@ void condensedLoadEdge()
     }
 }
 
+JointModel boltedPlate(double holeDiameter, const fem::Vec3 &force);   // definido adiante
+JointModel stackedPlates(bool withBase, double forceZ, double gap, double bx, double bwidth);
+
+// L2b: duas barras (hastes soldadas) na mesma base, cada uma com a sua carga, um fator comum. Manual: cada cordao e independente,
+// Rd = 0,6 fw a L / gama w2 = 19,40 kN (a = 3, L = 30); o fator e o da haste mais solicitada; a soma das reacoes e a soma das cargas.
+JointModel twoStems(const fem::Vec3 &first, const fem::Vec3 &second)
+{
+    JointModel m = stemModel(15.0, 30.0);
+    m.materials[0].fy = 5000.0;
+    m.materials[0].fu = 6000.0;
+    m.plates[1].height = 30.0;
+    m.welds[0].throat = 3.0;
+    m.plates.push_back(m.plates[1]);
+    m.plates[2].id = "haste2";
+    m.plates[2].origin = {15.0, 150.0, 6.25};
+    m.welds.push_back({"c2", "base", "haste2", 150.0, 3.0, 485.0, cbfem::WeldType::SingleFillet});
+    m.loadCases[0].loads[0].force = first;
+    cbfem::Load other = m.loadCases[0].loads[0];
+    other.id = "t2";
+    other.plate = "haste2";
+    other.force = second;
+    m.loadCases[0].loads.push_back(other);
+    return m;
+}
+
+void severalLoads()
+{
+    const double manual = 0.6 * 485.0 * 3.0 * 30.0 / 1.35;
+    const struct { const char *name; fem::Vec3 first, second; double factor; const char *governs; } cases[] = {
+        {"duas tracoes iguais", {0, 0, 10000.0}, {0, 0, 10000.0}, manual / 10000.0, ""},
+        {"opostas (soma das reacoes nula)", {0, 0, 10000.0}, {0, 0, -10000.0}, manual / 10000.0, ""},
+        {"segunda com metade", {0, 0, 10000.0}, {0, 0, 5000.0}, manual / 10000.0, "weld:c"},
+        {"primeira com metade", {0, 0, 5000.0}, {0, 0, 10000.0}, manual / 10000.0, "weld:c2"},
+    };
+    for (const auto &c : cases) {
+        const JointResult r = cbfem::analyzeJoint(twoStems(c.first, c.second));
+        const std::string tag = std::string("varias cargas, ") + c.name;
+        check(r.status == JointStatus::Ok, tag + ": resolvido (" + r.failure + (r.issues.empty() ? std::string() : r.issues.front().path + ": " + r.issues.front().message) + ")");
+        std::printf("[medida] %s: fator %.4f (manual %.4f); governa %s; equilibrio forcas %.2e momentos %.2e\n", tag.c_str(), r.loadFactorAtLimit, c.factor, r.governingComponent.c_str(),
+                    r.equilibriumError, r.momentEquilibriumError);
+        near(r.loadFactorAtLimit, c.factor, 0.01, tag + ": fator");
+        below(r.equilibriumError, 1e-5, tag + ": equilibrio de forcas");
+        below(r.momentEquilibriumError, 1e-5, tag + ": equilibrio de momentos");
+        if (c.governs[0]) {
+            check(r.governingComponent == c.governs, tag + ": governa " + c.governs + " (" + r.governingComponent + ")");
+        }
+    }
+    // uma carga grande e outra desprezivel = a carga sozinha
+    const JointResult pair = cbfem::analyzeJoint(twoStems({0, 0, 10000.0}, {0, 0, 1e-3}));
+    JointModel alone = twoStems({0, 0, 10000.0}, {0, 0, 1e-3});
+    alone.loadCases[0].loads.pop_back();
+    const JointResult single = cbfem::analyzeJoint(alone);
+    near(pair.loadFactorAtLimit, single.loadFactorAtLimit, 2e-3, "varias cargas: segunda desprezivel = uma carga so");
+    // momento aplicado numa das cargas: entra na soma dos momentos
+    JointModel turned = twoStems({0, 0, 10000.0}, {0, 0, 10000.0});
+    turned.loadCases[0].loads[1].moment = {0.0, 50000.0, 0.0};
+    const JointResult twisted = cbfem::analyzeJoint(turned);
+    std::printf("[medida] varias cargas: com momento, equilibrio forcas %.2e momentos %.2e\n", twisted.equilibriumError, twisted.momentEquilibriumError);
+    check(twisted.status == JointStatus::Ok, "varias cargas com momento: resolvido (" + twisted.failure + ")");
+    below(twisted.momentEquilibriumError, 1e-5, "varias cargas com momento: equilibrio de momentos");
+    // momento com contato no plano rigido: a reacao do chao entra na soma
+    JointModel resting = stackedPlates(true, -2000.0, 0.0, 0.0, 60.0);
+    resting.loadCases[0].loads[0].force.x() = 500.0;
+    const JointResult ground = cbfem::analyzeJoint(resting);
+    std::printf("[medida] varias cargas: chapas sobre o plano rigido, equilibrio forcas %.2e momentos %.2e\n", ground.equilibriumError, ground.momentEquilibriumError);
+    check(ground.status == JointStatus::Ok, "contato no plano rigido: resolvido (" + ground.failure + ")");
+    below(ground.equilibriumError, 1e-5, "contato no plano rigido: equilibrio de forcas");
+    below(ground.momentEquilibriumError, 1e-5, "contato no plano rigido: equilibrio de momentos");
+    // cargas em duas bordas que se encontram num canto: recusado
+    JointModel corner = twoStems({0, 0, 10000.0}, {0, 0, 10000.0});
+    corner.loadCases[0].loads[1].plate = corner.loadCases[0].loads[0].plate;
+    corner.loadCases[0].loads[1].edge = corner.loadCases[0].loads[0].edge == cbfem::Edge::U1 ? cbfem::Edge::V1 : cbfem::Edge::U1;
+    const JointResult shared = cbfem::analyzeJoint(corner);
+    check(shared.status == JointStatus::Unverifiable && !shared.issues.empty() && shared.issues.front().message.find("mesmos nos") != std::string::npos,
+          "duas cargas sobre os mesmos nos: recusado (" + (shared.issues.empty() ? shared.failure : shared.issues.front().message) + ")");
+    // equilibrio com parafusos: emenda em cisalhamento (planos de corte afastados: o momento do binario e medido, nao exigido)
+    const JointResult bolted = cbfem::analyzeJoint(boltedPlate(16.0, {80000.0, 60000.0, 0.0}));
+    std::printf("[medida] varias cargas: emenda parafusada, equilibrio forcas %.2e momentos %.2e\n", bolted.equilibriumError, bolted.momentEquilibriumError);
+}
+
 void weldAngles()
 {
     double reference = 0.0;
@@ -1104,6 +1184,50 @@ void boltLawLimits()
 }
 
 // L2 — NBR 8800:2024, 6.3.3.4 (p. 85): (Ft,Sd/Ft,Rd)^2 + (Fv,Sd/Fv,Rd)^2 <= 1
+// L2b: furo com folga sob CONTROLE DE FORCA. A folga nao muda a resistencia: o manual e o mesmo do furo justo
+// (2 M16 8.8, NBR 8800:2024, 6.3.3: rosca no plano, Fv,Rd = 0,45 Ab fub / gama a2; a 45 graus, 6.3.3.4).
+JointModel boltedPlate(double holeDiameter, const fem::Vec3 &force)
+{
+    JointModel m = lapSplice(false, false, holeDiameter);
+    m.supports = {{"a", "A", cbfem::Edge::All, {true, true, true, true, true, true}}, {"b", "B", cbfem::Edge::U0, {false, false, false, true, true, true}}};
+    m.loadCases[0].loads[0].force = force;
+    m.loadCases[0].loads[0].point = fem::Vec3 {90.0, 40.0, 30.0};   // centro do grupo, no plano de corte: sem momento no grupo
+    for (cbfem::Plate &p : m.plates) {
+        p.thickness = 60.0;
+    }
+    m.plates[1].origin = {60.0, 0.0, 60.0};
+    m.boltGroups[0].gripLength = 120.0;
+    m.boltGroups[0].shearArea = 201.06;
+    m.boltGroups[0].shearFactor = 0.45;
+    m.criterion.gammaPlate = 1.1;
+    m.criterion.gammaConnector = 1.35;
+    m.criterion.mode = cbfem::DesignMode::Product;
+    return m;
+}
+
+void holeClearance()
+{
+    const double half = std::sqrt(0.5);
+    const double ftRd = 0.75 * 0.25 * std::acos(-1.0) * 16.0 * 16.0 * 800.0 / 1.35, fvRd = 0.45 * 201.06 * 800.0 / 1.35;
+    const struct { const char *name; fem::Vec3 force; double manual; } cases[] = {
+        {"cisalhamento puro (no mestre)", {100000.0, 0.0, 1e-3}, 2.0 * fvRd},
+        {"cisalhamento obliquo no plano", {80000.0, 60000.0, 0.0}, 2.0 * fvRd},
+        {"45 graus com o plano de corte", {100000.0 * half, 0.0, 100000.0 * half}, 2.0 / std::hypot(half / ftRd, half / fvRd)},
+    };
+    for (const auto &c : cases) {
+        for (const double hole : {16.0, 18.0}) {
+            const JointResult r = cbfem::analyzeJoint(boltedPlate(hole, c.force));
+            const std::string tag = std::string("folga, ") + c.name + ", furo " + std::to_string(static_cast<int>(hole));
+            check(r.status == JointStatus::Ok, tag + ": resolvido (" + r.failure + (r.issues.empty() ? std::string() : r.issues.front().path + ": " + r.issues.front().message) + ")");
+            const double capacity = r.loadFactorAtLimit * c.force.norm();
+            std::printf("[medida] %s: %.2f kN; manual %.2f kN (%+.2f %%); iteracoes %d, cortes %d, passos %zu; governa %s\n", tag.c_str(), capacity / 1e3, c.manual / 1e3,
+                        100.0 * (capacity / c.manual - 1.0), r.solver.iterations, r.solver.cutbacks, r.solver.steps.size(), r.governingComponent.c_str());
+            near(capacity, c.manual, 0.03, tag + ": capacidade");
+            below(r.equilibriumError, 1e-5, tag + ": equilibrio");
+        }
+    }
+}
+
 void boltInteraction()
 {
     cbfem::BoltLaw law;
@@ -2106,7 +2230,7 @@ void validationMore()
     expect("apoio numa chapa inexistente", Issue::Kind::Invalid, "supports[0].plate", [](JointModel &m) { m.supports[0].plate = "x"; });
     expect("sem carga", Issue::Kind::Missing, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.clear(); });
     expect("carga nula", Issue::Kind::Invalid, "loadCases[0].loads[0].force", [](JointModel &m) { m.loadCases[0].loads[0].force = {0.0, 0.0, 0.0}; });
-    expect("duas cargas", Issue::Kind::MethodLimit, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.push_back(m.loadCases[0].loads[0]); });
+    expect("duas cargas na mesma borda", Issue::Kind::MethodLimit, "loadCases[0].loads", [](JointModel &m) { m.loadCases[0].loads.push_back(m.loadCases[0].loads[0]); });
     expect("sem divisoes no furo", Issue::Kind::Missing, "mesh.holeDivisions", [](JointModel &m) { m.mesh.holeDivisions = 0; });
     expect("sem medida de deformacao", Issue::Kind::Missing, "criterion.strainMeasure", [](JointModel &m) { m.criterion.strainMeasure.reset(); });
     expect("sem beta da solda na comparacao", Issue::Kind::Missing, "criterion.betaWeld", [](JointModel &m) { m.criterion.betaWeld.reset(); });
@@ -3909,6 +4033,6 @@ void boltNbrAreas()
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}, {"folga", holeClearance}, {"varias-cargas", severalLoads}},
                      argc, argv);
 }

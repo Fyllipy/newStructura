@@ -86,6 +86,12 @@ struct SolverSettings {
     /// Avalia os elementos em paralelo (so MSVC; em outros compiladores e serial). A soma e sempre na ordem dos elementos,
     /// e o resultado e o mesmo bit a bit. Cada Element::evaluate so pode escrever nos proprios membros.
     bool parallelElements {true};
+    /// > 0: o residuo e comparado com pelo menos esta fracao da carga de referencia (fator 1). Dentro da folga de um furo as forcas sao
+    /// quase nulas e o arredondamento do elo rigido fica acima da tolerancia relativa.
+    double loadFloor {0.0};
+    /// > 0: com o residuo abaixo desta fracao da tolerancia, o passo vale sem os criterios de correcao e energia. No patamar plastico a rigidez e
+    /// quase nula e o arredondamento vira correcao de deslocamento maior que a tolerancia.
+    double residualAlone {0.0};
     Control control {Control::Load};
     std::vector<std::pair<int, double>> controlDofs;   ///< controle de deslocamento: soma peso * u
     double controlTarget {0.0};                        ///< valor final da soma
