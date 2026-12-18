@@ -176,3 +176,5 @@ O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e
 5. Tabela antes × depois do parafuso (seção 1.23 de `CASOS_REFERENCIA.md`) **aprovada em 18/12/2026**. Os selos de parafuso voltam a valer (`kBoltSealsApproved = true`); o registro de `splice-2xM16` passa a −0,3849 %.
 
 6. **Nó inteiro (decisão de 18/12/2026).** O modelo de cálculo é uma barra de apoio (*bearing member*) e todas as barras que chegam nela, cada uma com suas operações (chapa de topo, tala, enrijecedor, solda). Todas entram no mesmo modelo 3D e no mesmo cálculo. Vale tanto para um nó de uma chegada quanto de várias. O que continua proibido é calcular uma ligação de um nó que tem outras, deixando as demais de fora. Os testes `wholeNode` e `typologyFromStructura`, escritos para um nó ainda não calculável, são atualizados para esta regra.
+
+7. **Selo da solda em modo comparação (decisão de 18/12/2026).** Os resultados dos casos com solda bateram com os cálculos manuais (T-stub e motor, com o teto normal da solda corrigido), então o selo "indicativo" por "comparação da solda em revisão (14/12/2026)" foi removido; esses casos voltam ao veredito da tabela de referência.
