@@ -614,7 +614,7 @@ No patamar plástico com dois cordões, o Newton alternava carga e descarga e re
 
 **Critério de convergência (item 4).** Com o elemento corrigido, `loadFloor` de volta a 0 e também 1e-3 (resíduo contra 1/1000 da carga): o furo 18 continua sem convergir nos três carregamentos. Confirmada a hipótese do **arredondamento** (dentro da folga as forças são da ordem de 1 N), e não a do defeito do parafuso. `loadFloor = 1e-2` permanece, só nos casos com folga e esforços combinados.
 
-**Selos.** Todo modelo com parafuso sai INDICATIVO, "a revalidar", até o dono aprovar esta tabela (`kBoltSealsApproved = false`). Nenhum veredito foi reclassificado e o registro dos casos não mudou.
+**Selos.** Tabela **aprovada pelo dono em 18/12/2026** (`kBoltSealsApproved = true`): os selos de parafuso voltam a valer. Nenhum veredito foi reclassificado; o registro de `splice-2xM16` passou de −0,8597 % para −0,3849 % (a medida corrigida).
 
 ### 1.24 Extensões do núcleo (auditoria): referências manuais, escritas antes de rodar (15/12/2026)
 

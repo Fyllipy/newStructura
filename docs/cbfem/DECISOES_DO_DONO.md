@@ -172,3 +172,5 @@ O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e
 
 3. **L3 em diante validada junto (17/12/2026):** o dono decidiu NÃO retirar da árvore o malhador não estruturado, os tipos de solda `DoubleFillet`, `Butt` e `Tied` e o montador de nós (`NodeBuilder`), que o agente do dono implementou sobre a auditoria, e mandou validar tudo junto. A validação segue as mesmas regras: referência manual escrita antes de rodar, com geometrias e valores diferentes dos testes do agente; fase vermelha; mutação das linhas novas (política 11-C); resultado e veredito; o que reprovar fica fora do commit.
 4. **Modo EPS:** o dono mandou corrigir a causa do momento espurio (carga por forca distribuida consistente na borda, so no EPS) em vez de retirar o item.
+
+5. Tabela antes × depois do parafuso (seção 1.23 de `CASOS_REFERENCIA.md`) **aprovada em 18/12/2026**. Os selos de parafuso voltam a valer (`kBoltSealsApproved = true`); o registro de `splice-2xM16` passa a −0,3849 %.

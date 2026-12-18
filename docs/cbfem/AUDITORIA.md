@@ -31,6 +31,6 @@ Campos novos, todos opcionais: `frictionCoeff`, `slipFactor`, `numerics.stopAtUn
 ## 5. O que ficou aberto
 
 1. Mutação: sobreviventes e arquivos não executados estão em `DIVIDA_MUTACAO.md`.
-2. Aprovação do dono da tabela da seção 1.23 e dos selos de parafuso ("a revalidar").
+2. Resolvido em 18/12/2026: o dono aprovou a tabela da seção 1.23 e os selos de parafuso voltaram a valer.
 3. Deslizamento no produto (n e γM3) sem teste independente; Winkler ainda fora da análise; trapézio íngreme do malhador a −6,84 % contra uma teoria 1D só aproximada.
 4. Não implementados: verificações de ancoragem em concreto, vários modos de flambagem, atrito físico no contato, detalhamento normativo automático, incêndio, sísmica, pinos, e os controles de interface gráfica (EPS, tensão equivalente, punção).

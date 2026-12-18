@@ -35,9 +35,9 @@ const std::vector<ReferenceCase> &referenceCases();
 /// real, nenhum resultado sai VALIDADO nem ATENCAO. Paga em 14/12/2026: restam so equivalentes (docs/cbfem/DIVIDA_MUTACAO.md)
 inline constexpr bool kSealDebtPaid = true;
 
-/// 14/12/2026: o elemento de parafuso foi corrigido (plano de corte comum, com rotacoes). Ate o dono aprovar a tabela antes x depois
-/// (CASOS_REFERENCIA.md, 1.23), todo modelo com parafuso sai INDICATIVO, "a revalidar". O veredito dos casos nao muda.
-inline constexpr bool kBoltSealsApproved = false;
+/// 14/12/2026: o elemento de parafuso foi corrigido (plano de corte comum, com rotacoes). Tabela antes x depois
+/// (CASOS_REFERENCIA.md, 1.23) APROVADA pelo dono em 18/12/2026: os selos de parafuso voltam a valer. O veredito dos casos nao mudou.
+inline constexpr bool kBoltSealsApproved = true;
 
 struct ReferenceAssessment {
     std::string status {"indicative"};   ///< "validated" | "attention" | "indicative"
