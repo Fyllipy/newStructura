@@ -224,19 +224,62 @@ void WeldElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvalu
                 tangent(1 - act, 1 - act) = 1e-4 * k(1 - act);
                 out.converged = std::isfinite(cDg);
             }
+            if (cap > 0.0) {
+                const double sp1 = (m_stress(0) + m_stress(1)) * kInvSqrt2;
+                const double sp2 = (m_stress(0) - m_stress(1)) * kInvSqrt2;
+                const bool clip1 = std::abs(sp1) > cap;
+                const bool clip2 = std::abs(sp2) > cap;
+                if (clip1 || clip2) {
+                    // Nos dois planos de +-45 graus, |sp1| <= cap e |sp2| <= cap formam o quadrado [-cap, cap]^2
+                    const double c1 = clip1 ? std::copysign(cap, sp1) : sp1;
+                    const double c2 = clip2 ? std::copysign(cap, sp2) : sp2;
+                    m_stress(0) = (c1 + c2) * kInvSqrt2;
+                    m_stress(1) = (c1 - c2) * kInvSqrt2;
+                    const Eigen::Vector3d inc = (trial - m_stress).cwiseQuotient(k);
+                    m_trialPlastic = m_plastic + inc;
+                    m_trialEquivalent = m_equivalent + inc.norm() / m_law.throat;
+                    const Eigen::Matrix3d r45 = rotation(1.0);
+                    Eigen::Matrix3d tRot = r45 * tangent * r45.transpose();
+                    if (clip1) {
+                        tRot.row(0).setZero();
+                        tRot.col(0).setZero();
+                        tRot(0, 0) = 1e-4 * k(0);
+                    }
+                    if (clip2) {
+                        tRot.row(1).setZero();
+                        tRot.col(1).setZero();
+                        tRot(1, 1) = 1e-4 * k(1);
+                    }
+                    tangent = r45.transpose() * tRot * r45;
+                }
+            }
         } else if (overCap) {
-            // Apenas o teto normal |sigma_perp| <= 0,9 fu / gama M2 ativo no plano de maior tensao normal
-            const Eigen::Matrix3d rCap = rotation(-signEq);
-            const Eigen::Vector3d tCap = rCap * trial;
-            const Eigen::Vector3d clipped(std::copysign(cap, tCap(0)), tCap(1), tCap(2));
-            m_stress = rCap.transpose() * clipped;
+            // Apenas o teto normal |sigma_perp| <= 0,9 fu / gama M2 ativo nos planos de +-45 graus (quadrado [-cap, cap]^2)
+            const double sp1 = (trial(0) + trial(1)) * kInvSqrt2;
+            const double sp2 = (trial(0) - trial(1)) * kInvSqrt2;
+            const bool clip1 = std::abs(sp1) > cap;
+            const bool clip2 = std::abs(sp2) > cap;
+            const double c1 = clip1 ? std::copysign(cap, sp1) : sp1;
+            const double c2 = clip2 ? std::copysign(cap, sp2) : sp2;
+            m_stress(0) = (c1 + c2) * kInvSqrt2;
+            m_stress(1) = (c1 - c2) * kInvSqrt2;
+            m_stress(2) = trial(2);
             const Eigen::Vector3d inc = (trial - m_stress).cwiseQuotient(k);
             m_trialPlastic = m_plastic + inc;
-            m_trialEquivalent = m_equivalent + (rCap * inc).norm() / m_law.throat;
-            Eigen::Matrix3d kRot = rCap * Eigen::Matrix3d(k.asDiagonal()) * rCap.transpose();
-            kRot.row(0).setZero();
-            kRot.col(0).setZero();
-            tangent = rCap.transpose() * kRot * rCap;
+            m_trialEquivalent = m_equivalent + inc.norm() / m_law.throat;
+            const Eigen::Matrix3d r45 = rotation(1.0);
+            Eigen::Matrix3d kRot = r45 * Eigen::Matrix3d(k.asDiagonal()) * r45.transpose();
+            if (clip1) {
+                kRot.row(0).setZero();
+                kRot.col(0).setZero();
+                kRot(0, 0) = 1e-4 * k(0);
+            }
+            if (clip2) {
+                kRot.row(1).setZero();
+                kRot.col(1).setZero();
+                kRot(1, 1) = 1e-4 * k(1);
+            }
+            tangent = r45.transpose() * kRot * r45;
         }
         out.force = m_area * m_b.transpose() * m_stress;
         out.tangent = m_area * m_b.transpose() * tangent * m_b;

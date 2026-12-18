@@ -103,8 +103,19 @@ ResultData parseResult(const QJsonObject &root)
         r.referenceDistance = ref.value("distanceToDomain").toDouble();
     }
     for (const QJsonValue &w : root.value("welds").toArray()) {
-        r.weldIds.push_back(w.toObject().value("id").toString());
-        r.weldStrains.push_back(w.toObject().value("maxEquivalentPlasticStrain").toDouble());
+        const QJsonObject wo = w.toObject();
+        r.weldIds.push_back(wo.value("id").toString());
+        r.weldStrains.push_back(wo.value("maxEquivalentPlasticStrain").toDouble());
+        r.welds.push_back({wo.value("id").toString(), wo.value("maxEquivalentPlasticStrain").toDouble(),
+                           wo.value("maxEquivalentStress").toDouble(), wo.value("stressRatio").toDouble()});
+    }
+    if (root.contains("concrete") && root.value("concrete").isObject()) {
+        const QJsonObject co = root.value("concrete").toObject();
+        r.concrete = ConcreteData {co.value("maxStress").toDouble(), co.value("peakStress").toDouble(), co.value("bearingRatio").toDouble()};
+    }
+    if (root.contains("plates") && root.value("plates").isObject()) {
+        const QJsonObject po = root.value("plates").toObject();
+        r.plates = PlateSummaryData {po.value("maxPlasticStrain").toDouble(), po.value("maxEquivalentStress").toDouble(), po.value("stressRatio").toDouble()};
     }
     for (const QJsonValue &cv : root.value("cases").toArray()) {
         const QJsonObject o = cv.toObject();
@@ -116,7 +127,8 @@ ResultData parseResult(const QJsonObject &root)
         c.equilibriumError = o.value("equilibriumError").toDouble();
         for (const QJsonValue &bv : o.value("bolts").toArray()) {
             const QJsonObject b = bv.toObject();
-            c.bolts.push_back({b.value("group").toString(), b.value("position").toInt(), b.value("force").toDouble(), b.value("ratio").toDouble()});
+            c.bolts.push_back({b.value("group").toString(), b.value("position").toInt(), b.value("force").toDouble(), b.value("ratio").toDouble(),
+                               b.value("shear").toDouble(), b.value("bearingRatio").toDouble(), b.value("punchingRatio").toDouble(), b.value("slipRatio").toDouble()});
         }
         if (o.contains("rigidity")) {
             c.rigidity = parseRigidity(o.value("rigidity").toObject());

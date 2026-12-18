@@ -1,6 +1,7 @@
 // cbfem_host como processo separado. Uso: cbfem_host_tests <caminho do cbfem_host.exe>
 #include "cbfem/host/entitlement.h"
 #include "cbfem/host/generate.h"
+#include <set>
 #include "cbfem/host/joint_json.h"
 #include "cbfem_test_util.h"
 #include "tstub_book.h"
@@ -377,6 +378,220 @@ void entitlementTests()
     }
 }
 
+// Contrato v3 ampliado: campos novos opcionais (recorte poligonal, tipos de solda, borda e trecho do soldado). Ida e volta sem perda,
+// o v3 antigo continua valido e o que nao e do contrato e recusado.
+void extendedContract()
+{
+    namespace io = cbfem::json_io;
+    const Json plain = input(20, 512);
+    io::Input back;
+    std::string error;
+    check(io::fromJson(plain, back, error) && io::toJson(back) == plain, "contrato ampliado: v3 antigo (sem os campos novos) segue valido e igual na volta (" + error + ")");
+    for (const char *type : {"doubleFillet", "butt", "tied"}) {
+        Json in = plain;
+        in["welds"][0]["type"] = type;
+        in["welds"][0]["attachedEdge"] = "u1";
+        in["welds"][0]["attachedSegment"] = {0.0, 5.0, 0.0, 25.0};
+        in["plates"][0]["polygonCutouts"] = Json::array({Json::array({Json::array({10.0, 10.0}), Json::array({20.0, 10.0}), Json::array({20.0, 20.0})})});
+        io::Input parsed;
+        error.clear();
+        const bool ok = io::fromJson(in, parsed, error);
+        check(ok && io::toJson(parsed) == in, std::string("contrato ampliado: ") + type + ", borda, trecho e recorte poligonal: ida e volta sem perda (" + error + ")");
+    }
+    Json bad = plain;
+    bad["welds"][0]["type"] = "weird";
+    io::Input rejected;
+    error.clear();
+    check(!io::fromJson(bad, rejected, error) && error.find("welds.type") != std::string::npos, "contrato ampliado: tipo de solda desconhecido e recusado (" + error + ")");
+    bad = plain;
+    bad["welds"][0]["attachedEdge"] = "u9";
+    error.clear();
+    check(!io::fromJson(bad, rejected, error) && error.find("attachedEdge") != std::string::npos, "contrato ampliado: borda desconhecida e recusada (" + error + ")");
+    bad = plain;
+    bad["welds"][0]["attachedSegment"] = {1.0, 2.0, 3.0};
+    error.clear();
+    check(!io::fromJson(bad, rejected, error) && error.find("attachedSegment") != std::string::npos, "contrato ampliado: trecho com tres numeros e recusado (" + error + ")");
+    for (int k = 0; k < 4; ++k) {   // cada um dos quatro numeros do trecho precisa ser numero
+        bad = plain;
+        bad["welds"][0]["attachedSegment"] = {1.0, 2.0, 3.0, 4.0};
+        bad["welds"][0]["attachedSegment"][k] = "x";
+        error.clear();
+        check(!io::fromJson(bad, rejected, error), "contrato ampliado: trecho com texto na posicao " + std::to_string(k) + " e recusado (" + error + ")");
+    }
+    for (int k = 0; k < 2; ++k) {   // vertice do recorte poligonal: dois numeros, cada um numerico
+        bad = plain;
+        Json vertex = Json::array({10.0, 10.0});
+        vertex[k] = "x";
+        bad["plates"][0]["polygonCutouts"] = Json::array({Json::array({vertex, Json::array({20.0, 10.0}), Json::array({20.0, 20.0})})});
+        error.clear();
+        check(!io::fromJson(bad, rejected, error), "contrato ampliado: vertice com texto na posicao " + std::to_string(k) + " e recusado (" + error + ")");
+    }
+    bad = plain;
+    bad["plates"][0]["polygonCutouts"] = Json::array({Json::array({Json::array({10.0}), Json::array({20.0, 10.0}), Json::array({20.0, 20.0})})});
+    error.clear();
+    check(!io::fromJson(bad, rejected, error), "contrato ampliado: vertice com um numero so e recusado (" + error + ")");
+    bad = plain;
+    bad["plates"][0]["polygonCutout"] = Json::array();   // erro de digitacao: campo desconhecido
+    error.clear();
+    check(!io::fromJson(bad, rejected, error), "contrato ampliado: campo desconhecido na chapa e recusado (" + error + ")");
+    bad = plain;
+    bad["welds"][0]["colour"] = "red";
+    error.clear();
+    check(!io::fromJson(bad, rejected, error), "contrato ampliado: campo desconhecido na solda e recusado (" + error + ")");
+}
+
+// No inteiro com duas chegadas (decisao do dono, 18/12/2026): pilar HEB300 (apoio, flanges em x = +-140,5) + viga a +x (tala de alma) + viga a -x
+// (chapa de topo), no MESMO modelo. Referencia fisica: cada viga tem cortante na direcao da altura (z) e flexao forte; o momento resultante no
+// centro do no de cada viga (momento + r x F) vale a flexao forte dada, no eixo y: 124 kN.m e 60 kN.m. As duas operacoes (op1 e op2) existem no
+// modelo, junto com as chapas das tres barras, e cada operacao se apoia na flange DO SEU LADO: op1 em x > 0 e op2 em x < 0.
+void nodeTwoArrivals()
+{
+    namespace io = cbfem::json_io;
+    io::Json source = io::Json::parse(R"({"origin":"structura","nodeId":37,"connections":[],
+        "members":[{"memberId":11,"end":"J","section":"HEB300","material":"S355","family":"W Laminado","direction":[0,0,-1],"depthAxis":[1,0,0],
+                    "lengthMm":3000,"geometry":{"d":300,"bf":300,"tf":19,"tw":11},"E":200000,"nu":0.3,"fy":355,"fu":490,"bearing":true},
+                   {"memberId":12,"end":"I","section":"IPE360","material":"S355","family":"W Laminado","direction":[1,0,0],"depthAxis":[0,0,1],
+                    "lengthMm":6000,"geometry":{"d":360,"bf":170,"tf":12.7,"tw":8},"E":200000,"fy":355,"fu":490},
+                   {"memberId":13,"end":"I","section":"IPE300","material":"S355","family":"W Laminado","direction":[-1,0,0],"depthAxis":[0,0,1],
+                    "lengthMm":5000,"geometry":{"d":300,"bf":150,"tf":10.7,"tw":7.1},"E":200000,"fy":355,"fu":490}],
+        "loadCases":[{"combination":"C1","members":[{"memberId":12,"end":"I","N":12000,"Vy":86000,"Vz":0,"T":0,"My":0,"Mz":124000000},
+                                                     {"memberId":13,"end":"I","N":0,"Vy":50000,"Vz":0,"T":0,"My":0,"Mz":60000000}]}]})");
+    source["options"] = io::Json::array({io::Json {{"connectionId", 0}, {"memberId", 12}, {"atEnd", false}, {"type", 0}, {"baseType", 0}, {"typeName", "Tala"}, {"group", "Cisalhamento"},
+                                                  {"values", io::Json {{"plateT", 10.0}, {"rows", 3}, {"cols", 2}, {"pitch", 70.0}, {"pitchH", 50.0}, {"db", 20.0}}}, {"trimMm", 20.0}},
+                                         io::Json {{"connectionId", 0}, {"memberId", 13}, {"atEnd", false}, {"type", 7}, {"baseType", 7}, {"typeName", "Chapa de topo"}, {"group", "Momento"},
+                                                  {"values", io::Json {{"plateT", 16.0}, {"plateW", 160.0}, {"plateH", 340.0}, {"gauge", 90.0}, {"db", 20.0}}}, {"trimMm", 20.0}}});
+    io::Json input;
+    std::vector<std::string> problems;
+    const bool ok = io::generateInput({{"template", "node"}, {"mode", "comparison"}, {"parameters", io::Json::object()}, {"source", source}}, input, problems);
+    for (const auto &pr : problems) {
+        std::printf("[no] problema: %s\n", pr.c_str());
+    }
+    check(ok && problems.empty(), "no com duas chegadas: gerado", static_cast<double>(problems.size()), 0);
+    if (!ok) {
+        return;
+    }
+    std::set<std::string> prefixes;
+    for (const auto &p : input["plates"]) {
+        const std::string id = p["id"];
+        prefixes.insert(id.substr(0, id.find('_')));
+    }
+    check(prefixes.count("m11") && prefixes.count("m12") && prefixes.count("m13") && prefixes.count("op1") && prefixes.count("op2"), "no com duas chegadas: chapas das tres barras e das duas operacoes no mesmo modelo", static_cast<double>(prefixes.size()), 5);
+    check(input["loadCases"].size() == 1 && input["loadCases"][0]["loads"].size() == 2, "no com duas chegadas: uma carga por viga no mesmo caso", static_cast<double>(input["loadCases"][0]["loads"].size()), 2);
+    for (const auto &load : input["loadCases"][0]["loads"]) {
+        const double fx = load["force"][0], fy = load["force"][1], fz = load["force"][2];
+        const double px = load["point"][0], py = load["point"][1], pz = load["point"][2];
+        const double mx = static_cast<double>(load["moment"][0]) + (py * fz - pz * fy);
+        const double my = static_cast<double>(load["moment"][1]) + (pz * fx - px * fz);
+        const double mz = static_cast<double>(load["moment"][2]) + (px * fy - py * fx);
+        const bool alongX = std::string(load["plate"]).rfind("m12", 0) == 0;
+        std::printf("[no] %s: momento resultante no centro (%.1f, %.1f, %.1f) N.mm\n", std::string(load["id"]).c_str(), mx, my, mz);
+        const double wantY = alongX ? 124.0e6 : 60.0e6;
+        check(std::abs(mx) < 1.0e5 && std::abs(std::abs(my) - wantY) < 1.0e5 && std::abs(mz) < 1.0e5,
+              std::string("no com duas chegadas: ") + std::string(load["id"]) + " flexao forte no eixo certo e na intensidade dada", std::abs(my), wantY);
+    }
+    // cada operacao se apoia na chapa do pilar do seu lado (x > 0 para op1, x < 0 para op2); a chapa de apoio tem origem em x = +-(150 - tf) ... ou
+    // a face da flange: o sinal de x da origem (e da normal) basta, pois as flanges ficam a +-140,5 e a viga esta do mesmo lado
+    const auto plateOrigin = [&](const std::string &id) {
+        for (const auto &p : input["plates"]) {
+            if (p["id"] == id) {
+                return p["origin"][0].get<double>();
+            }
+        }
+        return 0.0;
+    };
+    for (const auto &bg : input["boltGroups"]) {
+        const std::string owner = bg["plate"];
+        const std::string other = bg["otherPlate"];
+        const double sideWanted = owner.rfind("op1", 0) == 0 ? 1.0 : (owner.rfind("op2", 0) == 0 ? -1.0 : 0.0);
+        if (sideWanted != 0.0) {
+            const double x = plateOrigin(other);
+            std::printf("[no] %s: apoio %s com origem x = %.1f\n", owner.c_str(), other.c_str(), x);
+            check(x * sideWanted > 0.0, "no com duas chegadas: " + owner + " apoiada na flange do seu lado", x, sideWanted * 140.5);
+        }
+    }
+}
+
+// Viga que chega onde nao ha chapa do apoio paralela do seu lado (viga ao longo de y num pilar de flanges normais a x: chega na ponta da
+// flange/alma): o gerador recusa como LIMITE DO METODO, em vez de ligar em chapa nao paralela ou do lado oposto.
+void nodeRefusesNoSupport()
+{
+    namespace io = cbfem::json_io;
+    io::Json source = io::Json::parse(R"({"origin":"structura","nodeId":38,"connections":[],
+        "members":[{"memberId":11,"end":"J","section":"HEB300","material":"S355","family":"W Laminado","direction":[0,0,-1],"depthAxis":[1,0,0],
+                    "lengthMm":3000,"geometry":{"d":300,"bf":300,"tf":19,"tw":11},"E":200000,"nu":0.3,"fy":355,"fu":490,"bearing":true},
+                   {"memberId":13,"end":"I","section":"IPE300","material":"S355","family":"W Laminado","direction":[0,1,0],"depthAxis":[0,0,1],
+                    "lengthMm":5000,"geometry":{"d":300,"bf":150,"tf":10.7,"tw":7.1},"E":200000,"fy":355,"fu":490}],
+        "loadCases":[{"combination":"C1","members":[{"memberId":13,"end":"I","N":0,"Vy":50000,"Vz":0,"T":0,"My":0,"Mz":60000000}]}]})");
+    source["options"] = io::Json::array({io::Json {{"connectionId", 0}, {"memberId", 13}, {"atEnd", false}, {"type", 7}, {"baseType", 7}, {"typeName", "Chapa de topo"}, {"group", "Momento"},
+                                                  {"values", io::Json {{"plateT", 16.0}, {"plateW", 160.0}, {"plateH", 340.0}, {"gauge", 90.0}, {"db", 20.0}}}, {"trimMm", 20.0}}});
+    io::Json input;
+    std::vector<std::string> problems;
+    const bool ok = io::generateInput({{"template", "node"}, {"mode", "comparison"}, {"parameters", io::Json::object()}, {"source", source}}, input, problems);
+    bool limit = false;
+    for (const auto &pr : problems) {
+        limit = limit || pr.find("LIMITE DO METODO") != std::string::npos;
+    }
+    check(!ok && limit && input.is_null(), "no sem chapa de apoio do lado: recusa como LIMITE DO METODO e nao gera", static_cast<double>(problems.size()), 1);
+}
+
+// Gerador do no inteiro (template "node"): referencia fisica independente. Viga IPE360 ao longo de x, altura ao longo de z, N = 12 kN,
+// cortante Vy = 86 kN (na direcao da altura) e Mz = 124 kN.m (flexao forte). O vetor momento da flexao forte e perpendicular ao cortante
+// e ao eixo da barra: aponta ao longo de y. Forca: so x (N) e z (Vy). O pilar HEB300 e a barra de apoio.
+void nodeGenerator()
+{
+    namespace io = cbfem::json_io;
+    io::Json source = io::Json::parse(R"({"origin":"structura","nodeId":36,"connections":[],
+        "members":[{"memberId":11,"end":"J","section":"HEB300","material":"S355","family":"W Laminado","direction":[0,0,-1],"depthAxis":[1,0,0],
+                    "lengthMm":3000,"geometry":{"d":300,"bf":300,"tf":19,"tw":11},"E":200000,"nu":0.3,"fy":355,"fu":490},
+                   {"memberId":12,"end":"I","section":"IPE360","material":"S355","family":"W Laminado","direction":[1,0,0],"depthAxis":[0,0,1],
+                    "lengthMm":6000,"geometry":{"d":360,"bf":170,"tf":12.7,"tw":8},"E":200000,"fy":355,"fu":490}],
+        "loadCases":[{"combination":"C1","members":[{"memberId":11,"end":"J","N":0,"Vy":0,"Vz":0,"T":0,"My":0,"Mz":0},
+                                                     {"memberId":12,"end":"I","N":12000,"Vy":86000,"Vz":0,"T":0,"My":0,"Mz":124000000}]}]})");
+    source["options"] = io::Json::array({io::Json {{"connectionId", 0}, {"memberId", 12}, {"atEnd", false}, {"type", 0}, {"baseType", 0}, {"typeName", "Tala"}, {"group", "Cisalhamento"},
+                                                  {"values", io::Json {{"plateT", 10.0}, {"rows", 3}, {"cols", 2}, {"pitch", 70.0}, {"pitchH", 50.0}, {"db", 20.0}}}, {"trimMm", 20.0}}});
+    io::Json input;
+    std::vector<std::string> problems;
+    const bool ok = io::generateInput({{"template", "node"}, {"mode", "comparison"}, {"parameters", io::Json::object()}, {"source", source}}, input, problems);
+    check(ok && problems.empty(), "no inteiro: gerado", static_cast<double>(problems.size()), 0);
+    if (!ok) {
+        return;
+    }
+    double f[3] {}, m[3] {};
+    for (const auto &lc : input["loadCases"]) {
+        for (const auto &load : lc["loads"]) {
+            for (int k = 0; k < 3; ++k) {
+                f[k] += load["force"][k].get<double>();
+                m[k] += load["moment"][k].get<double>();
+            }
+        }
+    }
+    std::printf("[no] forca (%.1f, %.1f, %.1f) N; momento (%.1f, %.1f, %.1f) N.mm\n", f[0], f[1], f[2], m[0], m[1], m[2]);
+    check(std::abs(std::abs(f[0]) - 12000.0) < 1.0 && std::abs(f[1]) < 1.0 && std::abs(std::abs(f[2]) - 86000.0) < 1.0, "no inteiro: N ao longo de x e Vy ao longo da altura (z)", std::abs(f[2]), 86000.0);
+    check(std::abs(m[0]) < 1.0 && std::abs(m[2]) < 1.0 && std::abs(m[1]) > 1.0e6, "no inteiro: momento de flexao forte ao longo de y (perpendicular ao cortante e a barra); a magnitude na ponta e M_no - r x F, conferida no centro do no abaixo", std::abs(m[1]), 124.0e6);
+    check(input["plates"].size() >= 6, "no inteiro: chapas do pilar, da viga e da tala", static_cast<double>(input["plates"].size()), 6);
+
+    // Momento resultante no centro do no (referencia fisica): so a viga recebe carga (o pilar e o apoio fixo). Os esforcos do Structura estao
+    // no centro do no; levados ao centro, momento + r x F de todas as cargas das pontas dos tocos deve valer exatamente (0, +-124 kN.m, 0).
+    // O toco tem alguns centimetros ate meio metro: o braco r x F (Vy = 86 kN) nao pode ser somado em duplicidade nem ignorado.
+    double sm[3] {};
+    for (const auto &lc : input["loadCases"]) {
+        for (const auto &load : lc["loads"]) {
+            const double fx = load["force"][0], fy = load["force"][1], fz = load["force"][2];
+            double px = 0.0, py = 0.0, pz = 0.0;
+            if (load.contains("point")) {
+                px = load["point"][0];
+                py = load["point"][1];
+                pz = load["point"][2];
+            }
+            sm[0] += static_cast<double>(load["moment"][0]) + (py * fz - pz * fy);
+            sm[1] += static_cast<double>(load["moment"][1]) + (pz * fx - px * fz);
+            sm[2] += static_cast<double>(load["moment"][2]) + (px * fy - py * fx);
+        }
+    }
+    std::printf("[no] momento resultante no centro do no (%.1f, %.1f, %.1f) N.mm; manual (0, +-1.24e8, 0)\n", sm[0], sm[1], sm[2]);
+    check(std::abs(sm[0]) < 1.24e5 && std::abs(sm[2]) < 1.24e5 && std::abs(std::abs(sm[1]) - 124.0e6) < 1.24e5, "no inteiro: momento resultante no centro do no = 124 kN.m ao longo de y (0,1 %)", std::abs(sm[1]), 124.0e6);
+}
+
 // Adendo 11, C2-c: geracao pelos modelos parametrizados
 void generateTemplates()
 {
@@ -637,6 +852,6 @@ int main(int argc, char **argv)
         return 0;
     }
     host = fs::path(argv[1]).wstring();   // argv de main() vem em ANSI
-    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"limites", runLimits}, {"contrato", contract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}, {"gerador", generateTemplates}},
+    return runGroups({{"concluido", completed}, {"invalido", invalidInput}, {"falta", missingData}, {"memoria", memoryLimit}, {"cancelar", cancel}, {"variantes", variants}, {"limites", runLimits}, {"contrato", contract}, {"no-inteiro", nodeGenerator}, {"no-duas-chegadas", nodeTwoArrivals}, {"no-recusa", nodeRefusesNoSupport}, {"contrato-ampliado", extendedContract}, {"casos", loadCasesHost}, {"licenca", entitlementTests}, {"gerador", generateTemplates}},
                      argc - 1, argv + 1);
 }

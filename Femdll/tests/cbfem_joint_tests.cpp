@@ -5167,7 +5167,7 @@ void freeMeshTests()
 {
     const auto baseSinglePlate = [](double w, double h) {
         JointModel m;
-        m.materials = {{"s", 250.0, 400.0, 200000.0, 0.3, {}}};
+        m.materials = {{"s", 250.0, 400.0, 200000.0, 0.0, {}}};   // nu = 0: tracao uniaxial pura sem restricao de Poisson no engaste
         cbfem::Plate p;
         p.id = "p";
         p.material = "s";
@@ -5378,13 +5378,264 @@ void wholeNodeTests()
         JointModel m = nb.build(issues);
         m.loadCases[0].loads.push_back({"fg", "gusset", cbfem::Edge::V1, {10000.0, 0.0, 10000.0}});
         const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
-        check(mesh.issues.empty(), "L6 tubular RHS + gusset chanfrado: malha gerada");
+        check(mesh.issues.empty(), "L6 tubular RHS + gusset chanfrado: malha gerada" + (mesh.issues.empty() ? std::string() : " [" + mesh.issues.front().path + ": " + mesh.issues.front().message + "]"));
     }
 }
+
+// ---------------------------------------------------------------- Bloco 2: fidelidade EPS, slipRatio tributario, teto normal da solda e Butt fw
+void fidelityAndMutationTests()
+{
+    // 1. Tensao equivalente de von Mises da chapa no modo EPS (tracao elastica pura)
+    {
+        JointModel m;
+        m.materials = {{"s", 250.0, 400.0, 200000.0, 0.0, {}}};   // nu = 0: tracao uniaxial pura sem restricao de Poisson no engaste
+        cbfem::Plate p;
+        p.id = "p";
+        p.material = "s";
+        p.width = 100.0;
+        p.height = 50.0;
+        p.thickness = 10.0;
+        m.plates = {p};
+        m.supports = {{"sup", "p", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+        m.loadCases = {{"lc", {{"l", "p", cbfem::Edge::U1, {50000.0, 0.0, 0.0}}}}};   // sigma = 50000 / 500 = 100 MPa (40% de fy)
+        m.criterion = {cbfem::StrainMeasureKind::PointPeak, 0.05, true, 1.0, 1.25, 1.25, cbfem::DesignMode::Comparison, 0.9};
+        m.mesh = {10.0, 10.0, 2, 2};
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "bloco2 chapa EPS: resolvido (" + r.failure + ")");
+        near(r.maxPlateStress, 100.0, 0.05, "bloco2 chapa EPS: sigma von Mises = F / A = 100 MPa");
+        near(r.plateStressRatio, 0.40, 0.05, "bloco2 chapa EPS: plateStressRatio = 0,40");
+    }
+
+    // 2. Solda de topo (Butt) com weldStrength menor que o metal-base: prevalece o menor limite
+    {
+        JointModel m = ve::weld({20000.0, 0.0, 0.0}, false);
+        m.materials[0].fy = 355.0;
+        m.materials[0].fu = 490.0;
+        m.welds[0].type = cbfem::WeldType::Butt;
+        m.welds[0].throat = 4.0;
+        m.welds[0].weldStrength = 200.0;   // 200 / (0,9 * 1,25) = 177,78 MPa < 355 MPa; cisalhamento puro: 177,78 / sqrt(3) * 160 = 16,42 kN
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "bloco2 Butt fw<fy: resolvido (" + r.failure + ")");
+        const double manual = (200.0 / (0.9 * 1.25)) / std::sqrt(3.0) * 160.0 / 1e3;
+        near(r.loadFactorAtLimit * 20.0, manual, 0.05, "bloco2 Butt fw<fy: capacidade governada por fw");
+    }
+
+    // 3. Teto normal da solda ativo (0,9 fu / gama M2 < fu_w / (beta gama M2))
+    {
+        JointModel m = ve::weld({0.0, 0.0, 20000.0}, false);
+        m.materials[0].fy = 190.0;
+        m.materials[0].fu = 200.0;   // 0,9 * 200 / 1,25 = 144 MPa -> F = 144 * sqrt(2) * 160 = 32,58 kN < 41,74 kN
+        m.plates[0].thickness = 40.0;
+        m.plates[1].thickness = 20.0;
+        m.welds[0].weldStrength = 415.0;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "bloco2 teto normal 0,9fu: resolvido (" + r.failure + ")");
+        const double manual = 0.9 * 200.0 / 1.25 * std::sqrt(2.0) * 160.0 / 1e3;
+        near(r.loadFactorAtLimit * 20.0, manual, 0.05, "bloco2 teto normal 0,9fu: capacidade governada por 0,9 fu / gama M2");
+    }
+
+    // 4. Deslizamento protendido sob flexao/tracao excentrica (celula tributaria local de contato)
+    {
+        JointModel m = boltedPlate(18.0, {10000.0, 0.0, 0.0});
+        m.loadCases[0].loads[0].moment = {0.0, 1200000.0, 0.0};   // flexao abre contato num parafuso e comprime o outro
+        m.contacts = {{"folha", "A", "B", {}, {}}};
+        m.boltGroups[0].preload = 30000.0;
+        m.boltGroups[0].frictionCoeff = 0.4;
+        ve::comparisonMode(m);
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "bloco2 deslizamento excentrico: resolvido (" + r.failure + ")");
+        check(r.bolts.size() == 2 && std::max(r.bolts[0].slipRatio, r.bolts[1].slipRatio) > 0.0, "bloco2 deslizamento excentrico: slipRatio calculado");
+    }
+}
+
+namespace vb {
+
+// Referencias manuais escritas antes de rodar, com valores diferentes dos testes do autor do codigo.
+// 1. Tensao de von Mises da chapa (EPS): tracao uniaxial sem Poisson, F / A. A = 50 x 10 = 500 mm2; F = 75 kN -> 150 MPa.
+//    Modo comparacao: razao = 150 / 355 = 0,4225. Modo produto (gama da chapa 1,10): razao = 150 / (355 / 1,10) = 0,4648.
+void plateStress()
+{
+    for (const bool product : {false, true}) {
+        JointModel m;
+        m.materials = {{"s", 355.0, 490.0, 200000.0, 0.0, {}}};
+        cbfem::Plate p;
+        p.id = "p";
+        p.material = "s";
+        p.width = 100.0;
+        p.height = 50.0;
+        p.thickness = 10.0;
+        m.plates = {p};
+        m.supports = {{"sup", "p", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+        m.loadCases = {{"lc", {{"l", "p", cbfem::Edge::U1, {75000.0, 0.0, 0.0}}}}};
+        m.criterion = {cbfem::StrainMeasureKind::PointPeak, 0.05, true, 1.0, 1.25, 1.25, cbfem::DesignMode::Comparison, 0.9};
+        if (product) {
+            m.criterion.mode = cbfem::DesignMode::Product;
+            m.criterion.gammaPlate = 1.1;
+        }
+        m.mesh = {10.0, 10.0, 2, 2};
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        const std::string tag = product ? "tensao da chapa, produto" : "tensao da chapa, comparacao";
+        check(r.status == JointStatus::Ok, tag + ": resolvido (" + r.failure + ")");
+        const double ratio = product ? 150.0 / (355.0 / 1.1) : 150.0 / 355.0;
+        std::printf("[vb] %s: sigma vm %.3f MPa | manual 150.000; razao %.4f | manual %.4f\n", tag.c_str(), r.maxPlateStress, r.plateStressRatio, ratio);
+        near(r.maxPlateStress, 150.0, 0.01, tag + ": sigma vm = F / A");
+        near(r.plateStressRatio, ratio, 0.01, tag + ": razao com fy / gama");
+    }
+}
+
+// 2. Teto normal da solda (EN 4.5.3.2): sigma_perp <= 0,9 fu / gama M2 com fu da chapa 220: 0,9 x 220 / 1,25 = 158,4 MPa
+//    (menor que fw / (beta gama M2) = 368,89 / 2). Normal: sigma_perp = F / (sqrt2 a L), a L = 4 x 40 = 160: F = 158,4 x sqrt2 x 160 = 35,84 kN.
+//    Fase vermelha (weld.cpp do HEAD, so um plano limitado): 41,74 kN (+16,4 %). Criterio: so o caso normal (os dois planos de 45 graus limitam
+//    juntos). Transversal e longitudinal com fu da chapa (220) menor que fw (415) ja se comportavam assim antes desta rodada (transversal nao
+//    converge; longitudinal 24,34 kN no HEAD e 24,04 kN agora, contra 34,08 kN do manual com fw = 415): fora do criterio, registrado na divida.
+void weldCap()
+{
+    const double cap = 0.9 * 220.0 / 1.25, manual = cap * std::sqrt(2.0) * 160.0 / 1e3;
+    const struct { const char *name; fem::Vec3 dir; double expected; } cases[] = {{"normal", {0.0, 0.0, 1.0}, manual}};
+    for (const auto &c : cases) {
+        JointModel m = ve::weld(20000.0 * c.dir, false);
+        m.materials[0].fy = 190.0;
+        m.materials[0].fu = 220.0;
+        m.plates[0].thickness = 40.0;
+        m.plates[1].thickness = 20.0;
+        const double got = ve::capacity(m, (std::string("teto normal da solda, ") + c.name).c_str(), c.expected);
+        near(got, c.expected, 0.01, std::string("teto normal da solda, ") + c.name);
+    }
+}
+
+// 3. Pressao de pico no concreto: placa de base 200 x 160 (haste centrada: x de 50 a 150) apoiada no bloco, N = 20 kN centrado mais um
+//    momento de 400 kN.mm em torno de y (e = M / N = 20 mm < L/6 = 33,3). Placa rigida, contato total: pico = N / A (1 + 6 e / L) =
+//    0,625 x 1,6 = 1,000 MPa e minimo 0,250. A placa real tem 100 mm de aco sobre molas (nao e rigida): aceito de 0,75 a 1,25 vezes.
+//    Sem o momento a pressao e uniforme: N / A = 0,625 MPa (limite inferior exato do pico).
+void concretePeak()
+{
+    JointModel m = ve::block(100.0, 5.0 * 100.0 / 200000.0);
+    m.loadCases[0].loads[0].moment = fem::Vec3 {0.0, 400000.0, 0.0};
+    m.numerics.stopAtUnitLoad = true;
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "pico no concreto: resolvido (" + r.failure + ")");
+    std::printf("[vb] pico no concreto: %.4f MPa | manual 1.000 (placa rigida); media em Aeff %.4f\n", r.maxConcretePeakStress, r.maxConcreteStress);
+    check(r.maxConcretePeakStress >= 20000.0 / (200.0 * 160.0), "pico no concreto: nao menor que N / A");
+    near(r.maxConcretePeakStress, 0.625 * (1.0 + 6.0 * 20.0 / 200.0), 0.25, "pico no concreto: placa rigida, contato total trapezoidal");
+    check(r.maxConcretePeakStress >= r.maxConcreteStress, "pico no concreto: nunca menor que a media");
+    const double fjd = *m.contacts[0].bearingStrength;
+    const bool warn = std::any_of(r.warnings.begin(), r.warnings.end(), [](const std::string &w) { return w.find("pico local") != std::string::npos; });
+    check(warn == (r.maxConcretePeakStress > 1.25 * fjd && r.concreteBearingRatio < 1.0), "pico no concreto: aviso so quando o pico passa de 1,25 fjd com media abaixo de fjd");
+}
+
+// Escolha da chapa de apoio por lado (NodeBuilder::resolveSupportPlate). Referencia manual: pilar I (d = 200, tf = 10) com eixo ao longo de z,
+// altura ao longo de x e deslocado de 1000 em x: flanges com plano medio em x = 1000 +- 95 e face externa em x = 1000 +- 100.
+// Viga a +x: apoia na flange de x = 1095 (c_tf) e a face da gusset fica em x = 1100; viga a -x: flange de x = 905 (c_bf), face em x = 900.
+// Inclinacao: |n . dir| = cos(5 graus) = 0,996 e aceita (>= 0,99); cos(10 graus) = 0,985 e recusada. Direcao nao unitaria vale como a unitaria.
+void supportSide()
+{
+    std::vector<Issue> issues;
+    const JointModel proto = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+    cbfem::MeshSettings ms = proto.mesh;
+    ms.elementSize = 10.0;
+    ms.secondaryElementSize = 10.0;
+    const auto member = [](const char *id, const fem::Vec3 &origin, const fem::Vec3 &ax, const fem::Vec3 &az, double length, bool bearing) {
+        cbfem::templates::MemberSpec s;
+        s.id = id;
+        s.material = "aco";
+        s.section.kind = cbfem::templates::ProfileKind::I;
+        s.section.depth = 200.0;
+        s.section.flangeWidth = 100.0;
+        s.section.flangeThickness = 10.0;
+        s.section.webThickness = 6.0;
+        s.origin = origin;
+        s.axisX = ax;
+        s.axisZ = az;
+        s.length = length;
+        s.bearing = bearing;
+        return s;
+    };
+    const auto build = [&](const fem::Vec3 &dirA, const fem::Vec3 &dirB, bool withB, std::vector<Issue> &out) {
+        cbfem::templates::NodeBuilder b(proto.criterion, ms);
+        b.addMaterial({"aco", 250.0, 400.0, 200000.0, 0.3, {}});
+        b.addMember(member("c", {1000.0, 0.0, -200.0}, fem::Vec3::UnitZ(), fem::Vec3::UnitX(), 400.0, true));
+        b.addMember(member("bA", {1110.0, 0.0, 0.0}, dirA, fem::Vec3::UnitZ(), 200.0, false));
+        cbfem::templates::EndPlateOp ep;
+        ep.id = "pA";
+        ep.supportMember = "c";
+        ep.beamMember = "bA";
+        ep.width = 100.0;
+        ep.height = 200.0;
+        ep.thickness = 12.0;
+        ep.boltGauge = 60.0;
+        ep.boltRowsV = {60.0, 140.0};
+        b.addEndPlate(ep);
+        if (withB) {
+            b.addMember(member("bB", {890.0, 0.0, 0.0}, dirB, fem::Vec3::UnitZ(), 200.0, false));
+            ep.id = "pB";
+            ep.beamMember = "bB";
+            b.addEndPlate(ep);
+            cbfem::templates::GussetOp gA, gB;
+            for (auto *g : {&gA, &gB}) {
+                g->supportMember = "c";
+                g->width = 100.0;
+                g->height = 100.0;
+                g->thickness = 10.0;
+                g->weldThroat = 4.0;
+            }
+            gA.id = "gA";
+            gA.beamMember = "bA";
+            gB.id = "gB";
+            gB.beamMember = "bB";
+            b.addGusset(gA);
+            b.addGusset(gB);
+        }
+        return b.build(out);
+    };
+    const auto otherPlate = [](const JointModel &m, const std::string &group) {
+        for (const auto &g : m.boltGroups) {
+            if (g.id == group) {
+                return g.otherPlate;
+            }
+        }
+        return std::string("?");
+    };
+    {
+        std::vector<Issue> out;
+        const JointModel m = build(fem::Vec3::UnitX(), -fem::Vec3::UnitX(), true, out);
+        const bool limit = std::any_of(out.begin(), out.end(), [](const Issue &i) { return i.kind == Issue::Kind::MethodLimit; });
+        check(!limit, "apoio por lado: duas vigas em lados opostos, sem recusa");
+        check(otherPlate(m, "pA_bolts") == "c_tf", "apoio por lado: viga a +x apoia na flange de x = 1095 (c_tf), obtido " + otherPlate(m, "pA_bolts"));
+        check(otherPlate(m, "pB_bolts") == "c_bf", "apoio por lado: viga a -x apoia na flange de x = 905 (c_bf), obtido " + otherPlate(m, "pB_bolts"));
+        const auto *gA = vl::plateById(m, "gA"), *gB = vl::plateById(m, "gB");
+        check(gA && std::abs(gA->origin.x() - 1100.0) < 1e-6, "apoio por lado: gusset a +x na face externa da flange, x = 1100");
+        check(gB && std::abs(gB->origin.x() - 900.0) < 1e-6, "apoio por lado: gusset a -x na face externa da flange, x = 900");
+    }
+    const double a5 = 5.0 * std::acos(-1.0) / 180.0, a10 = 10.0 * std::acos(-1.0) / 180.0;
+    for (const auto &c : {std::make_pair(a5, true), std::make_pair(a10, false)}) {
+        std::vector<Issue> out;
+        build({std::cos(c.first), 0.0, std::sin(c.first)}, fem::Vec3::UnitX(), false, out);
+        // a fronteira de 0,99 e da escolha da chapa de apoio: so ela produz a mensagem "chapa da barra de apoio" (o parafuso entre chapas
+        // inclinadas e recusado depois, por outra regra)
+        const bool resolveRefused = std::any_of(out.begin(), out.end(), [](const Issue &i) { return i.message.find("chapa da barra de apoio") != std::string::npos; });
+        check(resolveRefused != c.second, std::string("apoio por lado: viga inclinada ") + (c.second ? "5" : "10") + " graus " + (c.second ? "passa pela escolha do apoio" : "recusada na escolha do apoio"));
+    }
+    {   // direcao nao unitaria vale como a unitaria
+        std::vector<Issue> out;
+        const JointModel m = build({0.2, 0.0, 0.0}, fem::Vec3::UnitX(), false, out);
+        const bool limit = std::any_of(out.begin(), out.end(), [](const Issue &i) { return i.kind == Issue::Kind::MethodLimit; });
+        check(!limit && otherPlate(m, "pA_bolts") == "c_tf", "apoio por lado: direcao (0,2; 0; 0) equivale a (1; 0; 0)");
+    }
+    {   // sem chapa do lado: viga ao longo de y recusada
+        std::vector<Issue> out;
+        build(fem::Vec3::UnitY(), fem::Vec3::UnitX(), false, out);
+        check(std::any_of(out.begin(), out.end(), [](const Issue &i) { return i.kind == Issue::Kind::MethodLimit; }), "apoio por lado: viga ao longo de y (sem chapa paralela) recusada");
+    }
+}
+
+} // namespace vb
 
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"extensoes-en", enExtensionsAudit}, {"ve-solda", ve::welds}, {"ve-furo", ve::bearings}, {"ve-atrito", ve::punchingAndSlip}, {"ve-concreto", ve::concrete}, {"ve-rigidez", ve::stiffness}, {"ve-eps", ve::eps}, {"ve-torcao", ve::torsion}, {"ve-excentrico", ve::eccentricShear}, {"ve-normal-flexao", ve::normalAndBending}, {"vl-malha", vl::freeMesh}, {"vl-solda", vl::buttWeld}, {"vl-filete-duplo", vl::doubleFillet}, {"vl-no", vl::nodeBeam}, {"vl-malha-concava", vl::concaveMesh}, {"vl-malha-arco", vl::arcMesh}, {"vl-sigma", vl::sigmaAtLimit}, {"vl-furo", vl::bearingAndTranslation}, {"vl-no-geometria", vl::nodeGeometry}, {"malha-livre", freeMeshTests}, {"no-inteiro", wholeNodeTests}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}, {"folga", holeClearance}, {"parafuso-momento", boltMoment}, {"varias-cargas", severalLoads}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"extensoes-en", enExtensionsAudit}, {"ve-solda", ve::welds}, {"ve-furo", ve::bearings}, {"ve-atrito", ve::punchingAndSlip}, {"ve-concreto", ve::concrete}, {"ve-rigidez", ve::stiffness}, {"ve-eps", ve::eps}, {"ve-torcao", ve::torsion}, {"ve-excentrico", ve::eccentricShear}, {"ve-normal-flexao", ve::normalAndBending}, {"vl-malha", vl::freeMesh}, {"vl-solda", vl::buttWeld}, {"vl-filete-duplo", vl::doubleFillet}, {"vl-no", vl::nodeBeam}, {"vl-malha-concava", vl::concaveMesh}, {"vl-malha-arco", vl::arcMesh}, {"vl-sigma", vl::sigmaAtLimit}, {"vl-furo", vl::bearingAndTranslation}, {"vl-no-geometria", vl::nodeGeometry}, {"vb-chapa", vb::plateStress}, {"vb-teto-solda", vb::weldCap}, {"vb-concreto-pico", vb::concretePeak}, {"vb-no-apoio", vb::supportSide}, {"malha-livre", freeMeshTests}, {"no-inteiro", wholeNodeTests}, {"bloco2-fidelidade", fidelityAndMutationTests}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}, {"folga", holeClearance}, {"parafuso-momento", boltMoment}, {"varias-cargas", severalLoads}},
                      argc, argv);
 }

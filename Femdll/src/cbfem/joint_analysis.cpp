@@ -1114,7 +1114,8 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
     // estado dos parafusos, soldas e concreto no passo anterior e no fator de carga limite (mesma interpolacao da carga)
     std::vector<JointBoltResult> previousBolts, limitBolts;
     std::vector<JointWeldResult> previousWelds, limitWelds;
-    double previousPlateStrain = 0.0, previousConcreteStress = 0.0, previousConcreteRatio = 0.0;
+    double previousPlateStrain = 0.0, previousPlateStress = 0.0, previousPlateStressRatio = 0.0;
+    double previousConcreteStress = 0.0, previousConcretePeakStress = 0.0, previousConcreteRatio = 0.0;
     const auto boltState = [&] {
         std::vector<JointBoltResult> state;
         for (const auto &bolt : fe.bolts) {
@@ -1252,7 +1253,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
     }
     struct ConcreteState {
-        double maxStress {0.0}, maxRatio {0.0};
+        double maxStress {0.0}, maxPeakStress {0.0}, maxRatio {0.0}, governingStrength {0.0};
         std::string governing;
     };
     const auto concreteState = [&] {
@@ -1262,7 +1263,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             if (!c.plateB.empty() || !c.bearingStrength) {
                 continue;
             }
-            double sumFIn = 0.0, sumAIn = 0.0, sumFTotal = 0.0;
+            double sumFIn = 0.0, sumAIn = 0.0, sumFTotal = 0.0, peakIn = 0.0;
             for (std::size_t j = 0; j < fe.contacts.size(); ++j) {
                 if (fe.contactIndex[j] == static_cast<int>(ci) && fe.contacts[j]->force() > 0.0) {
                     const double f = fe.contacts[j]->force();
@@ -1270,6 +1271,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                     if (contactInEffective[j]) {
                         sumFIn += f;
                         sumAIn += fe.contactArea[j];
+                        if (fe.contactArea[j] > 0.0) {
+                            peakIn = std::max(peakIn, f / fe.contactArea[j]);
+                        }
                     }
                 }
             }
@@ -1280,6 +1284,9 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             if (contactEffectiveArea[ci] > 0.0 && sumFTotal > 0.0) {
                 avgStress = std::max(avgStress, sumFTotal / contactEffectiveArea[ci]);
             }
+            if (peakIn > cs.maxPeakStress) {
+                cs.maxPeakStress = peakIn;
+            }
             if (avgStress > 0.0) {
                 const double r = avgStress / *c.bearingStrength;
                 if (avgStress > cs.maxStress) {
@@ -1287,6 +1294,7 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
                 }
                 if (r > cs.maxRatio) {
                     cs.maxRatio = r;
+                    cs.governingStrength = *c.bearingStrength;
                     cs.governing = "concrete:" + c.id;
                 }
             }
@@ -1421,9 +1429,21 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             }
         }
         out.curve.push_back(point);
+        double plateStress = 0.0, plateStressRatio = 0.0;
+        for (std::size_t e = 0; e < fe.shells.size(); ++e) {
+            const double vm = fe.shells[e]->maxEquivalentStress();
+            plateStress = std::max(plateStress, vm);
+            const double fyDesign = fe.shells[e]->section().material.yield;
+            if (fyDesign > 0.0) {
+                plateStressRatio = std::max(plateStressRatio, vm / fyDesign);
+            }
+        }
         out.maxPlateStrain = plateStrain;
+        out.maxPlateStress = plateStress;
+        out.plateStressRatio = plateStressRatio;
         const ConcreteState cs = concreteState();
         out.maxConcreteStress = cs.maxStress;
+        out.maxConcretePeakStress = cs.maxPeakStress;
         out.concreteBearingRatio = cs.maxRatio;
         std::vector<JointBoltResult> bolts = boltState();
         const bool hitLimit = record.factor > 0.0 && ratio >= 1.0;
@@ -1446,8 +1466,18 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
             reached = true;
             const auto at = [f](double before, double now) { return before + f * (now - before); };
             out.maxPlateStrain = at(previousPlateStrain, plateStrain);
+            out.maxPlateStress = at(previousPlateStress, plateStress);
+            out.plateStressRatio = at(previousPlateStressRatio, plateStressRatio);
             out.maxConcreteStress = at(previousConcreteStress, cs.maxStress);
+            out.maxConcretePeakStress = at(previousConcretePeakStress, cs.maxPeakStress);
             out.concreteBearingRatio = at(previousConcreteRatio, cs.maxRatio);
+            if (cs.governingStrength > 0.0 && out.maxConcretePeakStress > 1.25 * cs.governingStrength && out.concreteBearingRatio < 1.0) {
+                char buf[256];
+                std::snprintf(buf, sizeof(buf),
+                              "concreto: pico local de compressao (%.2f MPa) excede fjd (%.2f MPa) enquanto a media em Aeff e %.2f MPa (verifique esmagamento sob flexao)",
+                              out.maxConcretePeakStress, cs.governingStrength, out.maxConcreteStress);
+                out.warnings.emplace_back(buf);
+            }
             limitBolts = bolts;
             for (std::size_t i = 0; i < limitBolts.size(); ++i) {
                 const bool before = i < previousBolts.size();
@@ -1469,7 +1499,10 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         previousBolts = std::move(bolts);
         previousWelds = std::move(welds);
         previousPlateStrain = plateStrain;
+        previousPlateStress = plateStress;
+        previousPlateStressRatio = plateStressRatio;
         previousConcreteStress = cs.maxStress;
+        previousConcretePeakStress = cs.maxPeakStress;
         previousConcreteRatio = cs.maxRatio;
         previousRatio = ratio;
         previousEpsRatio = eps.ratio;
@@ -1679,7 +1712,10 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         r.utilization = each[c].utilization;
         r.governingComponent = each[c].governingComponent;
         r.maxPlateStrain = each[c].maxPlateStrain;
+        r.maxPlateStress = each[c].maxPlateStress;
+        r.plateStressRatio = each[c].plateStressRatio;
         r.maxConcreteStress = each[c].maxConcreteStress;
+        r.maxConcretePeakStress = each[c].maxConcretePeakStress;
         r.concreteBearingRatio = each[c].concreteBearingRatio;
         r.equilibriumError = each[c].equilibriumError;
         r.momentEquilibriumError = each[c].momentEquilibriumError;

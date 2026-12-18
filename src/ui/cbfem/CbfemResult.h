@@ -33,6 +33,22 @@ struct BoltData {
     QString group;
     int position {0};
     double force {0.0}, ratio {0.0};
+    double shear {0.0}, bearingRatio {0.0}, punchingRatio {0.0}, slipRatio {0.0};
+};
+
+struct WeldData {
+    QString id;
+    double maxEquivalentPlasticStrain {0.0};
+    double maxEquivalentStress {0.0};
+    double stressRatio {0.0};
+};
+
+struct ConcreteData {
+    double maxStress {0.0}, peakStress {0.0}, bearingRatio {0.0};
+};
+
+struct PlateSummaryData {
+    double maxPlasticStrain {0.0}, maxEquivalentStress {0.0}, stressRatio {0.0};
 };
 
 struct CaseData {
@@ -57,6 +73,9 @@ struct ResultData {
     std::vector<CaseData> cases;
     std::vector<QString> weldIds;
     std::vector<double> weldStrains;
+    std::vector<WeldData> welds;
+    std::optional<ConcreteData> concrete;
+    std::optional<PlateSummaryData> plates;
     QString engine;
     QString failureCode;   ///< v3: timeout | maxSteps | noConvergence | cancelled | failed (so com status failed)
     // v3: selo de validacao (Adendo 10, 1.2)

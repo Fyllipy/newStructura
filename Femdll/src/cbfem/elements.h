@@ -20,6 +20,7 @@ public:
     const ShellEpState &state() const { return m_committed; }
     const ShellEpSection &section() const { return m_section; }
     double maxEquivalentPlasticStrain() const { return m_maxPlastic; }       ///< do estado confirmado
+    double maxEquivalentStress() const { return m_maxStress; }               ///< tensao de von Mises maxima (MPa), estado confirmado
     double maxPrincipalMembraneStrain() const { return m_maxMembrane; }      ///< do estado confirmado
     const std::array<int, 4> &nodes() const { return m_nodes; }
 
@@ -29,7 +30,7 @@ private:
     fem::Mat24 m_transform;
     ShellEpSection m_section;
     ShellEpState m_committed, m_trial;
-    double m_maxPlastic {0.0}, m_maxMembrane {0.0}, m_trialPlastic {0.0}, m_trialMembrane {0.0};
+    double m_maxPlastic {0.0}, m_maxStress {0.0}, m_maxMembrane {0.0}, m_trialPlastic {0.0}, m_trialStress {0.0}, m_trialMembrane {0.0};
 };
 
 // ---------------------------------------------------------------- contato no-no (D3), sem atrito

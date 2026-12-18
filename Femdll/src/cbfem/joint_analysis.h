@@ -50,7 +50,10 @@ struct JointCaseResult {
     double utilization {0.0};
     std::string governingComponent;
     double maxPlateStrain {0.0};
+    double maxPlateStress {0.0};         ///< tensao equivalente de von Mises maxima nas chapas (MPa)
+    double plateStressRatio {0.0};       ///< max(sigma_vm / (fy / gama_chapa)) nas chapas
     double maxConcreteStress {0.0};      ///< tensao media de compressao no bloco de concreto (MPa), quando bearingStrength informado
+    double maxConcretePeakStress {0.0};  ///< pico local de compressao no bloco de concreto dentro de A_eff (MPa)
     double concreteBearingRatio {0.0};   ///< maxConcreteStress / fjd
     double equilibriumError {0.0};
     double momentEquilibriumError {0.0};
@@ -81,7 +84,10 @@ struct JointResult {
     double utilization {0.0};             ///< 1 / loadFactorAtLimit; so com status Ok
     std::string governingComponent;       ///< "plate:<id>", "bolt:<grupo>#<n>", "weld:<id>"
     double maxPlateStrain {0.0};
+    double maxPlateStress {0.0};          ///< tensao equivalente de von Mises maxima nas chapas (MPa)
+    double plateStressRatio {0.0};        ///< max(sigma_vm / (fy / gama_chapa)) nas chapas
     double maxConcreteStress {0.0};       ///< tensao media de compressao no bloco de concreto (MPa), quando bearingStrength informado
+    double maxConcretePeakStress {0.0};   ///< pico local de compressao no bloco de concreto dentro de A_eff (MPa)
     double concreteBearingRatio {0.0};    ///< maxConcreteStress / fjd
     double initialStiffness {0.0};        ///< forca / deslocamento do primeiro passo
     double equilibriumError {0.0};        ///< |soma das reacoes| / |forca aplicada| na direcao da carga

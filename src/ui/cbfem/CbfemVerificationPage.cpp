@@ -125,15 +125,52 @@ void CbfemVerificationPage::setData(const ResultData &result, const VtuSummary &
     } else {
         addRow(m_table, QStringLiteral("Governa: ") + (result.governing.isEmpty() ? absent() : result.governing), result.utilization,
                QStringLiteral("caso ") + (result.governingCase.isEmpty() ? absent() : result.governingCase));
+        if (result.plates) {
+            const std::optional<double> strainRatio = result.strainLimit > 0.0 ? std::optional<double>(result.plates->maxPlasticStrain / result.strainLimit) : std::nullopt;
+            addRow(m_table, QStringLiteral("Chapas (von Mises / ε pl)"), strainRatio,
+                   QStringLiteral("σ eq %1 MPa (%2) · ε pl %3 %")
+                       .arg(QString::number(result.plates->maxEquivalentStress, 'f', 1).replace('.', ','),
+                            percent(result.plates->stressRatio),
+                            QString::number(100.0 * result.plates->maxPlasticStrain, 'f', 2).replace('.', ',')));
+        }
         for (const CaseData &c : result.cases) {
             addRow(m_table, QStringLiteral("Caso ") + c.id, c.utilization, QStringLiteral("governa ") + c.governing);
             for (const BoltData &b : c.bolts) {
-                addRow(m_table, QStringLiteral("  Parafuso %1 #%2").arg(b.group).arg(b.position), b.ratio, QStringLiteral("força %1 kN").arg(b.force / 1.0e3, 0, 'f', 1).replace('.', ','));
+                QString note = QStringLiteral("tração %1 kN").arg(b.force / 1.0e3, 0, 'f', 1).replace('.', ',');
+                if (b.shear > 0.0) {
+                    note += QStringLiteral(" · corte %1 kN").arg(b.shear / 1.0e3, 0, 'f', 1).replace('.', ',');
+                }
+                if (b.bearingRatio > 0.0) {
+                    note += QStringLiteral(" · esmag. ") + percent(b.bearingRatio);
+                }
+                if (b.punchingRatio > 0.0) {
+                    note += QStringLiteral(" · punção ") + percent(b.punchingRatio);
+                }
+                if (b.slipRatio > 0.0) {
+                    note += QStringLiteral(" · desliz. ") + percent(b.slipRatio);
+                }
+                const double boltPeak = std::max({b.ratio, b.bearingRatio, b.punchingRatio, b.slipRatio});
+                addRow(m_table, QStringLiteral("  Parafuso %1 #%2").arg(b.group).arg(b.position), boltPeak, note);
             }
         }
         for (std::size_t i = 0; i < result.weldIds.size(); ++i) {
-            addRow(m_table, QStringLiteral("Solda ") + result.weldIds[i], result.strainLimit > 0.0 ? std::optional<double>(result.weldStrains[i] / result.strainLimit) : std::nullopt,
-                   QStringLiteral("ε pl máx. %1").arg(result.weldStrains[i], 0, 'g', 3).replace('.', ','));
+            const double epsRatio = result.strainLimit > 0.0 ? result.weldStrains[i] / result.strainLimit : 0.0;
+            const double weldStressRatio = i < result.welds.size() ? result.welds[i].stressRatio : 0.0;
+            const double weldStress = i < result.welds.size() ? result.welds[i].maxEquivalentStress : 0.0;
+            const std::optional<double> use = (weldStressRatio > 0.0 || result.strainLimit > 0.0)
+                ? std::optional<double>(std::max(epsRatio, weldStressRatio)) : std::nullopt;
+            QString note = QStringLiteral("ε pl máx. %1").arg(result.weldStrains[i], 0, 'g', 3).replace('.', ',');
+            if (weldStress > 0.0) {
+                note = QStringLiteral("σ eq %1 MPa · ").arg(weldStress, 0, 'f', 1).replace('.', ',') + note;
+            }
+            addRow(m_table, QStringLiteral("Solda ") + result.weldIds[i], use, note);
+        }
+        if (result.concrete) {
+            QString note = QStringLiteral("σ média %1 MPa").arg(result.concrete->maxStress, 0, 'f', 2).replace('.', ',');
+            if (result.concrete->peakStress > 0.0) {
+                note += QStringLiteral(" · pico %1 MPa").arg(result.concrete->peakStress, 0, 'f', 2).replace('.', ',');
+            }
+            addRow(m_table, QStringLiteral("Concreto (apoio)"), result.concrete->bearingRatio, note);
         }
     }
     m_vtu->setText(vtu.valid ? QStringLiteral("Campos (VTU): %1 pontos, %2 células; pontos: %3; células: %4")

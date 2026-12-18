@@ -1,5 +1,6 @@
 // Testes do cbfem_app fora da tela (QT_QPA_PLATFORM=offscreen), Adendo 10, 2.2 e Adendo 10-B: argumentos, direito de uso (somente leitura),
 // selo, rigidez e CSV, falhas com codigo, HostRunner com Job Object (cancelar, tempo limite, token so por stdin) e captura de imagem com tolerancia.
+#include <memory>
 #include "AppArgs.h"
 #include "CbfemLauncher.h"
 #include "CbfemMainWindow.h"
@@ -682,8 +683,59 @@ private slots:
         QCOMPARE(found("Gravada peca"), 1);
         QCOMPARE(found("Segunda 13 peca"), 1);
         QCOMPARE(found("Sugerida 13 peca"), 0);
-        QVERIFY(!window.modelPage()->generateButton()->isEnabled());
-        QVERIFY2(window.modelPage()->problems().contains(QString::fromUtf8("nó inteiro")), qPrintable(window.modelPage()->problems()));
+        // regra do no inteiro (decisao do dono, 18/12/2026): barra de apoio + todas as barras que chegam, cada uma com suas operacoes,
+        // no mesmo modelo; as duas barras tem operacao suportada, entao o modelo pode ser gerado
+        QVERIFY2(window.modelPage()->generateButton()->isEnabled(), qPrintable(window.modelPage()->problems()));
+        QVERIFY2(window.modelPage()->problems().contains(QString::fromUtf8("Nó inteiro automático")), qPrintable(window.modelPage()->problems()));
+    }
+
+    // Regra do botao "Gerar modelo" no no inteiro: so liga quando ha barra de apoio e TODA barra que chega tem pelo menos uma operacao
+    // suportada; senao fica desligado e diz, barra a barra, o motivo.
+    void wholeNodeRule()
+    {
+        const QJsonObject source = QJsonDocument::fromJson(nodeFile()).object()["source"].toObject();
+        QJsonArray members = source["members"].toArray();
+        QJsonObject third = members[1].toObject();
+        third["memberId"] = 13;
+        third["direction"] = QJsonArray {-1, 0, 0};
+        members.append(third);
+        QJsonObject withThird = source;
+        withThird["members"] = members;
+        const auto op = [](int memberId, int baseType, const QString &name) {
+            return QJsonObject {{"connectionId", 0}, {"memberId", memberId}, {"atEnd", false}, {"type", baseType}, {"baseType", baseType}, {"typeName", name}, {"group", "Momento"}, {"values", QJsonObject {}}, {"trimMm", 20.0}};
+        };
+        const auto fresh = [&](const QJsonObject &src) {
+            auto page = std::make_unique<ModelPage>();
+            page->setNodeData(src, "C1");
+            return page;
+        };
+        {   // as duas barras com operacao suportada (tala de alma e chapa de topo): liga
+            auto page = fresh(withThird);
+            page->setWholeNode(2, QJsonArray {op(12, 0, "Tala"), op(13, 7, "Chapa de topo")});
+            QVERIFY2(page->generateButton()->isEnabled(), qPrintable(page->problems()));
+        }
+        {   // varias operacoes na mesma barra tambem valem
+            auto page = fresh(withThird);
+            page->setWholeNode(2, QJsonArray {op(12, 0, "Tala"), op(12, 2, "Gusset"), op(13, 7, "Chapa de topo")});
+            QVERIFY2(page->generateButton()->isEnabled(), qPrintable(page->problems()));
+        }
+        {   // uma barra sem operacao: desliga e diz qual
+            auto page = fresh(withThird);
+            page->setWholeNode(1, QJsonArray {op(12, 0, "Tala")});
+            QVERIFY(!page->generateButton()->isEnabled());
+            QVERIFY2(page->problems().contains(QString::fromUtf8("barra 13: sem operação")), qPrintable(page->problems()));
+        }
+        {   // tipologia ainda sem calculo: desliga e diz qual
+            auto page = fresh(withThird);
+            page->setWholeNode(2, QJsonArray {op(12, 0, "Tala"), op(13, 9, "Outra")});
+            QVERIFY(!page->generateButton()->isEnabled());
+            QVERIFY2(page->problems().contains(QString::fromUtf8("barra 13: tipologia ainda sem cálculo")), qPrintable(page->problems()));
+        }
+        {   // no de uma so chegada tambem e o no inteiro: liga com a operacao da unica barra
+            auto page = fresh(source);
+            page->setWholeNode(1, QJsonArray {op(12, 7, "Chapa de topo")});
+            QVERIFY2(page->generateButton()->isEnabled(), qPrintable(page->problems()));
+        }
     }
 
     void typologyFromStructura()
@@ -696,7 +748,7 @@ private slots:
                                 {"mesh", QJsonObject {{"points", QJsonArray {0, 0, 0, 100, 0, 0, 0, 100, 0}}, {"triangles", QJsonArray {0, 1, 2}}, {"colors", QJsonArray {200, 120, 20}}}}};
         };
         source["options"] = QJsonArray {option(0, 7, 7, "Chapa de extremidade", {{"plateT", 19.0}, {"plateW", 220.0}, {"gauge", 120.0}, {"db", 20.0}, {"plateFy", 250.0}, {"plateFu", 400.0}, {"boltFub", 825.0}}),
-                                        option(0, 0, 0, "Chapa de cisalhamento", {{"plateT", 9.5}})};
+                                        option(0, 9, 9, "Tipologia sem calculo", {{"plateT", 9.5}})};
         root["source"] = source;
         QTemporaryDir dir;
         QFile f(dir.filePath("no36.cbfem.json"));
@@ -721,19 +773,15 @@ private slots:
         const int bare = only.faceCount();
         window.chooseTypology(0);
         QVERIFY(window.nodeView()->faceCount() > 0 && window.nodeView()->faceCount() != bare);
-        QCOMPARE(window.modelPage()->templates()->currentData().toString(), QStringLiteral("endplate"));
-        QCOMPARE(value(window.modelPage(), "plateThickness"), QStringLiteral("19"));
-        QCOMPARE(value(window.modelPage(), "fy"), QStringLiteral("250"));
-        QCOMPARE(value(window.modelPage(), "boltUltimate"), QStringLiteral("825"));
-        QCOMPARE(value(window.modelPage(), "effectiveLength"), QString());   // nao esta no projeto
+        // no de uma chegada com a chapa de extremidade e o no inteiro: gera o modelo 3D completo a partir dos dados do cardapio
+        QVERIFY2(window.modelPage()->generateButton()->isEnabled(), qPrintable(window.modelPage()->problems()));
+        QVERIFY(window.modelPage()->problems().contains(QString::fromUtf8("Nó inteiro automático")));
         QVERIFY(window.modelTree()->findItems("4 x M20", Qt::MatchContains | Qt::MatchRecursive).size() == 1);
-        window.chooseTypology(1);   // sem calculo para chapa de cisalhamento: nao deixa gerar um modelo de outra coisa
+        window.chooseTypology(1);   // tipologia ainda sem calculo: nao deixa gerar um modelo de outra coisa
         QVERIFY(!window.modelPage()->generateButton()->isEnabled());
-        QVERIFY(window.modelPage()->problems().contains(QStringLiteral("ainda não")));
-        QVERIFY(window.modelPage()->templates()->isHidden() && window.modelPage()->fields()->isHidden());   // nada de outra tipologia na tela
-        QVERIFY(window.modelTree()->findItems("Modelo de cálculo: ainda não", Qt::MatchContains | Qt::MatchRecursive).size() == 1);
+        QVERIFY2(window.modelPage()->problems().contains(QString::fromUtf8("barra 12: tipologia ainda sem cálculo")), qPrintable(window.modelPage()->problems()));
         window.chooseTypology(0);
-        QVERIFY(!window.modelPage()->templates()->isHidden() && !window.modelPage()->fields()->isHidden());
+        QVERIFY(window.modelPage()->generateButton()->isEnabled());
     }
 
     void nodePrefill()

@@ -16,6 +16,7 @@
 #include <QHeaderView>
 #include <QProgressBar>
 #include <QScrollArea>
+#include <QSet>
 #include <QSettings>
 #include <QSpinBox>
 #include <QSplitter>
@@ -802,8 +803,10 @@ void CbfemMainWindow::showNode()
             }
         }
     }
-    if (!m_chosen.isEmpty()) {
+    if (!members.isEmpty()) {
         showAssembly();
+    }
+    if (!m_chosen.isEmpty()) {
         m_tabs->setCurrentIndex(1);
     }
     if (existing < 0 && !options.isEmpty()) {
@@ -834,20 +837,34 @@ void CbfemMainWindow::showAssembly()
     const QJsonArray options = m_source.value(QLatin1String("options")).toArray();
     const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
     QJsonArray chosen;
-    for (const int index : std::as_const(m_chosen)) {
-        chosen.append(options[index]);
+    QSet<int> includedIndices;
+    for (auto it = m_chosen.cbegin(); it != m_chosen.cend(); ++it) {
+        const int idx = it.value();
+        if (idx >= 0 && idx < options.size() && !includedIndices.contains(idx)) {
+            includedIndices.insert(idx);
+            chosen.append(options[idx]);
+        }
+        // Inclui tambem outras operacoes gravadas no projeto para a mesma barra
+        const int memberId = it.key();
+        for (int i = 0; i < options.size(); ++i) {
+            if (includedIndices.contains(i)) {
+                continue;
+            }
+            const QJsonObject o = options[i].toObject();
+            if (o.value(QLatin1String("memberId")).toInt() == memberId && o.value(QLatin1String("connectionId")).toInt() > 0) {
+                includedIndices.insert(i);
+                chosen.append(o);
+            }
+        }
     }
     m_nodeView->setMembers(members, chosen);
-    if (chosen.size() > 1) {
-        m_modelPage->setWholeNode(static_cast<int>(chosen.size()));
-    } else if (chosen.size() == 1) {
-        m_modelPage->setOption(chosen.first().toObject());
-    }
+    // Regra do no inteiro: sempre passa todas as opcoes do no e o source inteiro (vale para 1 ou varias chegadas).
+    m_modelPage->setWholeNode(static_cast<int>(chosen.size()), chosen);
     if (!m_modelOperation) {
         return;
     }
-    m_modelOperation->setText(0, m_modelPage->templates()->isHidden() ? QStringLiteral("Modelo de cálculo: ainda não há")
-                                                                     : QStringLiteral("Modelo: ") + m_modelPage->templates()->currentText());
+    m_modelOperation->setText(0, m_modelPage->generateButton()->isEnabled() ? QStringLiteral("Modelo: nó inteiro")
+                                                                            : QStringLiteral("Modelo de cálculo: ainda não há"));
     qDeleteAll(m_modelOperation->takeChildren());
     for (const QJsonValue &v : members) {
         const int id = v.toObject().value(QLatin1String("memberId")).toInt();

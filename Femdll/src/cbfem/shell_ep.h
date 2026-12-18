@@ -53,6 +53,7 @@ struct ShellEpResponse {
     int localIterations {0};
     int plasticPoints {0};
     double maxEquivalentPlasticStrain {0.0};     ///< maximo entre pontos e camadas (criterio provisorio (a))
+    double maxEquivalentStress {0.0};            ///< tensao equivalente de von Mises maxima (MPa)
     double maxPrincipalMembraneStrain {0.0};     ///< maior |deformacao principal| na superficie media (medida (b))
     /// maior |deformacao principal| do INCREMENTO, desde o historico convergido, entre os pontos que escoam neste passo
     double maxPlasticStrainIncrement {0.0};

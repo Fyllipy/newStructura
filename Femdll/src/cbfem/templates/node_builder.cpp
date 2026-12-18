@@ -48,6 +48,73 @@ const Plate *NodeBuilder::findPlate(const std::string &id) const
     return nullptr;
 }
 
+Plate *NodeBuilder::resolveSupportPlate(const MemberInfo &sup, const fem::Vec3 &beamDir, const std::string &explicitId,
+                                        const std::string &opId, const std::string &beamId)
+{
+    const double dirNorm = beamDir.norm();
+    if (dirNorm < 1e-9) {
+        m_issues.push_back({Issue::Kind::MethodLimit, opId,
+                            "LIMITE DO METODO: direcao indefinida da barra " + beamId + " para escolha da chapa de apoio"});
+        return nullptr;
+    }
+    const fem::Vec3 dir = beamDir / dirNorm;
+    const fem::Vec3 supAxis = sup.spec.axisX.normalized();
+    const fem::Vec3 supCenter = sup.spec.origin + 0.5 * sup.spec.length * supAxis;
+
+    const auto evaluate = [&](const Plate &pl, bool &parallel, double &side) {
+        const fem::Vec3 n = pl.axisU.cross(pl.axisV).normalized();
+        parallel = std::abs(n.dot(dir)) >= 0.99;
+        const fem::Vec3 center = pl.origin + 0.5 * (*pl.width) * pl.axisU + 0.5 * (*pl.height) * pl.axisV;
+        side = (center - supCenter).dot(dir);
+    };
+
+    if (!explicitId.empty()) {
+        Plate *pl = findPlate(explicitId);
+        if (!pl) {
+            m_issues.push_back({Issue::Kind::MethodLimit, opId,
+                                "LIMITE DO METODO: chapa de apoio '" + explicitId + "' nao encontrada no membro " + sup.spec.id});
+            return nullptr;
+        }
+        bool parallel = false;
+        double side = 0.0;
+        evaluate(*pl, parallel, side);
+        if (!parallel) {
+            m_issues.push_back({Issue::Kind::MethodLimit, opId,
+                                "LIMITE DO METODO: chapa de apoio '" + explicitId + "' nao tem normal paralela a direcao da barra " + beamId});
+            return nullptr;
+        }
+        if (side <= 1e-3) {
+            m_issues.push_back({Issue::Kind::MethodLimit, opId,
+                                "LIMITE DO METODO: chapa de apoio '" + explicitId + "' nao fica do lado da barra " + beamId});
+            return nullptr;
+        }
+        return pl;
+    }
+
+    Plate *best = nullptr;
+    double bestSide = 1e-3;
+    for (const std::string &pid : sup.allPlates) {
+        Plate *pl = findPlate(pid);
+        if (!pl) {
+            continue;
+        }
+        bool parallel = false;
+        double side = 0.0;
+        evaluate(*pl, parallel, side);
+        if (parallel && side > bestSide) {
+            bestSide = side;
+            best = pl;
+        }
+    }
+    if (!best) {
+        m_issues.push_back({Issue::Kind::MethodLimit, opId,
+                            "LIMITE DO METODO: nenhuma chapa da barra de apoio " + sup.spec.id
+                                + " tem normal paralela a direcao da barra " + beamId
+                                + " e fica do lado dela (chegada na alma ou na ponta da flange nao suportada)"});
+    }
+    return best;
+}
+
 void NodeBuilder::addMember(const MemberSpec &spec)
 {
     MemberInfo info;
@@ -265,12 +332,13 @@ void NodeBuilder::addFinPlate(const FinPlateOp &op)
     if (!sup || !beam) {
         return;
     }
-    const std::string baseId = op.supportPlate.empty() ? (sup->topFlangeId.empty() ? sup->webId : sup->topFlangeId) : op.supportPlate;
-    const Plate *basePl = findPlate(baseId);
+    const Plate *basePl = resolveSupportPlate(*sup, beam->spec.axisX, op.supportPlate, op.id, op.beamMember);
     Plate *beamWeb = findPlate(beam->webId);
     if (!basePl || !beamWeb) {
         return;
     }
+    const std::string baseId = basePl->id;
+    const std::string beamWebId = beamWeb->id;
 
     const fem::Vec3 ex = beam->spec.axisX.normalized();
     const fem::Vec3 ez = (beam->spec.axisZ - beam->spec.axisZ.dot(ex) * ex).normalized();
@@ -329,7 +397,7 @@ void NodeBuilder::addFinPlate(const FinPlateOp &op)
     }
     m_model.plates.push_back(std::move(fin));
     m_model.boltGroups.push_back(std::move(bg));
-    m_model.contacts.push_back({op.id + "_contact", op.id, beamWeb->id, {}, {}, {}});
+    m_model.contacts.push_back({op.id + "_contact", op.id, beamWebId, {}, {}, {}});
 
     Weld w;
     w.id = op.id + "_weld";
@@ -349,11 +417,11 @@ void NodeBuilder::addEndPlate(const EndPlateOp &op)
     if (!sup || !beam) {
         return;
     }
-    const std::string baseId = op.supportPlate.empty() ? (sup->topFlangeId.empty() ? sup->webId : sup->topFlangeId) : op.supportPlate;
-    Plate *supPl = findPlate(baseId);
+    Plate *supPl = resolveSupportPlate(*sup, beam->spec.axisX, op.supportPlate, op.id, op.beamMember);
     if (!supPl) {
         return;
     }
+    const std::string supPlateId = supPl->id;
 
     const fem::Vec3 ex = beam->spec.axisX.normalized();
     const fem::Vec3 ez = (beam->spec.axisZ - beam->spec.axisZ.dot(ex) * ex).normalized();
@@ -399,7 +467,7 @@ void NodeBuilder::addEndPlate(const EndPlateOp &op)
     }
     m_model.plates.push_back(std::move(ep));
     m_model.boltGroups.push_back(std::move(bg));
-    m_model.contacts.push_back({op.id + "_contact", op.id, supPl->id, {}, {}, {}});
+    m_model.contacts.push_back({op.id + "_contact", op.id, supPlateId, {}, {}, {}});
 
     for (const std::string &pid : beam->allPlates) {
         Weld w;
@@ -474,14 +542,39 @@ void NodeBuilder::addSplice(const SpliceOp &op)
 
 void NodeBuilder::addGusset(const GussetOp &op)
 {
-    const Plate *sup = findPlate(op.supportPlate);
-    if (!sup) {
+    const Plate *sup = nullptr;
+    fem::Vec3 origin = op.origin;
+    const MemberInfo *beamMem = op.beamMember.empty() ? nullptr : findMember(op.beamMember);
+    if (!op.supportMember.empty() && beamMem) {
+        const MemberInfo *supMem = findMember(op.supportMember);
+        if (!supMem) {
+            return;
+        }
+        sup = resolveSupportPlate(*supMem, beamMem->spec.axisX, op.supportPlate, op.id, op.beamMember);
+        if (!sup) {
+            return;
+        }
+        if (origin.isZero()) {
+            const fem::Vec3 supNormal = sup->axisU.cross(sup->axisV).normalized();
+            const fem::Vec3 beamDir = beamMem->spec.axisX.normalized();
+            const double sideSign = supNormal.dot(beamDir) >= 0.0 ? 1.0 : -1.0;
+            const fem::Vec3 onPlane = beamMem->spec.origin - (beamMem->spec.origin - sup->origin).dot(supNormal) * supNormal;
+            origin = onPlane + sideSign * (0.5 * *sup->thickness) * supNormal;
+        }
+    } else if (!op.supportPlate.empty()) {
+        // Sem barra (beamMember vazio ou desconhecido): usa a chapa explicita como esta, sem validacao por lado.
+        sup = findPlate(op.supportPlate);
+        if (!sup) {
+            return;
+        }
+    } else {
         return;
     }
+    const std::string supPlateId = sup->id;
     Plate g;
     g.id = op.id;
     g.material = op.material.empty() ? sup->material : op.material;
-    g.origin = op.origin;
+    g.origin = origin;
     g.axisU = op.axisU.normalized();
     g.axisV = op.axisV.normalized();
     g.width = op.width;
@@ -523,7 +616,7 @@ void NodeBuilder::addGusset(const GussetOp &op)
 
     Weld w;
     w.id = op.id + "_weld";
-    w.base = op.supportPlate;
+    w.base = supPlateId;
     w.attached = op.id;
     w.attachedEdge = Edge::V0;
     w.throat = op.weldThroat;
@@ -534,7 +627,9 @@ void NodeBuilder::addGusset(const GussetOp &op)
 
 JointModel NodeBuilder::build(std::vector<Issue> &issues) const
 {
-    issues = validateJointModel(m_model);
+    issues = m_issues;
+    std::vector<Issue> validation = validateJointModel(m_model);
+    issues.insert(issues.end(), validation.begin(), validation.end());
     return m_model;
 }
 

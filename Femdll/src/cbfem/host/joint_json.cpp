@@ -164,6 +164,16 @@ Json toJson(const Input &input)
                 o["cutouts"].push_back({{"u0", c.u0}, {"v0", c.v0}, {"u1", c.u1}, {"v1", c.v1}});
             }
         }
+        if (!x.polygonCutouts.empty()) {
+            o["polygonCutouts"] = Json::array();
+            for (const auto &poly : x.polygonCutouts) {
+                Json arr = Json::array();
+                for (const auto &pt : poly) {
+                    arr.push_back({pt[0], pt[1]});
+                }
+                o["polygonCutouts"].push_back(std::move(arr));
+            }
+        }
         j["plates"].push_back(o);
     }
     for (const auto &x : m.members) {
@@ -193,10 +203,19 @@ Json toJson(const Input &input)
         j["boltGroups"].push_back(o);
     }
     for (const auto &x : m.welds) {
-        Json o {{"id", x.id}, {"base", x.base}, {"attached", x.attached}, {"type", "singleFillet"}};
+        const char *typeName = x.type == WeldType::DoubleFillet ? "doubleFillet"
+                             : (x.type == WeldType::Butt ? "butt" : (x.type == WeldType::Tied ? "tied" : "singleFillet"));
+        Json o {{"id", x.id}, {"base", x.base}, {"attached", x.attached}, {"type", typeName}};
         put(o, "lineV", x.lineV);
         put(o, "throat", x.throat);
         put(o, "weldStrength", x.weldStrength);
+        if (x.attachedEdge != Edge::V0) {
+            o["attachedEdge"] = kEdges[static_cast<int>(x.attachedEdge)];
+        }
+        if (x.attachedSegment) {
+            const auto &s = *x.attachedSegment;
+            o["attachedSegment"] = {s[0], s[1], s[2], s[3]};
+        }
         j["welds"].push_back(o);
     }
     for (const auto &x : m.contacts) {
@@ -325,7 +344,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                                    real(o, "nu", "materials"), real(o, "hardeningRatio", "materials")});
         }
         for (const auto &o : list(j, "plates", "$")) {
-            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts", "outline", "elementSize"});
+            object(o, "plates", {"id", "material", "origin", "axisU", "axisV", "width", "height", "thickness", "holes", "cutouts", "outline", "polygonCutouts", "elementSize"});
             Plate p;
             p.id = string(o, "id", "plates");
             p.material = string(o, "material", "plates");
@@ -360,6 +379,21 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                         fail("plates.cutouts", "recorte precisa de u0, v0, u1 e v1");
                     }
                     p.cutouts.push_back({*a, *b, *e, *f});
+                }
+            }
+            if (o.contains("polygonCutouts")) {
+                for (const auto &polyJson : list(o, "polygonCutouts", "plates")) {
+                    if (!polyJson.is_array()) {
+                        fail("plates.polygonCutouts", "cada recorte poligonal e uma lista de [u, v]");
+                    }
+                    std::vector<std::array<double, 2>> poly;
+                    for (const auto &pt : polyJson) {
+                        if (!pt.is_array() || pt.size() != 2 || !pt[0].is_number() || !pt[1].is_number()) {
+                            fail("plates.polygonCutouts", "cada vertice e um par [u, v]");
+                        }
+                        poly.push_back({pt[0].get<double>(), pt[1].get<double>()});
+                    }
+                    p.polygonCutouts.push_back(std::move(poly));
                 }
             }
             m.plates.push_back(p);
@@ -408,12 +442,44 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.boltGroups.push_back(g);
         }
         for (const auto &o : list(j, "welds", "$")) {
-            object(o, "welds", {"id", "base", "attached", "type", "lineV", "throat", "weldStrength"});
-            if (string(o, "type", "welds") != "singleFillet") {
-                fail("welds.type", "so singleFillet nesta versao");
+            object(o, "welds", {"id", "base", "attached", "type", "lineV", "throat", "weldStrength", "attachedEdge", "attachedSegment"});
+            const std::string wt = string(o, "type", "welds");
+            WeldType wtype = WeldType::SingleFillet;
+            if (wt == "singleFillet") {
+                wtype = WeldType::SingleFillet;
+            } else if (wt == "doubleFillet") {
+                wtype = WeldType::DoubleFillet;
+            } else if (wt == "butt") {
+                wtype = WeldType::Butt;
+            } else if (wt == "tied") {
+                wtype = WeldType::Tied;
+            } else {
+                fail("welds.type", "tipo desconhecido (esperado singleFillet, doubleFillet, butt ou tied)");
             }
-            m.welds.push_back({string(o, "id", "welds"), string(o, "base", "welds"), string(o, "attached", "welds"), real(o, "lineV", "welds"),
-                               real(o, "throat", "welds"), real(o, "weldStrength", "welds"), WeldType::SingleFillet});
+            Weld w {string(o, "id", "welds"), string(o, "base", "welds"), string(o, "attached", "welds"), real(o, "lineV", "welds"),
+                    real(o, "throat", "welds"), real(o, "weldStrength", "welds"), wtype};
+            if (o.contains("attachedEdge")) {
+                const std::string e = string(o, "attachedEdge", "welds");
+                bool ok = false;
+                for (int idx = 0; idx < 5; ++idx) {
+                    if (e == kEdges[idx]) {
+                        w.attachedEdge = static_cast<Edge>(idx);
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) {
+                    fail("welds.attachedEdge", "borda desconhecida");
+                }
+            }
+            if (o.contains("attachedSegment")) {
+                const auto &seg = o["attachedSegment"];
+                if (!seg.is_array() || seg.size() != 4 || !seg[0].is_number() || !seg[1].is_number() || !seg[2].is_number() || !seg[3].is_number()) {
+                    fail("welds.attachedSegment", "esperados quatro numeros [u0, v0, u1, v1]");
+                }
+                w.attachedSegment = std::array<double, 4> {seg[0].get<double>(), seg[1].get<double>(), seg[2].get<double>(), seg[3].get<double>()};
+            }
+            m.welds.push_back(std::move(w));
         }
         for (const auto &o : list(j, "contacts", "$")) {
             object(o, "contacts", {"id", "plateA", "plateB", "initialGap", "penaltyFactor", "bearingStrength"});
@@ -770,15 +836,29 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         }
         j["welds"].push_back(std::move(item));
     }
+    j["plates"] = {{"maxPlasticStrain", r.maxPlateStrain}, {"maxEquivalentStress", r.maxPlateStress}, {"stressRatio", r.plateStressRatio}};
     if (r.concreteBearingRatio > 0.0) {
-        j["concrete"] = {{"maxStress", r.maxConcreteStress}, {"bearingRatio", r.concreteBearingRatio}};
+        j["concrete"] = {{"maxStress", r.maxConcreteStress}, {"peakStress", r.maxConcretePeakStress}, {"bearingRatio", r.concreteBearingRatio}};
     }
     j["governingCase"] = r.governingCase;
     j["cases"] = Json::array();
     for (const auto &c : r.cases) {
         Json bolts = Json::array();
         for (const auto &b : c.bolts) {
-            bolts.push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
+            Json bo {{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}};
+            if (b.shear != 0.0) {
+                bo["shear"] = b.shear;
+            }
+            if (b.bearing != 0.0) {
+                bo["bearingRatio"] = b.bearing;
+            }
+            if (b.punching != 0.0) {
+                bo["punchingRatio"] = b.punching;
+            }
+            if (b.slipRatio != 0.0) {
+                bo["slipRatio"] = b.slipRatio;
+            }
+            bolts.push_back(std::move(bo));
         }
         Json curve = curveJson(c.curve);
         Json caseObj {{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization},

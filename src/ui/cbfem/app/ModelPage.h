@@ -45,8 +45,8 @@ public:
     /// Ligacao escolhida (source.options): seleciona o modelo de calculo correspondente e preenche com os valores dela. Sem modelo
     /// correspondente, o calculo fica bloqueado com o motivo.
     void setOption(const QJsonObject &option);
-    /// Duas ou mais ligacoes no no: o calculo tem de ser do no inteiro, que ainda nao existe; nada e gerado por ligacao.
-    void setWholeNode(int connections);
+    /// Duas ou mais ligacoes no no (ou tala de alma / no automatico): gera o modelo 3D completo do no via NodeBuilder.
+    void setWholeNode(int connections, const QJsonArray &options = {});
     /// Copia fy e fu do aco da barra para a chapa (acao explicita do usuario: a chapa nao esta no projeto).
     bool useMemberSteel();
     /// Grava <folder>/request.json, roda o gerador e le input.json ou problems.json. Devolve o caminho do input.json; vazio se nao gerou.
@@ -54,6 +54,7 @@ public:
 
     [[nodiscard]] QComboBox *templates() const { return m_templates; }
     [[nodiscard]] QComboBox *mode() const { return m_mode; }
+    [[nodiscard]] QComboBox *analysisType() const { return m_analysisType; }
     [[nodiscard]] QTableWidget *fields() const { return m_fields; }
     [[nodiscard]] QPushButton *generateButton() const { return m_generate; }
     [[nodiscard]] QString problems() const { return m_problems->toPlainText(); }
@@ -72,8 +73,10 @@ private:
     QJsonObject m_source;
     QString m_combination;
     QJsonObject m_option;
+    QJsonArray m_nodeOptions;
+    bool m_wholeNodeMode {false};
     QJsonArray m_described;
-    QComboBox *m_templates, *m_mode;
+    QComboBox *m_templates, *m_mode, *m_analysisType;
     QTableWidget *m_fields;
     QPushButton *m_generate;
     QPlainTextEdit *m_problems;

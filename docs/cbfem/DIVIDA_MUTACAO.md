@@ -171,3 +171,9 @@ Classificação do que continua vivo:
 | `WeldElement::equivalentStress` e `stressRatio` | código morto, removido |
 | Malhador reescrito: predicados de robustez (círculo circunscrito, desempates, guardas de laço) | dívida: só mudam a qualidade ou o caminho; a verificação final obrigatória (conformidade, convexidade, área) impede malha errada em silêncio |
 | `share` diferente de 1, borda mais distante no esmagamento oblíquo, teto normal da solda sem caso que o ative, densidade de sementes, `weldLim` da penetração total com `weldStrength`, ramo de EPS | **lacunas reais, sem teste** |
+
+## Segunda rodada: fidelidade, contrato e no inteiro (18/12/2026)
+
+Politica 11-C, so linhas novas. `weld.cpp` (teto normal nos dois planos): 14 mutantes validos, 2 mortos; os 12 sobreviventes estao no retorno de tangente e nos limiares do recorte (so a velocidade de convergencia). `joint_analysis.cpp` (tensao da chapa, pico no concreto): 12 validos, 6 mortos; os 6 sobreviventes sao fronteiras `>` por `>=` em zero. `host/joint_json.cpp`: 8 validos, 5 mortos; sobram a segunda alternativa de `||` das checagens de elemento (391 e 477, o primeiro termo ja recusa) e a saida de `punchingRatio` (855, sem caso com puncao): **lacuna**. `templates/node_builder.cpp` (apoio por lado): 4 mortos pelo teste `vb-no-apoio` (indices de posicao e centro); 7 sobrevivem nas linhas 60 a 68, 104 e 548 (fronteiras de 1e-3 e termos do centro que nao mudam o resultado para viga horizontal): **dividas, nao analisadas como equivalentes**. `host/generate.cpp`: 3 mortos (eixo local, direcao, defaults) e 9 sobreviventes (valores por omissao do cardapio e heuristicas da escolha da barra de apoio, linhas 286 a 552): **lacuna real**, sem referencia normativa, e cada valor por omissao aparece em `model.assumptions` do resultado.
+
+Nao mutado: `elements.cpp` e `shell_ep.cpp` (uma linha de cada). O trecho do deslizamento sob flexao fica fora do commit e, por isso, fora da mutacao.

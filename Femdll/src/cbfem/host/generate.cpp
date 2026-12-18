@@ -2,9 +2,14 @@
 
 #include "cbfem/host/joint_json.h"
 #include "cbfem/templates/connection_templates.h"
+#include "cbfem/templates/node_builder.h"
 
 #include <cmath>
+#include <cstdio>
 #include <functional>
+#include <initializer_list>
+#include <map>
+#include <set>
 
 namespace cbfem::json_io {
 
@@ -214,6 +219,358 @@ void forEachTemplate(const Visit &visit)
     visit("columnbase", "Base de pilar I/H, quatro chumbadores", fieldsColumnBase(), &tpl::buildColumnBase);
 }
 
+/// Monta um no inteiro 3D automaticamente a partir do bloco `source` exportado pelo Structura (cardapio de ligacoes + barras + esforcos).
+bool generateWholeNode(const nlohmann::json &request, const std::string &mode, bool stopAtUnitLoad, nlohmann::json &input, std::vector<std::string> &problems)
+{
+    if (!request.contains("source") || !request["source"].is_object()) {
+        problems.push_back("source: faltam os dados do no do Structura");
+        return false;
+    }
+    const auto &source = request["source"];
+    const auto &membersJson = source.contains("members") && source["members"].is_array() ? source["members"] : nlohmann::json::array();
+    if (membersJson.empty()) {
+        problems.push_back("source.members: nenhuma barra no no");
+        return false;
+    }
+    const auto &optionsJson = request.contains("options") && request["options"].is_array() ? request["options"]
+                            : (source.contains("options") && source["options"].is_array() ? source["options"] : nlohmann::json::array());
+    const std::string combName = request.contains("combination") && request["combination"].is_string() ? request["combination"].get<std::string>() : std::string();
+    const bool product = (mode != "comparison");
+
+    Criterion crit;
+    crit.mode = product ? DesignMode::Product : DesignMode::Comparison;
+    crit.strainMeasure = StrainMeasureKind::NonlocalMean;
+    crit.strainLimit = 0.05;
+    crit.gammaPlate = product ? 1.10 : 1.0;
+    crit.gammaConnector = product ? 1.35 : 1.25;
+    crit.gammaWeld = product ? 1.35 : 1.25;
+    if (!product) {
+        crit.betaWeld = 0.9;
+    }
+
+    std::vector<std::string> nodeAssumptions;
+    const auto fmtNum = [](double v) {
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "%.6g", v);
+        return std::string(buf);
+    };
+    const auto recordDefault = [&](const std::string &what, const std::string &val) {
+        nodeAssumptions.push_back(what + " = " + val + " (valor por omissao, nao informado pelo Structura)");
+    };
+
+    double elemSize = 25.0;
+    if (request.contains("parameters") && request["parameters"].is_object() && request["parameters"].contains("elementSize") && request["parameters"]["elementSize"].is_number()) {
+        elemSize = std::max(5.0, request["parameters"]["elementSize"].get<double>());
+    } else {
+        recordDefault("malha.elementSize", fmtNum(elemSize) + " mm");
+    }
+    MeshSettings mesh {elemSize, elemSize, 2, 2};
+    tpl::NodeBuilder nb(crit, mesh);
+
+    const auto numOr = [](const nlohmann::json &obj, const char *key, double fallback) {
+        return obj.is_object() && obj.contains(key) && obj[key].is_number() && obj[key].get<double>() > 0.0 ? obj[key].get<double>() : fallback;
+    };
+    const auto numOrTracked = [&](const nlohmann::json &obj, std::initializer_list<const char *> keys, double fallback,
+                                  const std::string &label, const char *unit) {
+        if (obj.is_object()) {
+            for (const char *key : keys) {
+                if (obj.contains(key) && obj[key].is_number() && obj[key].get<double>() > 0.0) {
+                    return obj[key].get<double>();
+                }
+            }
+        }
+        recordDefault(label, fmtNum(fallback) + (unit && unit[0] ? std::string(" ") + unit : std::string()));
+        return fallback;
+    };
+    const auto vec3Or = [](const nlohmann::json &obj, const char *key, const fem::Vec3 &fallback) {
+        if (obj.is_object() && obj.contains(key) && obj[key].is_array() && obj[key].size() == 3) {
+            const fem::Vec3 v(obj[key][0].get<double>(), obj[key][1].get<double>(), obj[key][2].get<double>());
+            if (v.norm() > 1e-9) {
+                return v.normalized();
+            }
+        }
+        return fallback;
+    };
+    const auto profileKindOf = [](const std::string &family) {
+        if (family.find("Tubo") != std::string::npos || family.find("RHS") != std::string::npos || family.find("SHS") != std::string::npos || family.find("Box") != std::string::npos) {
+            return tpl::ProfileKind::Box;
+        }
+        if (family.find("U") == 0 || family.find("Canal") != std::string::npos || family.find("Channel") != std::string::npos) {
+            return tpl::ProfileKind::Channel;
+        }
+        if (family.find("Chapa") != std::string::npos || family.find("Flat") != std::string::npos) {
+            return tpl::ProfileKind::Flat;
+        }
+        return tpl::ProfileKind::I;
+    };
+
+    // Identifica barra de apoio: usa "bearing": true do source se existir; senao prefere barra sem ligacao, vertical e de maior altura
+    std::set<int> connectedMembers;
+    std::map<int, std::vector<nlohmann::json>> optionsByMember;
+    for (const auto &o : optionsJson) {
+        if (o.is_object() && o.contains("memberId") && o["memberId"].is_number_integer()) {
+            const int mid = o["memberId"].get<int>();
+            connectedMembers.insert(mid);
+            optionsByMember[mid].push_back(o);
+        }
+    }
+    int bearingId = -1;
+    std::string bearingReason;
+    for (const auto &mj : membersJson) {
+        if (mj.is_object() && mj.contains("bearing") && mj["bearing"].is_boolean() && mj["bearing"].get<bool>()) {
+            bearingId = mj.value("memberId", 0);
+            bearingReason = "definida explicitamente por bearing=true no source";
+            break;
+        }
+    }
+    if (bearingId < 0) {
+        double bestScore = -1e300;
+        bool bestConnected = true;
+        bool bestVertical = false;
+        double bestDepth = 0.0;
+        for (const auto &mj : membersJson) {
+            const int mid = mj.value("memberId", 0);
+            const fem::Vec3 dir = vec3Or(mj, "direction", fem::Vec3::UnitZ());
+            const double vertical = std::abs(dir.z());
+            const double d = mj.contains("geometry") ? numOr(mj["geometry"], "d", numOr(mj["geometry"], "h", 200.0)) : 200.0;
+            const bool isConnected = connectedMembers.count(mid) > 0;
+            const double score = (isConnected ? 0.0 : 10000.0) + (vertical > 0.7 ? 5000.0 : 0.0) + d;
+            if (score > bestScore) {
+                bestScore = score;
+                bearingId = mid;
+                bestConnected = isConnected;
+                bestVertical = (vertical > 0.7);
+                bestDepth = d;
+            }
+        }
+        bearingReason = std::string("heuristica (") + (bestConnected ? "com ligacao" : "sem ligacao de chegada")
+                        + (bestVertical ? ", vertical" : ", nao vertical") + ", altura d = " + fmtNum(bestDepth) + " mm)";
+    }
+    nodeAssumptions.push_back("barra de apoio: m" + std::to_string(bearingId) + " (" + bearingReason + ")");
+
+    // Busca esforcos da combinacao escolhida (ou primeira disponivel).
+    // Convencao de sinais do Structura no equilibrio nodal (pilar fim J, viga fim I):
+    // fim "I" recebe fator -1 e fim "J" recebe fator +1 para todas as 6 componentes (N, Vy, Vz, T, My, Mz),
+    // mantendo equilibrio consistente de forcas e momentos no centro do no.
+    std::map<int, std::array<double, 6>> memberForces;
+    if (source.contains("loadCases") && source["loadCases"].is_array()) {
+        for (const auto &lc : source["loadCases"]) {
+            const std::string name = lc.value("combination", std::string());
+            if (!combName.empty() && name != combName) {
+                continue;
+            }
+            if (lc.contains("members") && lc["members"].is_array()) {
+                for (const auto &em : lc["members"]) {
+                    const int mid = em.value("memberId", 0);
+                    const double sign = em.value("end", std::string("J")) == "I" ? -1.0 : 1.0;
+                    memberForces[mid] = {sign * em.value("N", 0.0), sign * em.value("Vy", 0.0), sign * em.value("Vz", 0.0),
+                                         sign * em.value("T", 0.0), sign * em.value("My", 0.0), sign * em.value("Mz", 0.0)};
+                }
+            }
+            break;
+        }
+    }
+    nodeAssumptions.push_back(
+        "convencao de esforcos do no: triedro local destro (x = direction, y = depthAxis, z = x x y); "
+        "N e T em x, Vy e My em y, Vz e Mz em z; sinal -1 no fim I e +1 no fim J para forcas e momentos; "
+        "momento aplicado na ponta do toco transferido por M_ponta = M_no - r x F");
+
+    std::set<std::string> addedMaterials;
+    std::map<int, std::string> memberIdToName;
+    double bearingHalfDepth = 100.0;
+    for (const auto &mj : membersJson) {
+        const int mid = mj.value("memberId", 0);
+        const std::string mname = "m" + std::to_string(mid);
+        memberIdToName[mid] = mname;
+        const std::string matId = "mat_" + mname;
+        if (addedMaterials.insert(matId).second) {
+            const double fy = numOrTracked(mj, {"fy"}, 250.0, mname + ".fy", "MPa");
+            const double fu = std::max(fy, numOrTracked(mj, {"fu"}, 400.0, mname + ".fu", "MPa"));
+            const double E = numOrTracked(mj, {"E"}, 200000.0, mname + ".E", "MPa");
+            const double nu = numOrTracked(mj, {"nu"}, 0.3, mname + ".nu", "");
+            nb.addMaterial({matId, fy, fu, E, nu, {}});
+        }
+        const auto &g = mj.contains("geometry") && mj["geometry"].is_object() ? mj["geometry"] : nlohmann::json::object();
+        tpl::SectionSpec sec;
+        sec.kind = profileKindOf(mj.value("family", std::string()));
+        sec.depth = numOrTracked(g, {"d", "h"}, 200.0, mname + ".d", "mm");
+        sec.flangeWidth = numOrTracked(g, {"bf", "b"}, 100.0, mname + ".bf", "mm");
+        sec.flangeThickness = numOrTracked(g, {"tf", "t"}, 10.0, mname + ".tf", "mm");
+        sec.webThickness = numOrTracked(g, {"tw", "t"}, 8.0, mname + ".tw", "mm");
+        if (mid == bearingId) {
+            bearingHalfDepth = 0.5 * sec.depth;
+        }
+
+        tpl::MemberSpec spec;
+        spec.id = mname;
+        spec.material = matId;
+        spec.section = sec;
+        // Eixos locais do Structura (triedro destro):
+        // localX = ex (eixo da barra: N, T)
+        // localY = ez (depthAxis, direcao da altura da secao: Vy, My)
+        // localZ = localX x localY (direcao da largura da mesa, flexao forte: Vz, Mz)
+        const fem::Vec3 ex = vec3Or(mj, "direction", mid == bearingId ? fem::Vec3::UnitZ() : fem::Vec3::UnitX());
+        fem::Vec3 localY = vec3Or(mj, "depthAxis", std::abs(ex.z()) < 0.9 ? fem::Vec3::UnitZ() : fem::Vec3::UnitX());
+        localY = localY - localY.dot(ex) * ex;
+        if (localY.norm() < 1e-6) {
+            localY = std::abs(ex.x()) < 0.9 ? fem::Vec3::UnitX() : fem::Vec3::UnitY();
+            localY = (localY - localY.dot(ex) * ex).normalized();
+        } else {
+            localY.normalize();
+        }
+        const fem::Vec3 localZ = ex.cross(localY).normalized();
+        spec.axisX = ex;
+        spec.axisZ = localY;
+        spec.bearing = (mid == bearingId);
+        spec.elementSize = elemSize;
+        if (spec.bearing) {
+            spec.length = std::max(400.0, 2.0 * sec.depth);
+            spec.origin = -0.5 * spec.length * ex;
+            spec.fixBothEnds = true;
+        } else {
+            double trim = bearingHalfDepth + 15.0;
+            bool hasTrim = false;
+            if (optionsByMember.count(mid)) {
+                double maxTrim = 0.0;
+                for (const auto &opt : optionsByMember[mid]) {
+                    if (opt.contains("trimMm") && opt["trimMm"].is_number() && opt["trimMm"].get<double>() > 0.0) {
+                        maxTrim = std::max(maxTrim, opt["trimMm"].get<double>());
+                        hasTrim = true;
+                    }
+                }
+                if (hasTrim) {
+                    trim = maxTrim;
+                }
+            }
+            if (!hasTrim) {
+                recordDefault(mname + ".trimMm", fmtNum(trim) + " mm");
+            }
+            spec.origin = trim * ex;
+            spec.length = std::max(180.0, std::min(350.0, 1.2 * sec.depth));
+            if (memberForces.count(mid)) {
+                const auto &f = memberForces[mid];
+                const fem::Vec3 forceNode = f[0] * ex + f[1] * localY + f[2] * localZ;
+                const fem::Vec3 momentNode = f[3] * ex + f[4] * localY + f[5] * localZ;
+                // A carga e aplicada na ponta livre do toco (tip = origin + length * ex); transfere o braco r = tip - 0
+                // para que o momento resultante no centro do no (M_ponta + r x F) seja exatamente momentNode.
+                const fem::Vec3 tip = spec.origin + spec.length * ex;
+                spec.endForce = forceNode;
+                spec.endMoment = momentNode - tip.cross(forceNode);
+            }
+            if (spec.endForce.isZero() && spec.endMoment.isZero()) {
+                spec.endForce = -10000.0 * localY;   // carga unitaria de referencia se a combinacao estiver zerada
+                recordDefault(mname + ".cargaReferencia", "-10 kN em depthAxis (combinacao zerada)");
+            }
+        }
+        nb.addMember(spec);
+    }
+
+    const std::string supName = memberIdToName.count(bearingId) ? memberIdToName[bearingId] : memberIdToName.begin()->second;
+    int opIdx = 0;
+    for (const auto &o : optionsJson) {
+        if (!o.is_object() || !o.contains("memberId")) {
+            continue;
+        }
+        const int mid = o.value("memberId", 0);
+        if (mid == bearingId || !memberIdToName.count(mid)) {
+            continue;
+        }
+        const std::string beamName = memberIdToName[mid];
+        const int baseType = o.value("baseType", o.value("type", 0));
+        const auto &v = o.contains("values") && o["values"].is_object() ? o["values"] : nlohmann::json::object();
+        const std::string opId = "op" + std::to_string(++opIdx);
+
+        tpl::BoltSpec bspec;
+        bspec.diameter = numOrTracked(v, {"db", "anchorD"}, 16.0, opId + ".db", "mm");
+        bspec.holeDiameter = bspec.diameter;   // furo justo para estabilidade sob controle de forca
+        recordDefault(opId + ".holeDiameter", fmtNum(bspec.holeDiameter) + " mm (furo igual ao diametro do parafuso, sem folga)");
+        bspec.effectiveArea = 0.75 * 0.25 * 3.14159265358979323846 * bspec.diameter * bspec.diameter;
+        bspec.shearArea = bspec.effectiveArea;
+        recordDefault(opId + ".effectiveArea", "0.75 * Ab = " + fmtNum(bspec.effectiveArea) + " mm2 (tambem no modo comparacao)");
+        bspec.shearFactor = product ? 0.45 : 0.6;
+        recordDefault(opId + ".shearFactor", fmtNum(bspec.shearFactor));
+        bspec.fub = numOrTracked(v, {"boltFub", "anchorFub"}, 800.0, opId + ".boltFub", "MPa");
+
+        if (o.contains("copes") && o["copes"].is_array()) {
+            for (const auto &cp : o["copes"]) {
+                if (cp.is_object()) {
+                    nb.addCope(beamName, cp.value("top", true), cp.value("length", 0.0), cp.value("depth", 0.0));
+                }
+            }
+        }
+
+        constexpr double kThroat = 0.7071067811865475;
+        if (baseType == 0 || baseType == 1) {   // ShearTab (tala de alma) ou DoubleAngle
+            tpl::FinPlateOp fin;
+            fin.id = opId;
+            fin.supportMember = supName;
+            fin.beamMember = beamName;
+            fin.thickness = numOrTracked(v, {"plateT", "angleT"}, 10.0, opId + ".plateT", "mm");
+            fin.rows = std::max(2, static_cast<int>(std::round(numOrTracked(v, {"rows"}, 2.0, opId + ".rows", ""))));
+            fin.cols = std::max(1, static_cast<int>(std::round(numOrTracked(v, {"cols"}, 2.0, opId + ".cols", ""))));
+            fin.pitchVert = numOrTracked(v, {"pitch"}, 60.0, opId + ".pitch", "mm");
+            fin.pitchHoriz = numOrTracked(v, {"pitchH"}, 45.0, opId + ".pitchH", "mm");
+            fin.edgeVert = numOrTracked(v, {"edgeV"}, 35.0, opId + ".edgeV", "mm");
+            fin.edgeEnd = numOrTracked(v, {"edgeH"}, 35.0, opId + ".edgeH", "mm");
+            fin.height = numOrTracked(v, {"plateH"}, (fin.rows - 1) * fin.pitchVert + 2.0 * fin.edgeVert, opId + ".plateH", "mm");
+            fin.length = numOrTracked(v, {"plateL"}, std::max(110.0, (fin.cols - 1) * fin.pitchHoriz + 2.0 * fin.edgeEnd + 20.0), opId + ".plateL", "mm");
+            fin.weldThroat = numOrTracked(v, {"weldLeg", "weldW"}, 8.0, opId + ".weldLeg", "mm") * kThroat;
+            fin.weldStrength = numOrTracked(v, {"weldFw"}, 485.0, opId + ".weldFw", "MPa");
+            fin.bolt = bspec;
+            nb.addFinPlate(fin);
+        } else if (baseType == 7) {   // EndPlate (chapa de topo)
+            tpl::EndPlateOp ep;
+            ep.id = opId;
+            ep.supportMember = supName;
+            ep.beamMember = beamName;
+            ep.thickness = numOrTracked(v, {"plateT"}, 16.0, opId + ".plateT", "mm");
+            ep.width = numOrTracked(v, {"plateW"}, 160.0, opId + ".plateW", "mm");
+            ep.height = numOrTracked(v, {"plateH"}, 260.0, opId + ".plateH", "mm");
+            ep.boltGauge = numOrTracked(v, {"gauge"}, 90.0, opId + ".gauge", "mm");
+            ep.weldThroat = numOrTracked(v, {"weldW", "weldLeg"}, 8.0, opId + ".weldW", "mm") * kThroat;
+            ep.weldStrength = numOrTracked(v, {"weldFw"}, 485.0, opId + ".weldFw", "MPa");
+            const int rows = std::max(2, static_cast<int>(std::round(numOrTracked(v, {"rows"}, 2.0, opId + ".rows", ""))));
+            const double pitch = numOrTracked(v, {"pitch"}, 80.0, opId + ".pitch", "mm");
+            const double v0 = 0.5 * ep.height - 0.5 * (rows - 1) * pitch;
+            for (int r = 0; r < rows; ++r) {
+                ep.boltRowsV.push_back(v0 + r * pitch);
+            }
+            ep.bolt = bspec;
+            nb.addEndPlate(ep);
+        } else if (baseType == 2) {   // Gusset
+            tpl::GussetOp gus;
+            gus.id = opId;
+            gus.supportMember = supName;
+            gus.beamMember = beamName;
+            gus.origin = fem::Vec3::Zero();
+            gus.width = numOrTracked(v, {"gWidth"}, 140.0, opId + ".gWidth", "mm");
+            gus.height = numOrTracked(v, {"gHeight"}, 140.0, opId + ".gHeight", "mm");
+            gus.thickness = numOrTracked(v, {"gT"}, 10.0, opId + ".gT", "mm");
+            gus.topChamferU = 0.25 * gus.width;
+            gus.topChamferV = 0.25 * gus.height;
+            recordDefault(opId + ".topChamfer", fmtNum(gus.topChamferU) + " x " + fmtNum(gus.topChamferV) + " mm");
+            gus.weldThroat = numOrTracked(v, {"weldLeg"}, 8.0, opId + ".weldLeg", "mm") * kThroat;
+            gus.weldStrength = numOrTracked(v, {"weldFw"}, 485.0, opId + ".weldFw", "MPa");
+            nb.addGusset(gus);
+        }
+    }
+
+    std::vector<Issue> issues;
+    JointModel model = nb.build(issues);
+    model.assumptions.insert(model.assumptions.end(), nodeAssumptions.begin(), nodeAssumptions.end());
+    model.numerics.stopAtUnitLoad = stopAtUnitLoad;
+    if (!issues.empty()) {
+        for (const Issue &issue : issues) {
+            problems.push_back(issue.path + ": " + issue.message);
+        }
+        return false;
+    }
+    Input out;
+    out.model = std::move(model);
+    input = toJson(out);
+    return true;
+}
+
 } // namespace
 
 nlohmann::json describeTemplates()
@@ -238,6 +595,10 @@ bool generateInput(const nlohmann::json &request, nlohmann::json &input, std::ve
     }
     const std::string wanted = request["template"].get<std::string>();
     const std::string mode = request.contains("mode") && request["mode"].is_string() ? request["mode"].get<std::string>() : std::string();
+    const bool stopAtUnitLoad = request.contains("stopAtUnitLoad") && request["stopAtUnitLoad"].is_boolean() && request["stopAtUnitLoad"].get<bool>();
+    if (wanted == "node") {
+        return generateWholeNode(request, mode, stopAtUnitLoad, input, problems);
+    }
     bool found = false;
     forEachTemplate([&](const char *id, const char *, const auto &fields, auto build) {
         if (wanted != id) {
@@ -274,6 +635,7 @@ bool generateInput(const nlohmann::json &request, nlohmann::json &input, std::ve
         }
         std::vector<Issue> issues;
         JointModel model = build(p, issues);
+        model.numerics.stopAtUnitLoad = stopAtUnitLoad;
         if (issues.empty()) {
             issues = validateJointModel(model);
         }

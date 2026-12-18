@@ -27,6 +27,7 @@ void ShellElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEval
     out.converged = r.converged;
     out.strainIncrementRatio = r.maxPlasticStrainIncrement / (m_section.material.yield / m_section.material.E);
     m_trialPlastic = r.maxEquivalentPlasticStrain;
+    m_trialStress = r.maxEquivalentStress;
     m_trialMembrane = r.maxPrincipalMembraneStrain;
     m_trial = std::move(r.state);
 }
@@ -41,6 +42,7 @@ void ShellElement::commit()
 {
     m_committed = m_trial;
     m_maxPlastic = m_trialPlastic;
+    m_maxStress = m_trialStress;
     m_maxMembrane = m_trialMembrane;
 }
 

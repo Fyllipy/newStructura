@@ -114,13 +114,15 @@ void PlatePreview::paintEvent(QPaintEvent *)
 }
 
 ModelPage::ModelPage(QWidget *parent)
-    : QWidget(parent), m_templates(new QComboBox), m_mode(new QComboBox), m_fields(new QTableWidget(0, 3)),
+    : QWidget(parent), m_templates(new QComboBox), m_mode(new QComboBox), m_analysisType(new QComboBox), m_fields(new QTableWidget(0, 3)),
       m_generate(new QPushButton(QStringLiteral("Gerar modelo"))), m_problems(new QPlainTextEdit), m_preview(new PlatePreview)
 {
     auto *layout = new QVBoxLayout(this);
     auto *left = layout;
     m_mode->addItem(QStringLiteral("Produto (NBR 8800)"), QStringLiteral("product"));
     m_mode->addItem(QStringLiteral("Comparação (EN 1993-1-8)"), QStringLiteral("comparison"));
+    m_analysisType->addItem(QStringLiteral("DR — Capacidade limite"), false);
+    m_analysisType->addItem(QStringLiteral("EPS — Tensão/deformação na carga"), true);
     m_fields->setHorizontalHeaderLabels({QStringLiteral("Parâmetro"), QStringLiteral("Valor"), QStringLiteral("Unidade")});
     m_fields->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_fields->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
@@ -136,6 +138,7 @@ ModelPage::ModelPage(QWidget *parent)
     m_generate->setEnabled(false);
     left->addWidget(m_templates);
     left->addWidget(m_mode);
+    left->addWidget(m_analysisType);
     left->addWidget(m_fields, 1);
     left->addWidget(m_generate);
     left->addWidget(m_problems);
@@ -302,13 +305,17 @@ void fromConnection(const QString &id, const QJsonObject &v, QHash<QString, doub
 void ModelPage::setOption(const QJsonObject &option)
 {
     m_option = option;
-    const int index = option.isEmpty() ? -1 : m_templates->findData(templateFor(option.value(QLatin1String("baseType")).toInt()));
+    m_wholeNodeMode = false;
+    m_nodeOptions = {};
+    const int baseType = option.value(QLatin1String("baseType")).toInt(-1);
+    const int index = option.isEmpty() ? -1 : m_templates->findData(templateFor(baseType));
     if (index >= 0) {
         m_templates->setCurrentIndex(index);
         m_generate->setEnabled(true);
         m_fields->setVisible(true);
         m_templates->setVisible(true);
         m_mode->setVisible(true);
+        m_analysisType->setVisible(true);
         prefill();
         m_problems->setPlainText(QStringLiteral("Atenção: o cálculo usa o modelo simplificado \"%1\", não a ligação inteira mostrada na vista.").arg(m_templates->currentText()));
     } else if (!option.isEmpty()) {
@@ -316,20 +323,115 @@ void ModelPage::setOption(const QJsonObject &option)
         m_fields->setVisible(false);   // os campos sao de outra tipologia
         m_templates->setVisible(false);
         m_mode->setVisible(false);
+        m_analysisType->setVisible(false);
         m_problems->setPlainText(QStringLiteral("O CBFEM ainda não calcula \"%1\". A vista mostra a ligação como o Structura a descreve.")
                                      .arg(option.value(QLatin1String("typeName")).toString()));
     }
     m_problems->setVisible(!m_problems->toPlainText().isEmpty());
 }
 
-void ModelPage::setWholeNode(int connections)
+void ModelPage::setWholeNode(int connections, const QJsonArray &options)
 {
     m_option = {};
-    m_generate->setEnabled(false);
+    m_nodeOptions = options;
     m_fields->setVisible(false);
     m_templates->setVisible(false);
-    m_mode->setVisible(false);
-    m_problems->setPlainText(QStringLiteral("O cálculo do nó inteiro (%1 ligações ao mesmo tempo) ainda não existe. O CBFEM não calcula uma ligação de cada vez, porque o resultado não seria o do nó. A vista mostra todas as barras e ligações.").arg(connections));
+
+    const auto isSupportedBaseType = [](int baseType) {
+        return baseType == 0 || baseType == 1 || baseType == 2 || baseType == 7;
+    };
+
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    QHash<int, QList<QJsonObject>> optionsByMember;
+    for (const QJsonValue &ov : options) {
+        const QJsonObject o = ov.toObject();
+        if (o.contains(QLatin1String("memberId"))) {
+            optionsByMember[o.value(QLatin1String("memberId")).toInt()].append(o);
+        }
+    }
+
+    // Identifica barra de apoio: campo explicito "bearing": true no source, ou heuristica (sem ligacao > vertical > maior altura)
+    int bearingId = -1;
+    for (const QJsonValue &mv : members) {
+        const QJsonObject m = mv.toObject();
+        if (m.value(QLatin1String("bearing")).toBool(false)) {
+            bearingId = m.value(QLatin1String("memberId")).toInt();
+            break;
+        }
+    }
+    if (bearingId < 0) {
+        double bestScore = -1e300;
+        for (const QJsonValue &mv : members) {
+            const QJsonObject m = mv.toObject();
+            const int mid = m.value(QLatin1String("memberId")).toInt();
+            const QJsonArray dir = m.value(QLatin1String("direction")).toArray();
+            double vertical = 0.0;
+            if (dir.size() == 3) {
+                const double nx = dir[0].toDouble(), ny = dir[1].toDouble(), nz = dir[2].toDouble();
+                const double norm = std::sqrt(nx * nx + ny * ny + nz * nz);
+                vertical = norm > 1e-9 ? std::abs(nz) / norm : 0.0;
+            }
+            const QJsonObject g = m.value(QLatin1String("geometry")).toObject();
+            const double d = g.value(QLatin1String("d")).toDouble() > 0.0
+                                 ? g.value(QLatin1String("d")).toDouble()
+                                 : (g.value(QLatin1String("h")).toDouble() > 0.0 ? g.value(QLatin1String("h")).toDouble() : 200.0);
+            const bool isConnected = optionsByMember.contains(mid);
+            const double score = (isConnected ? 0.0 : 10000.0) + (vertical > 0.7 ? 5000.0 : 0.0) + d;
+            if (score > bestScore) {
+                bestScore = score;
+                bearingId = mid;
+            }
+        }
+    }
+
+    QStringList reasons;
+    if (members.isEmpty() || bearingId < 0) {
+        reasons.append(QStringLiteral("sem barra de apoio no nó"));
+    } else {
+        int arrivingCount = 0;
+        for (const QJsonValue &mv : members) {
+            const int mid = mv.toObject().value(QLatin1String("memberId")).toInt();
+            if (mid == bearingId) {
+                continue;
+            }
+            ++arrivingCount;
+            const QList<QJsonObject> barOps = optionsByMember.value(mid);
+            if (barOps.isEmpty()) {
+                reasons.append(QStringLiteral("barra %1: sem operação").arg(mid));
+                continue;
+            }
+            int supportedCount = 0;
+            for (const QJsonObject &op : barOps) {
+                const int bt = op.value(QLatin1String("baseType")).toInt(op.value(QLatin1String("type")).toInt(-1));
+                if (isSupportedBaseType(bt)) {
+                    ++supportedCount;
+                } else {
+                    const QString typeName = op.value(QLatin1String("typeName")).toString();
+                    reasons.append(typeName.isEmpty()
+                                       ? QStringLiteral("barra %1: tipologia ainda sem cálculo").arg(mid)
+                                       : QStringLiteral("barra %1: tipologia ainda sem cálculo (%2)").arg(mid).arg(typeName));
+                }
+            }
+            if (supportedCount == 0 && reasons.isEmpty()) {
+                reasons.append(QStringLiteral("barra %1: tipologia ainda sem cálculo").arg(mid));
+            }
+        }
+        if (arrivingCount == 0) {
+            reasons.append(QStringLiteral("sem barra chegando na barra de apoio"));
+        }
+    }
+
+    m_wholeNodeMode = reasons.isEmpty();
+    m_mode->setVisible(m_wholeNodeMode);
+    m_analysisType->setVisible(m_wholeNodeMode);
+    m_generate->setEnabled(m_wholeNodeMode);
+    if (m_wholeNodeMode) {
+        m_problems->setPlainText(QStringLiteral("Nó inteiro automático (apoio: barra %1 · %2 operação(ões)): clique em \"Gerar modelo\" para montar o modelo 3D completo.")
+                                     .arg(bearingId)
+                                     .arg(connections > 0 ? connections : static_cast<int>(options.size())));
+    } else {
+        m_problems->setPlainText(QStringLiteral("Nó inteiro indisponível:\n") + reasons.join(QLatin1Char('\n')));
+    }
     m_problems->setVisible(true);
 }
 
@@ -337,10 +439,13 @@ void ModelPage::setNodeData(const QJsonObject &source, const QString &combinatio
 {
     if (source != m_source) {
         m_option = {};
+        m_nodeOptions = {};
+        m_wholeNodeMode = false;
         m_generate->setEnabled(true);
         m_fields->setVisible(true);
         m_templates->setVisible(true);
         m_mode->setVisible(true);
+        m_analysisType->setVisible(true);
     }
     m_source = source;
     m_combination = combination;
@@ -446,7 +551,16 @@ QString ModelPage::generate(const QString &folder)
         return {};
     }
     const QDir dir(folder);
-    const QJsonObject request {{"template", m_templates->currentData().toString()}, {"mode", m_mode->currentData().toString()}, {"parameters", parameters}};
+    const bool eps = m_analysisType->currentData().toBool();
+    QJsonObject request;
+    if (m_wholeNodeMode) {
+        request = QJsonObject {{"template", QStringLiteral("node")}, {"mode", m_mode->currentData().toString()},
+                               {"stopAtUnitLoad", eps}, {"parameters", QJsonObject()}, {"source", m_source},
+                               {"options", m_nodeOptions}, {"combination", m_combination}};
+    } else {
+        request = QJsonObject {{"template", m_templates->currentData().toString()}, {"mode", m_mode->currentData().toString()},
+                               {"stopAtUnitLoad", eps}, {"parameters", parameters}};
+    }
     QFile out(dir.filePath(QStringLiteral("request.json")));
     if (!dir.mkpath(QStringLiteral(".")) || !out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(QJsonDocument(request).toJson(QJsonDocument::Compact)) < 0) {
         m_problems->setPlainText(QStringLiteral("⊘ não foi possível gravar na pasta escolhida"));

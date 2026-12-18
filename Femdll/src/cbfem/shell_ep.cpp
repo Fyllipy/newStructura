@@ -299,6 +299,7 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
         kaa.setZero();
         out.plasticPoints = 0;
         out.maxEquivalentPlasticStrain = 0.0;
+        out.maxEquivalentStress = 0.0;
         out.maxPrincipalMembraneStrain = 0.0;
         out.maxPlasticStrainIncrement = 0.0;
         materialConverged = true;
@@ -331,6 +332,9 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
                 out.state.points[index] = response.state;
                 out.plasticPoints += response.plastic ? 1 : 0;
                 out.maxEquivalentPlasticStrain = std::max(out.maxEquivalentPlasticStrain, response.state.equivalentPlasticStrain);
+                const double sx = response.stress(0), sy = response.stress(1), txy = response.stress(2);
+                const double vm = std::sqrt(std::max(0.0, sx * sx - sx * sy + sy * sy + 3.0 * txy * txy));
+                out.maxEquivalentStress = std::max(out.maxEquivalentStress, vm);
                 r.n += wz * response.stress;
                 r.m += wz * z * response.stress;
                 r.dmm += wz * response.tangent;

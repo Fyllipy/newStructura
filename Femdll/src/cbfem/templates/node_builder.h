@@ -125,7 +125,9 @@ struct SpliceOp {
 /// Chapa gusset poligonal (com chanfro opcional) soldada ao apoio e ligada a diagonal.
 struct GussetOp {
     std::string id;
-    std::string supportPlate;
+    std::string supportMember;       ///< opcional: membro de apoio para escolha da chapa do lado da barra
+    std::string supportPlate;        ///< chapa do apoio (vazio com supportMember = escolha automatica por lado)
+    std::string beamMember;          ///< opcional: barra ligada (define direcao e lado da chapa de apoio)
     std::string material;
     fem::Vec3 origin {fem::Vec3::Zero()};
     fem::Vec3 axisU {fem::Vec3::UnitX()};
@@ -175,9 +177,12 @@ private:
     const MemberInfo *findMember(const std::string &id) const;
     Plate *findPlate(const std::string &id);
     const Plate *findPlate(const std::string &id) const;
+    Plate *resolveSupportPlate(const MemberInfo &sup, const fem::Vec3 &beamDir, const std::string &explicitId,
+                               const std::string &opId, const std::string &beamId);
 
     JointModel m_model;
     std::vector<MemberInfo> m_members;
+    std::vector<Issue> m_issues;
     std::vector<std::string> m_loadCaseId {"node"};
 };
 

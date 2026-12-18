@@ -695,6 +695,28 @@ Não convergem antes e depois (anteriores a esta rodada): 1.3 solda a 90° no pr
 
 Todas as malhas passam pela verificação obrigatória (conformidade, convexidade, área do contorno) e, quando ela falha, o resultado é uma recusa **LIMITE DO MÉTODO**, nunca malha errada em silêncio. Penetração total, produto: NBR 8800:2024, Tabela 9 (p. 77–78), 0,6 fy/γa1 no cisalhamento; comparação: EN 1993-1-8, 4.7.1. A geometria das chapas, enrijecedores, talas, chapas de topo e emendas do montador de nó é conferida por posições manuais (grupo `vl-no-geometria`).
 
+#### 1.24.3 Segunda rodada de extensoes: fidelidade do nucleo, contrato e no inteiro (18/12/2026)
+
+Referencias manuais escritas antes de rodar, com valores diferentes dos testes do autor do codigo (grupos `vb-*`, `no-*`, `contrato-ampliado`).
+
+| Item | Manual | CBFEM | Diferenca | Veredito |
+|---|---|---|---|---|
+| Tensao de von Mises da chapa (F/A, 75 kN em 500 mm2) | 150,000 MPa | 150,000 | 0,00 % | VALIDADO |
+| Razao da chapa, comparacao / produto (fy = 355; gamma = 1,10) | 0,4225 / 0,4648 | iguais | 0,00 % | VALIDADO |
+| Teto normal da solda, 0,9 fu/gammaM2 (fu = 220), carga normal | 35,84 kN | 35,84 | 0,00 % | VALIDADO |
+| Fase vermelha (teto num plano so, `weld.cpp` do HEAD) | 35,84 | 41,74 | +16,4 % | o teste falha como deve |
+| Pico de pressao no concreto (placa 200 x 160, N e M manuais) | 1,000 MPa | 0,997 | -0,3 % | VALIDADO |
+| Gerador de no: momento resultante no centro do no (M + r x F) | 124,000 kN.m em y | 124,000 | 0,00 % | VALIDADO |
+| Gerador, duas chegadas (+x tala, -x chapa de topo) | 124 e 60 kN.m em y | iguais | 0,00 % | VALIDADO |
+| Apoio por lado (chapa de topo a -x) | flange de x = 905 | `c_bf` | exato | VALIDADO |
+| Gusset a +x e a -x: face externa da flange | x = 1100 / 900 | iguais | exato | VALIDADO |
+
+O que a validacao encontrou e o agente corrigiu: o momento da flexao forte saia no eixo da altura (Vy e Mz no mesmo eixo); o momento do centro do no era aplicado na ponta do toco sem o braco r x F; toda operacao se apoiava na mesma flange, e a viga do lado oposto era ligada a flange do lado errado, sem aviso; um ponteiro era lido depois de o vetor de chapas realocar (gusset com chapa explicita saia com solda sem base). A viga sem chapa paralela do seu lado e recusada como LIMITE DO METODO.
+
+Contrato JSON (campos novos, todos opcionais): `polygonCutouts`, tipos de solda `doubleFillet`/`butt`/`tied`, `attachedEdge`, `attachedSegment`; resultado: `plates` (tensao equivalente e razao), `concrete.peakStress`, e por parafuso `shear`, `bearingRatio`, `punchingRatio`, `slipRatio`. Ida e volta sem perda, v3 antigo igual, tipo, borda, trecho e vertice invalidos e campos desconhecidos recusados. Modelo de no: `"template": "node"`, pedido com `source` (com `"bearing": true` na barra de apoio) e `options`. Regra do dono (item 6 das decisoes): barra de apoio e todas as barras que chegam, cada uma com suas operacoes, no mesmo modelo e no mesmo calculo.
+
+**Fora desta rodada.** O deslizamento sob flexao (atribuicao da compressao de contato ao parafuso mais proximo) **nao foi validado**: nao ha referencia manual unica (a EN usa a tracao externa de projeto por parafuso; o codigo usa o equilibrio local) e o teste do autor so confere `slipRatio > 0`. Fica fora do commit. Casos com fu da chapa menor que fw (transversal nao converge; longitudinal 24,04 kN) ja se comportavam assim antes e estao na divida.
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.
