@@ -116,49 +116,93 @@ std::vector<Issue> validateJointModel(const JointModel &model)
             const std::string q = p + ".outline";
             const auto &o = plate.outline;
             const std::size_t n = o.size();
-            const char *invalid = n < 4 ? "DADO INVALIDO: contorno com menos de 4 vertices" : nullptr;
+            const char *invalid = n < 3 ? "DADO INVALIDO: contorno com menos de 3 vertices" : nullptr;
             bool inclined = false;
             double low[2] = {1e300, 1e300}, high[2] = {-1e300, -1e300};
+            double signedArea2 = 0.0;
             for (std::size_t a = 0; !invalid && a < n; ++a) {
                 const auto &from = o[a], &to = o[(a + 1) % n];
                 if (!std::isfinite(from[0]) || !std::isfinite(from[1])) {
                     invalid = "DADO INVALIDO: vertice nao numerico";
-                } else if (from == to) {
+                } else if (std::hypot(to[0] - from[0], to[1] - from[1]) <= 1e-12) {
                     invalid = "DADO INVALIDO: aresta de comprimento zero";
                 }
-                inclined = inclined || (from[0] != to[0] && from[1] != to[1]);
+                inclined = inclined || (std::abs(from[0] - to[0]) > 1e-9 && std::abs(from[1] - to[1]) > 1e-9);
+                signedArea2 += from[0] * to[1] - to[0] * from[1];
                 for (int axis = 0; axis < 2; ++axis) {
                     low[axis] = std::min(low[axis], from[axis]);
                     high[axis] = std::max(high[axis], from[axis]);
                 }
             }
-            if (!invalid && inclined) {
-                add(Issue::Kind::MethodLimit, q, "LIMITE DO METODO: so arestas em u ou em v (contorno ortogonal)");
-            } else if (!invalid && plate.width && plate.height && (low[0] != 0.0 || low[1] != 0.0 || high[0] != *plate.width || high[1] != *plate.height)) {
-                invalid = "DADO INVALIDO: a envolvente do contorno tem de ser [0, width] x [0, height]";
+            if (!invalid && std::abs(signedArea2) <= 1e-9) {
+                invalid = "DADO INVALIDO: contorno sem area";
             }
-            // arestas alinhadas aos eixos: tocam-se quando os retangulos envolventes se tocam
-            for (std::size_t a = 0; !invalid && !inclined && a < n; ++a) {
+            if (!invalid && plate.width && plate.height) {
+                if (!inclined && n >= 4) {
+                    if (low[0] != 0.0 || low[1] != 0.0 || high[0] != *plate.width || high[1] != *plate.height) {
+                        invalid = "DADO INVALIDO: a envolvente do contorno tem de ser [0, width] x [0, height]";
+                    }
+                } else if (low[0] < -1e-6 || low[1] < -1e-6 || high[0] > *plate.width + 1e-6 || high[1] > *plate.height + 1e-6) {
+                    invalid = "DADO INVALIDO: contorno fora da envolvente [0, width] x [0, height]";
+                }
+            }
+            const auto cross2 = [](const std::array<double, 2> &a, const std::array<double, 2> &b, const std::array<double, 2> &c) {
+                return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            };
+            const auto onSeg = [](const std::array<double, 2> &a, const std::array<double, 2> &b, const std::array<double, 2> &c) {
+                return c[0] >= std::min(a[0], b[0]) - 1e-9 && c[0] <= std::max(a[0], b[0]) + 1e-9
+                    && c[1] >= std::min(a[1], b[1]) - 1e-9 && c[1] <= std::max(a[1], b[1]) + 1e-9;
+            };
+            for (std::size_t a = 0; !invalid && a < n; ++a) {
                 for (std::size_t b = a + 1; !invalid && b < n; ++b) {
                     const auto &a0 = o[a], &a1 = o[(a + 1) % n], &b0 = o[b], &b1 = o[(b + 1) % n];
                     if (b == a + 1 || (a == 0 && b == n - 1)) {
                         const auto &from = b == a + 1 ? a0 : b0, &corner = b == a + 1 ? a1 : a0, &to = b == a + 1 ? b1 : a1;
-                        if ((corner[0] - from[0]) * (to[0] - corner[0]) + (corner[1] - from[1]) * (to[1] - corner[1]) < 0.0) {
+                        const double dx1 = corner[0] - from[0], dy1 = corner[1] - from[1];
+                        const double dx2 = to[0] - corner[0], dy2 = to[1] - corner[1];
+                        const double cr = dx1 * dy2 - dy1 * dx2;
+                        const double dt = dx1 * dx2 + dy1 * dy2;
+                        if (std::abs(cr) <= 1e-9 * std::hypot(dx1, dy1) * std::hypot(dx2, dy2) && dt < 0.0) {
                             invalid = "DADO INVALIDO: aresta que volta sobre a anterior";
                         }
                         continue;
                     }
-                    bool touch = true;
-                    for (int axis = 0; axis < 2; ++axis) {
-                        touch = touch && std::max(std::min(a0[axis], a1[axis]), std::min(b0[axis], b1[axis])) <= std::min(std::max(a0[axis], a1[axis]), std::max(b0[axis], b1[axis]));
-                    }
-                    if (touch) {
+                    const double d1 = cross2(a0, a1, b0), d2 = cross2(a0, a1, b1);
+                    const double d3 = cross2(b0, b1, a0), d4 = cross2(b0, b1, a1);
+                    const bool proper = ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9))
+                                     && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9));
+                    const bool colTouch = (std::abs(d1) <= 1e-9 && onSeg(a0, a1, b0)) || (std::abs(d2) <= 1e-9 && onSeg(a0, a1, b1))
+                                       || (std::abs(d3) <= 1e-9 && onSeg(b0, b1, a0)) || (std::abs(d4) <= 1e-9 && onSeg(b0, b1, a1));
+                    if (proper || colTouch) {
                         invalid = "DADO INVALIDO: contorno que se cruza ou se toca";
                     }
                 }
             }
             if (invalid) {
                 add(Issue::Kind::Invalid, q, invalid);
+            }
+        }
+        for (std::size_t k = 0; k < plate.polygonCutouts.size(); ++k) {
+            const auto &poly = plate.polygonCutouts[k];
+            const std::string q = p + ".polygonCutouts[" + std::to_string(k) + "]";
+            if (poly.size() < 3) {
+                add(Issue::Kind::Invalid, q, "DADO INVALIDO: recorte poligonal com menos de 3 vertices");
+                continue;
+            }
+            double area2 = 0.0;
+            bool ok = true;
+            for (std::size_t a = 0; a < poly.size(); ++a) {
+                const auto &u = poly[a], &v = poly[(a + 1) % poly.size()];
+                if (!std::isfinite(u[0]) || !std::isfinite(u[1])) {
+                    ok = false;
+                }
+                if (plate.width && plate.height && (u[0] < -1e-6 || u[1] < -1e-6 || u[0] > *plate.width + 1e-6 || u[1] > *plate.height + 1e-6)) {
+                    ok = false;
+                }
+                area2 += u[0] * v[1] - v[0] * u[1];
+            }
+            if (!ok || std::abs(area2) <= 1e-9) {
+                add(Issue::Kind::Invalid, q, "DADO INVALIDO: recorte poligonal invalido ou fora da chapa");
             }
         }
         for (std::size_t k = 0; k < plate.cutouts.size(); ++k) {
@@ -197,6 +241,12 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         positive(g.c2, p + ".c2");
         if (g.preload && !(*g.preload >= 0.0)) {
             add(Issue::Kind::Invalid, p + ".preload", "DADO INVALIDO: negativa");
+        }
+        if (g.frictionCoeff) {
+            positive(g.frictionCoeff, p + ".frictionCoeff");
+        }
+        if (g.slipFactor) {
+            positive(g.slipFactor, p + ".slipFactor");
         }
         if (!g.otherPlate.empty()) {
             positive(g.shearArea, p + ".shearArea");
@@ -266,16 +316,38 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         unique(w.id, p);
         knownPlate(w.base, p + ".base");
         knownPlate(w.attached, p + ".attached");
-        positive(w.throat, p + ".throat");
-        positive(w.weldStrength, p + ".weldStrength");
+        if (w.base == w.attached && !w.base.empty()) {
+            add(Issue::Kind::Invalid, p + ".attached", "DADO INVALIDO: chapa ligada igual a chapa base");
+        }
+        const bool isTied = w.type == WeldType::Tied;
+        const bool isButt = w.type == WeldType::Butt;
+        if (!isTied && !isButt) {
+            positive(w.throat, p + ".throat");
+            positive(w.weldStrength, p + ".weldStrength");
+        } else {
+            if (w.throat) {
+                positive(w.throat, p + ".throat");
+            }
+            if (w.weldStrength) {
+                positive(w.weldStrength, p + ".weldStrength");
+            }
+        }
+        if (w.attachedSegment) {
+            const auto &seg = *w.attachedSegment;
+            if (!std::isfinite(seg[0]) || !std::isfinite(seg[1]) || !std::isfinite(seg[2]) || !std::isfinite(seg[3])
+                || std::hypot(seg[2] - seg[0], seg[3] - seg[1]) <= 1e-9) {
+                add(Issue::Kind::Invalid, p + ".attachedSegment", "DADO INVALIDO: segmento de solda nulo ou nao finito");
+            }
+        }
         const Plate *weldBase = model.plate(w.base), *weldAttached = model.plate(w.attached);
-        // chapa soldada nao paralela ao eixo u da base: a linha vem da geometria dela e lineV e dispensado
+        const bool genericWeld = w.attachedEdge != Edge::V0 || w.attachedSegment.has_value() || isTied || isButt || w.type == WeldType::DoubleFillet;
+        // chapa soldada nao paralela ao eixo u da base ou solda generica: a linha vem da geometria da borda ligada
         const bool obliqueWeld = weldBase && weldAttached && std::abs(weldAttached->axisU.dot(weldBase->axisU) - 1.0) > 1e-9;
-        if (!w.lineV && obliqueWeld) {
-            // sem lineV
+        if (!w.lineV && (obliqueWeld || genericWeld)) {
+            // sem lineV: deduzida da geometria da borda/segmento
         } else if (!w.lineV) {
             add(Issue::Kind::Missing, p + ".lineV", "FALTA INFORMAR");
-        } else if (const Plate *base = model.plate(w.base); base && base->height && !(*w.lineV > 0.0 && *w.lineV < *base->height)) {
+        } else if (const Plate *base = model.plate(w.base); base && base->height && !(*w.lineV >= -1e-6 && *w.lineV <= *base->height + 1e-6)) {
             add(Issue::Kind::Invalid, p + ".lineV", "DADO INVALIDO: fora da chapa base");
         }
     }
@@ -300,6 +372,9 @@ std::vector<Issue> validateJointModel(const JointModel &model)
         }
         if (c.penaltyFactor) {
             positive(c.penaltyFactor, p + ".penaltyFactor");
+        }
+        if (c.bearingStrength) {
+            positive(c.bearingStrength, p + ".bearingStrength");
         }
     }
     if (model.supports.empty()) {
@@ -416,7 +491,7 @@ std::vector<double> outlineLines(const std::vector<std::array<double, 2>> &o, in
 std::vector<JointCutout> plateCutouts(const Plate &plate)
 {
     std::vector<JointCutout> out = plate.cutouts;
-    if (plate.outline.size() < 4) {
+    if (plate.outline.size() < 4 || plateHasFreeGeometry(plate)) {
         return out;
     }
     const std::vector<double> xs = outlineLines(plate.outline, 0), ys = outlineLines(plate.outline, 1);
@@ -432,6 +507,68 @@ std::vector<JointCutout> plateCutouts(const Plate &plate)
                 out.push_back({xs[i], ys[j], xs[i + 1], ys[j + 1]});
                 open = true;
             }
+        }
+    }
+    return out;
+}
+
+bool plateHasFreeGeometry(const Plate &plate)
+{
+    if (!plate.polygonCutouts.empty()) {
+        return true;
+    }
+    if (plate.outline.empty()) {
+        return false;
+    }
+    if (plate.outline.size() < 4) {
+        return true;
+    }
+    for (std::size_t i = 0; i < plate.outline.size(); ++i) {
+        const auto &a = plate.outline[i], &b = plate.outline[(i + 1) % plate.outline.size()];
+        if (std::abs(a[0] - b[0]) > 1e-9 && std::abs(a[1] - b[1]) > 1e-9) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<std::array<double, 2>> discretizeArc(double cx, double cy, double radius, double startRad, double endRad, int segments)
+{
+    std::vector<std::array<double, 2>> pts;
+    const int n = std::max(1, segments);
+    pts.reserve(static_cast<std::size_t>(n + 1));
+    for (int i = 0; i <= n; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(n);
+        const double ang = startRad + t * (endRad - startRad);
+        pts.push_back({cx + radius * std::cos(ang), cy + radius * std::sin(ang)});
+    }
+    return pts;
+}
+
+std::vector<std::array<double, 2>> chamferPolygon(const std::vector<std::array<double, 2>> &poly, std::size_t vertexIndex, double cutA, double cutB)
+{
+    if (poly.size() < 3 || vertexIndex >= poly.size() || !(cutA > 0.0) || !(cutB > 0.0)) {
+        return poly;
+    }
+    const std::size_t n = poly.size();
+    const auto &prev = poly[(vertexIndex + n - 1) % n];
+    const auto &curr = poly[vertexIndex];
+    const auto &next = poly[(vertexIndex + 1) % n];
+    const double lenA = std::hypot(prev[0] - curr[0], prev[1] - curr[1]);
+    const double lenB = std::hypot(next[0] - curr[0], next[1] - curr[1]);
+    if (cutA >= lenA - 1e-9 || cutB >= lenB - 1e-9) {
+        return poly;
+    }
+    const std::array<double, 2> pA {curr[0] + (prev[0] - curr[0]) * (cutA / lenA), curr[1] + (prev[1] - curr[1]) * (cutA / lenA)};
+    const std::array<double, 2> pB {curr[0] + (next[0] - curr[0]) * (cutB / lenB), curr[1] + (next[1] - curr[1]) * (cutB / lenB)};
+    std::vector<std::array<double, 2>> out;
+    out.reserve(n + 1);
+    for (std::size_t i = 0; i < n; ++i) {
+        if (i == vertexIndex) {
+            out.push_back(pA);
+            out.push_back(pB);
+        } else {
+            out.push_back(poly[i]);
         }
     }
     return out;

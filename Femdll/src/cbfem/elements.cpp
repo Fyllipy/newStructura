@@ -138,6 +138,35 @@ void boltDuctility(double yield, double ultimate, double elongation, double youn
     c2 = elongation * youngs / (4.0 * yield);
 }
 
+double boltShearStiffnessEn(double diameter, double fub, double tA, double fuA, double tB, double fuB, double e1, double p1)
+{
+    // EN 1993-1-8, Tabela 6.11 (por parafuso, em N/mm): k11 = 8 d^2 fub / dM16; k12 = 12 kb kt d fu
+    constexpr double kDM16 = 16.0;
+    const double k11 = 8.0 * diameter * diameter * fub / kDM16;
+    const double kbEdge = e1 > 0.0 ? 0.25 * e1 / diameter + 0.5 : 1.25;
+    const double kbPitch = p1 > 0.0 ? 0.25 * p1 / diameter + 0.375 : 1.25;
+    const double kb = std::min({kbEdge, kbPitch, 1.25});
+    const auto bearingStiff = [&](double t, double fu) {
+        const double kt = std::min(1.5 * t / kDM16, 2.5);
+        return 12.0 * kb * kt * diameter * fu;
+    };
+    const double k12A = bearingStiff(tA, fuA), k12B = bearingStiff(tB, fuB);
+    if (!(k11 > 0.0) || !(k12A > 0.0) || !(k12B > 0.0)) {
+        return k11;
+    }
+    return 1.0 / (1.0 / k11 + 1.0 / k12A + 1.0 / k12B);
+}
+
+double concreteWinklerStiffness(double Ec, double nu, double Aeff, double height, double diameter)
+{
+    // Rigidez superficial de Winkler (N/mm^3): Ec / ((alpha1 + nu) sqrt(Aeff)) * (1 / (h / (0.5 d) + 0.3) + 1), alpha1 = 1.65
+    if (!(Ec > 0.0) || !(Aeff > 0.0) || !(diameter > 0.0)) {
+        return 0.0;
+    }
+    const double depthTerm = height > 0.0 ? 1.0 / (height / (0.5 * diameter) + 0.3) + 1.0 : 1.0;
+    return Ec / ((1.65 + nu) * std::sqrt(Aeff)) * depthTerm;
+}
+
 namespace {
 
 /// Forcas das superficies regradas; sem jacobiana.

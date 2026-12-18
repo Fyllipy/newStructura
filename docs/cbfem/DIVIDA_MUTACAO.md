@@ -157,3 +157,17 @@ Linhas da versão `9d7b020`. Todos identificados por leitura e sobreviventes na 
 | J8 | escala do erro de momento | real, sem teste |
 | J13 | `momentKnown` | real, sem teste |
 
+
+## Auditoria do núcleo e L3 em diante (17 a 18/12/2026)
+
+Política 11-C, só linhas novas: 100 mutantes válidos na primeira rodada (52 mortos, 48 sobreviventes; 12 não compilaram), mais 20 no malhador reescrito (7 mortos, 12 sobreviventes, 1 não compilou). `elements.cpp` e `joint_model.cpp` **não foram mutados** (dívida). Com testes novos (`vl-no-geometria`, `vl-sigma`, `vl-furo`, `vl-malha-concava`, `vl-malha-arco`) morreram 13 sobreviventes: 8 da geometria do montador de nó, o esmagamento com e2 pequeno, a invariância por translação e dois do σeq da solda.
+
+Classificação do que continua vivo:
+
+| Grupo | Situação |
+|---|---|
+| Tolerâncias de fronteira (`<` por `<=` em 1e-6 e 1e-9), normalização posterior do eixo da solda, limiares de degeneração | equivalentes na prática |
+| Convergência do retorno plástico da solda (só a velocidade) | equivalentes de resultado |
+| `WeldElement::equivalentStress` e `stressRatio` | código morto, removido |
+| Malhador reescrito: predicados de robustez (círculo circunscrito, desempates, guardas de laço) | dívida: só mudam a qualidade ou o caminho; a verificação final obrigatória (conformidade, convexidade, área) impede malha errada em silêncio |
+| `share` diferente de 1, borda mais distante no esmagamento oblíquo, teto normal da solda sem caso que o ative, densidade de sementes, `weldLim` da penetração total com `weldStrength`, ramo de EPS | **lacunas reais, sem teste** |

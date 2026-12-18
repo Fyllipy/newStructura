@@ -163,3 +163,12 @@ O critério de parada (5 % de deformação plástica) ocorre antes do colapso, e
 3. **Rigidez INDICATIVA; D5 segue bloqueada.**
 4. **Desempenho:** fazer só A (analyzePattern uma vez) e B (elementos em paralelo, somando na mesma ordem), com comparação bit a bit. Sem malha por região. O limite de tempo vira configuração do app; o padrão só depois da nova medição.
 5. **`joint_analysis.cpp` condiciona o selo das soldas** até o mutante L435 morrer (morreu em 14/12/2026).
+
+## Auditoria do núcleo (15/12/2026)
+
+1. **Autorizadas as 6 correções da auditoria externa**, deixadas no working tree: solda no plano da garganta (comparação); esmagamento EN no modo comparação; punção e deslizamento; pressão no concreto e Winkler; tensão da solda e k11 com k12; modo EPS e texto das premissas. Cada item só entra em commit depois de validado contra referência manual própria, com fase vermelha, tabela antes × depois e mutação.
+2. **Achados de engenharia reversa do IDEA podem ser usados como insumo de conhecimento** (que verificações existem, comportamento, valores observados). Continua proibido levar ao repositório nomes de classes e DLLs, trechos de código, estrutura interna, caminhos e arquivos do IDEA.
+
+
+3. **L3 em diante validada junto (17/12/2026):** o dono decidiu NÃO retirar da árvore o malhador não estruturado, os tipos de solda `DoubleFillet`, `Butt` e `Tied` e o montador de nós (`NodeBuilder`), que o agente do dono implementou sobre a auditoria, e mandou validar tudo junto. A validação segue as mesmas regras: referência manual escrita antes de rodar, com geometrias e valores diferentes dos testes do agente; fase vermelha; mutação das linhas novas (política 11-C); resultado e veredito; o que reprovar fica fora do commit.
+4. **Modo EPS:** o dono mandou corrigir a causa do momento espurio (carga por forca distribuida consistente na borda, so no EPS) em vez de retirar o item.

@@ -21,6 +21,7 @@ struct WeldLaw {
     double hardening {0.0};          ///< dY / d(deformacao plastica equivalente)
     double strainLimit {0.05};       ///< deformacao plastica equivalente limite (D6, PROVISORIO)
     double normalLimit {0.0};        ///< > 0: |sigma| <= este valor, alem da superficie (EN 1993-1-8, 4.5.3.2); 0 = sem
+    bool bothThroatSides {false};    ///< avalia as duas inclinacoes de +-45 graus da garganta e usa a desfavoravel (EN 1993-1-8, 4.5.3.2)
 };
 
 /// Rigidez PROVISORIA da interface: o cordao deforma-se numa altura igual a garganta (E/a normal e G/a em cisalhamento).
@@ -39,6 +40,9 @@ public:
     void commit() override;
 
     Eigen::Vector3d stress() const { return m_stress; }   ///< (sigma, tau_t, tau_l) da ultima avaliacao
+    double area() const { return m_area; }                ///< area tributaria a * L do trecho de cordao
+    const WeldLaw &law() const { return m_law; }
+    double limit() const { return m_law.limit; }          ///< resistencia Y da garganta (MPa)
     double equivalentPlasticStrain() const { return m_equivalent; }   ///< do estado confirmado
 
 private:

@@ -119,13 +119,16 @@ Json toJson(const Input &input)
     const JointModel &m = input.model;
     Json j;
     j["schema"] = kInputSchema;
-    bool variants = m.numerics.thickness.has_value() || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || m.numerics.loadEdgeCondensed || anchorOptions(m) || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
+    bool variants = m.numerics.thickness.has_value() || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || m.numerics.loadEdgeCondensed || m.numerics.stopAtUnitLoad || m.numerics.boltBearingStiffness || anchorOptions(m) || (m.criterion.strainMeasure && *m.criterion.strainMeasure != StrainMeasureKind::PointPeak);
     for (const auto &p : m.plates) {
         variants = variants || p.elementSize.has_value();
     }
     variants = variants || input.classification.has_value();
     for (const auto &g : m.boltGroups) {
-        variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness || g.anchor;   // parafuso entre duas chapas: versao 2
+        variants = variants || !g.otherPlate.empty() || g.shearArea || g.shearFactor || g.shearStiffness || g.anchor || g.frictionCoeff || g.slipFactor;   // parafuso entre duas chapas: versao 2
+    }
+    for (const auto &c : m.contacts) {
+        variants = variants || c.bearingStrength.has_value();
     }
     const bool typed = m.typology != "custom" || m.origin != "new" || !m.originIds.empty() || !m.generatorSignature.empty();
     j["version"] = typed ? kSchemaVersion : (variants ? kVariantVersion : 1);   // versao 2 carrega variantes, 3 a tipologia e a origem: o padrao continua igual, bit a bit
@@ -181,6 +184,8 @@ Json toJson(const Input &input)
         put(o, "shearArea", x.shearArea);
         put(o, "shearFactor", x.shearFactor);
         put(o, "shearStiffness", x.shearStiffness);
+        put(o, "frictionCoeff", x.frictionCoeff);
+        put(o, "slipFactor", x.slipFactor);
         if (x.anchor) {
             o["anchor"] = true;
         }
@@ -198,6 +203,7 @@ Json toJson(const Input &input)
         Json o {{"id", x.id}, {"plateA", x.plateA}, {"plateB", x.plateB}};
         put(o, "initialGap", x.initialGap);
         put(o, "penaltyFactor", x.penaltyFactor);
+        put(o, "bearingStrength", x.bearingStrength);
         j["contacts"].push_back(o);
     }
     for (const auto &x : m.supports) {
@@ -237,13 +243,19 @@ Json toJson(const Input &input)
     put(mesh, "elementSize", m.mesh.elementSize);
     put(mesh, "secondaryElementSize", m.mesh.secondaryElementSize);
     j["mesh"] = mesh;
-    if (m.numerics.thickness || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || m.numerics.loadEdgeCondensed || anchorOptions(m)) {
+    if (m.numerics.thickness || !m.numerics.weldRotationSpring || m.numerics.weldDistributed || m.numerics.loadEdgeCondensed || m.numerics.stopAtUnitLoad || m.numerics.boltBearingStiffness || anchorOptions(m)) {
         j["numerics"] = Json::object();
         if (m.numerics.anchorGrossArea) {
             j["numerics"]["anchorGrossArea"] = true;
         }
         put(j["numerics"], "anchorEn1992Yield", m.numerics.anchorEn1992Yield);
         put(j["numerics"], "anchorCutThreadFactor", m.numerics.anchorCutThreadFactor);
+        if (m.numerics.stopAtUnitLoad) {
+            j["numerics"]["stopAtUnitLoad"] = true;
+        }
+        if (m.numerics.boltBearingStiffness) {
+            j["numerics"]["boltBearingStiffness"] = true;
+        }
         if (m.numerics.thickness) {
             const ThicknessIntegration rule = *m.numerics.thickness;
             j["numerics"]["thicknessRule"] = rule == ThicknessIntegration::Lobatto9 ? "lobatto9"
@@ -363,7 +375,7 @@ bool fromJson(const Json &document, Input &input, std::string &error)
         for (const auto &o : list(j, "boltGroups", "$")) {
             const char *w = "boltGroups";
             object(o, w, {"id", "plate", "otherPlate", "positions", "diameter", "effectiveArea", "fub", "gripLength", "c1", "c2",
-                          "headCouplingDiameter", "preload", "shearArea", "shearFactor", "shearStiffness", "anchor"});
+                          "headCouplingDiameter", "preload", "shearArea", "shearFactor", "shearStiffness", "frictionCoeff", "slipFactor", "anchor"});
             BoltGroup g;
             g.id = string(o, "id", w);
             g.plate = string(o, "plate", w);
@@ -384,6 +396,8 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             g.shearArea = real(o, "shearArea", w);
             g.shearFactor = real(o, "shearFactor", w);
             g.shearStiffness = real(o, "shearStiffness", w);
+            g.frictionCoeff = real(o, "frictionCoeff", w);
+            g.slipFactor = real(o, "slipFactor", w);
             g.preload = real(o, "preload", w);
             if (o.contains("anchor")) {
                 if (!o["anchor"].is_boolean()) {
@@ -402,9 +416,9 @@ bool fromJson(const Json &document, Input &input, std::string &error)
                                real(o, "throat", "welds"), real(o, "weldStrength", "welds"), WeldType::SingleFillet});
         }
         for (const auto &o : list(j, "contacts", "$")) {
-            object(o, "contacts", {"id", "plateA", "plateB", "initialGap", "penaltyFactor"});
+            object(o, "contacts", {"id", "plateA", "plateB", "initialGap", "penaltyFactor", "bearingStrength"});
             m.contacts.push_back({string(o, "id", "contacts"), string(o, "plateA", "contacts"), string(o, "plateB", "contacts"),
-                                  real(o, "initialGap", "contacts"), real(o, "penaltyFactor", "contacts")});
+                                  real(o, "initialGap", "contacts"), real(o, "penaltyFactor", "contacts"), real(o, "bearingStrength", "contacts")});
         }
         for (const auto &o : list(j, "supports", "$")) {
             object(o, "supports", {"id", "plate", "edge", "fixed"});
@@ -476,7 +490,19 @@ bool fromJson(const Json &document, Input &input, std::string &error)
             m.criterion.betaWeld = real(c, "betaWeld", "criterion");
         }
         if (j.contains("numerics")) {
-            const Json &n = object(j["numerics"], "numerics", {"thicknessRule", "weldRotationSpring", "weldDistributed", "loadEdgeCondensed", "anchorGrossArea", "anchorEn1992Yield", "anchorCutThreadFactor"});
+            const Json &n = object(j["numerics"], "numerics", {"thicknessRule", "weldRotationSpring", "weldDistributed", "loadEdgeCondensed", "anchorGrossArea", "anchorEn1992Yield", "anchorCutThreadFactor", "stopAtUnitLoad", "boltBearingStiffness"});
+            if (n.contains("stopAtUnitLoad")) {
+                if (!n["stopAtUnitLoad"].is_boolean()) {
+                    fail("numerics.stopAtUnitLoad", "esperado booleano");
+                }
+                m.numerics.stopAtUnitLoad = n["stopAtUnitLoad"].get<bool>();
+            }
+            if (n.contains("boltBearingStiffness")) {
+                if (!n["boltBearingStiffness"].is_boolean()) {
+                    fail("numerics.boltBearingStiffness", "esperado booleano");
+                }
+                m.numerics.boltBearingStiffness = n["boltBearingStiffness"].get<bool>();
+            }
             if (n.contains("anchorGrossArea")) {
                 if (!n["anchorGrossArea"].is_boolean()) {
                     fail("numerics.anchorGrossArea", "esperado booleano");
@@ -708,7 +734,9 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         return j;
     }
     j["utilization"] = r.utilization;
-    j["loadFactorAtLimit"] = r.loadFactorAtLimit;
+    if (r.loadFactorAtLimit > 0.0) {
+        j["loadFactorAtLimit"] = r.loadFactorAtLimit;
+    }
     if (r.alphaCr > 0.0) {
         j["alphaCr"] = r.alphaCr;
     }
@@ -726,10 +754,24 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         if (b.bearing != 0.0) {
             j["bolts"].back()["bearingRatio"] = b.bearing;
         }
+        if (b.punching != 0.0) {
+            j["bolts"].back()["punchingRatio"] = b.punching;
+        }
+        if (b.slipRatio != 0.0) {
+            j["bolts"].back()["slipRatio"] = b.slipRatio;
+        }
     }
     j["welds"] = Json::array();
     for (const auto &w : r.welds) {
-        j["welds"].push_back({{"id", w.id}, {"maxEquivalentPlasticStrain", w.maxEquivalentPlasticStrain}});
+        Json item {{"id", w.id}, {"maxEquivalentPlasticStrain", w.maxEquivalentPlasticStrain}};
+        if (w.maxEquivalentStress != 0.0) {
+            item["maxEquivalentStress"] = w.maxEquivalentStress;
+            item["stressRatio"] = w.stressRatio;
+        }
+        j["welds"].push_back(std::move(item));
+    }
+    if (r.concreteBearingRatio > 0.0) {
+        j["concrete"] = {{"maxStress", r.maxConcreteStress}, {"bearingRatio", r.concreteBearingRatio}};
     }
     j["governingCase"] = r.governingCase;
     j["cases"] = Json::array();
@@ -739,8 +781,12 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
             bolts.push_back({{"group", b.group}, {"position", b.position}, {"force", b.force}, {"ratio", b.ratio}});
         }
         Json curve = curveJson(c.curve);
-        j["cases"].push_back({{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization}, {"loadFactorAtLimit", c.loadFactorAtLimit},
-                              {"governing", {{"component", c.governingComponent}}}, {"equilibriumError", c.equilibriumError}, {"bolts", bolts}, {"curve", curve}});
+        Json caseObj {{"id", c.id}, {"status", "ok"}, {"utilization", c.utilization},
+                      {"governing", {{"component", c.governingComponent}}}, {"equilibriumError", c.equilibriumError}, {"bolts", bolts}, {"curve", curve}};
+        if (c.loadFactorAtLimit > 0.0) {
+            caseObj["loadFactorAtLimit"] = c.loadFactorAtLimit;
+        }
+        j["cases"].push_back(std::move(caseObj));
         if (c.alphaCr > 0.0) {
             j["cases"].back()["alphaCr"] = c.alphaCr;
         }

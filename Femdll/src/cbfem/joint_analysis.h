@@ -27,12 +27,16 @@ struct JointBoltResult {
     double force {0.0};          ///< tracao no parafuso INTEIRO
     double ratio {0.0};          ///< deformacao / ultima (>= 1: atingido)
     double shear {0.0};          ///< cisalhamento no parafuso INTEIRO (so parafuso entre duas chapas)
-    double bearing {0.0};        ///< maior Fv,Sd / Fc,Rd das duas paredes de furo (NBR 8800:2024, 6.3.3.3; so no modo produto)
+    double bearing {0.0};        ///< maior Fv,Sd / Fc,Rd das duas paredes de furo (NBR 8800 6.3.3.3 ou EN 1993-1-8 Tab. 3.4)
+    double punching {0.0};       ///< maior Ft,Ed / Bp,Rd (EN 1993-1-8 Tab. 3.4, puncao da cabeca/porca na chapa)
+    double slipRatio {0.0};      ///< Fv,Ed / Fs,Rd (parafuso protendido por atrito, quando frictionCoeff informado)
 };
 
 struct JointWeldResult {
     std::string id;
     double maxEquivalentPlasticStrain {0.0};
+    double maxEquivalentStress {0.0};   ///< tensao equivalente correspondente a razao plastica do cordao (MPa; EN 1993-1-1, 6.2.9.1 e EN 1993-1-8, 4.5.3.2)
+    double stressRatio {0.0};           ///< razao plastica do cordao sob forca e momento combinados (EN 1993-1-1, 6.2.9.1 e EN 1993-1-8, 4.5.3.2)
 };
 
 enum class JointStatus { Ok, Unverifiable, Failed };
@@ -46,6 +50,8 @@ struct JointCaseResult {
     double utilization {0.0};
     std::string governingComponent;
     double maxPlateStrain {0.0};
+    double maxConcreteStress {0.0};      ///< tensao media de compressao no bloco de concreto (MPa), quando bearingStrength informado
+    double concreteBearingRatio {0.0};   ///< maxConcreteStress / fjd
     double equilibriumError {0.0};
     double momentEquilibriumError {0.0};
     fem::Vec3 supportForce {fem::Vec3::Zero()}, supportMoment {fem::Vec3::Zero()};
@@ -75,6 +81,8 @@ struct JointResult {
     double utilization {0.0};             ///< 1 / loadFactorAtLimit; so com status Ok
     std::string governingComponent;       ///< "plate:<id>", "bolt:<grupo>#<n>", "weld:<id>"
     double maxPlateStrain {0.0};
+    double maxConcreteStress {0.0};       ///< tensao media de compressao no bloco de concreto (MPa), quando bearingStrength informado
+    double concreteBearingRatio {0.0};    ///< maxConcreteStress / fjd
     double initialStiffness {0.0};        ///< forca / deslocamento do primeiro passo
     double equilibriumError {0.0};        ///< |soma das reacoes| / |forca aplicada| na direcao da carga
     /// |soma dos momentos externos| / (|F| vao + |M|), so com esforcos combinados; -1 = nao calculado. O parafuso entre planos afastados
@@ -100,6 +108,7 @@ struct JointFe {
     AnalysisModel analysis;
     std::vector<ShellElement *> shells;      ///< na ordem de mesh.quads
     std::vector<ContactElement *> contacts;
+    std::vector<int> contactIndex;           ///< a qual Contact do modelo pertence cada elemento
     std::vector<int> contactNode;
     Eigen::VectorXd bucklingMode;   ///< primeiro modo de flambagem linear (vazio = nao calculado)
     std::vector<double> contactArea;

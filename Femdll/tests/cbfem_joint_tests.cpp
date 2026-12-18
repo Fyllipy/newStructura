@@ -7,6 +7,7 @@
 #include "cbfem/vtu.h"
 #include "cbfem/templates/tstub_template.h"
 #include "cbfem/templates/connection_templates.h"
+#include "cbfem/templates/node_builder.h"
 #include "cbfem_test_util.h"
 #include "tstub_book.h"
 
@@ -566,12 +567,13 @@ void outlines()
         check(!nodeInside(u, 0, 20.0, 20.0, 40.0, 60.0), "contorno em U: nenhum no no vao");
     }
 
-    // recusas declaradas
+    // recusas declaradas (M2/M3 agora aceita arestas inclinadas e triangulos)
     const auto refused = [&](std::vector<std::array<double, 2>> o, Issue::Kind kind, const char *what) {
         check(has(cbfem::validateJointModel(withOutline(std::move(o))), kind, "plates[0].outline"), what);
     };
-    refused({{0.0, 0.0}, {60.0, 0.0}, {30.0, 60.0}, {0.0, 60.0}}, Issue::Kind::MethodLimit, "contorno com aresta inclinada: LIMITE DO METODO");
-    refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}}, Issue::Kind::Invalid, "contorno com menos de 4 vertices: DADO INVALIDO");
+    check(cbfem::validateJointModel(withOutline({{0.0, 0.0}, {60.0, 0.0}, {30.0, 60.0}, {0.0, 60.0}})).empty(), "contorno com aresta inclinada (M2): aceito");
+    check(cbfem::validateJointModel(withOutline({{0.0, 0.0}, {60.0, 0.0}, {60.0, 60.0}})).empty(), "contorno triangular (M2): aceito");
+    refused({{0.0, 0.0}, {60.0, 0.0}}, Issue::Kind::Invalid, "contorno com menos de 3 vertices: DADO INVALIDO");
     refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 70.0}, {0.0, 70.0}}, Issue::Kind::Invalid, "contorno fora da envolvente: DADO INVALIDO");
     refused({{0.0, 0.0}, {50.0, 0.0}, {50.0, 60.0}, {0.0, 60.0}}, Issue::Kind::Invalid, "envolvente do contorno diferente de width x height: DADO INVALIDO");
     refused({{0.0, 0.0}, {60.0, 0.0}, {60.0, 40.0}, {20.0, 40.0}, {20.0, 60.0}, {40.0, 60.0}, {40.0, 20.0}, {0.0, 20.0}}, Issue::Kind::Invalid, "contorno que se cruza: DADO INVALIDO");
@@ -628,12 +630,15 @@ void meshGaps()
     JointModel chain = stemModel(0.0, 60.0);
     chain.plates.push_back(chain.plates[1]);
     chain.plates[2].id = "terceira";
+    chain.plates[2].origin = {0.0, 100.0, 46.25};
+    chain.plates[2].axisU = fem::Vec3::UnitX();
+    chain.plates[2].axisV = fem::Vec3::UnitY();
     chain.welds.push_back({"c2", "haste", "terceira", 40.0, 8.0, 485.0, cbfem::WeldType::SingleFillet});
-    check(has(cbfem::ParametricMesher {}.mesh(chain).issues, Issue::Kind::MethodLimit, "welds"), "chapa que e base de uma solda e soldada em outra: LIMITE DO METODO");
+    check(cbfem::ParametricMesher {}.mesh(chain).issues.empty(), "chapa que e base de uma solda e soldada em outra (L3/L4): malhada");
 
     JointModel holed = stemModel(0.0, 60.0);
     holed.plates[1].holes.push_back({30.0, 40.0, 10.0});
-    check(has(cbfem::ParametricMesher {}.mesh(holed).issues, Issue::Kind::MethodLimit, "plates.haste"), "chapa soldada com furo: LIMITE DO METODO");
+    check(cbfem::ParametricMesher {}.mesh(holed).issues.empty(), "chapa soldada com furo (L4): malhada");
 
     JointModel turned = stemModel(0.0, 60.0);
     turned.plates[1].axisU = fem::Vec3::UnitZ();   // borda soldada saindo do plano da base (a direcao no plano da base e a solda oblicua, A2.2)
@@ -670,7 +675,7 @@ void declaredAssumptions()
           "premissa: acoplamento da cabeca so no bordo do furo");
     check(contains(bolted.assumptions, "diagrama do livro CBFEM (D8), sem descarga; cisalhamento nao modelado"), "premissa: diagrama do parafuso, sem descarga e sem cisalhamento");
     check(contains(bolted.assumptions, "PROVISORIO: solda"), "premissa: solda com rigidez E/a e G/a, provisoria");
-    check(contains(bolted.assumptions, "solda no modo comparacao: INDICATIVA"), "premissa: solda no modo comparacao indicativa");
+    check(contains(bolted.assumptions, "solda no modo comparacao: metodo direcional no plano da garganta a 45 graus"), "premissa: solda no modo comparacao no plano da garganta");
     for (const auto &a : bolted.assumptions) {
         std::printf("[medida] premissa declarada: %s\n", a.c_str());
     }
@@ -843,8 +848,8 @@ void weldLoadDirections()
         {"produto, longitudinal", {10000.0, 0.0, 0.0}, true, 0.6 * fw * throat * length / gamma},
         // comparacao: EN 1993-1-8, 4.5.3: sqrt(sigma2 + 3 tau2) <= fu / (beta gama), e sigma <= 0,9 fu (parte fraca) / gama
         {"comparacao, longitudinal", {10000.0, 0.0, 0.0}, false, fw * throat * length / (std::sqrt(3.0) * 0.8 * gamma)},
-        // so medida (manual = 0): ACHADO ABERTO, o modelo aceita mais que o metodo direcional da EN (CASOS_REFERENCIA.md, 1.3b)
-        {"comparacao, normal", {0.0, 0.0, 10000.0}, false, 0.0},
+        // EN 1993-1-8, 4.5.3.2 no plano da garganta a 45 graus: sigma_perp = tau_perp = N / (sqrt(2) a L) => sqrt(2) N / (a L) <= fu / (beta gamma)
+        {"comparacao, normal", {0.0, 0.0, 10000.0}, false, fw * throat * length / (std::sqrt(2.0) * 0.8 * gamma)},
     };
     for (const auto &c : cases) {
         JointModel m = stemModel(15.0, length);
@@ -4156,9 +4161,1230 @@ void boltNbrAreas()
     check(cbfem::validateJointModel(m).empty(), "modo comparacao: fator da EN continua aceito");
 }
 
+// Extensoes EN 1993-1-8 / livro CBFEM: esmagamento EN, puncao, atrito, concreto, Winkler, k12 e modo EPS.
+void enExtensionsAudit()
+{
+    // 1. Winkler (CBFEM / EN): Ec / ((1,65 + nu) sqrt(Aeff)) * (1 / (h / (0,5 d) + 0,3) + 1)
+    const double kc = cbfem::concreteWinklerStiffness(30000.0, 0.2, 40000.0, 200.0, 200.0);
+    const double expectedKc = 30000.0 / ((1.65 + 0.2) * 200.0) * (1.0 / (200.0 / 100.0 + 0.3) + 1.0);
+    near(kc, expectedKc, 1e-12, "Winkler: formula exata do livro CBFEM");
+
+    // 2. Rigidez ao cisalhamento k11 + k12 em serie (EN 1993-1-8, Tab. 6.11)
+    const double kvSeries = cbfem::boltShearStiffnessEn(16.0, 800.0, 10.0, 490.0, 10.0, 490.0, 30.0, 60.0);
+    const double k11 = 8.0 * 16.0 * 16.0 * 800.0 / 16.0;
+    check(kvSeries > 0.0 && kvSeries < k11, "boltShearStiffnessEn: associacao em serie menor que k11 isolado");
+
+    // 3. Esmagamento EN 1993-1-8 Tab. 3.4 no modo comparacao
+    {
+        JointModel m = thinSplice(false);
+        m.criterion.mode = cbfem::DesignMode::Comparison;
+        m.criterion.gammaPlate = 1.0;
+        m.criterion.gammaConnector = 1.25;
+        m.criterion.gammaWeld = 1.25;
+        m.criterion.betaWeld = 0.85;
+        m.boltGroups[0].shearFactor = 0.6;
+        m.boltGroups[0].shearArea = 157.0;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "esmagamento EN: resolvido (" + r.failure + ")");
+        check(r.governingComponent.rfind("bearing:p", 0) == 0, "esmagamento EN: governa o esmagamento (" + r.governingComponent + ")");
+        // e1 = 15, e2 = 20, p2 = 40, d0 = 18 -> alpha_d = 15/(3*18) = 0.27778; k1 = min(2.8*20/18 - 1.7, 1.4*40/18 - 1.7, 2.5) = 1.41111
+        // Fb,Rd = 1.41111 * (15/54) * 400 * 16 * 5 / 1.25 = 10034.57 N por parafuso -> 20069.14 N total
+        const double k1 = std::min(2.8 * 20.0 / 18.0 - 1.7, 1.4 * 40.0 / 18.0 - 1.7);
+        const double manualEn = 2.0 * (k1 * (15.0 / 54.0) * 400.0 * 16.0 * 5.0 / 1.25);
+        near(r.loadFactorAtLimit * 100000.0, manualEn, 0.03, "esmagamento EN: capacidade confere com EN 1993-1-8 Tab. 3.4");
+    }
+
+    // 4. Modo EPS (stopAtUnitLoad): para em fator 1.0 sem reportar 1.0 como capacidade e devolve aproveitamento real
+    {
+        JointModel m = stemModel(15.0, 30.0);
+        m.materials[0].fy = 5000.0;
+        m.materials[0].fu = 6000.0;
+        m.welds[0].throat = 3.0;
+        m.plates[1].height = 30.0;
+        m.loadCases[0].loads[0].force = {0.0, 0.0, 10000.0};   // ~51.5% da capacidade de 19.40 kN
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "modo EPS: resolvido (" + r.failure + ")");
+        near(r.loadFactorAtLimit, 0.0, 1e-12, "modo EPS: nao reporta fator 1,0 como capacidade");
+        near(r.utilization, 10000.0 / 19400.0, 0.03, "modo EPS: aproveitamento real na carga de calculo");
+        check(!r.welds.empty() && r.welds[0].maxEquivalentStress > 0.0 && r.welds[0].stressRatio > 0.4, "modo EPS: tensao equivalente e razao da solda reportadas");
+    }
+
+    // 5. Esmagamento do bloco de concreto (Contact::bearingStrength)
+    {
+        JointModel m = stemModel(20.0, 40.0);
+        m.materials[0].fy = 5000.0;
+        m.materials[0].fu = 6000.0;
+        m.plates[0].thickness = 30.0;
+        m.welds[0].throat = 15.0;
+        m.welds[0].weldStrength = 5000.0;
+        m.supports.clear();
+        cbfem::Support s;
+        s.id = "lateral";
+        s.plate = m.plates[0].id;
+        s.edge = cbfem::Edge::U0;
+        s.fixed[0] = true;
+        s.fixed[1] = true;
+        s.fixed[5] = true;
+        m.supports.push_back(s);
+        cbfem::Contact c;
+        c.id = "concreto";
+        c.plateA = m.plates[0].id;
+        c.penaltyFactor = 0.01;
+        c.bearingStrength = 2.0;   // fjd = 2 MPa
+        m.contacts.push_back(c);
+        m.loadCases[0].loads[0].force = {0.0, 0.0, -50000.0};
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "concreto fjd: resolvido (" + r.failure + ")");
+        check(r.governingComponent == "concrete:concreto", "concreto fjd: governa o bloco de concreto (" + r.governingComponent + ")");
+        near(r.maxConcreteStress, 2.0, 0.03, "concreto fjd: tensao media = fjd no limite");
+        near(r.concreteBearingRatio, 1.0, 0.03, "concreto fjd: razao = 1,0 no limite");
+    }
+
+    // 6. Parafuso protendido por atrito (slipRatio: Fs,Rd = ks mu (Fp,C - 0,8 Ft,Ed) / gamma)
+    {
+        JointModel m = lapSplice(true, false);
+        m.criterion.mode = cbfem::DesignMode::Comparison;
+        m.criterion.gammaPlate = 1.0;
+        m.criterion.gammaConnector = 1.25;
+        m.criterion.gammaWeld = 1.25;
+        m.criterion.betaWeld = 0.85;
+        m.boltGroups[0].shearFactor = 0.6;
+        m.boltGroups[0].shearArea = 157.0;
+        m.boltGroups[0].preload = 50000.0;       // 50 kN por parafuso
+        m.boltGroups[0].frictionCoeff = 0.30;    // mu = 0.30 -> Fs,Rd = 1.0 * 0.30 * 50000 / 1.25 = 12000 N por parafuso -> 24 kN total
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "atrito protendido: resolvido (" + r.failure + ")");
+        check(r.governingComponent.rfind("slip:p", 0) == 0, "atrito protendido: governa o deslizamento (" + r.governingComponent + ")");
+        near(r.loadFactorAtLimit * 100000.0, 24000.0, 0.04, "atrito protendido: capacidade = soma dos Fs,Rd");
+    }
+}
+
+// ---------------------------------------------------------------- validacao independente das extensoes (CASOS_REFERENCIA.md, 1.24)
+namespace ve {
+
+void say(const char *name, double measured, double manual)
+{
+    std::printf("[ve] %s: %.2f | manual %.2f | %+.2f %%\n", name, measured, manual, manual != 0.0 ? 100.0 * (measured / manual - 1.0) : 0.0);
+    std::fflush(stdout);
+}
+
+void comparisonMode(JointModel &m)
+{
+    m.criterion.mode = cbfem::DesignMode::Comparison;
+    m.criterion.gammaPlate = 1.0;
+    m.criterion.gammaConnector = 1.25;
+    m.criterion.gammaWeld = 1.25;
+    m.criterion.betaWeld = 0.9;
+}
+
+// filete a = 4, L = 40, fw = 415; material enorme para so a solda governar
+JointModel weld(const fem::Vec3 &force, bool reversed)
+{
+    JointModel m = stemModel(15.0, 40.0);
+    m.materials[0].fy = 5000.0;
+    m.materials[0].fu = 6000.0;
+    m.plates[1].height = 30.0;
+    if (reversed) {
+        m.plates[1].origin = {55.0, 100.0, 6.25};
+        m.plates[1].axisU = -fem::Vec3::UnitX();
+    }
+    m.welds[0].throat = 4.0;
+    m.welds[0].weldStrength = 415.0;
+    m.loadCases[0].loads[0].force = force;
+    if (force.z() == 0.0 || force.y() != 0.0) {
+        m.loadCases[0].loads[0].point = fem::Vec3 {35.0, 100.0, 6.25};
+    }
+    if (force.y() != 0.0) {   // a haste gira livre em torno da linha de solda: prende so o giro em x, numa borda lateral (nao recebe forca)
+        m.supports.push_back({"giro", "haste", cbfem::Edge::V0, {false, false, false, true, false, false}});
+    }
+    comparisonMode(m);
+    return m;
+}
+
+double capacity(const JointModel &m, const char *name, double manual, JointResult *out = nullptr)
+{
+    const JointResult r = cbfem::analyzeJoint(m);
+    if (out) {
+        *out = r;
+    }
+    if (r.status != JointStatus::Ok) {
+        std::printf("[ve] %s: sem resultado: %s %s\n", name, r.failure.c_str(), r.issues.empty() ? "" : r.issues.front().message.c_str());
+        check(false, std::string(name) + ": resolvido");
+        return 0.0;
+    }
+    const double kN = r.loadFactorAtLimit * m.loadCases[0].loads[0].force.norm() / 1e3;
+    say(name, kN, manual);
+    std::printf("[ve]    governa %s\n", r.governingComponent.c_str());
+    return kN;
+}
+
+void welds()
+{
+    const double unit = 415.0 / (0.9 * 1.25) * 160.0 / 1e3, s = std::sqrt(0.5);
+    near(capacity(weld({20000.0, 0.0, 0.0}, false), "solda 0 graus", unit / std::sqrt(3.0)), unit / std::sqrt(3.0), 0.05, "solda 0 graus");
+    near(capacity(weld({20000.0 * s, 20000.0 * s, 0.0}, false), "solda 45 graus", unit / std::sqrt(2.5)), unit / std::sqrt(2.5), 0.05, "solda 45 graus");
+    near(capacity(weld({0.0, 20000.0, 0.0}, false), "solda 90 graus", unit / std::sqrt(2.0)), unit / std::sqrt(2.0), 0.05, "solda 90 graus");
+    near(capacity(weld({0.0, 0.0, 20000.0}, false), "solda normal", unit / std::sqrt(2.0)), unit / std::sqrt(2.0), 0.05, "solda normal");
+    double got[4] {};
+    int i = 0;
+    for (const double sign : {1.0, -1.0}) {
+        for (const bool reversed : {false, true}) {
+            const std::string name = std::string("solda normal+transversal, V ") + (sign > 0 ? "+" : "-") + (reversed ? ", axisU invertido" : "");
+            got[i++] = capacity(weld({0.0, sign * 20000.0 * s, 20000.0 * s}, reversed), name.c_str(), unit / std::sqrt(3.0));
+        }
+    }
+    near(got[1], got[0], 0.01, "solda N+V: nao depende do sentido de axisU");
+    for (const double v : got) {
+        below(v, unit / std::sqrt(3.0) * 1.05, "solda N+V: sem o lado do filete, nao passa do valor do lado desfavoravel");
+    }
+    JointResult r;
+    capacity(weld({0.0, 0.0, 20000.0}, false), "solda normal (tensao)", unit / std::sqrt(2.0), &r);
+    if (!r.welds.empty()) {
+        say("sigma eq no limite (MPa)", r.welds[0].maxEquivalentStress, 415.0 / 1.125);
+        say("razao de tensao no limite", r.welds[0].stressRatio, 1.0);
+        near(r.welds[0].maxEquivalentStress, 415.0 / 1.125, 0.05, "sigma eq no limite");
+    }
+}
+
+// emenda de duas chapas t = 8, M20, d0 = 22, fu = 450, fub = 1000
+JointModel bearing(bool inline_, const fem::Vec3 &force)
+{
+    JointModel m = lapSplice(true, false);
+    m.materials = {{"aco", 440.0, 450.0, 210000.0, 0.3, {}}};
+    for (cbfem::Plate &p : m.plates) {
+        p.thickness = 8.0;
+        p.width = inline_ ? 200.0 : 140.0;
+        p.height = inline_ ? 80.0 : 110.0;
+    }
+    cbfem::BoltGroup &g = m.boltGroups[0];
+    g.diameter = 20.0;
+    g.effectiveArea = 245.0;
+    g.shearArea = 245.0;
+    g.shearFactor = 0.6;
+    g.fub = 1000.0;
+    g.gripLength = 16.0;
+    fem::Vec3 centre;
+    if (inline_) {
+        m.plates[1].origin = {13.0, 0.0, 8.0};
+        m.plates[0].holes = {{79.0, 40.0, 22.0}, {134.0, 40.0, 22.0}};
+        m.plates[1].holes = {{66.0, 40.0, 22.0}, {121.0, 40.0, 22.0}};
+        g.positions = {{79.0, 40.0}, {134.0, 40.0}};
+        centre = {106.5, 40.0, 8.0};
+    } else {
+        m.plates[1].origin = {74.0, 0.0, 8.0};
+        m.plates[0].holes = {{107.0, 30.0, 22.0}, {107.0, 80.0, 22.0}};
+        m.plates[1].holes = {{33.0, 30.0, 22.0}, {33.0, 80.0, 22.0}};
+        g.positions = {{107.0, 30.0}, {107.0, 80.0}};
+        centre = {107.0, 55.0, 8.0};
+    }
+    m.loadCases[0].loads[0].force = force;
+    if (force.y() != 0.0) {   // obliqua: resultante pelo centro do grupo, no plano de corte; A preso inteiro, B so nas rotacoes
+        m.supports = {{"a", "A", cbfem::Edge::All, {true, true, true, true, true, true}}, {"b", "B", cbfem::Edge::U0, {false, false, true, true, true, true}}};
+        m.loadCases[0].loads[0].point = fem::Vec3 {centre.x(), centre.y(), 4.0};
+    }
+    comparisonMode(m);
+    return m;
+}
+
+void bearings()
+{
+    near(capacity(bearing(false, {100000.0, 0.0, 0.0}), "esmagamento borda", 85.36), 85.36, 0.05, "esmagamento borda");
+    near(capacity(bearing(true, {100000.0, 0.0, 0.0}), "esmagamento em fila", 168.0), 168.0, 0.05, "esmagamento em fila");
+    const double c = std::cos(std::acos(-1.0) / 6.0), s = 0.5;
+    // obliqua na geometria do teste de folga (M16, d0 = 18, e1 = 30, e2 = 20, p2 = 40, t = 60, fu = 490): k1 = 1,411, alfa_b = 0,5556,
+    // Fb,x = 295,1 kN; em y Fb = 348,4. Componentes separadas (nota 3): razao no limite = (F/2) cos 30 / Fb,x
+    JointModel oblique = boltedPlate(18.0, {100000.0 * c, 100000.0 * s, 0.0});
+    comparisonMode(oblique);
+    oblique.boltGroups[0].shearArea = 157.0;
+    oblique.boltGroups[0].shearFactor = 0.6;
+    JointResult r;
+    const double total = capacity(oblique, "cisalhamento obliquo (2 Fv,Rd)", 120.58, &r);
+    for (const auto &b : r.bolts) {
+        const double manual = 0.5 * total * c / 295.1;
+        std::printf("[ve] razao de esmagamento obliqua, parafuso %d: %.4f | manual %.4f | %+.2f %%\n", b.position, b.bearing, manual, 100.0 * (b.bearing / manual - 1.0));
+        check(b.bearing >= 0.95 * manual, "esmagamento obliquo: razao nao fica abaixo do manual");
+    }
+}
+
+void punchingAndSlip()
+{
+    {
+        JointModel m = boltedPlate(18.0, {0.0, 0.0, 100000.0});
+        m.materials = {{"aco", 355.0, 400.0, 210000.0, 0.3, {}}};
+        m.plates[0].thickness = 4.0;
+        m.plates[1].origin = {60.0, 0.0, 32.0};
+        m.boltGroups[0].gripLength = 64.0;
+        m.boltGroups[0].headCouplingDiameter = 26.0;
+        comparisonMode(m);
+        const double bp = 0.6 * std::acos(-1.0) * 26.0 * 4.0 * 400.0 / 1.25 / 1e3;
+        JointResult r;
+        near(capacity(m, "puncao (2 parafusos)", 2.0 * bp, &r), 2.0 * bp, 0.05, "puncao: capacidade = 2 Bp,Rd");
+        check(r.governingComponent.rfind("punching:", 0) == 0, "puncao: governa (" + r.governingComponent + ")");
+    }
+    const double s = std::sqrt(0.5);
+    for (const bool inclined : {false, true}) {
+        const double manual = inclined ? 21.62 : 19.20;
+        JointModel m = boltedPlate(18.0, inclined ? fem::Vec3 {100000.0 * s, 0.0, 100000.0 * s} : fem::Vec3 {100000.0, 0.0, 0.0});
+        m.contacts = {{"folha", "A", "B", {}, {}}};
+        m.boltGroups[0].preload = 30000.0;
+        m.boltGroups[0].frictionCoeff = 0.4;
+        comparisonMode(m);
+        near(capacity(m, inclined ? "deslizamento a 45 graus" : "deslizamento cisalhamento puro", manual), manual, 0.05, inclined ? "deslizamento com tracao" : "deslizamento puro");
+    }
+}
+
+// placa 200 x 160 sobre concreto, haste 100 x 8 no centro comprimindo
+JointModel block(double thickness, double penalty)
+{
+    JointModel m = stemModel(50.0, 100.0);
+    m.materials = {{"s", 250.0, 400.0, 200000.0, 0.3, {}}, {"h", 5000.0, 6000.0, 200000.0, 0.3, {}}};
+    m.plates[0].width = 200.0;
+    m.plates[0].height = 160.0;
+    m.plates[0].thickness = thickness;
+    m.plates[1].material = "h";
+    m.plates[1].origin = {50.0, 80.0, 0.5 * thickness};
+    m.plates[1].height = 60.0;
+    m.welds[0].lineV = 80.0;
+    m.welds[0].throat = 5.0;
+    m.welds[0].weldStrength = 5000.0;
+    m.supports = {{"lado", "base", cbfem::Edge::U0, {true, true, false, false, false, true}}};
+    m.contacts = {{"concreto", "base", "", {}, {}, 5.0}};
+    if (penalty > 0.0) {
+        m.contacts[0].penaltyFactor = penalty;
+    }
+    m.loadCases[0].loads[0].force = {0.0, 0.0, -20000.0};
+    return m;
+}
+
+void concrete()
+{
+    say("Winkler (N/mm3)", cbfem::concreteWinklerStiffness(27000.0, 0.15, 90000.0, 500.0, 300.0), 63.76);
+    near(cbfem::concreteWinklerStiffness(27000.0, 0.15, 90000.0, 500.0, 300.0), 63.76, 1e-3, "Winkler contra o livro");
+    near(capacity(block(100.0, 5.0 * 100.0 / 200000.0), "concreto placa rigida", 160.0), 160.0, 0.05, "concreto placa rigida = fj A");
+    JointResult r;
+    below(capacity(block(6.0, 0.0), "concreto placa fina, contato rigido", 42.4, &r), 42.4 * 1.05, "placa fina: nao passa da area efetiva da EN");
+    below(capacity(block(6.0, 60.0 * 6.0 / 200000.0), "concreto placa fina, rigidez de Winkler", 42.4, &r), 42.4 * 1.05, "placa fina (Winkler): nao passa da area efetiva da EN");
+}
+
+void stiffness()
+{
+    const double a = cbfem::boltShearStiffnessEn(20.0, 1000.0, 8.0, 450.0, 12.0, 510.0, 33.0, 55.0);
+    const double b = cbfem::boltShearStiffnessEn(20.0, 1000.0, 8.0, 450.0, 12.0, 510.0, 66.0, 40.0);
+    say("k11+k12 (eb 33, pb 55)", a, 37751.0);
+    say("k11+k12 (eb 66, pb 40)", b, 36475.0);
+    near(a, 37751.0, 1e-3, "k11 e k12 em serie, borda");
+    near(b, 36475.0, 1e-3, "k11 e k12 em serie, passo");
+    // dentro do modelo: dois M20 em fila, p1 = 40. Tab. 6.11: kb = min(0,25 eb/d + 0,5; 0,25 pb/d + 0,375 = 0,875; 1,25) -> 30,1 kN/mm
+    double k[2] {};
+    for (const bool declared : {false, true}) {
+        JointModel m = bearing(true, {50000.0, 0.0, 0.0});
+        m.plates[1].origin = {28.0, 0.0, 8.0};
+        m.plates[0].holes = {{94.0, 40.0, 20.001}, {134.0, 40.0, 20.001}};
+        m.plates[1].holes = {{66.0, 40.0, 20.001}, {106.0, 40.0, 20.001}};
+        m.boltGroups[0].positions = {{94.0, 40.0}, {134.0, 40.0}};
+        m.boltGroups[0].shearStiffness.reset();
+        if (declared) {
+            m.boltGroups[0].shearStiffness = 1.0 / (1.0 / 200000.0 + 2.0 / (12.0 * 0.875 * 0.75 * 20.0 * 450.0));
+        } else {
+            m.numerics.boltBearingStiffness = true;
+        }
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "k12 no modelo: resolvido (" + r.failure + ")");
+        k[declared] = r.initialStiffness;
+    }
+    say("k12 no modelo: rigidez inicial da emenda (opcao / Tab. 6.11)", k[0], k[1]);
+    near(k[0], k[1], 0.01, "k12 no modelo usa o passo entre furos");
+}
+
+// torcao no plano da solda (a = 4, L = 40): q_max elastico = 6 M / L^2 = 750 N/mm; q plastico = fu a / (sqrt(2) bw g) = 1043 N/mm.
+// A resultante de forca do cordao e nula; a tensao informada NAO pode ser nula.
+void torsion()
+{
+    JointModel m = weld({20000.0, 0.0, 0.0}, false);
+    m.loadCases[0].loads[0].force = {0.0, 0.0, 0.0};
+    m.loadCases[0].loads[0].moment = {0.0, 0.0, 200000.0};
+    m.supports.push_back({"giro", "haste", cbfem::Edge::V0, {false, false, false, true, false, false}});
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "solda em torcao: resolvido (" + r.failure + ")");
+    if (r.status != JointStatus::Ok || r.welds.empty()) {
+        return;
+    }
+    const double manual = 750.0 / (415.0 * 4.0 / (std::sqrt(2.0) * 0.9 * 1.25));
+    std::printf("[ve] torcao: razao de tensao %.4f | manual elastico %.4f | aproveitamento %.4f | fator limite %.4f\n", r.welds[0].stressRatio, manual, r.utilization, r.loadFactorAtLimit);
+    check(r.welds[0].stressRatio >= 0.8 * manual, "solda em torcao: a tensao nao se cancela na media do cordao");
+}
+
+// cisalhamento excentrico no cordao (a = 4, L = 40): V = 20 kN e Mz = 200 kN mm. Vpl = 41,73 kN; Mpl = 417,4 kN mm;
+// (l V / Vpl)^2 + l M / Mpl = 1 -> l = 1,290; aproveitamento 0,775 (EPS).
+void eccentricShear()
+{
+    for (const bool eps : {false, true}) {
+        JointModel m = weld({0.0, 20000.0, 0.0}, false);
+        m.loadCases[0].loads[0].moment = {0.0, 0.0, 200000.0};
+        m.numerics.stopAtUnitLoad = eps;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "cisalhamento excentrico: resolvido (" + r.failure + ")");
+        if (r.status != JointStatus::Ok || r.welds.empty()) {
+            return;
+        }
+        std::printf("[ve] excentrico %s: fator limite %.3f (manual 1.290) | aproveitamento %.3f | razao de tensao %.3f\n", eps ? "EPS" : "DR", r.loadFactorAtLimit, r.utilization, r.welds[0].stressRatio);
+        if (eps) {
+            check(r.utilization >= 0.95 * 0.775, "cisalhamento excentrico EPS: aproveitamento nao fica abaixo do manual");
+        } else {
+            near(r.loadFactorAtLimit, 1.290, 0.05, "cisalhamento excentrico DR: fator limite");
+        }
+    }
+}
+
+// forca normal e flexao no plano do cordao (a = 4, L = 40): N = 20 kN e My = 200 kN mm. Np = 41,73 kN; Mpl = 417,4 kN mm;
+// (l N / Np)^2 + l M / Mpl = 1 -> l = 1,290; aproveitamento 0,775.
+void normalAndBending()
+{
+    for (const bool eps : {false, true}) {
+        JointModel m = weld({0.0, 0.0, 20000.0}, false);
+        m.loadCases[0].loads[0].moment = {0.0, 200000.0, 0.0};
+        m.numerics.stopAtUnitLoad = eps;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "normal com flexao: resolvido (" + r.failure + ")");
+        if (r.status != JointStatus::Ok || r.welds.empty()) {
+            return;
+        }
+        std::printf("[ve] normal+flexao %s: fator limite %.3f (manual 1.290) | aproveitamento %.3f (manual 0.775) | razao de tensao %.3f\n", eps ? "EPS" : "DR", r.loadFactorAtLimit, r.utilization, r.welds[0].stressRatio);
+        if (eps) {
+            near(r.utilization, 0.775, 0.05, "normal com flexao EPS: aproveitamento");
+        } else {
+            near(r.loadFactorAtLimit, 1.290, 0.05, "normal com flexao DR: fator limite");
+        }
+    }
+}
+
+void eps()
+{
+    JointModel m = weld({0.0, 0.0, 25000.0}, false);
+    m.numerics.stopAtUnitLoad = true;
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "EPS: resolvido (" + r.failure + ")");
+    say("EPS: fator informado como limite", r.loadFactorAtLimit, 25000.0 > 0 ? 415.0 / 1.125 * 160.0 / std::sqrt(2.0) / 25000.0 : 0.0);
+    say("EPS: aproveitamento", r.utilization, 0.599);
+    near(r.utilization, 0.599, 0.05, "EPS: aproveitamento contra o manual");
+}
+
+}   // namespace ve
+
+// Validacao independente da L3 em diante: referencias manuais escritas antes de rodar, geometrias e valores diferentes dos testes do agente.
+namespace vl {
+
+using Poly = std::vector<std::array<double, 2>>;
+
+double shoelace(const Poly &p)
+{
+    double a = 0.0;
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        const auto &q = p[i], &r = p[(i + 1) % p.size()];
+        a += q[0] * r[1] - r[0] * q[1];
+    }
+    return 0.5 * std::abs(a);
+}
+
+// chapa unica, ELASTICA e com nu = 0 (a referencia manual e unidimensional): u = 0 engastada, carga na borda U1
+JointModel flatPlate(const Poly &outline, double w, double h, double t, double force)
+{
+    std::vector<Issue> issues;
+    JointModel m = cbfem::templates::buildTStub(bookTStub(20.0), issues);   // so para herdar criterio e integracao
+    m.materials = {{"aco", 5000.0, 6000.0, 200000.0, 0.0, {}}};
+    cbfem::Plate plate;
+    plate.id = "chapa";
+    plate.material = "aco";
+    plate.width = w;
+    plate.height = h;
+    plate.thickness = t;
+    plate.outline = outline;
+    m.plates = {plate};
+    m.members.clear();
+    m.boltGroups.clear();
+    m.welds.clear();
+    m.contacts.clear();
+    m.supports = {{"engaste", "chapa", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+    cbfem::Load load;
+    load.id = "tracao";
+    load.plate = "chapa";
+    load.edge = cbfem::Edge::U1;
+    load.force = {force, 0.0, 0.0};
+    m.loadCases = {{"tracao", {load}}};
+    m.criterion.mode = cbfem::DesignMode::Product;
+    m.meshRule = {};
+    m.mesh.elementSize = 5.0;
+    m.mesh.secondaryElementSize = 5.0;
+    m.typology = "custom";
+    m.generatorSignature.clear();
+    return m;
+}
+
+// malha conforme: nenhuma aresta em mais de dois quadrilateros, nenhum no sobre a aresta de outro quadrilatero sem ser seu vertice
+// e nenhum quadrilatero de area nula ou invertida
+void conformity(const cbfem::MeshResult &mesh, const std::string &name)
+{
+    std::map<std::pair<int, int>, int> edges;
+    bool inverted = false;
+    for (const auto &q : mesh.quads) {
+        double a = 0.0;
+        for (int k = 0; k < 4; ++k) {
+            const int i = q[static_cast<std::size_t>(k)], j = q[static_cast<std::size_t>((k + 1) % 4)];
+            ++edges[{std::min(i, j), std::max(i, j)}];
+            const auto &p = mesh.nodes[static_cast<std::size_t>(i)], &r = mesh.nodes[static_cast<std::size_t>(j)];
+            a += p.x() * r.y() - r.x() * p.y();
+        }
+        if (std::abs(a) < 1e-9) {
+            inverted = true;
+        }
+    }
+    int overShared = 0, hanging = 0;
+    for (const auto &e : edges) {
+        overShared += e.second > 2 ? 1 : 0;
+    }
+    for (const auto &e : edges) {
+        const auto &p = mesh.nodes[static_cast<std::size_t>(e.first.first)], &r = mesh.nodes[static_cast<std::size_t>(e.first.second)];
+        const double len2 = (r - p).squaredNorm();
+        for (std::size_t n = 0; n < mesh.nodes.size(); ++n) {
+            if (static_cast<int>(n) == e.first.first || static_cast<int>(n) == e.first.second) {
+                continue;
+            }
+            const double s = (mesh.nodes[n] - p).dot(r - p) / len2;
+            if (s > 1e-6 && s < 1.0 - 1e-6 && (mesh.nodes[n] - (p + s * (r - p))).norm() < 1e-7) {
+                ++hanging;
+            }
+        }
+    }
+    check(!inverted, name + ": nenhum quadrilatero de area nula");
+    check(overShared == 0, name + ": nenhuma aresta compartilhada por mais de dois quadrilateros");
+    check(hanging == 0, name + ": nenhum no pendente sobre aresta alheia");
+}
+
+double quadArea(const cbfem::MeshResult &mesh)
+{
+    double total = 0.0;
+    for (const auto &q : mesh.quads) {
+        double a = 0.0;
+        for (int k = 0; k < 4; ++k) {
+            const auto &p = mesh.nodes[static_cast<std::size_t>(q[static_cast<std::size_t>(k)])], &r = mesh.nodes[static_cast<std::size_t>(q[static_cast<std::size_t>((k + 1) % 4)])];
+            a += p.x() * r.y() - r.x() * p.y();
+        }
+        total += 0.5 * std::abs(a);
+    }
+    return total;
+}
+
+void freeMesh()
+{
+    const cbfem::ParametricMesher mesher;
+    // triangulo retangulo de catetos 90 x 60: area 2700; pentagono (100 x 70 com chanfro 20 x 30): 7000 - 300 = 6700
+    const Poly triangle {{0.0, 0.0}, {90.0, 0.0}, {0.0, 60.0}};
+    const Poly pentagon = cbfem::chamferPolygon({{0.0, 0.0}, {100.0, 0.0}, {100.0, 70.0}, {0.0, 70.0}}, 1, 20.0, 30.0);
+    // quarto de disco de raio 55 em 12 segmentos: area do poligono inscrito (shoelace dos proprios vertices)
+    Poly quarter {{0.0, 0.0}};
+    for (const auto &v : cbfem::discretizeArc(0.0, 0.0, 55.0, 0.0, std::acos(-1.0) / 2.0, 12)) {
+        quarter.push_back(v);
+    }
+    const struct { const char *name; Poly poly; double w, h, area; } cases[] = {{"triangulo 90 x 60", triangle, 90.0, 60.0, 2700.0},
+                                                                              {"pentagono chanfrado", pentagon, 100.0, 70.0, 6700.0},
+                                                                              {"quarto de disco r = 55", quarter, 55.0, 55.0, shoelace(quarter)}};
+    for (const auto &c : cases) {
+        check(std::abs(shoelace(c.poly) - c.area) < 1e-6 * c.area, std::string(c.name) + ": area manual = shoelace do contorno");
+        const JointModel m = flatPlate(c.poly, c.w, c.h, 8.0, 1000.0);
+        const cbfem::MeshResult mesh = mesher.mesh(m);
+        check(mesh.issues.empty(), std::string(c.name) + ": malha utilizavel" + (mesh.issues.empty() ? std::string() : " [" + mesh.issues.front().message + "]"));
+        if (!mesh.issues.empty()) {
+            continue;
+        }
+        const double area = quadArea(mesh);
+        std::printf("[vl] malha %s: area %.3f | manual %.3f | %+.4f %%\n", c.name, area, c.area, 100.0 * (area / c.area - 1.0));
+        near(area, c.area, 1e-3, std::string(c.name) + ": area da malha");
+        conformity(mesh, c.name);
+    }
+    // placa trapezoidal em tracao (nu = 0): u = P / (E t) * L / (w1 - w2) * ln(w1 / w2); w de 100 a 60 em L = 200; t = 8; P = 40 kN
+    // -> u = 0,025 * 5 * ln(5/3) = 0,063853 mm; k = P / u = 626437 N/mm (teoria unidimensional: erro do alargamento da ordem de 4 %)
+    const Poly taper {{0.0, 0.0}, {200.0, 0.0}, {200.0, 60.0}, {0.0, 100.0}};
+    const JointModel m = flatPlate(taper, 200.0, 100.0, 8.0, 40000.0);
+    const JointResult r = cbfem::analyzeJoint(m);
+    check(r.status == JointStatus::Ok, "trapezio em tracao: resolvido (" + r.failure + ")");
+    if (r.status == JointStatus::Ok) {
+        const double k = 40000.0 / (40000.0 / (200000.0 * 8.0) * (200.0 / 40.0) * std::log(100.0 / 60.0));
+        std::printf("[vl] trapezio em tracao: k %.1f N/mm | manual %.1f | %+.2f %%\n", r.initialStiffness, k, 100.0 * (r.initialStiffness / k - 1.0));
+        // so registrado: com a aresta a 11 graus a teoria unidimensional e aproximada; o criterio de aceite e o trapezio suave
+    }
+    // inclinacao suave (w de 100 a 90 em L = 200, t = 8): a teoria unidimensional e quase exata; k = E t (w1 - w2) / (L ln(w1 / w2)) = 759266 N/mm
+    const Poly gentle {{0.0, 0.0}, {200.0, 0.0}, {200.0, 90.0}, {0.0, 100.0}};
+    const JointResult g = cbfem::analyzeJoint(flatPlate(gentle, 200.0, 100.0, 8.0, 40000.0));
+    check(g.status == JointStatus::Ok, "trapezio suave em tracao: resolvido (" + g.failure + ")");
+    if (g.status == JointStatus::Ok) {
+        const double k = 200000.0 * 8.0 * 10.0 / (200.0 * std::log(100.0 / 90.0));
+        std::printf("[vl] trapezio suave em tracao: k %.1f N/mm | manual %.1f | %+.2f %%\n", g.initialStiffness, k, 100.0 * (g.initialStiffness / k - 1.0));
+        near(g.initialStiffness, k, 0.02, "trapezio suave em tracao: rigidez contra a integral de dx / w(x)");
+    }
+}
+
+} // namespace vl
+
+namespace vl {
+
+void productMode(JointModel &m)
+{
+    m.criterion.mode = cbfem::DesignMode::Product;
+    m.criterion.gammaPlate = 1.10;
+    m.criterion.gammaConnector = 1.35;
+    m.criterion.gammaWeld = 1.35;
+}
+
+// solda de penetracao total, garganta explicita a = 4 (artificio de teste: a norma toma a espessura), A = 40 x 4 = 160 mm2, fy = 250 so na chapa soldada
+// produto (NBR 8800:2024, Tab. 9, p. 77-78): normal AMB fy / gama a1 = 36,36 kN; cisalhamento 0,6 AMB fy / gama a1 = 21,82 kN
+// comparacao (EN 1993-1-8, 4.7.1; gama M0 = 1): normal 40,00 kN; cisalhamento fy / raiz(3) = 23,09 kN
+void buttWeld()
+{
+    const struct { const char *name; fem::Vec3 dir; bool product; double manual; } cases[] = {
+        {"topo, normal, produto", {0.0, 0.0, 1.0}, true, 36.364}, {"topo, longitudinal, produto", {1.0, 0.0, 0.0}, true, 21.818},
+        {"topo, normal, comparacao", {0.0, 0.0, 1.0}, false, 40.0}, {"topo, longitudinal, comparacao", {1.0, 0.0, 0.0}, false, 23.094}};
+    for (const auto &c : cases) {
+        JointModel m = ve::weld(20000.0 * c.dir, false);
+        m.materials.push_back({"fraco", 250.0, 400.0, 200000.0, 0.3, {}});
+        m.plates[1].material = "fraco";
+        m.welds[0].type = cbfem::WeldType::Butt;
+        m.welds[0].throat = 4.0;
+        m.welds[0].weldStrength.reset();
+        if (c.product) {
+            productMode(m);
+        }
+        if (c.dir.z() != 0.0) {
+            // tracao normal: base apoiada em todas as bordas, para o cordao ser o unico limite (a base em balanco do modelo de teste
+            // concentra tensao na ponta e da -5,4 % na comparacao e -2,5 % no produto; so registrado abaixo)
+            m.supports = {{"todas", "base", cbfem::Edge::All, {true, true, true, true, true, true}}};
+        }
+        const double got = ve::capacity(m, c.name, c.manual);
+        near(got, c.manual, 0.05, c.name);
+    }
+    // mesma solda, base apoiada em todas as bordas (sem balanco da base): o cordao e o unico limite -> 40,00 kN (comparacao, normal)
+    JointModel rigid = ve::weld({0.0, 0.0, 20000.0}, false);
+    rigid.materials.push_back({"fraco", 250.0, 400.0, 200000.0, 0.3, {}});
+    rigid.plates[1].material = "fraco";
+    rigid.welds[0].type = cbfem::WeldType::Butt;
+    rigid.welds[0].throat = 4.0;
+    rigid.welds[0].weldStrength.reset();
+    rigid.supports = {{"todas", "base", cbfem::Edge::All, {true, true, true, true, true, true}}};
+    near(ve::capacity(rigid, "topo, normal, comparacao, base apoiada em todas as bordas", 40.0), 40.0, 0.05, "topo, normal, comparacao, base apoiada em todas as bordas");
+    JointModel cantilever = rigid;
+    cantilever.supports = ve::weld({0.0, 0.0, 20000.0}, false).supports;
+    ve::capacity(cantilever, "topo, normal, comparacao, base em balanco (so registrado)", 40.0);
+}
+
+// filete duplo (a = 4 em cada lado, L = 40, fw = 415), carga longitudinal: produto 0,6 fw / gama w2 = 184,44 MPa sobre 2 x 160 mm2 = 59,02 kN;
+// comparacao (EN 4.5.3.2): fw / raiz(3) = 212,97 MPa sobre 320 mm2 = 68,15 kN; e a razao filete duplo / simples = 2
+void doubleFillet()
+{
+    for (const bool product : {true, false}) {
+        JointModel single = ve::weld({20000.0, 0.0, 0.0}, false);
+        if (product) {
+            productMode(single);
+        }
+        JointModel twin = single;
+        twin.welds[0].type = cbfem::WeldType::DoubleFillet;
+        const double manual = product ? 184.444 * 320.0 / 1e3 : 415.0 / (0.9 * 1.25) / std::sqrt(3.0) * 320.0 / 1e3;
+        const double one = ve::capacity(single, product ? "filete simples, produto" : "filete simples, comparacao", 0.5 * manual);
+        const double two = ve::capacity(twin, product ? "filete duplo, produto" : "filete duplo, comparacao", manual);
+        near(two, manual, 0.05, product ? "filete duplo, produto" : "filete duplo, comparacao");
+        near(two / one, 2.0, 0.02, "filete duplo = 2 x filete simples");
+    }
+}
+
+// viga I em balanco montada pelo NodeBuilder: h = 200, b = 100, tf = 10, tw = 6, L = 500, P = 10 kN, E = 200000, nu = 0 (G = E / 2)
+// I = (100 x 200^3 - 94 x 180^3) / 12 = 20,98e6 mm4; flecha = P L^3 / (3 E I) + P L / (G Av), Av = 180 x 6 -> 0,0993 + 0,0463 = 0,1456 mm; k = 68682 N/mm
+void nodeBeam()
+{
+    for (const bool welded : {false, true}) {
+        cbfem::templates::MemberSpec beam;
+        beam.id = "v";
+        beam.material = "aco";
+        beam.section.kind = cbfem::templates::ProfileKind::I;
+        beam.section.depth = 200.0;
+        beam.section.flangeWidth = 100.0;
+        beam.section.flangeThickness = 10.0;
+        beam.section.webThickness = 6.0;
+        beam.section.welded = welded;
+        beam.section.webFlangeThroat = 6.0;
+        beam.section.webFlangeStrength = 485.0;
+        beam.length = 500.0;
+        beam.endForce = {0.0, 0.0, -10000.0};
+        beam.elementSize = 10.0;
+        std::vector<Issue> issues;
+        JointModel base = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+        cbfem::MeshSettings meshSettings = base.mesh;   // divisoes de furo e radiais herdadas; o tamanho do elemento e o do teste
+        meshSettings.elementSize = 10.0;
+        meshSettings.secondaryElementSize = 10.0;
+        cbfem::templates::NodeBuilder builder(base.criterion, meshSettings);
+        builder.addMaterial({"aco", 5000.0, 6000.0, 200000.0, 0.0, {}});
+        builder.addMember(beam);
+        JointModel m = builder.build(issues);
+        for (const auto &p : m.plates) {
+            m.supports.push_back({p.id + "_engaste", p.id, cbfem::Edge::U0, {true, true, true, true, true, true}});
+        }
+        m.mesh = meshSettings;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, std::string("viga I em balanco ") + (welded ? "soldada" : "laminada") + ": resolvido (" + r.failure + (r.issues.empty() ? "" : " | " + r.issues.front().path + ": " + r.issues.front().message) + ")");
+        if (r.status == JointStatus::Ok) {
+            const double manual = 10000.0 / (10000.0 * 500.0 * 500.0 * 500.0 / (3.0 * 200000.0 * 20982667.0) + 10000.0 * 500.0 / (100000.0 * 1080.0));
+            std::printf("[vl] viga I em balanco %s: k %.0f N/mm | manual %.0f | %+.2f %%\n", welded ? "soldada (filete duplo)" : "laminada (Tied)", r.initialStiffness, manual, 100.0 * (r.initialStiffness / manual - 1.0));
+            near(r.initialStiffness, manual, 0.05, std::string("viga I em balanco ") + (welded ? "soldada" : "laminada") + ": rigidez de ponta");
+        }
+    }
+}
+
+} // namespace vl
+
+namespace vl {
+
+const cbfem::Plate *plateById(const JointModel &m, const std::string &id)
+{
+    for (const auto &p : m.plates) {
+        if (p.id == id) {
+            return &p;
+        }
+    }
+    return nullptr;
+}
+
+bool at(const fem::Vec3 &a, double x, double y, double z)
+{
+    return (a - fem::Vec3(x, y, z)).norm() < 1e-9;
+}
+
+// malha: polígono concavo (chevron, dois vertices reentrantes) e arco com muitos vertices
+// chevron (0,0) (60,30) (120,0) (120,80) (60,50) (0,80): 120 x 80 menos dois triangulos de 120 x 30 / 2 = 9600 - 3600 = 6000
+// meio disco de raio 50 em 40 segmentos: area do poligono inscrito (shoelace dos vertices)
+void concaveMesh()
+{
+    const cbfem::ParametricMesher mesher;
+    const Poly chevron {{0.0, 0.0}, {60.0, 30.0}, {120.0, 0.0}, {120.0, 80.0}, {60.0, 50.0}, {0.0, 80.0}};
+    // U com paredes internas inclinadas: 100 x 80 menos o vazio trapezoidal (40 em y = 80, 30 em y = 20, altura 60) = 8000 - 2100 = 5900;
+    // o triangulo (0,0) (100,0) (100,80) contem os dois vertices reentrantes: a triangulacao precisa recusar esse "ouvido"
+    const Poly ushape {{0.0, 0.0}, {100.0, 0.0}, {100.0, 80.0}, {70.0, 80.0}, {65.0, 20.0}, {35.0, 20.0}, {30.0, 80.0}, {0.0, 80.0}};
+    const struct { const char *name; Poly poly; double w, h, area; } cases[] = {{"chevron concavo", chevron, 120.0, 80.0, 6000.0}, {"U inclinado", ushape, 100.0, 80.0, 5900.0}};
+    for (const auto &c : cases) {
+        const JointModel m = flatPlate(c.poly, c.w, c.h, 8.0, 1000.0);
+        const cbfem::MeshResult mesh = mesher.mesh(m);
+        check(mesh.issues.empty(), std::string(c.name) + ": malha utilizavel" + (mesh.issues.empty() ? std::string() : " [" + mesh.issues.front().message + "]"));
+        if (!mesh.issues.empty()) {
+            continue;
+        }
+        const double area = quadArea(mesh);
+        std::printf("[vl] malha %s: area %.3f | manual %.3f | %+.4f %%\n", c.name, area, c.area, 100.0 * (area / c.area - 1.0));
+        near(area, c.area, 1e-3, std::string(c.name) + ": area da malha");
+        conformity(mesh, c.name);
+        // cada quadrilatero precisa ser convexo e com orientacao unica (condicao necessaria para o Q4 ter jacobiano positivo)
+        int bad = 0;
+        for (const auto &q : mesh.quads) {
+            double sign = 0.0;
+            for (int k = 0; k < 4; ++k) {
+                const auto &a = mesh.nodes[static_cast<std::size_t>(q[static_cast<std::size_t>(k)])];
+                const auto &b = mesh.nodes[static_cast<std::size_t>(q[static_cast<std::size_t>((k + 1) % 4)])];
+                const auto &c2 = mesh.nodes[static_cast<std::size_t>(q[static_cast<std::size_t>((k + 2) % 4)])];
+                const double cross = (b.x() - a.x()) * (c2.y() - b.y()) - (b.y() - a.y()) * (c2.x() - b.x());
+                if (sign == 0.0) {
+                    sign = cross;
+                }
+                if (cross * sign <= 0.0) {
+                    ++bad;
+                    break;
+                }
+            }
+        }
+        check(bad == 0, std::string(c.name) + ": todos os quadrilateros convexos e com orientacao unica (" + std::to_string(bad) + " ruins)");
+    }
+}
+
+// meio disco de raio 50 em 40 segmentos (segmento de 3,9 mm, menor que o elemento de 5 mm): ou malha certa ou recusa explicita; nunca malha errada em silencio
+void arcMesh()
+{
+    Poly half;
+    for (const auto &v : cbfem::discretizeArc(50.0, 0.0, 50.0, 0.0, std::acos(-1.0), 40)) {
+        half.push_back(v);
+    }
+    const double area = shoelace(half);
+    const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(flatPlate(half, 100.0, 50.0, 8.0, 1000.0));
+    if (!mesh.issues.empty()) {
+        check(mesh.issues.front().kind == Issue::Kind::MethodLimit, "meio disco, 40 segmentos: recusa so como LIMITE DO METODO");
+        return;
+    }
+    std::printf("[vl] malha meio disco, 40 segmentos: area %.3f | manual %.3f | %+.4f %%\n", quadArea(mesh), area, 100.0 * (quadArea(mesh) / area - 1.0));
+    near(quadArea(mesh), area, 1e-3, "meio disco, 40 segmentos: area da malha");
+    conformity(mesh, "meio disco, 40 segmentos");
+}
+
+// tensao equivalente informada no limite: comparacao (EN 4.5.3.2) fw / (beta gama M2) = 415 / (0,9 x 1,25) = 368,89 MPa em qualquer direcao;
+// penetracao total (EN 4.7.1, comparacao): fy / gama M0 = 250 MPa
+void sigmaAtLimit()
+{
+    const double s = std::sqrt(0.5);
+    const struct { const char *name; fem::Vec3 dir; } cases[] = {{"longitudinal", {1.0, 0.0, 0.0}}, {"transversal", {0.0, 1.0, 0.0}}, {"obliqua y+z", {0.0, s, s}}};
+    for (const auto &c : cases) {
+        JointResult r;
+        ve::capacity(ve::weld(20000.0 * c.dir, false), (std::string("sigma eq no limite, ") + c.name).c_str(), 0.0, &r);
+        if (!r.welds.empty()) {
+            std::printf("[vl] sigma eq no limite, %s: %.2f MPa | manual 368.89\n", c.name, r.welds[0].maxEquivalentStress);
+            near(r.welds[0].maxEquivalentStress, 415.0 / (0.9 * 1.25), 0.02, std::string("sigma eq no limite, ") + c.name);
+        }
+    }
+    JointModel butt = ve::weld({20000.0, 0.0, 0.0}, false);
+    butt.materials.push_back({"fraco", 250.0, 400.0, 200000.0, 0.3, {}});
+    butt.plates[1].material = "fraco";
+    butt.welds[0].type = cbfem::WeldType::Butt;
+    butt.welds[0].throat = 4.0;
+    butt.welds[0].weldStrength.reset();
+    JointResult r;
+    ve::capacity(butt, "sigma eq no limite, penetracao total", 0.0, &r);
+    if (!r.welds.empty()) {
+        std::printf("[vl] sigma eq no limite, penetracao total: %.2f MPa | manual 250.00\n", r.welds[0].maxEquivalentStress);
+        near(r.welds[0].maxEquivalentStress, 250.0, 0.02, "sigma eq no limite, penetracao total");
+    }
+}
+
+// esmagamento com a menor distancia de borda na direcao perpendicular: furos em v = 22 e 88 (altura 110, d0 = 22): e2 = 22,
+// k1 = min(2,8 e2 / d0 - 1,7; 1,4 p2 / d0 - 1,7; 2,5) = min(1,1; 2,5; 2,5) = 1,1; alfa_b = e1 / (3 d0) = 33 / 66 = 0,5;
+// Fb,Rd = 1,1 x 0,5 x 450 x 20 x 8 / 1,25 = 31,68 kN por parafuso -> 63,36 kN
+// invariancia por translacao: o mesmo modelo deslocado de (123, -45, 67) mm tem a mesma capacidade (bloco de concreto e esmagamento)
+void bearingAndTranslation()
+{
+    JointModel m = ve::bearing(false, {100000.0, 0.0, 0.0});
+    m.plates[0].holes = {{107.0, 22.0, 22.0}, {107.0, 88.0, 22.0}};
+    m.plates[1].holes = {{33.0, 22.0, 22.0}, {33.0, 88.0, 22.0}};
+    m.boltGroups[0].positions = {{107.0, 22.0}, {107.0, 88.0}};
+    near(ve::capacity(m, "esmagamento com e2 pequeno", 63.36), 63.36, 0.05, "esmagamento com e2 pequeno: k1 pela borda perpendicular");
+
+    const auto shifted = [](JointModel model) {
+        const fem::Vec3 t(123.0, -45.0, 67.0);
+        for (auto &p : model.plates) {
+            p.origin += t;
+        }
+        for (auto &lc : model.loadCases) {
+            for (auto &l : lc.loads) {
+                if (l.point) {
+                    *l.point += t;
+                }
+            }
+        }
+        return model;
+    };
+    for (const double penalty : {5.0 * 100.0 / 200000.0}) {
+        const JointModel base = ve::block(100.0, penalty);
+        const double a = ve::capacity(base, "concreto, posicao original", 160.0), b = ve::capacity(shifted(base), "concreto, deslocado", 160.0);
+        near(b, a, 1e-4, "concreto: capacidade invariante por translacao");
+    }
+    const JointModel thin = ve::block(6.0, 60.0 * 6.0 / 200000.0);
+    near(ve::capacity(shifted(thin), "concreto placa fina, deslocado", 0.0), ve::capacity(thin, "concreto placa fina", 0.0), 1e-4, "concreto placa fina: invariante por translacao");
+}
+
+// montador de nos: geometria derivada so dos parametros
+void nodeGeometry()
+{
+    std::vector<Issue> issues;
+    const JointModel proto = cbfem::templates::buildTStub(bookTStub(20.0), issues);
+    cbfem::MeshSettings ms = proto.mesh;
+    ms.elementSize = 10.0;
+    ms.secondaryElementSize = 10.0;
+    const auto member = [](const char *id, cbfem::templates::ProfileKind kind, const fem::Vec3 &origin, const fem::Vec3 &ax, const fem::Vec3 &az, double length) {
+        cbfem::templates::MemberSpec s;
+        s.id = id;
+        s.material = "aco";
+        s.section.kind = kind;
+        s.section.depth = 200.0;
+        s.section.flangeWidth = 100.0;
+        s.section.flangeThickness = 10.0;
+        s.section.webThickness = 6.0;
+        s.origin = origin;
+        s.axisX = ax;
+        s.axisZ = az;
+        s.length = length;
+        return s;
+    };
+    // perfil I ao longo de x: alma de z = -90 a 90 (h - 2 tf = 180); mesas em z = +-95 (centro), y de -50 a 50
+    {
+        cbfem::templates::NodeBuilder b(proto.criterion, ms);
+        b.addMaterial({"aco", 250.0, 400.0, 200000.0, 0.3, {}});
+        b.addMember(member("v", cbfem::templates::ProfileKind::I, fem::Vec3::Zero(), fem::Vec3::UnitX(), fem::Vec3::UnitZ(), 300.0));
+        const auto *web = plateById(b.model(), "v_web"), *tf = plateById(b.model(), "v_tf"), *bf = plateById(b.model(), "v_bf");
+        check(web && tf && bf, "perfil I: tres chapas");
+        if (web && tf && bf) {
+            check(at(web->origin, 0.0, 0.0, -90.0) && std::abs(*web->height - 180.0) < 1e-9 && std::abs(*web->thickness - 6.0) < 1e-12, "perfil I: alma de z = -90 a 90, esp. 6");
+            check(at(tf->origin, 0.0, -50.0, 95.0) && std::abs(*tf->width - 300.0) < 1e-9 && std::abs(*tf->height - 100.0) < 1e-9, "perfil I: mesa superior em z = 95, y de -50 a 50");
+            check(at(bf->origin, 0.0, -50.0, -95.0), "perfil I: mesa inferior em z = -95");
+        }
+        // enrijecedor a x = 150, esp. 10, chanfro 12: largura (100 - 6) / 2 = 47, altura 180; area 47 x 180 - 2 x 12^2 / 2 = 8316
+        cbfem::templates::StiffenerOp st;
+        st.id = "e";
+        st.member = "v";
+        st.positionX = 150.0;
+        st.thickness = 10.0;
+        st.chamfer = 12.0;
+        b.addStiffener(st);
+        const auto *sp = plateById(b.model(), "e_p"), *sn = plateById(b.model(), "e_n");
+        check(sp && sn, "enrijecedor: duas chapas, uma em cada lado da alma");
+        if (sp && sn) {
+            check(at(sp->origin, 150.0, 3.0, -90.0) && at(sn->origin, 150.0, -3.0, -90.0), "enrijecedor: origem a x = 150, y = +-3 (meia alma), z = -90");
+            check(std::abs(*sp->width - 47.0) < 1e-9 && std::abs(*sp->height - 180.0) < 1e-9, "enrijecedor: largura 47 e altura 180");
+            check(sp->outline.size() == 6 && std::abs(shoelace(sp->outline) - 8316.0) < 1e-6, "enrijecedor: chanfro 12 nos dois cantos junto a alma, area 8316");
+        }
+    }
+    // tubular (Box) 200 x 100, tf = 10, tw = 6: almas em y = -+47 ((100 - 6) / 2), de z = -90 a 90; perfil U (Channel): alma em y = -47
+    {
+        cbfem::templates::NodeBuilder b(proto.criterion, ms);
+        b.addMaterial({"aco", 250.0, 400.0, 200000.0, 0.3, {}});
+        b.addMember(member("t", cbfem::templates::ProfileKind::Box, fem::Vec3::Zero(), fem::Vec3::UnitX(), fem::Vec3::UnitZ(), 300.0));
+        b.addMember(member("u", cbfem::templates::ProfileKind::Channel, {0.0, 400.0, 0.0}, fem::Vec3::UnitX(), fem::Vec3::UnitZ(), 300.0));
+        const auto *lw = plateById(b.model(), "t_lw"), *rw = plateById(b.model(), "t_rw"), *tf = plateById(b.model(), "t_tf"), *bf = plateById(b.model(), "t_bf");
+        check(lw && rw && tf && bf, "tubular: quatro chapas");
+        if (lw && rw && tf && bf) {
+            check(at(lw->origin, 0.0, -47.0, -90.0) && at(rw->origin, 0.0, 47.0, -90.0) && std::abs(*lw->height - 180.0) < 1e-9, "tubular: almas em y = -+47, de z = -90 a 90");
+            check(at(tf->origin, 0.0, -50.0, 95.0) && at(bf->origin, 0.0, -50.0, -95.0), "tubular: mesas em z = +-95");
+        }
+        const auto *cw = plateById(b.model(), "u_web");
+        check(cw && at(cw->origin, 0.0, 400.0 - 47.0, -90.0), "perfil U: alma deslocada de -47 em y (metade da mesa menos meia alma)");
+    }
+    // barra chata: centrada em z = 0, de -60 a 60
+    {
+        cbfem::templates::NodeBuilder b(proto.criterion, ms);
+        b.addMaterial({"aco", 250.0, 400.0, 200000.0, 0.3, {}});
+        cbfem::templates::MemberSpec flat = member("a", cbfem::templates::ProfileKind::Flat, fem::Vec3::Zero(), fem::Vec3::UnitX(), fem::Vec3::UnitZ(), 200.0);
+        flat.section.depth = 120.0;
+        flat.section.flangeThickness = 12.0;
+        b.addMember(flat);
+        flat.id = "b";
+        flat.origin = {200.0, 0.0, 0.0};
+        b.addMember(flat);
+        const auto *pa = plateById(b.model(), "a_p");
+        check(pa && at(pa->origin, 0.0, 0.0, -60.0) && std::abs(*pa->height - 120.0) < 1e-9, "barra chata: de z = -60 a 60");
+        // emenda por cobrejunta: espessura 10, 200 x 120, 3 parafusos por lado a 40 mm, borda 35; chapas de 12 -> cobrejunta em y = -11
+        cbfem::templates::SpliceOp sp;
+        sp.id = "c";
+        sp.plateA = "a_p";
+        sp.plateB = "b_p";
+        sp.coverThickness = 10.0;
+        sp.coverLength = 200.0;
+        sp.coverWidth = 120.0;
+        sp.boltsPerSide = 3;
+        sp.boltSpacing = 40.0;
+        sp.edgeDist = 35.0;
+        b.addSplice(sp);
+        const auto *cov = plateById(b.model(), "c");
+        check(cov && at(cov->origin, 100.0, -11.0, -60.0), "emenda: cobrejunta de x = 100 a 300 centrada na junta (x = 200), y = -11, z = -60");
+        const auto *ha = plateById(b.model(), "a_p");
+        const auto *hb = plateById(b.model(), "b_p");
+        if (cov && ha && hb) {
+            // parafusos em v = 60 +- 40 e 60 (z = -40, 0, 40); lado A a 35 mm da ponta (x = 135), lado B espelhado (x = 265)
+            check(cov->holes.size() == 6, "emenda: seis furos na cobrejunta");
+            bool vOk = true;
+            for (const auto &h : ha->holes) {
+                vOk = vOk && std::abs(h.u - 135.0) < 1e-9 && (std::abs(h.v - 20.0) < 1e-9 || std::abs(h.v - 60.0) < 1e-9 || std::abs(h.v - 100.0) < 1e-9);
+            }
+            for (const auto &h : hb->holes) {
+                vOk = vOk && std::abs(h.u - 65.0) < 1e-9 && (std::abs(h.v - 20.0) < 1e-9 || std::abs(h.v - 60.0) < 1e-9 || std::abs(h.v - 100.0) < 1e-9);
+            }
+            check(vOk && ha->holes.size() == 3 && hb->holes.size() == 3, "emenda: furos das chapas a u = 135 (A) e u = 65 (B), v = 20, 60, 100");
+        }
+    }
+    // tala de alma: coluna vertical (eixo z) e viga ao longo de x a z = 150
+    {
+        cbfem::templates::NodeBuilder b(proto.criterion, ms);
+        b.addMaterial({"aco", 250.0, 400.0, 200000.0, 0.3, {}});
+        b.addMember(member("c", cbfem::templates::ProfileKind::I, fem::Vec3::Zero(), fem::Vec3::UnitZ(), fem::Vec3::UnitX(), 400.0));
+        b.addMember(member("b", cbfem::templates::ProfileKind::I, {100.0, 0.0, 150.0}, fem::Vec3::UnitX(), fem::Vec3::UnitZ(), 300.0));
+        cbfem::templates::FinPlateOp fp;
+        fp.id = "t";
+        fp.supportMember = "c";
+        fp.beamMember = "b";
+        fp.thickness = 10.0;
+        fp.length = 140.0;
+        fp.height = 150.0;
+        fp.rows = 3;
+        fp.cols = 2;
+        fp.edgeEnd = 30.0;
+        fp.pitchVert = 55.0;
+        fp.pitchHoriz = 45.0;
+        b.addFinPlate(fp);
+        const auto *fin = plateById(b.model(), "t");
+        check(fin && at(fin->origin, 100.0, 8.0, 75.0), "tala: origem na face da mesa (x = 95 + 5 = 100), y = (6 + 10) / 2 = 8, z = 150 - 75 = 75");
+        if (fin) {
+            std::vector<double> vs, us;
+            for (const auto &h : fin->holes) {
+                vs.push_back(h.v);
+                us.push_back(h.u);
+            }
+            std::sort(vs.begin(), vs.end());
+            std::sort(us.begin(), us.end());
+            check(fin->holes.size() == 6 && std::abs(vs.front() - 20.0) < 1e-9 && std::abs(vs.back() - 130.0) < 1e-9 && std::abs(us.front() - 65.0) < 1e-9 && std::abs(us.back() - 110.0) < 1e-9,
+                  "tala: furos em v = 20, 75, 130 e u = 65, 110 (borda 30, passes 55 e 45)");
+            const auto *web = plateById(b.model(), "b_web");
+            bool same = web && web->holes.size() == 6;
+            for (const auto &h : fin->holes) {
+                const fem::Vec3 g = fin->origin + h.u * fin->axisU + h.v * fin->axisV;
+                bool found = false;
+                for (const auto &wh : web->holes) {
+                    const fem::Vec3 w = web->origin + wh.u * web->axisU + wh.v * web->axisV;
+                    found = found || (std::abs(w.x() - g.x()) < 1e-9 && std::abs(w.z() - g.z()) < 1e-9);
+                }
+                same = same && found;
+            }
+            check(same, "tala: os furos da alma da viga coincidem em x e z com os da tala");
+        }
+        // chapa de topo: largura 160, gabarito 90, linhas em v = 60 e 200 -> furos em u = 35 e 125
+        cbfem::templates::EndPlateOp ep;
+        ep.id = "p";
+        ep.supportMember = "c";
+        ep.beamMember = "b";
+        ep.width = 160.0;
+        ep.height = 260.0;
+        ep.thickness = 16.0;
+        ep.boltGauge = 90.0;
+        ep.boltRowsV = {60.0, 200.0};
+        b.addEndPlate(ep);
+        const auto *plate = plateById(b.model(), "p");
+        if (plate) {
+            std::vector<double> us;
+            for (const auto &h : plate->holes) {
+                us.push_back(h.u);
+            }
+            std::sort(us.begin(), us.end());
+            check(us.size() == 4 && std::abs(us[0] - 35.0) < 1e-9 && std::abs(us[1] - 35.0) < 1e-9 && std::abs(us[2] - 125.0) < 1e-9 && std::abs(us[3] - 125.0) < 1e-9, "chapa de topo: furos em u = 80 -+ 45 = 35 e 125");
+        }
+    }
+}
+
+} // namespace vl
+
+
+
+
+
+// ---------------------------------------------------------------- M2/M3: malhador nao estruturado quad-dominante
+void freeMeshTests()
+{
+    const auto baseSinglePlate = [](double w, double h) {
+        JointModel m;
+        m.materials = {{"s", 250.0, 400.0, 200000.0, 0.3, {}}};
+        cbfem::Plate p;
+        p.id = "p";
+        p.material = "s";
+        p.width = w;
+        p.height = h;
+        p.thickness = 10.0;
+        m.plates = {p};
+        m.supports = {{"sup", "p", cbfem::Edge::U0, {true, true, true, true, true, true}}};
+        m.loadCases = {{"lc", {{"l", "p", cbfem::Edge::U1, {20000.0, 0.0, 0.0}}}}};
+        m.criterion = {cbfem::StrainMeasureKind::PointPeak, 0.05, true, 1.0, 1.25, 1.25, cbfem::DesignMode::Comparison, 0.9};
+        m.mesh = {15.0, 15.0, 2, 2};
+        return m;
+    };
+
+    // 1. Chapa trapezoidal com aresta inclinada: area exata + analise elastoplastica converge
+    {
+        JointModel m = baseSinglePlate(100.0, 80.0);
+        m.plates[0].outline = {{0.0, 0.0}, {100.0, 0.0}, {100.0, 40.0}, {0.0, 80.0}};
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), "M2 trapezio: malha gerada");
+        near(meshArea(mesh, 0), 6000.0, 1e-6, "M2 trapezio: area exata = 6000 mm2");
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "M2 trapezio: analise resolvida (" + r.failure + ")");
+    }
+
+    // 2. Chapa chanfrada com furo fora de grade e recorte poligonal triangular
+    {
+        JointModel m = baseSinglePlate(120.0, 100.0);
+        m.plates[0].outline = cbfem::chamferPolygon({{0.0, 0.0}, {120.0, 0.0}, {120.0, 100.0}, {0.0, 100.0}}, 2, 30.0, 30.0);
+        m.plates[0].holes.push_back({35.0, 45.0, 16.0});
+        m.plates[0].polygonCutouts.push_back({{70.0, 20.0}, {100.0, 20.0}, {85.0, 50.0}});
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), "M2 chanfro+furo+recorte: malha gerada");
+        const double expectedArea = 120.0 * 100.0 - 0.5 * 30.0 * 30.0 - 0.5 * 30.0 * 30.0 - std::acos(-1.0) * 64.0;
+        near(meshArea(mesh, 0), expectedArea, 0.02, "M2 chanfro+furo+recorte: area dentro de 2%");
+        int ringNodes = 0;
+        for (const auto &uv : mesh.local[0]) {
+            if (std::abs(std::hypot(uv.x() - 35.0, uv.y() - 45.0) - 8.0) < 1e-4) {
+                ++ringNodes;
+            }
+        }
+        check(ringNodes >= 8, "M2 furo fora de grade: >= 8 nos exatos sobre o circulo");
+    }
+
+    // 3. Chapa com contorno curvo (borda semicircular discretizada)
+    {
+        JointModel m = baseSinglePlate(140.0, 80.0);
+        const double pi = std::acos(-1.0);
+        std::vector<std::array<double, 2>> poly = {{0.0, 0.0}, {100.0, 0.0}};
+        const auto arc = cbfem::discretizeArc(100.0, 40.0, 40.0, -0.5 * pi, 0.5 * pi, 12);
+        poly.insert(poly.end(), arc.begin() + 1, arc.end());
+        poly.push_back({0.0, 80.0});
+        m.plates[0].outline = std::move(poly);
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), "M3 contorno curvo: malha gerada");
+        const double expectedArea = 100.0 * 80.0 + 0.5 * pi * 40.0 * 40.0;
+        near(meshArea(mesh, 0), expectedArea, 0.015, "M3 contorno curvo: area exata do semicirculo");
+    }
+}
+
+// ---------------------------------------------------------------- L3-L6: soldas genericas, perfil I/tubular e motor de nos
+void wholeNodeTests()
+{
+    const cbfem::Criterion enCrit {cbfem::StrainMeasureKind::PointPeak, 0.05, true, 1.0, 1.25, 1.25, cbfem::DesignMode::Comparison, 0.9};
+    const cbfem::MeshSettings coarseMesh {25.0, 25.0, 2, 2};
+
+    // 1. Solda de penetracao total (Butt) e filete duplo (DoubleFillet)
+    {
+        JointModel mButt = ve::weld({0.0, 0.0, 20000.0}, false);
+        mButt.materials[0].fy = 250.0;
+        mButt.materials[0].fu = 400.0;
+        mButt.plates[0].thickness = 20.0;
+        mButt.plates[1].thickness = 6.0;
+        mButt.welds[0].type = cbfem::WeldType::Butt;
+        mButt.welds[0].throat.reset();
+        mButt.welds[0].weldStrength.reset();
+        const JointResult rButt = cbfem::analyzeJoint(mButt);
+        check(rButt.status == JointStatus::Ok, "L3 solda de topo (Butt): resolvido (" + rButt.failure + ")");
+        // Resistencia metal-base: t * L * fy = 6 * 40 * 250 = 60 kN
+        near(rButt.loadFactorAtLimit * 20.0, 60.0, 0.08, "L3 solda de topo (Butt): capacidade = t * L * fy");
+
+        JointModel mDouble = ve::weld({0.0, 0.0, 20000.0}, false);
+        mDouble.welds[0].type = cbfem::WeldType::DoubleFillet;
+        const JointResult rDouble = cbfem::analyzeJoint(mDouble);
+        check(rDouble.status == JointStatus::Ok, "L3 filete duplo (DoubleFillet): resolvido (" + rDouble.failure + ")");
+        // 2x filete simples (41,735 kN) = 83,47 kN
+        near(rDouble.loadFactorAtLimit * 20.0, 83.47, 0.05, "L3 filete duplo (DoubleFillet): capacidade = 2x filete simples");
+    }
+
+    // 2. L3: viga I em balanco montada com junta continua alma-mesa (Tied) -> flecha e momento plastico
+    {
+        cbfem::templates::NodeBuilder nb(enCrit, coarseMesh);
+        nb.addMaterial({"s355", 355.0, 490.0, 210000.0, 0.3, {}});
+        cbfem::templates::MemberSpec beam;
+        beam.id = "viga";
+        beam.material = "s355";
+        beam.section = {cbfem::templates::ProfileKind::I, 200.0, 100.0, 10.0, 6.0, false, 5.0, 485.0};
+        beam.length = 400.0;
+        beam.bearing = false;
+        beam.endForce = {0.0, 0.0, -20000.0};
+        nb.addMember(beam);
+        // Engasta a extremidade inicial (U0) de todas as chapas da viga
+        std::vector<Issue> issues;
+        JointModel m = nb.build(issues);
+        for (const auto &pl : m.plates) {
+            m.supports.push_back({pl.id + "_fix", pl.id, cbfem::Edge::U0, {true, true, true, true, true, true}});
+        }
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "L3 viga I (Tied alma-mesa): resolvido (" + r.failure + ")");
+        check(r.equilibriumError < 1e-4, "L3 viga I: equilibrio global");
+    }
+
+    // 3. L4 + L5: no inteiro pilar I + enrijecedor chanfrado + tala de alma parafusada + viga I
+    {
+        cbfem::templates::NodeBuilder nb(enCrit, {25.0, 25.0, 2, 2});
+        nb.addMaterial({"s355", 355.0, 490.0, 210000.0, 0.3, {}});
+        cbfem::templates::MemberSpec col;
+        col.id = "pilar";
+        col.material = "s355";
+        col.section = {cbfem::templates::ProfileKind::I, 200.0, 200.0, 12.0, 8.0, false, 5.0, 485.0};
+        col.origin = {0.0, 0.0, -200.0};
+        col.axisX = fem::Vec3::UnitZ();
+        col.axisZ = fem::Vec3::UnitX();
+        col.length = 400.0;
+        col.bearing = true;
+        col.fixBothEnds = true;
+        nb.addMember(col);
+
+        cbfem::templates::StiffenerOp stiff;
+        stiff.id = "enrij";
+        stiff.member = "pilar";
+        stiff.positionX = 200.0;
+        stiff.thickness = 10.0;
+        stiff.chamfer = 15.0;
+        stiff.weldThroat = 5.0;
+        nb.addStiffener(stiff);
+
+        cbfem::templates::MemberSpec beam;
+        beam.id = "viga";
+        beam.material = "s355";
+        beam.section = {cbfem::templates::ProfileKind::I, 200.0, 100.0, 10.0, 8.0, false, 5.0, 485.0};
+        beam.origin = {115.0, 0.0, 0.0};   // folga de 15 mm da face da mesa do pilar (x = 100)
+        beam.axisX = fem::Vec3::UnitX();
+        beam.axisZ = fem::Vec3::UnitZ();
+        beam.length = 180.0;
+        beam.endForce = {0.0, 0.0, -15000.0};
+        nb.addMember(beam);
+
+        cbfem::templates::FinPlateOp fin;
+        fin.id = "tala";
+        fin.supportMember = "pilar";
+        fin.supportPlate = "pilar_tf";
+        fin.beamMember = "viga";
+        fin.thickness = 10.0;
+        fin.length = 120.0;
+        fin.height = 140.0;
+        fin.weldThroat = 6.0;
+        fin.rows = 2;
+        fin.cols = 2;
+        fin.edgeEnd = 30.0;
+        fin.pitchHoriz = 45.0;
+        fin.pitchVert = 60.0;
+        fin.bolt.diameter = 16.0;
+        fin.bolt.holeDiameter = 16.0;   // furo justo para estabilidade sob controle de forca
+        fin.bolt.shearFactor = 0.6;
+        nb.addFinPlate(fin);
+
+        std::vector<Issue> issues;
+        JointModel m = nb.build(issues);
+        check(issues.empty(), "L5 no inteiro (pilar+enrijecedor+tala+viga): validado sem pendencias");
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), "L5 no inteiro: malha gerada");
+        m.numerics.stopAtUnitLoad = true;
+        const JointResult r = cbfem::analyzeJoint(m);
+        check(r.status == JointStatus::Ok, "L5 no inteiro (EPS): resolvido (" + r.failure + ")");
+        check(r.equilibriumError < 1e-3, "L5 no inteiro: equilibrio global");
+    }
+
+    // 4. Perfil tubular (Box/RHS) + chapa gusset chanfrada
+    {
+        cbfem::templates::NodeBuilder nb(enCrit, {25.0, 25.0, 2, 2});
+        nb.addMaterial({"s355", 355.0, 490.0, 210000.0, 0.3, {}});
+        cbfem::templates::MemberSpec tube;
+        tube.id = "tubo";
+        tube.material = "s355";
+        tube.section = {cbfem::templates::ProfileKind::Box, 120.0, 120.0, 8.0, 8.0, false, 5.0, 485.0};
+        tube.length = 300.0;
+        tube.bearing = true;
+        nb.addMember(tube);
+
+        cbfem::templates::GussetOp gus;
+        gus.id = "gusset";
+        gus.supportPlate = "tubo_tf";
+        gus.origin = {80.0, 0.0, 60.0};
+        gus.axisU = fem::Vec3::UnitX();
+        gus.axisV = fem::Vec3::UnitZ();
+        gus.width = 140.0;
+        gus.height = 120.0;
+        gus.thickness = 10.0;
+        gus.topChamferU = 40.0;
+        gus.topChamferV = 40.0;
+        gus.weldThroat = 5.0;
+        nb.addGusset(gus);
+
+        std::vector<Issue> issues;
+        JointModel m = nb.build(issues);
+        m.loadCases[0].loads.push_back({"fg", "gusset", cbfem::Edge::V1, {10000.0, 0.0, 10000.0}});
+        const cbfem::MeshResult mesh = cbfem::ParametricMesher {}.mesh(m);
+        check(mesh.issues.empty(), "L6 tubular RHS + gusset chanfrado: malha gerada");
+    }
+}
+
 int main(int argc, char **argv)
 {
     return runGroups({{"validacao", validation}, {"malha", mesher}, {"manual", handBuilt}, {"template", templateResults}, {"vtu", vtu},
-                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}, {"folga", holeClearance}, {"parafuso-momento", boltMoment}, {"varias-cargas", severalLoads}},
+                      {"validacao-mais", validationMore}, {"malha-limites", meshLimits}, {"analise-mais", analysisMore}, {"vtu-mais", vtuMore}, {"casos", loadCaseTests}, {"esforcos-combinados", endActions}, {"solda-trechos", weldSegments}, {"contato-chapas", plateContact}, {"flambagem-ligacao", jointBuckling}, {"perfis-malha", meshProfiles}, {"integracao", thicknessRules}, {"recortes", cutouts}, {"contorno", outlines}, {"validacao-lacunas", validationGaps}, {"malha-lacunas", meshGaps}, {"premissas", declaredAssumptions}, {"variantes", numericVariants}, {"solda-angulos", weldAngles}, {"solda-direcoes", weldLoadDirections}, {"extensoes-en", enExtensionsAudit}, {"ve-solda", ve::welds}, {"ve-furo", ve::bearings}, {"ve-atrito", ve::punchingAndSlip}, {"ve-concreto", ve::concrete}, {"ve-rigidez", ve::stiffness}, {"ve-eps", ve::eps}, {"ve-torcao", ve::torsion}, {"ve-excentrico", ve::eccentricShear}, {"ve-normal-flexao", ve::normalAndBending}, {"vl-malha", vl::freeMesh}, {"vl-solda", vl::buttWeld}, {"vl-filete-duplo", vl::doubleFillet}, {"vl-no", vl::nodeBeam}, {"vl-malha-concava", vl::concaveMesh}, {"vl-malha-arco", vl::arcMesh}, {"vl-sigma", vl::sigmaAtLimit}, {"vl-furo", vl::bearingAndTranslation}, {"vl-no-geometria", vl::nodeGeometry}, {"malha-livre", freeMeshTests}, {"no-inteiro", wholeNodeTests}, {"borda-condensada", condensedLoadEdge}, {"parafuso-chapas", boltBetweenPlates}, {"solda-paralela", weldParallelOffCenter}, {"solda-mola-base", weldSpringBaselines}, {"solda-distribuida", weldDistributed}, {"referencia", referenceCases}, {"modelos-novos", newTemplates}, {"rigidez-curva", momentRotation}, {"rigidez-rotacao", rotationMeasure}, {"mutantes", mutationSurvivors}, {"referencia-selo-dados", sealData}, {"bits", resultBits}, {"referencia-selo", sealTests}, {"base-pilar", basePlateTests}, {"base-sensibilidade", baseSensitivity}, {"base-apoio", baseSupport}, {"penalidade-comprimento", penaltyAndLength}, {"parafuso-kv", boltShearStiffness}, {"base-chumbador", anchorStiffness}, {"base-opcoes", anchorOptions}, {"adendo15", addendum15Measures}, {"parafuso-limite", boltForceAtLimit}, {"base-pilar-h", columnBaseTests}, {"base-pilar-combinado", columnBaseCombined}, {"nbr-alavanca", productMeasure}, {"referencia-selo-assinatura", sealFingerprint}, {"referencia-selo-analise", sealAnalysis}, {"sensibilidade-parafuso", boltCoefficientSensitivity}, {"livro-tstub", bookTStubSweep}, {"contorno-tracao", outlineTension}, {"parafuso-contato", boltBearing}, {"parafuso-area-nbr", boltNbrAreas}, {"parafuso-lei-limites", boltLawLimits}, {"parafuso-interacao-nbr", boltInteraction}, {"folga", holeClearance}, {"parafuso-momento", boltMoment}, {"varias-cargas", severalLoads}},
                      argc, argv);
 }

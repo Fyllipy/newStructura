@@ -94,6 +94,12 @@ struct BoltLaw {
 /// c1 e c2 (eq. 3.5.3 e 3.5.5) a partir do escoamento Re, da ruptura Rm, do alongamento A (fracao) e de E.
 void boltDuctility(double yield, double ultimate, double elongation, double youngs, double &c1, double &c2);
 
+/// Rigidez ao cisalhamento do parafuso associando k11 (fuste) e k12 (esmagamento nas chapas A e B) em serie (EN 1993-1-8, Tab. 6.11).
+double boltShearStiffnessEn(double diameter, double fub, double tA, double fuA, double tB, double fuB, double e1, double p1);
+
+/// Rigidez de Winkler por unidade de area (MPa/mm = N/mm^3) do apoio em bloco de concreto (CBFEM: Ec / ((1,65 + nu) sqrt(Aeff)) * (1/(h/(0,5 d) + 0,3) + 1)).
+double concreteWinklerStiffness(double Ec, double nu, double Aeff, double height, double diameter);
+
 struct BoltResponse {
     double tension {0.0};
     double shear {0.0};

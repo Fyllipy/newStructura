@@ -80,6 +80,8 @@ add_library(cbfem_core STATIC
     src/cbfem/weld.cpp
     src/cbfem/plate_mesh.h
     src/cbfem/plate_mesh.cpp
+    src/cbfem/unstructured_mesh.h
+    src/cbfem/unstructured_mesh.cpp
     src/cbfem/coupling.h
     src/cbfem/coupling.cpp
     src/cbfem/strain_measure.h
@@ -104,7 +106,8 @@ endif()
 
 # Templates: o unico lugar que conhece tipologia (o nucleo nao depende deles)
 add_library(cbfem_templates STATIC src/cbfem/templates/tstub_template.h src/cbfem/templates/tstub_template.cpp
-    src/cbfem/templates/connection_templates.h src/cbfem/templates/connection_templates.cpp)
+    src/cbfem/templates/connection_templates.h src/cbfem/templates/connection_templates.cpp
+    src/cbfem/templates/node_builder.h src/cbfem/templates/node_builder.cpp)
 target_link_libraries(cbfem_templates PUBLIC cbfem_core)
 target_include_directories(cbfem_templates PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

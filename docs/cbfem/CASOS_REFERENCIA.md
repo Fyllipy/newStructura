@@ -616,6 +616,85 @@ No patamar plástico com dois cordões, o Newton alternava carga e descarga e re
 
 **Selos.** Todo modelo com parafuso sai INDICATIVO, "a revalidar", até o dono aprovar esta tabela (`kBoltSealsApproved = false`). Nenhum veredito foi reclassificado e o registro dos casos não mudou.
 
+### 1.24 Extensões do núcleo (auditoria): referências manuais, escritas antes de rodar (15/12/2026)
+
+`cbfem_joint_tests validacao-ext`. Casos próprios, diferentes dos da auditoria.
+
+**1. Solda, comparação (EN 1993-1-8, 4.5.3.2, p. 43).** a = 4, L = 40, fw = 415, βw = 0,9, γM2 = 1,25: fu/(βw γM2) = 368,89 MPa. Carga no plano da base a θ do eixo do cordão: τ∥ = F cos θ/(aL), σ⊥ = τ⊥ = F sen θ/(√2 aL), logo F = fu aL/(βw γM2 √(3 − sen²θ)): θ = 0°: **34,08 kN**; 45°: **37,33**; 90°: **41,73**. Normal ao plano da base: **41,73**. Normal e transversal iguais (F a 45° no plano y–z): conforme o lado do filete, σ⊥ = F/(aL) e τ⊥ = 0 (59,02 kN, sem o teto 0,9 fu) ou τ⊥ = F/(aL) (34,08 kN). O modelo não informa o lado do filete: o resultado não pode depender do sentido do eixo `axisU` da chapa, e sem o lado o valor admissível é o menor, **34,08 kN**.
+
+**2. Esmagamento (EN 1993-1-8, Tab. 3.4, p. 27).** M20, d0 = 22, fu = 450, t = 8, γM2 = 1,25, fub = 1000 (o cisalhamento não governa). (a) e1 = 33, e2 = 30, p2 = 50: αb = 0,5; k1 = min(2,118; 1,482; 2,5) = 1,482; Fb,Rd = 42,68 kN; dois parafusos **85,36 kN**. (b) dois em fila, p1 = 55, e1 = 66, e2 = 40: interno αb = 55/66 − 0,25 = 0,5833, k1 = 2,5, Fb,Rd = 84,0; **168,0 kN**. (c) geometria (a), força a 30° pelo centro do grupo; nota 3 da tabela (componentes separadas): x: Fb = 42,68; y: ponta a 30 mm, αb = 0,4545, k1 = 2,5, Fb = 65,45; F ≤ 2·42,68/cos 30° = **98,57 kN**.
+
+**3. Punção e deslizamento.** Punção (Tab. 3.4): Bp,Rd = 0,6 π dm tp fu/γM2, dm = média entre faces e vértices (M24: 38). Deslizamento, comparação (EN 3.9, eq. 3.6 e 3.8b): Fs,Rd = ks n μ (Fp,C − 0,8 Ft,Ed)/γM3, Ft,Ed = tração **aplicada**. M16, Fp,C = 0,7·800·157 = 87,92 kN, μ = 0,4, ks = 1, n = 1, γM3 = 1,25. Cisalhamento puro: 28,13 kN por parafuso, **56,27 kN** nos dois. Força a 45° com o plano (Fv = Ft = F/(2√2)): v = 0,32 (87,92 − 0,8 v) → v = 22,40; **F = 63,36 kN**. No modo produto a NBR 8800:2024 prevalece (6.3.4, p. 86): o deslizamento é estado-limite **último** só com furo alargado ou alongado paralelo à força (6.3.4.3: Ff,Rd = 1,13 μ Ce FTb ns/γe · (1 − Ft,Sd/(1,13 FTb)), γe = 1,20); com furo padrão é de **serviço** (6.3.4.4: Ff,Rk = 0,80 μ Ce FTb ns (1 − Ft,Sk/(0,8 FTb))) e não limita a resistência de cálculo. A NBR não cobre punção da cabeça.
+
+**4. Concreto.** Winkler (livro CBFEM, 3.9.3, p. 37): k = Ec/((1,65 + ν) √(Aeff/1 m²)) · (1/(h/(0,5 d) + 0,3) + 1,0) por metro. Ec = 27000, ν = 0,15, Aeff = 90000 mm², h = 500, d = 300: k = 27000/(1,80·300) · (1/3,6333 + 1) = **63,76 N/mm³**. Pressão (EN 6.2.5; produto: NBR 6.6.5 dá σc,Rd, informado em `bearingStrength`): placa rígida, F = fj·A. Placa fina 200 × 160 × 6, haste 100 × 8 no centro, fy = 250, fj = 5: c = t √(fy/(3 fj γM0)) = 24,49 mm; Aeff = (8 + 2c)(100 + 2c) = 8485 mm²; **F = 42,4 kN**. O livro (3.9.2) faz a média sobre a interseção da área comprimida com essa área efetiva.
+
+**5. Tensão da solda e rigidez.** σeq = √(σ² + 3(τ⊥² + τ∥²)); no limite do caso normal de 1, σeq = 368,89 e razão 1,00. Tab. 6.11 (p. 96), por parafuso: k11 = 8 d² fub/dM16; k12 = 12 kb kt d fu; kb = min(0,25 eb/d + 0,5; 0,25 pb/d + 0,375; 1,25); kt = min(1,5 tj/16; 2,5). d = 20, fub = 1000, chapas 8 (fu 450) e 12 (fu 510), eb = 33, pb = 55: k11 = 200000, k12 = 73913 e 125651; em série **37751 N/mm**. Com pb = 40 e eb = 66: kb = 0,875.
+
+**6. EPS.** A análise para no fator 1,0. Caso normal de 1 com F = 25 kN (abaixo de 41,73): o aproveitamento deve ser 25/41,73 = **0,599**, e o resultado não pode apresentar o fator 1,0 como capacidade (memorial, rigidez M-φ). O padrão (busca de capacidade) não muda nenhum resultado.
+
+#### 1.24.1 Resultados medidos (17/12/2026) e veredito pelo critério vigente (±1 % para fórmula fechada, ±5 % para o que depende de malha)
+
+Os valores da referência acima foram escritos antes de rodar. Nos casos de punção e deslizamento os testes usam Fp,C = 30 kN (não os 87,92 kN do texto); a referência manual correspondente foi recalculada: punção 125,46 kN; deslizamento puro 19,28 kN; a 45° 21,62 kN.
+
+| Item | Manual | CBFEM | Diferença | Veredito |
+|---|---|---|---|---|
+| 1. Solda 0° / 45° / 90° / normal (comparação) | 34,08 / 37,33 / 41,73 / 41,73 | iguais | ≤ 0,05 % | VALIDADO |
+| 1. Normal + cortante, 4 sinais e sentidos | 34,08 | 34,07 | −0,03 % | VALIDADO |
+| 1. Fase vermelha (sem a rotação de 45°) | 41,73 | 50,07 | +20 % | o teste falha como deve |
+| 2. Esmagamento (a) borda / (b) fila | 85,36 / 168,0 | 85,43 / 168,07 | +0,09 % / +0,04 % | VALIDADO |
+| 2. Oblíquo (c), razão força/manual | 0,1757 | 0,1755 a 0,1756 | −0,05 % | VALIDADO |
+| 2. Distância de borda perpendicular pequena (e2 = 22, k1 = 1,1) | 63,36 | 63,44 | +0,13 % | VALIDADO |
+| 3. Punção | 125,46 | 125,46 | 0,00 % | VALIDADO |
+| 3. Deslizamento puro / a 45° | 19,28 / 21,62 | 19,36 / 21,71 | +0,42 % / +0,41 % | VALIDADO |
+| 4. Winkler | 63,76 N/mm³ | 63,76 | 0,00 % | VALIDADO |
+| 4. Placa rígida | 160,00 | 160,00 | 0,00 % | VALIDADO |
+| 4. Placa fina (contato rígido / com Winkler) | 42,4 | 20,00 / 40,13 | −52,8 % / −5,4 % | lado seguro (critério: nunca acima de 42,4 × 1,05) |
+| 5. k11 + k12 em série | 37751 / 36484 | 37753 / 36484 | 0,00 % / +0,03 % | VALIDADO |
+| 5. σeq no limite (longitudinal, transversal, 45°, penetração total) | 368,89 / 250,00 | 368,89 / 368,89 / 368,79 / 250,00 | ≤ 0,03 % | VALIDADO |
+| 6. EPS, F = 25 kN | 0,599 | 0,60 | +0,2 % | VALIDADO |
+| 6. EPS com torção | 1,00 | 1,00 | 0,0 % | VALIDADO |
+| 6. EPS com excentricidade (V = 20 kN, Mz = 200 kN·mm), aproveitamento | 0,775 | 0,775 (DR: fator 1,258, −2,5 %) | 0,0 % | VALIDADO |
+| 6. EPS com normal + flexão (N = 20, My = 200), aproveitamento | 0,775 | 0,775 (DR: fator 1,304, +1,1 %) | 0,0 % | VALIDADO |
+
+Limites declarados: a placa fina de concreto fica do lado seguro (a média sobre a área efetiva é a do livro, 3.9.2, e o contato rígido não a representa); o Winkler existe como função isolada e a análise ainda não o usa; no modo produto o deslizamento com furo padrão é de serviço (NBR 6.3.4.4) e não limita a resistência; n = 1 superfície e γM3 = `gammaConnector` do deslizamento no produto **não** têm teste independente.
+
+**Antes × depois do conjunto de referência (98 linhas, dois modos).** 69 linhas idênticas. **Modo produto: nenhuma mudança.** Mudanças só no modo comparação, todas explicadas:
+
+| Caso | Antes | Depois | Causa |
+|---|---|---|---|
+| 1.18 contato, borda (lf 6) | 115,31 | 20,15 (−82,5 %) | esmagamento da Tab. 3.4 passou a atuar (governa `bearing`) |
+| 1.18 contato, entre furos (lf 12) | 132,21 | 39,16 (−70,4 %) | idem |
+| 1.3 solda a 45° | 22,40 | 24,54 (+9,6 %) | garganta no plano a 45° (4.5.3.2) |
+| 1.3 solda a 90° | 21,38 | 27,44 (+28,4 %) | idem |
+| 1.3 solda normal | 38,77 | 27,44 (−29,2 %) | o valor antigo superestimava √2 vezes |
+| Chapa de extremidade (1 linha) | 58,43 | 58,35 (−0,14 %) | rigidez do parafuso |
+| Bases 1.5 / 1.9 / 1.12 | — | +0,02 % a +0,13 % | rigidez do parafuso e concreto |
+| T-stub b100 / w110 | 79,27 / 74,79 | 75,22 (−5,12 %) / 72,56 (−2,99 %) | mesa passa a governar na solda |
+| T-stub b400 / b250 / b300 | — | +1,11 % / −0,86 % / −0,13 % | idem |
+| Demais T-stubs | — | até ±0,13 % | — |
+
+Não convergem antes e depois (anteriores a esta rodada): 1.3 solda a 90° no produto; 1.12 compressão centrada no comparação. Os selos `endplate-1linha` e `baseplate-tf30` (continuam ATENÇÃO) foram atualizados no registro para 6,5809 e −5,3097.
+
+#### 1.24.2 Malhador livre, soldas genéricas e montador de nó (validados nesta rodada)
+
+| Caso | Manual | CBFEM | Diferença |
+|---|---|---|---|
+| Triângulo 90 × 60 (área) | 2700 | 2700 | 0,00 % |
+| Pentágono chanfrado | 6700 | 6700 | 0,00 % |
+| Quarto de disco r = 55 | 2369,05 | 2369,05 | 0,00 % |
+| Chevron côncavo | 6000 | 6000 | 0,00 % |
+| U inclinado | 5900 | 5900 | 0,00 % |
+| Meio disco, 40 segmentos | 3922,955 | 3922,955 | 0,00 % |
+| Trapézio suave em tração (k, N/mm) | 759.266–759.298 | 756.741 | −0,34 % |
+| Trapézio íngreme (só registro; teoria 1D aproximada) | 626.437 | 583.567 | −6,84 % |
+| Viga I laminada (Tied), k em N/mm | 68.689 | 70.973 | +3,33 % |
+| Viga I soldada (filete duplo) | 68.689 | 69.140 | +0,66 % |
+| Filete duplo / simples | 2,000 | 2,000 | 0,00 % |
+| Penetração total, produto, normal / longitudinal | 36,36 / 21,82 | iguais | 0,00 % |
+| Penetração total, comparação, normal / longitudinal | 40,00 / 23,09 | iguais | 0,00 % |
+
+Todas as malhas passam pela verificação obrigatória (conformidade, convexidade, área do contorno) e, quando ela falha, o resultado é uma recusa **LIMITE DO MÉTODO**, nunca malha errada em silêncio. Penetração total, produto: NBR 8800:2024, Tabela 9 (p. 77–78), 0,6 fy/γa1 no cisalhamento; comparação: EN 1993-1-8, 4.7.1. A geometria das chapas, enrijecedores, talas, chapas de topo e emendas do montador de nó é conferida por posições manuais (grupo `vl-no-geometria`).
+
 ## 2. Resultados
 
 Diferença = (CBFEM − manual) / manual. Resistência do CBFEM = fator no limite × carga do caso. Medida (a) = pico no ponto (estudo de referência anterior); (b) = média não local, R = t/2 da chapa mais fina; (c) = média por elemento.

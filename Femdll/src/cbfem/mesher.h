@@ -15,6 +15,8 @@ struct MeshResult {
     std::vector<std::vector<Eigen::Vector2d>> local;   ///< (u, v) dos nos de cada chapa, na mesma ordem
     std::vector<std::vector<std::pair<int, int>>> weldPairs;   ///< por solda: (no da base, no da chapa soldada)
     std::vector<std::vector<double>> weldLengths;      ///< comprimento tributario de cada par
+    std::vector<bool> weldUsesRbe3;                    ///< verdadeiro se o lado da base usa interpolacao RBE3 (L3/L4)
+    std::vector<fem::Vec3> weldAxis;                   ///< eixo longitudinal unitario global de cada cordao
     std::vector<Issue> issues;                         ///< nao vazio = malha nao utilizavel
 };
 

@@ -80,8 +80,172 @@ void WeldElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvalu
     m_trialEquivalent = m_equivalent;
     m_stress = trial;
     out.converged = true;
-    // segunda superficie (EN 1993-1-8, 4.5.3.2): |sigma| <= normalLimit. Metrica elastica diagonal: a projecao sai por casos
     const double cap = m_law.normalLimit;
+
+    if (m_law.bothThroatSides) {
+        // EN 1993-1-8, 4.5.3.2: intersecao das duas superficies de escoamento a +45 e -45 graus em torno do eixo longitudinal.
+        // Limita ambos os planos simultaneamente (retorno em uma face ou na quina s_n = 0 / s_t = 0).
+        constexpr double kInvSqrt2 = 0.70710678118654752440;
+        const double b = m_law.shearFactor;
+        const auto planeEq = [&](const Eigen::Vector3d &s, double sign) {
+            const double sp = (s(0) + sign * s(1)) * kInvSqrt2;
+            const double tp = (-sign * s(0) + s(1)) * kInvSqrt2;
+            return std::sqrt(sp * sp + b * (tp * tp + s(2) * s(2)));
+        };
+        const double qPlus = planeEq(trial, 1.0), qMinus = planeEq(trial, -1.0);
+        const double qMax = std::max(qPlus, qMinus);
+        const double maxNormalTrial = (std::abs(trial(0)) + std::abs(trial(1))) * kInvSqrt2;
+        const bool overCap = cap > 0.0 && maxNormalTrial > cap;
+        const bool overEq = qMax > yield * (1.0 + 1e-12);
+        if (!overEq && !overCap) {
+            out.force = m_area * m_b.transpose() * m_stress;
+            out.tangent = m_area * m_b.transpose() * tangent * m_b;
+            out.limitRatio = m_trialEquivalent / m_law.strainLimit;
+            out.strainIncrementRatio = 0.0;
+            return;
+        }
+        const double signEq = (trial(0) * trial(1) >= 0.0) ? -1.0 : 1.0;
+        const auto rotation = [&](double s) {
+            Eigen::Matrix3d r = Eigen::Matrix3d::Identity();
+            r(0, 0) = kInvSqrt2;
+            r(0, 1) = s * kInvSqrt2;
+            r(1, 0) = -s * kInvSqrt2;
+            r(1, 1) = kInvSqrt2;
+            return r;
+        };
+        if (overEq) {
+            // 1) Tentativa de retorno em uma unica superficie (a mais violada) com inversa analitica 2x2 + 1x1
+            const double cn = 1.0 / k(0), cs = 1.0 / k(1);
+            const double cAvg = 0.5 * (cn + cs), cDiff = 0.5 * (cn - cs);
+            const double a01 = -signEq * cDiff;
+            const Eigen::Matrix3d rEq = rotation(signEq);
+            const Eigen::Vector3d eStrain = rEq * (relative - m_plastic);
+            const auto solveFace = [&](double dg, Eigen::Matrix3d &eAlg, Eigen::Vector3d &sRot) {
+                const double a00 = cAvg + dg, a11 = cAvg + b * dg, a22 = cs + b * dg;
+                const double invDet = 1.0 / (a00 * a11 - a01 * a01);
+                eAlg.setZero();
+                eAlg(0, 0) = a11 * invDet;
+                eAlg(1, 1) = a00 * invDet;
+                eAlg(0, 1) = eAlg(1, 0) = -a01 * invDet;
+                eAlg(2, 2) = 1.0 / a22;
+                sRot = eAlg * eStrain;
+            };
+            const double h = m_law.hardening / m_law.throat;
+            double low = 0.0, high = -1.0, dg = 0.0;
+            Eigen::Matrix3d eAlg;
+            Eigen::Vector3d sRot;
+            solveFace(0.0, eAlg, sRot);
+            for (int it = 0; it < 60; ++it) {
+                const double q = equivalentStress(sRot);
+                const double f = q - yield - h * dg * q;
+                if (std::abs(f) <= 1e-12 * yield) {
+                    break;
+                }
+                if (f > 0.0) {
+                    low = dg;
+                } else {
+                    high = dg;
+                }
+                const Eigen::Vector3d flow = p.cwiseProduct(sRot);
+                const Eigen::Vector3d ds = -eAlg * flow;
+                const double dq = q > 0.0 ? flow.dot(ds) / q : 0.0;
+                const double df = dq - h * (q + dg * dq);
+                double next = df < 0.0 ? dg - f / df : -1.0;
+                if (next <= low || (high >= 0.0 && next >= high)) {
+                    next = high >= 0.0 ? 0.5 * (low + high) : std::max(2.0 * dg, 1.0 / k.maxCoeff());
+                }
+                dg = next;
+                solveFace(dg, eAlg, sRot);
+            }
+            const Eigen::Vector3d sInt = rEq.transpose() * sRot;
+            const double qFace = equivalentStress(sRot);
+            const double qOther = planeEq(sInt, -signEq);
+            if (qOther <= qFace * (1.0 + 1e-10)) {
+                // Retorno valido na face (nao violou o outro plano de 45 graus)
+                const Eigen::Vector3d flow = p.cwiseProduct(sRot);
+                m_stress = sInt;
+                m_trialPlastic = m_plastic + rEq.transpose() * (dg * flow);
+                m_trialEquivalent = m_equivalent + dg * qFace / m_law.throat;
+                const Eigen::Vector3d an = eAlg * flow;
+                const double extra = h * qFace * qFace / std::max(1.0 - h * dg, 1e-12);
+                const Eigen::Matrix3d tangentRot = eAlg - an * an.transpose() / (flow.dot(an) + extra);
+                tangent = rEq.transpose() * tangentRot * rEq;
+                out.converged = std::isfinite(dg);
+            } else {
+                // 2) Ambas as superficies ativas: retorno exato sobre a quina (s_t = 0 ou s_n = 0), onde f+ = f- = sqrt(alpha s_act^2 + b s_l^2) = Y
+                const int act = std::abs(trial(0)) >= std::abs(trial(1)) ? 0 : 1;
+                const double alpha = 0.5 * (1.0 + b);
+                const double kAct = k(act), kL = k(2);
+                const double tAct = trial(act), tL = trial(2);
+                auto evalCorner = [&](double g, double &sAct, double &sL, double &q) {
+                    sAct = tAct / (1.0 + alpha * kAct * g);
+                    sL = tL / (1.0 + b * kL * g);
+                    q = std::sqrt(alpha * sAct * sAct + b * sL * sL);
+                };
+                double cLow = 0.0, cHigh = -1.0, cDg = 0.0, sAct = tAct, sL = tL, qC = 0.0;
+                evalCorner(0.0, sAct, sL, qC);
+                for (int it = 0; it < 60; ++it) {
+                    const double f = qC - yield - h * cDg * qC;
+                    if (std::abs(f) <= 1e-12 * yield) {
+                        break;
+                    }
+                    if (f > 0.0) {
+                        cLow = cDg;
+                    } else {
+                        cHigh = cDg;
+                    }
+                    const double aAct = kAct / (1.0 + alpha * kAct * cDg);
+                    const double aL = kL / (1.0 + b * kL * cDg);
+                    const double dq = qC > 0.0 ? -(alpha * alpha * aAct * sAct * sAct + b * b * aL * sL * sL) / qC : 0.0;
+                    const double df = dq - h * (qC + cDg * dq);
+                    double next = df < 0.0 ? cDg - f / df : -1.0;
+                    if (next <= cLow || (cHigh >= 0.0 && next >= cHigh)) {
+                        next = cHigh >= 0.0 ? 0.5 * (cLow + cHigh) : std::max(2.0 * cDg, 1.0 / k.maxCoeff());
+                    }
+                    cDg = next;
+                    evalCorner(cDg, sAct, sL, qC);
+                }
+                m_stress.setZero();
+                m_stress(act) = sAct;
+                m_stress(2) = sL;
+                m_trialPlastic = m_plastic + (trial - m_stress).cwiseQuotient(k);
+                m_trialEquivalent = m_equivalent + cDg * qC / m_law.throat;
+                const double aAct = kAct / (1.0 + alpha * kAct * cDg);
+                const double aL = kL / (1.0 + b * kL * cDg);
+                const double flAct = alpha * sAct, flL = b * sL;
+                const double anAct = aAct * flAct, anL = aL * flL;
+                const double extra = h * qC * qC / std::max(1.0 - h * cDg, 1e-12);
+                const double denom = flAct * anAct + flL * anL + extra;
+                tangent.setZero();
+                tangent(act, act) = aAct - anAct * anAct / denom;
+                tangent(2, 2) = aL - anL * anL / denom;
+                tangent(act, 2) = tangent(2, act) = -anAct * anL / denom;
+                // Estabilizacao numerica na direcao nula da quina (s = 0): evita matriz singular sem alterar a tensao retornada
+                tangent(1 - act, 1 - act) = 1e-4 * k(1 - act);
+                out.converged = std::isfinite(cDg);
+            }
+        } else if (overCap) {
+            // Apenas o teto normal |sigma_perp| <= 0,9 fu / gama M2 ativo no plano de maior tensao normal
+            const Eigen::Matrix3d rCap = rotation(-signEq);
+            const Eigen::Vector3d tCap = rCap * trial;
+            const Eigen::Vector3d clipped(std::copysign(cap, tCap(0)), tCap(1), tCap(2));
+            m_stress = rCap.transpose() * clipped;
+            const Eigen::Vector3d inc = (trial - m_stress).cwiseQuotient(k);
+            m_trialPlastic = m_plastic + inc;
+            m_trialEquivalent = m_equivalent + (rCap * inc).norm() / m_law.throat;
+            Eigen::Matrix3d kRot = rCap * Eigen::Matrix3d(k.asDiagonal()) * rCap.transpose();
+            kRot.row(0).setZero();
+            kRot.col(0).setZero();
+            tangent = rCap.transpose() * kRot * rCap;
+        }
+        out.force = m_area * m_b.transpose() * m_stress;
+        out.tangent = m_area * m_b.transpose() * tangent * m_b;
+        out.limitRatio = m_trialEquivalent / m_law.strainLimit;
+        out.strainIncrementRatio = 0.0;
+        return;
+    }
+
+    // segunda superficie (EN 1993-1-8, 4.5.3.2): |sigma| <= normalLimit. Metrica elastica diagonal: a projecao sai por casos
     const bool overCap = cap > 0.0 && std::abs(trial(0)) > cap;
     const auto plasticPart = [&](const Eigen::Vector3d &stress) {
         const Eigen::Vector3d increment = (trial - stress).cwiseQuotient(k);
