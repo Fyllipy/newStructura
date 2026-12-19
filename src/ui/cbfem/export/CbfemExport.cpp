@@ -99,6 +99,9 @@ QJsonObject buildExport(const ExportSource &source, const ExportRequest &request
         if (m.depthAxis != std::array<double, 3> {}) {
             item.insert(QStringLiteral("depthAxis"), vector(m.depthAxis, 1.0));
         }
+        if (m.offsetMm != std::array<double, 3> {}) {
+            item.insert(QStringLiteral("offsetMm"), vector(m.offsetMm, 1.0));
+        }
         const std::pair<const char *, double> numbers[] = {{"lengthMm", m.lengthMm}, {"E", m.youngMpa}, {"fy", m.fyMpa}, {"fu", m.fuMpa}, {"nu", m.poisson}};
         for (const auto &[key, value] : numbers) {
             if (value > 0.0) {

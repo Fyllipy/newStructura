@@ -70,6 +70,7 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonArray &options)
 {
     m_faces.clear();
     m_labels.clear();
+    m_memberEnds.clear();
     m_count = 0;
     double deepest = 200.0;
     for (const QJsonValue &v : members) {
@@ -133,8 +134,11 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonArray &options)
                 (top ? depthTop : depthBottom) = cope.value(QLatin1String("depth")).toDouble();
             }
         }
+        const Point offset = read(member.value(QLatin1String("offsetMm")));
         const auto at = [&](double s, double h, double b) {
-            return Point {s * x[0] + h * y[0] + b * z[0], s * x[1] + h * y[1] + b * z[1], s * x[2] + h * y[2] + b * z[2]};
+            return Point {offset[0] + s * x[0] + h * y[0] + b * z[0],
+                          offset[1] + s * x[1] + h * y[1] + b * z[1],
+                          offset[2] + s * x[2] + h * y[2] + b * z[2]};
         };
         const QJsonObject g = member.value(QLatin1String("geometry")).toObject();
         const double d = g.value(QLatin1String("d")).toDouble(), bf = g.value(QLatin1String("bf")).toDouble();
@@ -166,6 +170,7 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonArray &options)
         const QString section = member.value(QLatin1String("section")).toString();
         m_labels.push_back({at(length * 1.08, 0, 0), QStringLiteral("%1 · %2").arg(member.value(QLatin1String("memberId")).toInt())
                                                          .arg(section.isEmpty() ? QStringLiteral("⊘ seção") : section)});
+        m_memberEnds.push_back({id, at(length, 0, 0), x, y, z});
         ++m_count;
     }
     for (const QJsonValue &o : options) {
@@ -183,7 +188,83 @@ void NodeView::setMembers(const QJsonArray &members, const QJsonArray &options)
             addTriangle(vertex(i), vertex(j), vertex(k), color, 0);
         }
     }
+    rebuildArrows();
     update();
+}
+
+void NodeView::setLoads(const QJsonArray &memberLoads)
+{
+    m_loads = memberLoads;
+    rebuildArrows();
+    update();
+}
+
+void NodeView::setBearingMember(int memberId)
+{
+    m_bearingMemberId = memberId;
+    update();
+}
+
+void NodeView::rebuildArrows()
+{
+    m_arrows.clear();
+    if (m_memberEnds.empty() || m_loads.isEmpty()) {
+        return;
+    }
+    const double arrowLen = std::max(60.0, 0.22 * m_extent);
+    const auto fmtVal = [](double v) {
+        return QString::number(v, 'f', std::abs(v) >= 100.0 ? 0 : 1).replace(QLatin1Char('.'), QLatin1Char(','));
+    };
+    const auto addVec = [&](const Point &origin, const Point &dir, double sign, double len, const QColor &color, const QString &label, bool isMoment) {
+        const Point to {origin[0] + sign * len * dir[0], origin[1] + sign * len * dir[1], origin[2] + sign * len * dir[2]};
+        m_arrows.push_back({origin, to, color, label, isMoment});
+    };
+    for (const QJsonValue &lv : m_loads) {
+        const QJsonObject lo = lv.toObject();
+        const int mid = lo.value(QLatin1String("memberId")).toInt();
+        const MemberEnd *end = nullptr;
+        for (const MemberEnd &me : m_memberEnds) {
+            if (me.id == mid) {
+                end = &me;
+                break;
+            }
+        }
+        if (!end) {
+            continue;
+        }
+        const double s = lo.value(QLatin1String("end")).toString() == QLatin1String("I") ? -1.0 : 1.0;
+        const double N = s * lo.value(QLatin1String("N")).toDouble();
+        const double Vy = s * lo.value(QLatin1String("Vy")).toDouble();
+        const double Vz = s * lo.value(QLatin1String("Vz")).toDouble();
+        const double T = s * lo.value(QLatin1String("T")).toDouble();
+        const double My = s * lo.value(QLatin1String("My")).toDouble();
+        const double Mz = s * lo.value(QLatin1String("Mz")).toDouble();
+
+        if (std::abs(N) >= 100.0) {
+            addVec(end->tip, end->x, N >= 0.0 ? 1.0 : -1.0, arrowLen, QColor(0xd6, 0x36, 0x38),
+                   QStringLiteral("N %1 kN").arg(fmtVal(N / 1.0e3)), false);
+        }
+        if (std::abs(Vy) >= 100.0) {
+            addVec(end->tip, end->y, Vy >= 0.0 ? 1.0 : -1.0, arrowLen, QColor(0xe6, 0x5c, 0x00),
+                   QStringLiteral("Vy %1 kN").arg(fmtVal(Vy / 1.0e3)), false);
+        }
+        if (std::abs(Vz) >= 100.0) {
+            addVec(end->tip, end->z, Vz >= 0.0 ? 1.0 : -1.0, arrowLen, QColor(0xe6, 0x5c, 0x00),
+                   QStringLiteral("Vz %1 kN").arg(fmtVal(Vz / 1.0e3)), false);
+        }
+        if (std::abs(Mz) >= 1.0e5) {
+            addVec(end->tip, end->z, Mz >= 0.0 ? 1.0 : -1.0, arrowLen * 0.85, QColor(0x8e, 0x24, 0xaa),
+                   QStringLiteral("Mz %1 kN·m").arg(fmtVal(Mz / 1.0e6)), true);
+        }
+        if (std::abs(My) >= 1.0e5) {
+            addVec(end->tip, end->y, My >= 0.0 ? 1.0 : -1.0, arrowLen * 0.85, QColor(0x8e, 0x24, 0xaa),
+                   QStringLiteral("My %1 kN·m").arg(fmtVal(My / 1.0e6)), true);
+        }
+        if (std::abs(T) >= 1.0e5) {
+            addVec(end->tip, end->x, T >= 0.0 ? 1.0 : -1.0, arrowLen * 0.85, QColor(0x8e, 0x24, 0xaa),
+                   QStringLiteral("T %1 kN·m").arg(fmtVal(T / 1.0e6)), true);
+        }
+    }
 }
 
 void NodeView::paintEvent(QPaintEvent *)
@@ -281,6 +362,82 @@ void NodeView::paintEvent(QPaintEvent *)
     for (const Label &label : m_labels) {
         const Point s = view(label.at);
         painter.drawText(QPointF(s[0], s[1]), label.text);
+    }
+    // Setas de esforcos (N, Vy, Vz, T, My, Mz) na ponta livre das barras
+    if (width() > 260 && !m_arrows.empty()) {
+        QFont af = painter.font();
+        af.setPointSize(8);
+        af.setBold(true);
+        painter.setFont(af);
+        for (const ForceArrow &ar : m_arrows) {
+            const Point p0 = view(ar.from), p1 = view(ar.to);
+            const QPointF a(p0[0], p0[1]), b(p1[0], p1[1]);
+            const QPointF d = b - a;
+            const double len = std::hypot(d.x(), d.y());
+            if (len < 4.0) {
+                continue;
+            }
+            const QPointF u(d.x() / len, d.y() / len);
+            const QPointF n(-u.y(), u.x());
+            painter.setPen(QPen(ar.color, 2.4, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(a, b);
+            const auto drawHead = [&](const QPointF &tip) {
+                QPolygonF head;
+                head << tip << (tip - u * 10.0 + n * 4.5) << (tip - u * 10.0 - n * 4.5);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(ar.color);
+                painter.drawPolygon(head);
+            };
+            drawHead(b);
+            if (ar.isMoment) {
+                drawHead(b - u * 7.0);   // seta dupla = vetor momento
+            }
+            painter.setPen(ar.color.darker(115));
+            painter.drawText(b + u * 5.0 + QPointF(3.0, -3.0), ar.label);
+        }
+    }
+    // Simbolo visual de apoio/engaste na extremidade da barra de apoio (base)
+    if (width() > 260 && m_bearingMemberId >= 0) {
+        for (const MemberEnd &me : m_memberEnds) {
+            if (me.id != m_bearingMemberId) {
+                continue;
+            }
+            const double span = std::max(75.0, 0.18 * m_extent);
+            const double hatch = std::max(30.0, 0.07 * m_extent);
+            const Point pA {me.tip[0] - span * me.y[0], me.tip[1] - span * me.y[1], me.tip[2] - span * me.y[2]};
+            const Point pB {me.tip[0] + span * me.y[0], me.tip[1] + span * me.y[1], me.tip[2] + span * me.y[2]};
+            const Point pC {me.tip[0] - span * me.z[0], me.tip[1] - span * me.z[1], me.tip[2] - span * me.z[2]};
+            const Point pD {me.tip[0] + span * me.z[0], me.tip[1] + span * me.z[1], me.tip[2] + span * me.z[2]};
+            const Point sA = view(pA), sB = view(pB), sC = view(pC), sD = view(pD);
+            const QColor baseColor(0xc6, 0x28, 0x28);
+            painter.setPen(QPen(baseColor, 3.0, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(QPointF(sA[0], sA[1]), QPointF(sB[0], sB[1]));
+            painter.drawLine(QPointF(sC[0], sC[1]), QPointF(sD[0], sD[1]));
+            // Hachuras de engaste saindo da base ao longo do eixo da barra (+x)
+            painter.setPen(QPen(baseColor, 1.8, Qt::SolidLine, Qt::RoundCap));
+            for (int k = -2; k <= 2; ++k) {
+                const double f = 0.42 * k;
+                const Point h0 {me.tip[0] + f * span * me.y[0], me.tip[1] + f * span * me.y[1], me.tip[2] + f * span * me.y[2]};
+                const Point h1 {h0[0] + hatch * me.x[0] + 0.35 * hatch * me.y[0],
+                                h0[1] + hatch * me.x[1] + 0.35 * hatch * me.y[1],
+                                h0[2] + hatch * me.x[2] + 0.35 * hatch * me.y[2]};
+                const Point q0 = view(h0), q1 = view(h1);
+                painter.drawLine(QPointF(q0[0], q0[1]), QPointF(q1[0], q1[1]));
+            }
+            const Point sTip = view({me.tip[0] + 1.5 * hatch * me.x[0], me.tip[1] + 1.5 * hatch * me.x[1], me.tip[2] + 1.5 * hatch * me.x[2]});
+            QFont bf = painter.font();
+            bf.setPointSize(8);
+            bf.setBold(true);
+            painter.setFont(bf);
+            const QString tag = QStringLiteral("APOIO (BASE)");
+            const QRectF box(sTip[0] - 42.0, sTip[1] - 10.0, 88.0, 18.0);
+            painter.setPen(QPen(baseColor, 1.2));
+            painter.setBrush(QColor(255, 240, 240, 230));
+            painter.drawRoundedRect(box, 4.0, 4.0);
+            painter.setPen(baseColor.darker(120));
+            painter.drawText(box, Qt::AlignCenter, tag);
+            break;
+        }
     }
     if (width() > 300) {   // triedro e dica so na vista grande
         const std::pair<Point, const char *> axes[] = {{{1, 0, 0}, "X"}, {{0, 1, 0}, "Y"}, {{0, 0, 1}, "Z"}};

@@ -65,6 +65,27 @@ ShellEpState shellEpInitialState(const ShellEpSection &section);
 /// Gradientes dos tres deslocamentos (u, v, w).
 fem::Mat24 shellEpGeometricStiffness(const fem::ShellFrame &frame, const ShellEpSection &section, const ShellEpState &state);
 
+/// Geometria e rigidez elastica precomputadas (constantes durante toda a analise nao linear).
+struct ShellEpCache {
+    struct Gauss {
+        double w {0.0};
+        Eigen::Matrix<double, 3, 24> bm {Eigen::Matrix<double, 3, 24>::Zero()};
+        Eigen::Matrix<double, 3, 24> bb {Eigen::Matrix<double, 3, 24>::Zero()};
+        Eigen::Matrix<double, 3, 4> ba {Eigen::Matrix<double, 3, 4>::Zero()};
+    };
+    bool valid {false};
+    double half {0.0};
+    std::vector<double> zeta, weight;
+    std::array<Gauss, 4> gauss {};
+    fem::Mat24 elastic {fem::Mat24::Zero()};
+};
+
+ShellEpCache shellEpBuildCache(const fem::ShellFrame &frame, const ShellEpSection &section);
+
+/// Resposta usando o cache precomputado (equivalente bit a bit a shellEpEvaluate, sem recomputar cinematicas).
+ShellEpResponse shellEpEvaluateCached(const ShellEpCache &cache, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
+                                      std::vector<double> *localResidualHistory = nullptr);
+
 /// Resposta para os deslocamentos locais totais `u`, partindo do historico `committed` (nao alterado).
 ShellEpResponse shellEpEvaluate(const fem::ShellFrame &frame, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
                                 std::vector<double> *localResidualHistory = nullptr);

@@ -93,6 +93,7 @@ Plate *NodeBuilder::resolveSupportPlate(const MemberInfo &sup, const fem::Vec3 &
 
     Plate *best = nullptr;
     double bestSide = 1e-3;
+    Plate *centralWeb = nullptr;
     for (const std::string &pid : sup.allPlates) {
         Plate *pl = findPlate(pid);
         if (!pl) {
@@ -104,13 +105,18 @@ Plate *NodeBuilder::resolveSupportPlate(const MemberInfo &sup, const fem::Vec3 &
         if (parallel && side > bestSide) {
             bestSide = side;
             best = pl;
+        } else if (parallel && std::abs(side) <= 1e-3 && pid == sup.webId) {
+            centralWeb = pl;
         }
+    }
+    if (!best && centralWeb) {
+        best = centralWeb;
     }
     if (!best) {
         m_issues.push_back({Issue::Kind::MethodLimit, opId,
                             "LIMITE DO METODO: nenhuma chapa da barra de apoio " + sup.spec.id
                                 + " tem normal paralela a direcao da barra " + beamId
-                                + " e fica do lado dela (chegada na alma ou na ponta da flange nao suportada)"});
+                                + " e fica do lado dela (chegada obliqua ou na ponta da flange nao suportada)"});
     }
     return best;
 }
@@ -217,9 +223,13 @@ void NodeBuilder::addMember(const MemberSpec &spec)
 
     if (spec.bearing) {
         for (const std::string &pid : info.allPlates) {
-            m_model.supports.push_back({pid + "_sup0", pid, Edge::U0, {true, true, true, true, true, true}});
-            if (spec.fixBothEnds) {
+            if (spec.fixFarEndOnly) {
                 m_model.supports.push_back({pid + "_sup1", pid, Edge::U1, {true, true, true, true, true, true}});
+            } else {
+                m_model.supports.push_back({pid + "_sup0", pid, Edge::U0, {true, true, true, true, true, true}});
+                if (spec.fixBothEnds) {
+                    m_model.supports.push_back({pid + "_sup1", pid, Edge::U1, {true, true, true, true, true, true}});
+                }
             }
         }
     } else if (!spec.endForce.isZero() || !spec.endMoment.isZero()) {
@@ -623,6 +633,77 @@ void NodeBuilder::addGusset(const GussetOp &op)
     w.weldStrength = op.weldStrength;
     w.type = op.weldType;
     m_model.welds.push_back(std::move(w));
+}
+
+void NodeBuilder::addBasePlate(const BasePlateOp &op)
+{
+    const MemberInfo *col = findMember(op.columnMember);
+    if (!col) {
+        m_issues.push_back({Issue::Kind::MethodLimit, op.id,
+                            "LIMITE DO METODO: pilar '" + op.columnMember + "' nao encontrado para placa de base"});
+        return;
+    }
+    const fem::Vec3 ex = col->spec.axisX.normalized();
+    const fem::Vec3 ez = (col->spec.axisZ - col->spec.axisZ.dot(ex) * ex).normalized();
+    const fem::Vec3 ey = col->axisY;
+
+    // Remove apoios fixos na extremidade U0 do pilar: a placa de base + chumbadores + concreto passam a ser o apoio
+    m_model.supports.erase(
+        std::remove_if(m_model.supports.begin(), m_model.supports.end(),
+                       [&](const Support &s) {
+                           return std::find(col->allPlates.begin(), col->allPlates.end(), s.plate) != col->allPlates.end();
+                       }),
+        m_model.supports.end());
+
+    Plate bp;
+    bp.id = op.id;
+    bp.material = op.material.empty() ? col->spec.material : op.material;
+    bp.origin = col->spec.origin - 0.5 * op.width * ey - 0.5 * op.height * ez;
+    bp.axisU = ey;
+    bp.axisV = ez;
+    bp.width = op.width;
+    bp.height = op.height;
+    bp.thickness = op.thickness;
+    bp.elementSize = col->spec.elementSize;
+
+    BoltGroup bg;
+    bg.anchor = true;
+    bg.id = op.id + "_anchors";
+    bg.plate = bp.id;
+    bg.diameter = op.anchor.diameter;
+    bg.effectiveArea = op.anchor.effectiveArea;
+    bg.fub = op.anchor.fub;
+    bg.gripLength = op.anchorLength;
+    bg.c1 = op.anchor.c1;
+    bg.c2 = op.anchor.c2;
+    bg.preload = op.anchor.preload;
+
+    std::vector<std::pair<double, double>> pos = op.anchorPositions;
+    if (pos.empty()) {
+        const double exEdge = std::min(50.0, 0.2 * op.width);
+        const double ezEdge = std::min(50.0, 0.2 * op.height);
+        pos = {{exEdge, ezEdge}, {op.width - exEdge, ezEdge}, {exEdge, op.height - ezEdge}, {op.width - exEdge, op.height - ezEdge}};
+    }
+    for (const auto &[u, v] : pos) {
+        bp.holes.push_back({u, v, op.anchor.holeDiameter});
+        bg.positions.emplace_back(u, v);
+    }
+
+    m_model.plates.push_back(std::move(bp));
+    m_model.boltGroups.push_back(std::move(bg));
+    m_model.contacts.push_back({op.id + "_concrete", op.id, "", {}, {}, op.concreteBearingStrength});
+
+    for (const std::string &pid : col->allPlates) {
+        Weld w;
+        w.id = op.id + "_w_" + pid;
+        w.base = op.id;
+        w.attached = pid;
+        w.attachedEdge = Edge::U0;
+        w.throat = op.weldThroat;
+        w.weldStrength = op.weldStrength;
+        w.type = op.weldType;
+        m_model.welds.push_back(std::move(w));
+    }
 }
 
 JointModel NodeBuilder::build(std::vector<Issue> &issues) const

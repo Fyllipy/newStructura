@@ -3,10 +3,18 @@
 // Arrastar gira; a roda aproxima. Sem VTK no build (CBFEM_APP_VTK ausente) a aba diz que o mapa nao esta disponivel.
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QLabel>
-#include <QTemporaryDir>
+#include <QTimer>
 #include <QWidget>
+
+#include <memory>
+#include <vector>
+
+namespace cbfem_viewer {
+class Session;
+}
 
 namespace Structura::Cbfem {
 
@@ -15,6 +23,7 @@ class FieldMapView final : public QWidget
     Q_OBJECT
 public:
     explicit FieldMapView(QWidget *parent = nullptr);
+    ~FieldMapView() override;
 
     /// Pasta de resultados (com fields.pvd) ou arquivo .vtu. Falso, com o motivo na tela, se nao houver campos.
     bool load(const QString &path);
@@ -37,10 +46,15 @@ private:
     QDoubleSpinBox *m_scale;
     QLabel *m_picture;
     QImage m_image;
+    std::vector<unsigned char> m_rgba;
     QString m_path;
-    QTemporaryDir m_dir;
+    std::unique_ptr<cbfem_viewer::Session> m_session;
     QPointF m_press;
-    double m_azimuth {0.0}, m_elevation {0.0}, m_zoom {1.0};
+    bool m_dragging {false};
+    bool m_panning {false};
+    QElapsedTimer m_dragThrottle;
+    QTimer *m_resizeTimer;
+    double m_azimuth {0.0}, m_elevation {0.0}, m_zoom {1.0}, m_panX {0.0}, m_panY {0.0};
 };
 
 } // namespace Structura::Cbfem

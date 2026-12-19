@@ -837,6 +837,14 @@ Json resultToJson(const JointResult &r, const std::string &inputHash, const Json
         j["welds"].push_back(std::move(item));
     }
     j["plates"] = {{"maxPlasticStrain", r.maxPlateStrain}, {"maxEquivalentStress", r.maxPlateStress}, {"stressRatio", r.plateStressRatio}};
+    if (!r.plateResults.empty()) {
+        Json items = Json::array();
+        for (const auto &p : r.plateResults) {
+            items.push_back({{"id", p.id}, {"maxEquivalentStress", p.maxEquivalentStress}, {"maxPlasticStrain", p.maxPlasticStrain},
+                             {"stressRatio", p.stressRatio}, {"strainRatio", p.strainRatio}});
+        }
+        j["plates"]["items"] = std::move(items);
+    }
     if (r.concreteBearingRatio > 0.0) {
         j["concrete"] = {{"maxStress", r.maxConcreteStress}, {"peakStress", r.maxConcretePeakStress}, {"bearingRatio", r.concreteBearingRatio}};
     }

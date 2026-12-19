@@ -46,9 +46,10 @@ set_tests_properties(TestCbfemExport PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=off
 if(WIN32)
     add_library(StructuraCbfemApp STATIC
         app/AppArgs.h app/AppArgs.cpp app/LicenseGate.h app/LicenseGate.cpp
-        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp app/FieldMapView.h app/FieldMapView.cpp app/NodeView.h app/NodeView.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp)
-    set_target_properties(StructuraCbfemApp PROPERTIES AUTOMOC ON)
-    target_link_libraries(StructuraCbfemApp PUBLIC StructuraCbfemUi Qt6::Widgets)
+        app/HostRunner.h app/HostRunner.cpp app/PlateDxf.h app/PlateDxf.cpp app/ReportPage.h app/ReportPage.cpp app/ModelPage.h app/ModelPage.cpp app/FieldMapView.h app/FieldMapView.cpp app/NodeView.h app/NodeView.cpp CbfemLauncher.h CbfemLauncher.cpp app/CbfemMainWindow.h app/CbfemMainWindow.cpp app/CbfemIcons.h app/CbfemIcons.cpp app/cbfem_icons.qrc)
+    set_target_properties(StructuraCbfemApp PROPERTIES AUTOMOC ON AUTORCC ON)
+    find_package(Qt6 REQUIRED COMPONENTS Svg)
+    target_link_libraries(StructuraCbfemApp PUBLIC StructuraCbfemUi Qt6::Widgets Qt6::Svg)
     target_include_directories(StructuraCbfemApp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
     # mapa de cor embutido: reaproveita o cbfem_viewer quando ha VTK (BSD-3); sem VTK a aba informa que nao esta disponivel
     if(NOT TARGET cbfem_viewer_lib)

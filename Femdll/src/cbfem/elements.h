@@ -29,6 +29,7 @@ private:
     fem::ShellFrame m_frame;
     fem::Mat24 m_transform;
     ShellEpSection m_section;
+    ShellEpCache m_cache;
     ShellEpState m_committed, m_trial;
     double m_maxPlastic {0.0}, m_maxStress {0.0}, m_maxMembrane {0.0}, m_trialPlastic {0.0}, m_trialStress {0.0}, m_trialMembrane {0.0};
 };

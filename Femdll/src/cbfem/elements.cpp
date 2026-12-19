@@ -9,7 +9,7 @@ namespace cbfem {
 
 ShellElement::ShellElement(const std::array<int, 4> &nodes, const std::array<fem::Vec3, 4> &coordinates, const ShellEpSection &section)
     : m_nodes(nodes), m_frame(fem::shellFrame(coordinates)), m_transform(fem::shellTransform(m_frame)), m_section(section),
-      m_committed(shellEpInitialState(section)), m_trial(m_committed)
+      m_cache(shellEpBuildCache(m_frame, section)), m_committed(shellEpInitialState(section)), m_trial(m_committed)
 {
     for (int node : nodes) {
         for (int d = 0; d < 6; ++d) {
@@ -21,7 +21,7 @@ ShellElement::ShellElement(const std::array<int, 4> &nodes, const std::array<fem
 void ShellElement::evaluate(const Eigen::VectorXd &u, const Stage &, ElementEvaluation &out)
 {
     const fem::Vec24 local = m_transform * u;
-    ShellEpResponse r = shellEpEvaluate(m_frame, m_section, m_committed, local);
+    ShellEpResponse r = shellEpEvaluateCached(m_cache, m_section, m_committed, local);
     out.force = m_transform.transpose() * r.force;
     out.tangent = m_transform.transpose() * r.tangent * m_transform;
     out.converged = r.converged;

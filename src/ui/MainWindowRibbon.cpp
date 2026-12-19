@@ -15,6 +15,7 @@
 #include "viz/SceneController.h"
 #include "app/services/AnalysisService.h"
 #include "app/services/ConnectionService.h"
+#include "app/services/SectionPlacementService.h"
 #include "app/services/SectionPropertiesService.h"
 #include "app/services/ConnectionCatalog.h"
 #include "app/services/ConnectionSolids.h"
@@ -682,6 +683,24 @@ void MainWindow::createRibbon()
                 if (const auto axes = connectionBarAxes(bar)) {
                     info.direction = (*axes)[0];
                     info.depthAxis = (*axes)[1];
+                    const SectionInfo *secInfo = nullptr;
+                    for (const auto &s : std::as_const(m_sections)) {
+                        if (s.uuid == bar.sectionId) {
+                            secInfo = &s;
+                            break;
+                        }
+                    }
+                    Structura::App::ProjectData::MemberPlacement placement;
+                    for (const auto &p : std::as_const(m_extras.placements)) {
+                        if (p.memberId == bar.externalId) {
+                            placement = p;
+                            break;
+                        }
+                    }
+                    const auto offset = Structura::App::Services::SectionPlacementService::axisOffset(secInfo, placement);
+                    for (std::size_t k = 0; k < 3; ++k) {
+                        info.offsetMm[k] = ((*axes)[1][k] * offset.dy + (*axes)[2][k] * offset.dz) * lengthFactor;
+                    }
                 }
                 double a[3] {}, b[3] {};
                 for (const auto &node : m_sceneController->nodeInfos()) {
@@ -729,7 +748,7 @@ void MainWindow::createRibbon()
             }
             return Structura::Cbfem::launchExport(source, selectedNode, this);
         });
-        cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("connection.svg")));
+        cbfemAction->setIcon(Structura::UI::actionIcon(QStringLiteral("cbfem.svg")));
         cbfemAction->setEnabled(cbfemAction->isEnabled() && Structura::App::Edition::kCommercial);   // o modulo e so da Comercial (D9)
 #endif
         calc->addGroup(tr("Ligações e mistas"), {item(m_connectionManagerAction, tr("Gerenciador"), true),

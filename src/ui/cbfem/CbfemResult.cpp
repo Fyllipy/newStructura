@@ -87,6 +87,7 @@ ResultData parseResult(const QJsonObject &root)
     }
     r.utilization = optional(root, "utilization");
     r.loadFactorAtLimit = optional(root, "loadFactorAtLimit");
+    r.alphaCr = optional(root, "alphaCr");
     r.governing = root.value("governing").toObject().value("component").toString();
     r.governingCase = root.value("governingCase").toString();
     r.engine = root.value("engine").toObject().value("core").toString();
@@ -116,6 +117,11 @@ ResultData parseResult(const QJsonObject &root)
     if (root.contains("plates") && root.value("plates").isObject()) {
         const QJsonObject po = root.value("plates").toObject();
         r.plates = PlateSummaryData {po.value("maxPlasticStrain").toDouble(), po.value("maxEquivalentStress").toDouble(), po.value("stressRatio").toDouble()};
+        for (const QJsonValue &iv : po.value("items").toArray()) {
+            const QJsonObject io = iv.toObject();
+            r.plateItems.push_back({io.value("id").toString(), io.value("maxEquivalentStress").toDouble(),
+                                    io.value("maxPlasticStrain").toDouble(), io.value("stressRatio").toDouble(), io.value("strainRatio").toDouble()});
+        }
     }
     for (const QJsonValue &cv : root.value("cases").toArray()) {
         const QJsonObject o = cv.toObject();

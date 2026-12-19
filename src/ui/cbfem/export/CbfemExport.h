@@ -30,6 +30,7 @@ struct ExportMember {
     QMap<QString, double> geometry;        ///< dimensoes da secao em mm, com as chaves do projeto (d, bf, tf, tw...)
     std::array<double, 3> direction {};    ///< unitario, do no exportado para a outra ponta
     std::array<double, 3> depthAxis {};    ///< eixo local y (altura da secao), global
+    std::array<double, 3> offsetMm {};     ///< excentricidade do eixo da secao no no, em mm (global)
     double lengthMm {0.0}, youngMpa {0.0}, fyMpa {0.0}, fuMpa {0.0}, poisson {0.0};
 };
 

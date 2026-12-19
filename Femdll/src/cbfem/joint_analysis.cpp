@@ -271,36 +271,63 @@ double slipRatio(const JointModel &model, const JointFe &fe, const JointFe::Bolt
     }
     const double tension = std::max(0.0, bolt.element->response().tension / bolt.share);
     // Quando ha contato entre as duas chapas ligadas, a tracao externa aplicada e F_parafuso - F_contato_tributario (equilibrio normal).
+    // Atribui cada no de contato ao parafuso protendido mais proximo do mesmo par de chapas (celula tributaria local),
+    // evitando que a compressao da zona comprimida em flexao mascare a perda de aperto na linha tracionada.
     double appliedTension = std::max(0.0, tension - *group->preload);
     if (!group->otherPlate.empty()) {
+        std::vector<std::pair<const JointFe::Bolt *, fem::Vec3>> pairBolts;
+        for (const auto &otherBolt : fe.bolts) {
+            const auto og = std::find_if(model.boltGroups.begin(), model.boltGroups.end(),
+                                         [&](const BoltGroup &bg) { return bg.id == otherBolt.group; });
+            if (og == model.boltGroups.end() || !(og->preload.value_or(0.0) > 0.0)) {
+                continue;
+            }
+            const bool samePair = (og->plate == group->plate && og->otherPlate == group->otherPlate)
+                || (og->plate == group->otherPlate && og->otherPlate == group->plate);
+            if (!samePair) {
+                continue;
+            }
+            const Plate &pl = model.plates[plateIndex(model, og->plate)];
+            const auto [bu, bv] = og->positions[static_cast<std::size_t>(otherBolt.position)];
+            pairBolts.emplace_back(&otherBolt, pl.origin + bu * pl.axisU + bv * pl.axisV);
+        }
         bool hasContact = false;
-        double contactCompression = 0.0;
+        double localContact = 0.0;
         for (std::size_t j = 0; j < fe.contacts.size(); ++j) {
             const Contact &c = model.contacts[static_cast<std::size_t>(fe.contactIndex[j])];
             const bool samePair = (c.plateA == group->plate && c.plateB == group->otherPlate)
                 || (c.plateA == group->otherPlate && c.plateB == group->plate);
-            if (samePair) {
-                hasContact = true;
-                contactCompression += fe.contacts[j]->force();
+            if (!samePair) {
+                continue;
+            }
+            hasContact = true;
+            const double cf = fe.contacts[j]->force();
+            if (!(cf > 0.0) || pairBolts.empty()) {
+                continue;
+            }
+            const fem::Vec3 &cpos = fe.mesh.nodes[static_cast<std::size_t>(fe.contactNode[j])];
+            double bestDist2 = 1e300;
+            for (const auto &[pb, bpos] : pairBolts) {
+                bestDist2 = std::min(bestDist2, (cpos - bpos).squaredNorm());
+            }
+            // Empates equidistantes repartem a forca proporcionalmente ao share (preserva simetria exata)
+            double tieShare = 0.0;
+            bool mine = false;
+            const double tol = 1e-6 * std::max(bestDist2, 1.0);
+            for (const auto &[pb, bpos] : pairBolts) {
+                if ((cpos - bpos).squaredNorm() <= bestDist2 + tol) {
+                    tieShare += pb->share;
+                    if (pb == &bolt) {
+                        mine = true;
+                    }
+                }
+            }
+            if (mine && tieShare > 0.0) {
+                localContact += cf * (bolt.share / tieShare);
             }
         }
         if (hasContact) {
-            double totalShare = 0.0;
-            for (const auto &otherBolt : fe.bolts) {
-                const auto og = std::find_if(model.boltGroups.begin(), model.boltGroups.end(),
-                                             [&](const BoltGroup &bg) { return bg.id == otherBolt.group; });
-                if (og == model.boltGroups.end() || !(og->preload.value_or(0.0) > 0.0)) {
-                    continue;
-                }
-                const bool samePair = (og->plate == group->plate && og->otherPlate == group->otherPlate)
-                    || (og->plate == group->otherPlate && og->otherPlate == group->plate);
-                if (samePair) {
-                    totalShare += otherBolt.share;
-                }
-            }
-            if (totalShare > 0.0) {
-                appliedTension = std::max(0.0, tension - contactCompression / totalShare);
-            }
+            appliedTension = std::max(0.0, tension - localContact / bolt.share);
         }
     }
     const double ks = group->slipFactor.value_or(1.0);
@@ -1430,17 +1457,36 @@ static JointResult analyzeLoadCase(const JointModel &model, const JointStepCallb
         }
         out.curve.push_back(point);
         double plateStress = 0.0, plateStressRatio = 0.0;
+        std::vector<JointPlateResult> perPlate;
+        perPlate.reserve(model.plates.size());
+        for (const auto &p : model.plates) {
+            perPlate.push_back({p.id, 0.0, 0.0, 0.0, 0.0});
+        }
+        const double sLim = model.criterion.strainLimit ? *model.criterion.strainLimit : 0.05;
         for (std::size_t e = 0; e < fe.shells.size(); ++e) {
             const double vm = fe.shells[e]->maxEquivalentStress();
+            const double ep = fe.shells[e]->maxEquivalentPlasticStrain();
             plateStress = std::max(plateStress, vm);
             const double fyDesign = fe.shells[e]->section().material.yield;
+            const double sr = fyDesign > 0.0 ? vm / fyDesign : 0.0;
             if (fyDesign > 0.0) {
-                plateStressRatio = std::max(plateStressRatio, vm / fyDesign);
+                plateStressRatio = std::max(plateStressRatio, sr);
+            }
+            if (e < fe.mesh.quadPlate.size()) {
+                const int pi = fe.mesh.quadPlate[e];
+                if (pi >= 0 && static_cast<std::size_t>(pi) < perPlate.size()) {
+                    JointPlateResult &pr = perPlate[static_cast<std::size_t>(pi)];
+                    pr.maxEquivalentStress = std::max(pr.maxEquivalentStress, vm);
+                    pr.maxPlasticStrain = std::max(pr.maxPlasticStrain, ep);
+                    pr.stressRatio = std::max(pr.stressRatio, sr);
+                    pr.strainRatio = sLim > 0.0 ? std::max(pr.strainRatio, ep / sLim) : 0.0;
+                }
             }
         }
         out.maxPlateStrain = plateStrain;
         out.maxPlateStress = plateStress;
         out.plateStressRatio = plateStressRatio;
+        out.plateResults = std::move(perPlate);
         const ConcreteState cs = concreteState();
         out.maxConcreteStress = cs.maxStress;
         out.maxConcretePeakStress = cs.maxPeakStress;
@@ -1714,6 +1760,7 @@ JointResult analyzeJoint(const JointModel &model, const JointStepCallback &onSte
         r.maxPlateStrain = each[c].maxPlateStrain;
         r.maxPlateStress = each[c].maxPlateStress;
         r.plateStressRatio = each[c].plateStressRatio;
+        r.plateResults = each[c].plateResults;
         r.maxConcreteStress = each[c].maxConcreteStress;
         r.maxConcretePeakStress = each[c].maxConcretePeakStress;
         r.concreteBearingRatio = each[c].concreteBearingRatio;

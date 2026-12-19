@@ -33,6 +33,7 @@ public:
 
 signals:
     void progress(int step, double loadFactor);
+    void statusUpdated(int percent, const QString &stage, const QString &detail);
     void finished(HostRunner::Outcome outcome, int exitCode);
 
 private:

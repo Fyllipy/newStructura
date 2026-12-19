@@ -2,6 +2,7 @@
 // selo, rigidez e CSV, falhas com codigo, HostRunner com Job Object (cancelar, tempo limite, token so por stdin) e captura de imagem com tolerancia.
 #include <memory>
 #include "AppArgs.h"
+#include "CbfemIcons.h"
 #include "CbfemLauncher.h"
 #include "CbfemMainWindow.h"
 #include "FieldMapView.h"
@@ -117,6 +118,19 @@ class TestCbfemApp : public QObject
 {
     Q_OBJECT
 private slots:
+    /// Os icones do modulo vem do recurso embutido: o ribbon, as tipologias e a janela usam estes nomes.
+    void iconsLoad()
+    {
+        for (const char *name : {"cbfem", "cbfem-node", "cbfem-blank", "cbfem-open", "cbfem-endplate", "cbfem-splice", "cbfem-columnbase",
+                                 "cbfem-gusset", "cbfem-doubleangle", "cbfem-tstub", "cbfem-plate", "cbfem-bolts", "cbfem-weld", "cbfem-calculate",
+                                 "cbfem-stress", "cbfem-rigidity"}) {
+            const QIcon icon = Structura::Cbfem::cbfemIcon(QString::fromLatin1(name));
+            QVERIFY2(!icon.isNull() && !icon.pixmap(24, 24).toImage().isNull(), name);
+        }
+        QVERIFY(Structura::Cbfem::cbfemIcon(QStringLiteral("cbfem-inexistente")).isNull());
+        QCOMPARE(Structura::Cbfem::cbfemIconNameForCommand(QStringLiteral("Forças nos\nparafusos")), QStringLiteral("cbfem-boltforce"));
+        QVERIFY(Structura::Cbfem::cbfemIconNameForCommand(QStringLiteral("Texto qualquer")).isEmpty());
+    }
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
     // Adendo 19, item 4: o limite de tempo do calculo e configuracao do app, guardada entre execucoes e enviada ao host
@@ -782,6 +796,66 @@ private slots:
         QVERIFY2(window.modelPage()->problems().contains(QString::fromUtf8("barra 12: tipologia ainda sem cálculo")), qPrintable(window.modelPage()->problems()));
         window.chooseTypology(0);
         QVERIFY(window.modelPage()->generateButton()->isEnabled());
+    }
+
+    void catalogCategoriesAndBlankNode()
+    {
+        QJsonObject root = QJsonDocument::fromJson(nodeFile()).object();
+        QJsonObject source = root["source"].toObject();
+        const auto option = [](int type, int baseType, const QString &name, const QString &group) {
+            return QJsonObject {{"connectionId", 0}, {"memberId", 12}, {"atEnd", false}, {"type", type}, {"baseType", baseType}, {"typeName", name},
+                                {"group", group}, {"values", QJsonObject {{"plateT", 12.0}, {"db", 20.0}}}, {"parts", QJsonArray {"PL 12 x 160 x 260"}},
+                                {"trimMm", 20.0}, {"mesh", QJsonObject {{"points", QJsonArray {0, 0, 0, 100, 0, 0, 0, 100, 0}}, {"triangles", QJsonArray {0, 1, 2}}, {"colors", QJsonArray {200, 120, 20}}}}};
+        };
+        source["options"] = QJsonArray {option(0, 0, "Tala de alma", "Cisalhamento"),
+                                        option(7, 7, "Chapa de topo", "Momento")};
+        root["source"] = source;
+        QTemporaryDir dir;
+        QFile f(dir.filePath("no36.cbfem.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QJsonDocument(root).toJson());
+        f.close();
+
+        CbfemMainWindow window(parseAppArgs({}), LicenseGate::fromStdinText(tokenJson()));
+        QVERIFY(window.modelPage()->setGeneratorExecutable(fakeHost()));
+        QVERIFY(window.openModel(f.fileName()));
+
+        // 1. Cardapio catalogado por tipos: "Todas", "Cisalhamento", "Momento"
+        QStringList cats;
+        for (int i = 0; i < window.galleryCategories()->count(); ++i) {
+            cats << window.galleryCategories()->item(i)->text();
+        }
+        QCOMPARE(cats, QStringList({"Todas", "Cisalhamento", "Momento"}));
+        window.filterGalleryByCategory(QStringLiteral("Cisalhamento"));
+        QVERIFY(!window.gallery()->item(0)->isHidden());
+        QVERIFY(window.gallery()->item(1)->isHidden());
+        window.filterGalleryByCategory(QStringLiteral("Momento"));
+        QVERIFY(window.gallery()->item(0)->isHidden());
+        QVERIFY(!window.gallery()->item(1)->isHidden());
+        window.filterGalleryByCategory(QStringLiteral("Todas"));
+        QVERIFY(!window.gallery()->item(0)->isHidden());
+        QVERIFY(!window.gallery()->item(1)->isHidden());
+
+        // 2. Modelo ja aparece pronto ao abrir o CBFEM com a ligacao do cardapio
+        QVERIFY(window.modelPath().endsWith(QStringLiteral("input.json")));
+        QVERIFY(window.calculateButton()->isEnabled());
+        QVERIFY(window.modelPage()->problems().contains(QString::fromUtf8("Nó inteiro automático")));
+
+        // 3. Ligacao em branco: mostra apenas as barras que chegam ao no
+        NodeView only;
+        only.setMembers(source["members"].toArray());
+        window.chooseBlankNode();
+        QCOMPARE(window.nodeView()->faceCount(), only.faceCount());
+        QVERIFY(!window.modelPage()->generateButton()->isEnabled());
+        QVERIFY(!window.calculateButton()->isEnabled());
+        QVERIFY(window.modelPage()->problems().contains(QString::fromUtf8("Ligação em branco")));
+        QVERIFY(window.modelTree()->findItems(QString::fromUtf8("ligação em branco"), Qt::MatchContains | Qt::MatchRecursive).size() == 1);
+
+        // 4. Escolher novamente no cardapio gera o modelo pronto de novo
+        window.chooseTypology(1);
+        QVERIFY(window.modelPage()->generateButton()->isEnabled());
+        QVERIFY(window.calculateButton()->isEnabled());
+        QVERIFY(window.nodeView()->faceCount() != only.faceCount());
     }
 
     void nodePrefill()

@@ -39,6 +39,14 @@ struct JointWeldResult {
     double stressRatio {0.0};           ///< razao plastica do cordao sob forca e momento combinados (EN 1993-1-1, 6.2.9.1 e EN 1993-1-8, 4.5.3.2)
 };
 
+struct JointPlateResult {
+    std::string id;
+    double maxEquivalentStress {0.0};   ///< tensao equivalente de von Mises maxima na chapa (MPa)
+    double maxPlasticStrain {0.0};      ///< deformacao plastica equivalente maxima na chapa
+    double stressRatio {0.0};           ///< max(sigma_vm / (fy / gama_chapa))
+    double strainRatio {0.0};           ///< maxPlasticStrain / strainLimit
+};
+
 enum class JointStatus { Ok, Unverifiable, Failed };
 
 /// Resultado de um caso de carga. O JointResult repete, no topo, o do caso de maior aproveitamento.
@@ -61,6 +69,7 @@ struct JointCaseResult {
     double alphaCr {0.0};   ///< fator critico da flambagem linear sobre as cargas; 0 = nao calculado ou sem compressao
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
+    std::vector<JointPlateResult> plateResults;
     RigidityResult rigidity;   ///< curva momento-rotacao, quando o caso tem momento
 };
 
@@ -99,6 +108,7 @@ struct JointResult {
     std::vector<JointCurvePoint> curve;
     std::vector<JointBoltResult> bolts;
     std::vector<JointWeldResult> welds;
+    std::vector<JointPlateResult> plateResults;
     std::vector<std::string> assumptions, warnings;
     std::size_t elements {0}, dofs {0};
     AnalysisResult solver;

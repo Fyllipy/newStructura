@@ -22,8 +22,13 @@ public:
     void setMembers(const QJsonArray &members, const QJsonObject &option = {});
     /// O no inteiro: todas as ligacoes escolhidas ao mesmo tempo, cada barra com o seu recuo e os seus recortes.
     void setMembers(const QJsonArray &members, const QJsonArray &options);
+    /// Esforcos da combinacao ativa (`loadCases[k].members`): desenha setas coloridas na ponta das barras.
+    void setLoads(const QJsonArray &memberLoads);
+    /// Define qual barra e o apoio (base) para desenhar o simbolo visual de engaste na extremidade.
+    void setBearingMember(int memberId);
     [[nodiscard]] int memberCount() const { return m_count; }
     [[nodiscard]] int faceCount() const { return static_cast<int>(m_faces.size()); }
+    [[nodiscard]] int arrowCount() const { return static_cast<int>(m_arrows.size()); }
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -38,12 +43,28 @@ private:
         QColor color;   ///< das pecas da ligacao; invalida = perfil
     };
     void addTriangle(const Point &a, const Point &b, const Point &c, const QColor &color, int depth);
+    void rebuildArrows();
     struct Label {
         Point at;
         QString text;
     };
+    struct MemberEnd {
+        int id {0};
+        Point tip {};
+        Point x {}, y {}, z {};
+    };
+    struct ForceArrow {
+        Point from {}, to {};
+        QColor color;
+        QString label;
+        bool isMoment {false};
+    };
     std::vector<Face> m_faces;
     std::vector<Label> m_labels;
+    std::vector<MemberEnd> m_memberEnds;
+    QJsonArray m_loads;
+    std::vector<ForceArrow> m_arrows;
+    int m_bearingMemberId {-1};
     double m_extent {1.0}, m_azimuth {-35.0}, m_elevation {22.0}, m_zoom {1.0};
     int m_count {0};
     QPointF m_press;

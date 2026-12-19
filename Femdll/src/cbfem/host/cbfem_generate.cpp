@@ -26,8 +26,10 @@ int main(int argc, char **argv)
         fs::remove(job / "input.json");
         fs::remove(job / "problems.json");
         std::ifstream in(job / "request.json", std::ios::binary);
-        if (!in || fs::file_size(job / "request.json") > 1024 * 1024) {
+        if (!in || fs::file_size(job / "request.json") > 32ULL * 1024ULL * 1024ULL) {
             std::cerr << "request.json nao encontrado ou grande demais\n";
+            std::ofstream(job / "problems.json", std::ios::binary)
+                << nlohmann::json {{"problems", {"request.json nao encontrado ou grande demais"}}}.dump(1);
             return 2;
         }
         const nlohmann::json request = nlohmann::json::parse(in);
@@ -41,6 +43,8 @@ int main(int argc, char **argv)
         return 0;
     } catch (const std::exception &e) {
         std::cerr << "erro: " << e.what() << "\n";
+        std::ofstream(job / "problems.json", std::ios::binary)
+            << nlohmann::json {{"problems", {std::string("erro interno do gerador: ") + e.what()}}}.dump(1);
         return 2;
     }
 }

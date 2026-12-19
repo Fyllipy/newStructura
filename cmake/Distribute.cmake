@@ -33,10 +33,17 @@ endforeach()
 
 # Exemplos, documentacao e README sao internos: nao vao para o cliente.
 
-# Modulo CBFEM (D9): o host so vai na edicao Comercial. O hash entra no manifesto assinado junto com o resto da pasta.
+# Modulo CBFEM (D9): o host e os auxiliares (cbfem_generate, cbfem_memorial, cbfem_app) so vao na edicao Comercial.
 if (DEFINED EDITION AND EDITION STREQUAL "COMMERCIAL" AND DEFINED CBFEM_HOST AND NOT "${CBFEM_HOST}" STREQUAL "" AND EXISTS "${CBFEM_HOST}")
     file(COPY "${CBFEM_HOST}" DESTINATION "${DIST_DIR}/cbfem")
-    message(STATUS "cbfem_host.exe incluido (edicao COMMERCIAL)")
+    file(COPY "${CBFEM_HOST}" DESTINATION "${DIST_DIR}")
+    get_filename_component(_cbfem_dir "${CBFEM_HOST}" DIRECTORY)
+    foreach (_aux IN ITEMS cbfem_generate.exe cbfem_memorial.exe cbfem_app.exe)
+        if (EXISTS "${_cbfem_dir}/${_aux}")
+            file(COPY "${_cbfem_dir}/${_aux}" DESTINATION "${DIST_DIR}")
+        endif()
+    endforeach()
+    message(STATUS "modulo CBFEM incluido (edicao COMMERCIAL)")
 endif()
 
 # Marco M5: Distribuicao de solvers protegidos (.enc exclusivamente)

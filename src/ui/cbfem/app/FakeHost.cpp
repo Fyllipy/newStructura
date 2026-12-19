@@ -32,9 +32,10 @@ int wmain(int argc, wchar_t **argv)
         std::ifstream in(folder + L"\\request.json");
         if (in) {
             const std::string request((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            if (request.find("\"w\":100") != std::string::npos && request.find("\"h\":50.5") != std::string::npos) {
+            if ((request.find("\"w\":100") != std::string::npos && request.find("\"h\":50.5") != std::string::npos)
+                || request.find("\"template\":\"node\"") != std::string::npos) {
                 std::ofstream(folder + L"\\input.json")
-                    << R"({"schema":"structura.cbfem.input","version":3,"plates":[{"id":"p","width":100,"height":50.5,"thickness":8,"holes":[{"u":20,"v":20,"diameter":10}]}]})";
+                    << R"({"schema":"structura.cbfem.input","version":3,"typology":"node","plates":[{"id":"p","width":100,"height":50.5,"thickness":8,"holes":[{"u":20,"v":20,"diameter":10}]}]})";
                 return 0;
             }
             std::ofstream(folder + L"\\problems.json") << R"({"problems":["a.w: FALTA INFORMAR"]})";

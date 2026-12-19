@@ -122,11 +122,40 @@ void HostRunner::onReadyRead()
         const QByteArray line = m_buffer.left(newline);
         m_buffer.remove(0, newline + 1);
         const QJsonObject o = QJsonDocument::fromJson(line).object();
-        if (o.value(QLatin1String("phase")).toString() == QLatin1String("solve")) {
+        const QString phase = o.value(QLatin1String("phase")).toString();
+        if (phase.isEmpty()) {
+            continue;
+        }
+        int pct = o.contains(QLatin1String("percent")) ? qBound(0, o.value(QLatin1String("percent")).toInt(), 100) : -1;
+        QString stage = o.value(QLatin1String("stage")).toString();
+        QString detail = o.value(QLatin1String("detail")).toString();
+        if (phase == QLatin1String("solve")) {
             m_step = o.value(QLatin1String("step")).toInt();
             m_loadFactor = o.value(QLatin1String("loadFactor")).toDouble();
             emit progress(m_step, m_loadFactor);
+            if (pct < 0) {
+                pct = qBound(15, 15 + m_step * 5, 90);
+            }
+            if (stage.isEmpty()) {
+                stage = QStringLiteral("Resolvendo análise não linear");
+            }
+            if (detail.isEmpty()) {
+                detail = QStringLiteral("Passo %1 · fator de carga %2").arg(m_step).arg(m_loadFactor, 0, 'f', 4);
+            }
+        } else if (phase == QLatin1String("start")) {
+            if (pct < 0) pct = 5;
+            if (stage.isEmpty()) stage = QStringLiteral("Preparando modelo");
+        } else if (phase == QLatin1String("mesh")) {
+            if (pct < 0) pct = 12;
+            if (stage.isEmpty()) stage = QStringLiteral("Gerando malha");
+        } else if (phase == QLatin1String("write")) {
+            if (pct < 0) pct = 95;
+            if (stage.isEmpty()) stage = QStringLiteral("Gravando resultados");
+        } else if (phase == QLatin1String("done")) {
+            if (pct < 0) pct = 100;
+            if (stage.isEmpty()) stage = QStringLiteral("Concluído");
         }
+        emit statusUpdated(std::max(0, pct), stage, detail);
     }
 }
 

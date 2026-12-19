@@ -109,7 +109,7 @@ public:
                 }
             }
         }
-        r.usedLu = s.linearSolver == LinearSolver::Lu || (s.linearSolver == LinearSolver::Auto && !symmetric);
+        r.usedLu = (s.linearSolver == LinearSolver::Lu);
         return true;
     }
 
@@ -152,12 +152,18 @@ public:
                     }
                     for (int j = 0; j < size; ++j) {
                         const double entry = evaluation.tangent(i, j);
+                        if (entry == 0.0) {
+                            continue;
+                        }
                         forEachIndependent(dofs[j], [&](int columnDof, double columnWeight) {
                             const int column = map[columnDof];
                             const double value = rowWeight * columnWeight * entry;
+                            if (value == 0.0) {
+                                return;
+                            }
                             if (column >= 0) {
                                 triplets.emplace_back(row, column, value);
-                            } else if (value != 0.0) {
+                            } else {
                                 coupling.emplace_back(row, columnDof, value);
                             }
                         });
@@ -214,15 +220,18 @@ public:
         }
     }
 
-    /// Verdadeiro se `k` tem o padrao de nao zeros ja analisado; senao guarda o novo padrao.
+    /// Verdadeiro se `k` tem o padrao de nao zeros ja analisado; senao guarda o novo padrao (sem alocar no caminho rapido).
     bool samePattern(const Eigen::SparseMatrix<double> &k)
     {
-        const std::vector<int> outer(k.outerIndexPtr(), k.outerIndexPtr() + k.outerSize() + 1), inner(k.innerIndexPtr(), k.innerIndexPtr() + k.nonZeros());
-        if (outer == patternOuter && inner == patternInner) {
+        const std::size_t outerLen = static_cast<std::size_t>(k.outerSize() + 1);
+        const std::size_t innerLen = static_cast<std::size_t>(k.nonZeros());
+        if (patternOuter.size() == outerLen && patternInner.size() == innerLen
+            && std::equal(patternOuter.begin(), patternOuter.end(), k.outerIndexPtr())
+            && std::equal(patternInner.begin(), patternInner.end(), k.innerIndexPtr())) {
             return true;
         }
-        patternOuter = outer;
-        patternInner = inner;
+        patternOuter.assign(k.outerIndexPtr(), k.outerIndexPtr() + outerLen);
+        patternInner.assign(k.innerIndexPtr(), k.innerIndexPtr() + innerLen);
         return false;
     }
 
@@ -240,6 +249,31 @@ public:
         Eigen::SparseMatrix<double> k(free, free);
         k.setFromTriplets(triplets.begin(), triplets.end());
         bool ok = false;
+        if (!r.usedLu) {
+            Eigen::SparseMatrix<double> kSym;
+            const Eigen::SparseMatrix<double> *mat = &k;
+            if (!symmetric) {
+                kSym = 0.5 * (k + Eigen::SparseMatrix<double>(k.transpose()));
+                mat = &kSym;
+            }
+            if (!samePattern(*mat)) {
+                ldlt.analyzePattern(*mat);
+            }
+            ldlt.factorize(*mat);
+            if (ldlt.info() == Eigen::Success) {
+                x = ldlt.solve(first);
+                if (second) {
+                    *y = ldlt.solve(*second);
+                }
+                ok = x.allFinite() && (!second || y->allFinite());
+            }
+            if (!ok && s.linearSolver == LinearSolver::Auto) {
+                // Fallback automatico para SparseLU se LDLT nao fatorar (ex.: tangente indefinida/nao simetrica severa)
+                r.usedLu = true;
+                patternOuter.clear();
+                patternInner.clear();
+            }
+        }
         if (r.usedLu) {
             if (!samePattern(k)) {   // a analise simbolica so e refeita quando o padrao muda
                 lu.analyzePattern(k);
@@ -249,22 +283,6 @@ public:
                 x = lu.solve(first);
                 if (second) {
                     *y = lu.solve(*second);
-                }
-                ok = true;
-            }
-        } else {
-            if (!symmetric) {
-                const Eigen::SparseMatrix<double> transposed = k.transpose();
-                k = 0.5 * (k + transposed);
-            }
-            if (!samePattern(k)) {
-                ldlt.analyzePattern(k);
-            }
-            ldlt.factorize(k);
-            if (ldlt.info() == Eigen::Success) {
-                x = ldlt.solve(first);
-                if (second) {
-                    *y = ldlt.solve(*second);
                 }
                 ok = true;
             }

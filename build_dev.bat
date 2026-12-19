@@ -63,7 +63,9 @@ echo VTK: !VTK_PATH!
 
 echo.
 echo [1/3] Configurando CMake ^(build-dev^)...
-cmake -B build-dev -S . -DSTRUCTURA_EDITION=COMMERCIAL -DCMAKE_BUILD_TYPE=%CONFIG% -DSTRUCTURA_DEV_BUILD=ON "-DCMAKE_PREFIX_PATH=!QT_PREFIX!" "-DVTK_DIR=!VTK_PATH!" "-DSTRUCTURA_DIST_DIR=%CD%\dist-dev\Structura-Metalicas"
+set "CBFEM_HOST_ARG="
+if exist "%CD%\Femdll\build\bin\%CONFIG%\cbfem_host.exe" set "CBFEM_HOST_ARG=-DSTRUCTURA_CBFEM_HOST=%CD%\Femdll\build\bin\%CONFIG%\cbfem_host.exe"
+cmake -B build-dev -S . -DSTRUCTURA_EDITION=COMMERCIAL -DCMAKE_BUILD_TYPE=%CONFIG% -DSTRUCTURA_DEV_BUILD=ON -DSTRUCTURA_CBFEM_UI=ON %CBFEM_HOST_ARG% "-DCMAKE_PREFIX_PATH=!QT_PREFIX!" "-DVTK_DIR=!VTK_PATH!" "-DSTRUCTURA_DIST_DIR=%CD%\dist-dev\Structura-Metalicas"
 if errorlevel 1 (
     echo [ERRO] Falha na configuracao do CMake.
     exit /b 1
@@ -71,10 +73,14 @@ if errorlevel 1 (
 
 echo.
 echo [2/3] Compilando...
-cmake --build build-dev --config %CONFIG% --target StructuraRibbon3D
+cmake --build build-dev --config %CONFIG% --target StructuraRibbon3D cbfem_app
 if errorlevel 1 (
     echo [ERRO] Falha na compilacao.
     exit /b 1
+)
+if exist "build-dev\src\ui\cbfem\%CONFIG%\cbfem_app.exe" copy /Y "build-dev\src\ui\cbfem\%CONFIG%\cbfem_app.exe" "dist-dev\Structura-Metalicas\cbfem_app.exe" >nul
+for %%E in (cbfem_generate.exe cbfem_host.exe cbfem_memorial.exe) do (
+    if exist "Femdll\build\bin\%CONFIG%\%%E" copy /Y "Femdll\build\bin\%CONFIG%\%%E" "dist-dev\Structura-Metalicas\%%E" >nul
 )
 
 echo.

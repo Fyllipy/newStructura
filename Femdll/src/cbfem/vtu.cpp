@@ -46,7 +46,7 @@ bool writeVtu(const std::string &path, const JointModel &model, const JointFe &f
     }
     std::vector<std::int64_t> connectivity, offsets;
     std::vector<std::uint8_t> types;
-    std::vector<double> mises, plastic, membrane, pressure, utilization, force;
+    std::vector<double> mises, plastic, membrane, pressure, utilization, force, thickness;
     std::vector<std::int32_t> componentId, componentKind;
     const auto cell = [&](std::initializer_list<std::int64_t> nodes, std::uint8_t type, int id, int kind) {
         connectivity.insert(connectivity.end(), nodes);
@@ -77,6 +77,10 @@ bool writeVtu(const std::string &path, const JointModel &model, const JointFe &f
         pressure.push_back(0.25 * (nodePressure[q[0]] + nodePressure[q[1]] + nodePressure[q[2]] + nodePressure[q[3]]));
         utilization.push_back(shell.maxEquivalentPlasticStrain() / strainLimit);
         force.push_back(0.0);
+        const int pi = mesh.quadPlate[e];
+        thickness.push_back(pi >= 0 && static_cast<std::size_t>(pi) < model.plates.size() && model.plates[static_cast<std::size_t>(pi)].thickness
+                                ? *model.plates[static_cast<std::size_t>(pi)].thickness
+                                : 0.0);
     }
     const auto line = [&](double value, double use) {
         mises.push_back(0.0);
@@ -85,6 +89,7 @@ bool writeVtu(const std::string &path, const JointModel &model, const JointFe &f
         pressure.push_back(0.0);
         force.push_back(value);
         utilization.push_back(use);
+        thickness.push_back(0.0);
     };
     // parafusos e soldas como celulas de linha; o parafuso ganha um no proprio na outra ponta
     for (std::size_t b = 0; b < fe.bolts.size(); ++b) {
@@ -131,7 +136,8 @@ bool writeVtu(const std::string &path, const JointModel &model, const JointFe &f
     xml << appended.array("Float64", "vonMisesMax", 1, mises) << appended.array("Float64", "equivalentPlasticStrain", 1, plastic)
         << appended.array("Float64", "principalMembraneStrain", 1, membrane) << appended.array("Float64", "contactPressure", 1, pressure)
         << appended.array("Float64", "utilization", 1, utilization) << appended.array("Float64", "connectorForce", 1, force)
-        << appended.array("Int32", "componentId", 1, componentId) << appended.array("Int32", "componentKind", 1, componentKind);
+        << appended.array("Int32", "componentId", 1, componentId) << appended.array("Int32", "componentKind", 1, componentKind)
+        << appended.array("Float64", "componentThickness", 1, thickness);
     xml << "</CellData>\n<Points>\n" << appended.array("Float64", "points", 3, points) << "</Points>\n<Cells>\n"
         << appended.array("Int64", "connectivity", 1, connectivity) << appended.array("Int64", "offsets", 1, offsets)
         << appended.array("UInt8", "types", 1, types) << "</Cells>\n</Piece>\n</UnstructuredGrid>\n<AppendedData encoding=\"raw\">\n_";

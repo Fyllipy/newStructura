@@ -1,4 +1,5 @@
 #include "CbfemMainWindow.h"
+#include "CbfemIcons.h"
 #include "PlateDxf.h"
 #include "ui/DesignColors.h"
 
@@ -11,6 +12,9 @@
 #include <QHBoxLayout>
 #include <QComboBox>
 #include <QDate>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -19,6 +23,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QJsonArray>
@@ -43,8 +48,9 @@ const char *const kStyle =
     "QPushButton:hover:!disabled{background:#dcecf7;} QPushButton:disabled{color:#9aa5b3;}"
     "QPushButton[primary=\"true\"]{background:#0d7fb9;border-color:#0d7fb9;color:white;}"
     "QPushButton[primary=\"true\"]:hover:!disabled{background:#0a6a9b;} QPushButton[primary=\"true\"]:disabled{background:#a9bccb;border-color:#a9bccb;color:white;}"
-    "QPushButton[ribbon=\"true\"]{border:0;background:transparent;font-weight:500;min-height:38px;padding:2px 8px;}"
-    "QPushButton[ribbon=\"true\"]:hover:!disabled{background:#dcecf7;}"
+    "QToolButton[ribbon=\"true\"]{border:0;border-radius:4px;background:transparent;font-weight:500;font-size:12px;min-width:56px;padding:3px 8px 2px 8px;}"
+    "QToolButton[ribbon=\"true\"]:hover:!disabled{background:#dcecf7;} QToolButton[ribbon=\"true\"]:pressed{background:#c4dff0;}"
+    "QToolButton[ribbon=\"true\"]:disabled{color:#9aa5b3;}"
     "QFrame#card,QWidget#side{background:white;border:1px solid #cbd4e2;border-radius:3px;}"
     "QLabel#cardTitle{background:#0d7fb9;color:white;font-weight:700;padding:6px 10px;}"
     "QLabel#section{color:#0a6a9b;font-weight:700;border-bottom:1px solid #cbd4e2;padding-bottom:2px;}"
@@ -70,14 +76,27 @@ QPushButton *primary(const QString &text)
 {
     auto *button = new QPushButton(text);
     button->setProperty("primary", true);
+    if (text == QLatin1String("Calcular")) {
+        button->setIcon(cbfemIcon(QStringLiteral("cbfem-calculate"), Qt::white, Qt::white));
+        button->setIconSize(QSize(20, 20));
+    }
     return button;
 }
 
 /// Botao da faixa de comandos; com `why` fica desligado e diz o motivo.
-QPushButton *command(const QString &text, const QString &why = {})
+QToolButton *command(const QString &text, const QString &why = {})
 {
-    auto *button = new QPushButton(text);
+    auto *button = new QToolButton;
+    button->setText(text);
     button->setProperty("ribbon", true);
+    button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    button->setAutoRaise(true);
+    button->setMinimumHeight(68);   // altura uniforme: com 1 ou 2 linhas de texto os botoes e os titulos dos grupos alinham
+    const QString iconName = cbfemIconNameForCommand(text);
+    if (!iconName.isEmpty()) {
+        button->setIcon(cbfemIcon(iconName));
+        button->setIconSize(QSize(26, 26));
+    }
     if (!why.isEmpty()) {
         button->setEnabled(false);
         button->setToolTip(why);
@@ -118,7 +137,7 @@ QWidget *ribbon(const QList<std::pair<QString, QList<QWidget *>>> &groups)
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setFixedHeight(84);
+    scroll->setFixedHeight(100);
     return scroll;
 }
 
@@ -177,16 +196,77 @@ QJsonArray readRecent()
 
 ProgressDialog::ProgressDialog(QWidget *parent) : QDialog(parent)
 {
-    setWindowTitle(QStringLiteral("Calculando…"));
+    setWindowTitle(QStringLiteral("Calculando ligação CBFEM…"));
     setModal(true);
+    setMinimumWidth(480);
     auto *layout = new QVBoxLayout(this);
+    auto *header = new QHBoxLayout;
     m_text = new QLabel(QStringLiteral("Preparando o cálculo…"));
+    m_text->setStyleSheet(QStringLiteral("font-weight:700;"));
+    m_percentLabel = new QLabel(QStringLiteral("0 %"));
+    m_percentLabel->setStyleSheet(QStringLiteral("font-weight:700;color:#0a6a9b;"));
+    m_percentLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    header->addWidget(m_text, 1);
+    header->addWidget(m_percentLabel);
+    layout->addLayout(header);
+
     m_bar = new QProgressBar;
-    m_bar->setRange(0, 0);   // sem total conhecido: a barra corre
-    m_cancel = new QPushButton(QStringLiteral("Cancelar"));
-    layout->addWidget(m_text);
+    m_bar->setRange(0, 100);
+    m_bar->setValue(0);
+    m_bar->setTextVisible(true);
+    m_bar->setFormat(QStringLiteral("%p%"));
+    m_bar->setMaximumHeight(18);
     layout->addWidget(m_bar);
-    layout->addWidget(m_cancel);
+
+    m_elapsedLabel = new QLabel(QStringLiteral("Tempo decorrido: 00:00"));
+    m_elapsedLabel->setObjectName(QStringLiteral("muted"));
+    layout->addWidget(m_elapsedLabel);
+
+    auto *logTitle = new QLabel(QStringLiteral("Detalhes do cálculo:"));
+    logTitle->setObjectName(QStringLiteral("section"));
+    layout->addWidget(logTitle);
+
+    m_log = new QPlainTextEdit;
+    m_log->setReadOnly(true);
+    m_log->setMinimumHeight(150);
+    m_log->setMaximumBlockCount(400);
+    layout->addWidget(m_log, 1);
+
+    auto *buttons = new QHBoxLayout;
+    buttons->addStretch(1);
+    m_cancel = new QPushButton(QStringLiteral("Cancelar"));
+    buttons->addWidget(m_cancel);
+    layout->addLayout(buttons);
+
+    m_clock = new QTimer(this);
+    m_clock->setInterval(1000);
+    connect(m_clock, &QTimer::timeout, this, &ProgressDialog::refreshElapsed);
+}
+
+void ProgressDialog::reset(const QString &initialDetail)
+{
+    m_bar->setRange(0, 100);
+    m_bar->setValue(0);
+    m_percentLabel->setText(QStringLiteral("0 %"));
+    m_text->setText(QStringLiteral("Iniciando motor CBFEM…"));
+    m_elapsedLabel->setText(QStringLiteral("Tempo decorrido: 00:00"));
+    m_log->clear();
+    m_elapsed.start();
+    m_clock->start();
+    if (!initialDetail.isEmpty()) {
+        m_log->appendPlainText(QStringLiteral("[00:00] ") + initialDetail);
+    }
+}
+
+void ProgressDialog::refreshElapsed()
+{
+    if (!m_elapsed.isValid()) {
+        return;
+    }
+    const qint64 secs = m_elapsed.elapsed() / 1000;
+    m_elapsedLabel->setText(QStringLiteral("Tempo decorrido: %1:%2")
+                                .arg(secs / 60, 2, 10, QLatin1Char('0'))
+                                .arg(secs % 60, 2, 10, QLatin1Char('0')));
 }
 
 void ProgressDialog::setProgress(int step, double loadFactor)
@@ -194,15 +274,38 @@ void ProgressDialog::setProgress(int step, double loadFactor)
     m_text->setText(QStringLiteral("Passo %1 · fator de carga %2").arg(step).arg(comma(loadFactor, 4)));
 }
 
+void ProgressDialog::updateStatus(int percent, const QString &stage, const QString &detail)
+{
+    const int clamped = qBound(0, percent, 100);
+    m_bar->setValue(clamped);
+    m_percentLabel->setText(QStringLiteral("%1 %").arg(clamped));
+    if (!stage.isEmpty()) {
+        m_text->setText(stage);
+    }
+    refreshElapsed();
+    if (!detail.isEmpty()) {
+        const qint64 secs = m_elapsed.isValid() ? m_elapsed.elapsed() / 1000 : 0;
+        m_log->appendPlainText(QStringLiteral("[%1:%2] %3")
+                                   .arg(secs / 60, 2, 10, QLatin1Char('0'))
+                                   .arg(secs % 60, 2, 10, QLatin1Char('0'))
+                                   .arg(detail));
+    }
+    if (clamped >= 100) {
+        m_clock->stop();
+    }
+}
+
 CbfemMainWindow::CbfemMainWindow(const AppArgs &args, const LicenseGate &license, QWidget *parent)
     : QMainWindow(parent), m_args(args), m_license(license)
 {
     setWindowTitle(QStringLiteral("Structura CBFEM"));
+    setWindowIcon(cbfemIcon(QStringLiteral("cbfem"), QColor(QStringLiteral("#1e232b")), QColor(QStringLiteral("#0d7fb9")), 64));
     setStyleSheet(QLatin1String(kStyle));
     m_hostExecutable = QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_host.exe");
     m_runner = new HostRunner(this);
     m_progress = new ProgressDialog(this);
     connect(m_runner, &HostRunner::progress, m_progress, &ProgressDialog::setProgress);
+    connect(m_runner, &HostRunner::statusUpdated, m_progress, &ProgressDialog::updateStatus);
     connect(m_runner, &HostRunner::finished, this, &CbfemMainWindow::onHostFinished);
     connect(m_progress->cancelButton(), &QPushButton::clicked, m_runner, &HostRunner::cancel);
 
@@ -314,6 +417,8 @@ void CbfemMainWindow::buildHome()
     for (int i = 0; i < 6; ++i) {
         auto *tile = new QPushButton(QString::fromUtf8(kinds[i].second));
         const QString id = QLatin1String(kinds[i].first);
+        tile->setIcon(cbfemIcon(QStringLiteral("cbfem-") + id));
+        tile->setIconSize(QSize(28, 28));
         connect(tile, &QPushButton::clicked, this, [this, id] {
             const int index = m_modelPage->templates()->findData(id);
             if (index >= 0) {
@@ -327,6 +432,7 @@ void CbfemMainWindow::buildHome()
     body->addStretch(1);
     auto *openModelButton = new QPushButton(QStringLiteral("Abrir modelo salvo…"));
     openModelButton->setObjectName(QStringLiteral("openModelButton"));
+    openModelButton->setIcon(cbfemIcon(QStringLiteral("cbfem-open")));
     connect(openModelButton, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Abrir modelo"), {}, QStringLiteral("Modelo CBFEM (*.json)"));
         if (!path.isEmpty() && openModel(path)) {
@@ -335,6 +441,7 @@ void CbfemMainWindow::buildHome()
     });
     auto *openResultButton = new QPushButton(QStringLiteral("Abrir resultado…"));
     openResultButton->setObjectName(QStringLiteral("openResultButton"));
+    openResultButton->setIcon(cbfemIcon(QStringLiteral("cbfem-open")));
     connect(openResultButton, &QPushButton::clicked, this, [this] {
         const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Pasta de resultados"));
         if (!folder.isEmpty()) {
@@ -395,9 +502,9 @@ void CbfemMainWindow::buildModel()
     m_modelPage->setGeneratorExecutable(QCoreApplication::applicationDirPath() + QStringLiteral("/cbfem_generate.exe"));
     connect(m_modelPage->generateButton(), &QPushButton::clicked, this, [this] {
         // modelo vindo do Structura: a pasta do modelo gerado fica ao lado do arquivo exportado
+        const QString suffix = m_modelPage->templates()->isHidden() ? QStringLiteral("node") : m_modelPage->templates()->currentData().toString();
         const QString folder = !m_source.isEmpty()
-                                   ? QFileInfo(m_sourcePath).absolutePath() + QStringLiteral("/no%1-").arg(m_source.value(QLatin1String("nodeId")).toInt())
-                                         + m_modelPage->templates()->currentData().toString()
+                                   ? QFileInfo(m_sourcePath).absolutePath() + QStringLiteral("/no%1-").arg(m_source.value(QLatin1String("nodeId")).toInt()) + suffix
                                    : QFileDialog::getExistingDirectory(this, QStringLiteral("Pasta do modelo"));
         if (!folder.isEmpty()) {
             m_modelPage->generate(folder);
@@ -423,11 +530,17 @@ void CbfemMainWindow::buildModel()
         }
     });
     m_typologyButton = command(QStringLiteral("Tipologia\ndo nó"));
-    m_typologyButton->setToolTip(QStringLiteral("A ligação do projeto e as tipologias compatíveis com as barras do nó"));
+    m_typologyButton->setToolTip(QStringLiteral("Cardápio de ligações catalogado por tipo, mais opção em branco"));
     m_typologyButton->setEnabled(false);
+    m_blankRibbonButton = command(QStringLiteral("Ligação\nem branco"));
+    m_blankRibbonButton->setToolTip(QStringLiteral("Mostra apenas as barras que chegam ao nó para modelar a ligação do zero"));
+    m_blankRibbonButton->setEnabled(false);
+    connect(m_blankRibbonButton, &QPushButton::clicked, this, &CbfemMainWindow::chooseBlankNode);
     m_galleryDialog = new QDialog(this);
-    m_galleryDialog->setWindowTitle(QStringLiteral("Tipologia da ligação"));
-    m_galleryDialog->resize(1000, 640);
+    m_galleryDialog->setWindowTitle(QStringLiteral("Cardápio de tipologias da ligação"));
+    m_galleryDialog->resize(1060, 660);
+    m_galleryCategories = new QListWidget;
+    m_galleryCategories->setFixedWidth(190);
     m_gallery = new QListWidget;
     m_gallery->setViewMode(QListView::IconMode);
     m_gallery->setResizeMode(QListView::Adjust);
@@ -435,28 +548,78 @@ void CbfemMainWindow::buildModel()
     m_gallery->setIconSize(QSize(220, 160));
     m_gallery->setGridSize(QSize(240, 222));
     m_gallery->setWordWrap(true);
+    m_blankNodeButton = new QPushButton(QStringLiteral("Ligação em branco (só barras do nó)"));
+    m_blankNodeButton->setIcon(cbfemIcon(QStringLiteral("cbfem-blank")));
+    m_blankNodeButton->setToolTip(QStringLiteral("Abre o nó apenas com as barras que chegam nele, sem ligação, para modelar do zero"));
     auto *galleryLayout = new QVBoxLayout(m_galleryDialog);
-    galleryLayout->addWidget(styled(QStringLiteral("Escolha a tipologia. As dimensões das sugestões são as padrão do Structura, ainda sem verificação, e nada é gravado no projeto."), "muted"));
-    galleryLayout->addWidget(m_gallery);
+    galleryLayout->addWidget(styled(QStringLiteral("Escolha a tipologia por categoria ou inicie em branco (apenas as barras do nó). As dimensões das sugestões são as padrão do Structura, ainda sem verificação, e nada é gravado no projeto."), "muted"));
+    auto *galleryBody = new QHBoxLayout;
+    auto *catCol = new QVBoxLayout;
+    catCol->addWidget(styled(QStringLiteral("Tipos"), "section"));
+    catCol->addWidget(m_galleryCategories, 1);
+    catCol->addWidget(m_blankNodeButton);
+    galleryBody->addLayout(catCol);
+    galleryBody->addWidget(m_gallery, 1);
+    galleryLayout->addLayout(galleryBody, 1);
     connect(m_typologyButton, &QPushButton::clicked, m_galleryDialog, &QDialog::open);
+    connect(m_galleryCategories, &QListWidget::currentTextChanged, this, &CbfemMainWindow::filterGalleryByCategory);
     connect(m_gallery, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        chooseTypology(m_gallery->row(item));
+        const QVariant data = item ? item->data(Qt::UserRole) : QVariant();
+        chooseTypology(data.isValid() ? data.toInt() : m_gallery->row(item));
         m_galleryDialog->accept();
     });
+    connect(m_blankNodeButton, &QPushButton::clicked, this, [this] {
+        chooseBlankNode();
+        m_galleryDialog->accept();
+    });
+    m_bearingCombo = new QComboBox;
+    m_bearingCombo->setMinimumWidth(160);
+    m_bearingCombo->setToolTip(QStringLiteral("Define qual barra do nó atua como barra de apoio (base)"));
+    m_bearingCombo->setEnabled(false);
+    connect(m_bearingCombo, &QComboBox::currentIndexChanged, this, [this](int) { onBearingMemberChanged(); });
     auto *steel = command(QStringLiteral("Aço da barra\nna chapa"));
     steel->setToolTip(QStringLiteral("Copia fy e fu do aço da barra para os campos da chapa. A chapa não está no projeto: confira."));
     connect(steel, &QPushButton::clicked, this, [this] {
-        m_status->setText(m_modelPage->useMemberSteel() ? QStringLiteral("fy e fu copiados da barra para a chapa: confira")
-                                                        : QStringLiteral("⊘ a barra não informa fy/fu"));
+        const bool ok = m_modelPage->useMemberSteel();
+        m_status->setText(ok ? QStringLiteral("fy e fu copiados da barra para a chapa: confira")
+                             : QStringLiteral("⊘ a barra não informa fy/fu"));
+        if (ok && m_modelPage->templates()->isHidden() && m_modelPage->generateButton()->isEnabled()) {
+            autoGenerateWholeNode();
+        }
     });
     QList<QWidget *> operations;
-    for (const char *name : {"Chapa", "Corte", "Furo", "Enrijecedor", "Parafusos", "Solda", "Contato", "Chumbadores"}) {
-        operations << command(QLatin1String(name), QString::fromUtf8(kLater));
+    auto *opPlate = command(QStringLiteral("Chapa"));
+    opPlate->setToolTip(QStringLiteral("Adiciona chapa de ligação (tala de alma, chapa de topo, gusset ou emenda) a uma barra do nó"));
+    connect(opPlate, &QPushButton::clicked, this, &CbfemMainWindow::openAddPlateDialog);
+    auto *opCut = command(QStringLiteral("Corte"));
+    opCut->setToolTip(QStringLiteral("Adiciona recorte na mesa superior ou inferior de uma viga"));
+    connect(opCut, &QPushButton::clicked, this, &CbfemMainWindow::openAddCopeDialog);
+    auto *opStiff = command(QStringLiteral("Enrijecedor"));
+    opStiff->setToolTip(QStringLiteral("Adiciona enrijecedor transversal na barra de apoio"));
+    connect(opStiff, &QPushButton::clicked, this, &CbfemMainWindow::openAddStiffenerDialog);
+    auto *opBolts = command(QStringLiteral("Parafusos"));
+    opBolts->setToolTip(QStringLiteral("Edita diâmetro, classe, linhas, colunas e espaçamento dos parafusos da operação"));
+    connect(opBolts, &QPushButton::clicked, this, &CbfemMainWindow::openEditBoltsDialog);
+    auto *opWeld = command(QStringLiteral("Solda"));
+    opWeld->setToolTip(QStringLiteral("Edita perna e resistência do metal de solda da operação"));
+    connect(opWeld, &QPushButton::clicked, this, &CbfemMainWindow::openEditWeldDialog);
+    auto *opAnchors = command(QStringLiteral("Chumbadores"));
+    opAnchors->setToolTip(QStringLiteral("Adiciona placa de base com chumbadores e bloco de concreto"));
+    connect(opAnchors, &QPushButton::clicked, this, &CbfemMainWindow::openAddBasePlateDialog);
+    m_opButtons = {opPlate, opCut, opStiff, opBolts, opWeld, opAnchors};
+    for (QToolButton *b : m_opButtons) {
+        b->setEnabled(false);
     }
+    operations << opPlate << opCut << command(QStringLiteral("Furo"), QString::fromUtf8(kLater))
+               << opStiff << opBolts << opWeld
+               << command(QStringLiteral("Contato"), QString::fromUtf8(kLater)) << opAnchors;
     m_combination = new QComboBox;
     m_combination->setMinimumWidth(150);
     m_combination->setToolTip(QStringLiteral("Combinação que preenche os esforços do modelo"));
-    connect(m_combination, &QComboBox::currentTextChanged, this, [this](const QString &name) { m_modelPage->setNodeData(m_source, name); });
+    connect(m_combination, &QComboBox::currentTextChanged, this, [this](const QString &name) {
+        m_modelPage->setNodeData(m_source, name);
+        updateNodeViewLoads();
+    });
     auto *timeLimit = new QSpinBox;
     timeLimit->setObjectName(QStringLiteral("timeLimit"));
     timeLimit->setRange(30, 86400);
@@ -481,8 +644,8 @@ void CbfemMainWindow::buildModel()
         }
     });
     layout->addWidget(ribbon({{QStringLiteral("Origem"), {reload, command(QStringLiteral("Devolver ao\nStructura"), QStringLiteral("depende de autorização: ainda não escreve no projeto"))}},
-                              {QStringLiteral("Ligação"), {m_typologyButton}},
-                              {QStringLiteral("Barras"), {steel}},
+                              {QStringLiteral("Ligação"), {m_typologyButton, m_blankRibbonButton}},
+                              {QStringLiteral("Barras"), {m_bearingCombo, steel}},
                               {QStringLiteral("Operações de fabricação"), operations},
                               {QStringLiteral("Cargas (combinação)"), {m_combination}},
                               {QStringLiteral("Cálculo"), {m_calculate, timeLimit}},
@@ -597,8 +760,18 @@ void CbfemMainWindow::buildVerification()
 void CbfemMainWindow::showBars(const ResultData &result)
 {
     std::optional<double> values[5];
+    QString bucklingSuffix;
     if (result.valid && result.status == QLatin1String("ok")) {
-        if (result.governing.startsWith(QLatin1String("plate:"))) {
+        if (!result.plateItems.empty()) {
+            double pMax = 0.0;
+            for (const PlateItemData &p : result.plateItems) {
+                pMax = std::max(pMax, std::max(p.strainRatio, p.stressRatio));
+            }
+            values[0] = pMax;
+        } else if (result.plates) {
+            const double sr = result.strainLimit > 0.0 ? result.plates->maxPlasticStrain / result.strainLimit : 0.0;
+            values[0] = std::max(sr, result.plates->stressRatio);
+        } else if (result.governing.startsWith(QLatin1String("plate:"))) {
             values[0] = result.utilization;
         }
         for (const CaseData &c : result.cases) {
@@ -606,15 +779,28 @@ void CbfemMainWindow::showBars(const ResultData &result)
                 values[1] = std::max(values[1].value_or(0.0), b.ratio);
             }
         }
-        if (result.strainLimit > 0.0) {
+        if (!result.welds.empty()) {
+            for (const WeldData &w : result.welds) {
+                const double r = w.stressRatio > 0.0 ? w.stressRatio : (result.strainLimit > 0.0 ? w.maxEquivalentPlasticStrain / result.strainLimit : 0.0);
+                values[2] = std::max(values[2].value_or(0.0), r);
+            }
+        } else if (result.strainLimit > 0.0) {
             for (const double strain : result.weldStrains) {
                 values[2] = std::max(values[2].value_or(0.0), strain / result.strainLimit);
             }
         }
+        if (result.concrete && result.concrete->bearingRatio > 0.0) {
+            values[3] = result.concrete->bearingRatio;
+        }
+        if (result.alphaCr && *result.alphaCr > 0.0) {
+            values[4] = 1.0 / *result.alphaCr;
+            bucklingSuffix = QStringLiteral(" (αcr = %1)").arg(comma(*result.alphaCr, 2));
+        }
     }
     for (int i = 0; i < m_bars.size(); ++i) {
         const auto &[name, label, bar] = m_bars[i];
-        label->setText(QStringLiteral("<b>%1</b> · %2").arg(name, values[i] ? comma(100.0 * *values[i], 1) + QStringLiteral(" %") : QStringLiteral("⊘")));
+        const QString valText = values[i] ? comma(100.0 * *values[i], 1) + QStringLiteral(" %") + (i == 4 ? bucklingSuffix : QString()) : QStringLiteral("⊘");
+        label->setText(QStringLiteral("<b>%1</b> · %2").arg(name, valText));
         bar->setValue(values[i] ? static_cast<int>(std::min(100.0, 100.0 * *values[i])) : 0);
         if (values[i]) {
             bar->setStyleSheet(QStringLiteral("QProgressBar::chunk{background:%1;border-radius:5px;}").arg(Structura::UI::designEtaColor(*values[i]).name()));
@@ -690,15 +876,26 @@ void CbfemMainWindow::clearNode()
     m_sourceText.clear();
     m_header->setText(QStringLiteral("Structura — CBFEM"));
     m_nodeView->setMembers({});
+    m_nodeView->setLoads({});
+    m_nodeView->setBearingMember(-1);
     m_homeView->setMembers({});
     m_gallery->clear();
+    m_galleryCategories->clear();
     m_chosen.clear();
+    m_manualOptions = {};
     m_typologyButton->setEnabled(false);
+    m_blankRibbonButton->setEnabled(false);
+    updateOperationButtons();
     m_modelOperation = nullptr;
     m_tree->clear();
     m_forces->setRowCount(0);
     m_homeConnections->setRowCount(0);
     m_combination->clear();
+    if (m_bearingCombo) {
+        const QSignalBlocker block(m_bearingCombo);
+        m_bearingCombo->clear();
+        m_bearingCombo->setEnabled(false);
+    }
     m_modelPage->setNodeData({}, {});
     m_openConnection->setEnabled(false);
     m_openNode->setEnabled(false);
@@ -749,6 +946,34 @@ void CbfemMainWindow::showNode()
             m_combination->addItem(v.toObject()["combination"].toString());
         }
     }
+    if (m_bearingCombo) {
+        const QSignalBlocker block(m_bearingCombo);
+        m_bearingCombo->clear();
+        int bearingIdx = 0;
+        double bestScore = -1e300;
+        for (int i = 0; i < members.size(); ++i) {
+            const QJsonObject m = members[i].toObject();
+            const int mid = m.value(QLatin1String("memberId")).toInt();
+            m_bearingCombo->addItem(QStringLiteral("Apoio: Barra %1 (%2)").arg(mid).arg(m.value(QLatin1String("section")).toString()), mid);
+            if (m.value(QLatin1String("bearing")).toBool(false)) {
+                bearingIdx = i;
+                bestScore = 1e300;
+            } else if (bestScore < 1e299) {
+                const QJsonArray dir = m.value(QLatin1String("direction")).toArray();
+                const double vert = dir.size() == 3 ? std::abs(dir[2].toDouble()) : 0.0;
+                const double d = m.value(QLatin1String("geometry")).toObject().value(QLatin1String("d")).toDouble(200.0);
+                const double score = (vert > 0.7 ? 5000.0 : 0.0) + d;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bearingIdx = i;
+                }
+            }
+        }
+        if (m_bearingCombo->count() > 0) {
+            m_bearingCombo->setCurrentIndex(bearingIdx);
+            m_bearingCombo->setEnabled(m_bearingCombo->count() > 1);
+        }
+    }
     for (const QJsonValue &v : cases) {
         const QJsonObject load = v.toObject();
         for (const QJsonValue &e : load["members"].toArray()) {
@@ -774,24 +999,48 @@ void CbfemMainWindow::showNode()
 
     const QJsonArray options = m_source.value(QLatin1String("options")).toArray();
     m_gallery->clear();
+    m_galleryCategories->clear();
     NodeView thumbnail;
     thumbnail.resize(220, 160);
     int existing = -1;
-    for (const QJsonValue &v : options) {
-        const QJsonObject o = v.toObject();
+    QStringList categories;
+    bool hasSaved = false;
+    for (int i = 0; i < options.size(); ++i) {
+        const QJsonObject o = options[i].toObject();
         const bool saved = o.value(QLatin1String("connectionId")).toInt() > 0;
+        hasSaved = hasSaved || saved;
+        const QString group = o.value(QLatin1String("group")).toString().trimmed().isEmpty()
+                                  ? QStringLiteral("Outras")
+                                  : o.value(QLatin1String("group")).toString().trimmed();
+        if (!categories.contains(group)) {
+            categories.append(group);
+        }
         thumbnail.setMembers(members, o);
         auto *item = new QListWidgetItem(QIcon(thumbnail.grab()),
                                          QStringLiteral("%1\nbarra %2 · %3").arg(o.value(QLatin1String("typeName")).toString())
                                              .arg(o.value(QLatin1String("memberId")).toInt())
-                                             .arg(saved ? QStringLiteral("no projeto") : o.value(QLatin1String("group")).toString()),
+                                             .arg(saved ? QStringLiteral("no projeto") : group),
                                          m_gallery);
         item->setTextAlignment(Qt::AlignHCenter);
+        item->setData(Qt::UserRole, i);
+        item->setData(Qt::UserRole + 1, group);
+        item->setData(Qt::UserRole + 2, saved);
         if (saved && existing < 0) {
             existing = m_gallery->count() - 1;
         }
     }
+    m_galleryCategories->addItem(QStringLiteral("Todas"));
+    if (hasSaved) {
+        m_galleryCategories->addItem(QStringLiteral("No projeto"));
+    }
+    for (const QString &cat : categories) {
+        m_galleryCategories->addItem(cat);
+    }
+    m_galleryCategories->setCurrentRow(0);
     m_typologyButton->setEnabled(!options.isEmpty());
+    m_blankRibbonButton->setEnabled(!members.isEmpty());
+    m_manualOptions = {};
+    updateOperationButtons();
     // o no inteiro: cada barra ligada recebe a ligacao gravada ou, sem ela, a primeira sugestao; a emenda cobre os dois lados
     m_chosen.clear();
     for (const bool savedPass : {true, false}) {
@@ -812,6 +1061,73 @@ void CbfemMainWindow::showNode()
     if (existing < 0 && !options.isEmpty()) {
         m_galleryDialog->open();
     }
+}
+
+void CbfemMainWindow::filterGalleryByCategory(const QString &category)
+{
+    const bool all = category.isEmpty() || category == QLatin1String("Todas");
+    const bool savedOnly = category == QLatin1String("No projeto");
+    for (int i = 0; i < m_gallery->count(); ++i) {
+        QListWidgetItem *item = m_gallery->item(i);
+        const bool match = all || (savedOnly ? item->data(Qt::UserRole + 2).toBool() : item->data(Qt::UserRole + 1).toString() == category);
+        item->setHidden(!match);
+    }
+}
+
+void CbfemMainWindow::updateNodeViewLoads()
+{
+    if (!m_nodeView) {
+        return;
+    }
+    const QString comb = m_combination ? m_combination->currentText() : QString();
+    QJsonArray activeLoads;
+    const QJsonArray cases = m_source.value(QLatin1String("loadCases")).toArray();
+    for (const QJsonValue &v : cases) {
+        const QJsonObject lc = v.toObject();
+        if (comb.isEmpty() || lc.value(QLatin1String("combination")).toString() == comb) {
+            activeLoads = lc.value(QLatin1String("members")).toArray();
+            break;
+        }
+    }
+    m_nodeView->setLoads(activeLoads);
+}
+
+void CbfemMainWindow::chooseBlankNode()
+{
+    if (m_source.isEmpty()) {
+        return;
+    }
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    m_chosen.clear();
+    m_manualOptions = {};
+    m_nodeView->setMembers(members);
+    m_nodeView->setBearingMember(m_bearingCombo && m_bearingCombo->currentIndex() >= 0 ? m_bearingCombo->currentData().toInt() : -1);
+    updateNodeViewLoads();
+    m_modelPage->setBlankNode();
+    m_calculate->setEnabled(false);
+    m_calculate->setToolTip(QStringLiteral("nó em branco: adicione operações ou escolha uma tipologia antes de calcular"));
+    if (m_modelOperation) {
+        m_modelOperation->setText(0, QStringLiteral("Modelo: ligação em branco (só barras)"));
+        qDeleteAll(m_modelOperation->takeChildren());
+        for (const QJsonValue &v : members) {
+            const int id = v.toObject().value(QLatin1String("memberId")).toInt();
+            new QTreeWidgetItem(m_modelOperation, {QStringLiteral("barra %1: sem operação (modelagem manual)").arg(id)});
+        }
+        m_modelOperation->setExpanded(true);
+    }
+    m_tabs->setCurrentIndex(1);
+}
+
+void CbfemMainWindow::autoGenerateWholeNode()
+{
+    if (m_autoGenerating || m_source.isEmpty() || !m_modelPage->generateButton()->isEnabled() || !m_modelPage->hasGenerator()) {
+        return;
+    }
+    const QString baseDir = !m_sourcePath.isEmpty() ? QFileInfo(m_sourcePath).absolutePath() : QDir::tempPath();
+    const QString folder = baseDir + QStringLiteral("/no%1-node").arg(m_source.value(QLatin1String("nodeId")).toInt());
+    m_autoGenerating = true;
+    m_modelPage->generate(folder);
+    m_autoGenerating = false;
 }
 
 void CbfemMainWindow::chooseTypology(int index)
@@ -857,7 +1173,12 @@ void CbfemMainWindow::showAssembly()
             }
         }
     }
+    for (const QJsonValue &mo : m_manualOptions) {
+        chosen.append(mo);
+    }
     m_nodeView->setMembers(members, chosen);
+    m_nodeView->setBearingMember(m_bearingCombo && m_bearingCombo->currentIndex() >= 0 ? m_bearingCombo->currentData().toInt() : -1);
+    updateNodeViewLoads();
     // Regra do no inteiro: sempre passa todas as opcoes do no e o source inteiro (vale para 1 ou varias chegadas).
     m_modelPage->setWholeNode(static_cast<int>(chosen.size()), chosen);
     if (!m_modelOperation) {
@@ -868,22 +1189,375 @@ void CbfemMainWindow::showAssembly()
     qDeleteAll(m_modelOperation->takeChildren());
     for (const QJsonValue &v : members) {
         const int id = v.toObject().value(QLatin1String("memberId")).toInt();
-        if (!m_chosen.contains(id)) {
+        QList<QJsonObject> memberOps;
+        if (m_chosen.contains(id)) {
+            memberOps.append(options[m_chosen.value(id)].toObject());
+        }
+        for (const QJsonValue &mo : m_manualOptions) {
+            if (mo.toObject().value(QLatin1String("memberId")).toInt() == id) {
+                memberOps.append(mo.toObject());
+            }
+        }
+        if (memberOps.isEmpty()) {
             const int other = spliceOver(members, options, m_chosen, id);
             new QTreeWidgetItem(m_modelOperation, {other ? QStringLiteral("barra %1: emenda com a barra %2").arg(id).arg(other)
                                                          : QStringLiteral("barra %1: apoio ou sem tipologia compatível").arg(id)});
             continue;
         }
-        const QJsonObject option = options[m_chosen.value(id)].toObject();
-        auto *bar = new QTreeWidgetItem(m_modelOperation, {QStringLiteral("barra %1: %2 (%3)").arg(id).arg(option.value(QLatin1String("typeName")).toString(),
-            option.value(QLatin1String("connectionId")).toInt() > 0 ? QStringLiteral("do projeto") : QStringLiteral("sugerida"))});
-        for (const QJsonValue &part : option.value(QLatin1String("parts")).toArray()) {
-            auto *item = new QTreeWidgetItem(bar, {part.toString()});
-            item->setToolTip(0, part.toString());
+        for (const QJsonObject &option : memberOps) {
+            const QString originTag = option.value(QLatin1String("manual")).toBool(false) ? QStringLiteral("manual")
+                                      : option.value(QLatin1String("connectionId")).toInt() > 0 ? QStringLiteral("do projeto")
+                                                                                                : QStringLiteral("sugerida");
+            auto *bar = new QTreeWidgetItem(m_modelOperation, {QStringLiteral("barra %1: %2 (%3)").arg(id).arg(option.value(QLatin1String("typeName")).toString(), originTag)});
+            for (const QJsonValue &part : option.value(QLatin1String("parts")).toArray()) {
+                auto *item = new QTreeWidgetItem(bar, {part.toString()});
+                item->setToolTip(0, part.toString());
+            }
+            bar->setExpanded(true);
         }
-        bar->setExpanded(true);
     }
     m_modelOperation->setExpanded(true);
+    autoGenerateWholeNode();
+}
+
+void CbfemMainWindow::onBearingMemberChanged()
+{
+    if (!m_bearingCombo || m_bearingCombo->currentIndex() < 0 || m_source.isEmpty()) {
+        return;
+    }
+    const int chosenBearing = m_bearingCombo->currentData().toInt();
+    QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    for (int i = 0; i < members.size(); ++i) {
+        QJsonObject m = members[i].toObject();
+        m.insert(QLatin1String("bearing"), m.value(QLatin1String("memberId")).toInt() == chosenBearing);
+        members[i] = m;
+    }
+    m_source.insert(QLatin1String("members"), members);
+    m_modelPage->setNodeData(m_source, m_combination ? m_combination->currentText() : QString());
+    showAssembly();
+    m_status->setText(QStringLiteral("Barra de apoio (base) definida: barra %1").arg(chosenBearing));
+}
+
+void CbfemMainWindow::updateOperationButtons()
+{
+    const bool enabled = !m_source.isEmpty() && !m_source.value(QLatin1String("members")).toArray().isEmpty();
+    for (QToolButton *b : m_opButtons) {
+        b->setEnabled(enabled);
+    }
+}
+
+void CbfemMainWindow::openAddPlateDialog()
+{
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    if (members.isEmpty()) {
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Adicionar chapa de ligação"));
+    auto *form = new QFormLayout(&dlg);
+    auto *barBox = new QComboBox;
+    for (const QJsonValue &mv : members) {
+        const QJsonObject m = mv.toObject();
+        const int id = m.value(QLatin1String("memberId")).toInt();
+        barBox->addItem(QStringLiteral("Barra %1 (%2)").arg(id).arg(m.value(QLatin1String("section")).toString()), id);
+    }
+    if (barBox->count() > 1) {
+        barBox->setCurrentIndex(1);
+    }
+    auto *typeBox = new QComboBox;
+    typeBox->addItem(QStringLiteral("Tala de alma (cisalhamento)"), 0);
+    typeBox->addItem(QStringLiteral("Chapa de topo (momento)"), 7);
+    typeBox->addItem(QStringLiteral("Gusset (diagonal)"), 2);
+    typeBox->addItem(QStringLiteral("Emenda por tala de cobertura"), 3);
+    auto *tSpin = new QDoubleSpinBox; tSpin->setRange(4.0, 80.0); tSpin->setValue(12.0); tSpin->setSuffix(QStringLiteral(" mm"));
+    auto *wSpin = new QDoubleSpinBox; wSpin->setRange(60.0, 1200.0); wSpin->setValue(160.0); wSpin->setSuffix(QStringLiteral(" mm"));
+    auto *hSpin = new QDoubleSpinBox; hSpin->setRange(60.0, 1500.0); hSpin->setValue(260.0); hSpin->setSuffix(QStringLiteral(" mm"));
+    auto *dbSpin = new QDoubleSpinBox; dbSpin->setRange(8.0, 48.0); dbSpin->setValue(20.0); dbSpin->setSuffix(QStringLiteral(" mm"));
+    auto *wLegSpin = new QDoubleSpinBox; wLegSpin->setRange(3.0, 30.0); wLegSpin->setValue(8.0); wLegSpin->setSuffix(QStringLiteral(" mm"));
+    form->addRow(QStringLiteral("Barra:"), barBox);
+    form->addRow(QStringLiteral("Tipo:"), typeBox);
+    form->addRow(QStringLiteral("Espessura:"), tSpin);
+    form->addRow(QStringLiteral("Largura:"), wSpin);
+    form->addRow(QStringLiteral("Altura:"), hSpin);
+    form->addRow(QStringLiteral("Parafuso (db):"), dbSpin);
+    form->addRow(QStringLiteral("Perna de solda:"), wLegSpin);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const int memberId = barBox->currentData().toInt();
+    const int bt = typeBox->currentData().toInt();
+    QJsonObject vals {{"plateT", tSpin->value()}, {"plateW", wSpin->value()}, {"plateH", hSpin->value()},
+                      {"gWidth", wSpin->value()}, {"gHeight", hSpin->value()}, {"gT", tSpin->value()},
+                      {"db", dbSpin->value()}, {"weldLeg", wLegSpin->value()}, {"weldW", wLegSpin->value()}};
+    QJsonObject op {{"connectionId", 0}, {"memberId", memberId}, {"atEnd", false}, {"type", bt}, {"baseType", bt},
+                    {"typeName", typeBox->currentText()}, {"group", QStringLiteral("Manual")}, {"manual", true},
+                    {"values", vals}, {"parts", QJsonArray {QStringLiteral("PL %1 x %2 x %3 mm · M%4 · filete %5 mm")
+                        .arg(tSpin->value(), 0, 'f', 1).arg(wSpin->value(), 0, 'f', 0).arg(hSpin->value(), 0, 'f', 0)
+                        .arg(dbSpin->value(), 0, 'f', 0).arg(wLegSpin->value(), 0, 'f', 1)}}};
+    m_manualOptions.append(op);
+    showAssembly();
+    m_status->setText(QStringLiteral("Operação adicionada: %1 na barra %2").arg(typeBox->currentText()).arg(memberId));
+}
+
+void CbfemMainWindow::openAddStiffenerDialog()
+{
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    if (members.isEmpty()) {
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Adicionar enrijecedor no apoio"));
+    auto *form = new QFormLayout(&dlg);
+    auto *posSpin = new QDoubleSpinBox; posSpin->setRange(20.0, 2000.0); posSpin->setValue(200.0); posSpin->setSuffix(QStringLiteral(" mm"));
+    auto *tSpin = new QDoubleSpinBox; tSpin->setRange(4.0, 60.0); tSpin->setValue(10.0); tSpin->setSuffix(QStringLiteral(" mm"));
+    auto *chSpin = new QDoubleSpinBox; chSpin->setRange(0.0, 80.0); chSpin->setValue(15.0); chSpin->setSuffix(QStringLiteral(" mm"));
+    auto *wSpin = new QDoubleSpinBox; wSpin->setRange(3.0, 25.0); wSpin->setValue(6.0); wSpin->setSuffix(QStringLiteral(" mm"));
+    auto *bothBox = new QCheckBox(QStringLiteral("Ambos os lados da alma"));
+    bothBox->setChecked(true);
+    form->addRow(QStringLiteral("Posição ao longo do apoio:"), posSpin);
+    form->addRow(QStringLiteral("Espessura:"), tSpin);
+    form->addRow(QStringLiteral("Chanfro nos cantos:"), chSpin);
+    form->addRow(QStringLiteral("Perna de solda:"), wSpin);
+    form->addRow(bothBox);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const int bearingId = members.first().toObject().value(QLatin1String("memberId")).toInt();
+    QJsonObject op {{"connectionId", 0}, {"memberId", bearingId}, {"atEnd", false}, {"type", 100}, {"baseType", 100},
+                    {"typeName", QStringLiteral("Enrijecedor transversal")}, {"group", QStringLiteral("Manual")}, {"manual", true},
+                    {"values", QJsonObject {{"positionX", posSpin->value()}, {"stiffT", tSpin->value()}, {"chamfer", chSpin->value()},
+                                            {"weldLeg", wSpin->value()}, {"bothSides", bothBox->isChecked() ? 1.0 : 0.0}}},
+                    {"parts", QJsonArray {QStringLiteral("Enrijecedor t = %1 mm em x = %2 mm").arg(tSpin->value(), 0, 'f', 1).arg(posSpin->value(), 0, 'f', 0)}}};
+    m_manualOptions.append(op);
+    showAssembly();
+    m_status->setText(QStringLiteral("Enrijecedor adicionado ao modelo do nó"));
+}
+
+void CbfemMainWindow::openAddCopeDialog()
+{
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    if (members.isEmpty()) {
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Adicionar recorte de mesa"));
+    auto *form = new QFormLayout(&dlg);
+    auto *barBox = new QComboBox;
+    for (const QJsonValue &mv : members) {
+        const QJsonObject m = mv.toObject();
+        const int id = m.value(QLatin1String("memberId")).toInt();
+        barBox->addItem(QStringLiteral("Barra %1 (%2)").arg(id).arg(m.value(QLatin1String("section")).toString()), id);
+    }
+    if (barBox->count() > 1) {
+        barBox->setCurrentIndex(1);
+    }
+    auto *sideBox = new QComboBox;
+    sideBox->addItem(QStringLiteral("Mesa superior"), true);
+    sideBox->addItem(QStringLiteral("Mesa inferior"), false);
+    auto *lSpin = new QDoubleSpinBox; lSpin->setRange(10.0, 500.0); lSpin->setValue(80.0); lSpin->setSuffix(QStringLiteral(" mm"));
+    auto *dSpin = new QDoubleSpinBox; dSpin->setRange(5.0, 200.0); dSpin->setValue(35.0); dSpin->setSuffix(QStringLiteral(" mm"));
+    form->addRow(QStringLiteral("Barra:"), barBox);
+    form->addRow(QStringLiteral("Mesa:"), sideBox);
+    form->addRow(QStringLiteral("Comprimento:"), lSpin);
+    form->addRow(QStringLiteral("Profundidade:"), dSpin);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const int memberId = barBox->currentData().toInt();
+    const QJsonObject cope {{"top", sideBox->currentData().toBool()}, {"length", lSpin->value()}, {"depth", dSpin->value()}};
+    // Anexa o recorte a uma operacao manual existente da barra ou cria um registro de recorte no source.options escolhido
+    bool attached = false;
+    for (int i = 0; i < m_manualOptions.size(); ++i) {
+        QJsonObject o = m_manualOptions[i].toObject();
+        if (o.value(QLatin1String("memberId")).toInt() == memberId) {
+            QJsonArray copes = o.value(QLatin1String("copes")).toArray();
+            copes.append(cope);
+            o.insert(QLatin1String("copes"), copes);
+            m_manualOptions[i] = o;
+            attached = true;
+            break;
+        }
+    }
+    if (!attached && m_chosen.contains(memberId)) {
+        QJsonArray opts = m_source.value(QLatin1String("options")).toArray();
+        const int idx = m_chosen.value(memberId);
+        if (idx >= 0 && idx < opts.size()) {
+            QJsonObject o = opts[idx].toObject();
+            QJsonArray copes = o.value(QLatin1String("copes")).toArray();
+            copes.append(cope);
+            o.insert(QLatin1String("copes"), copes);
+            opts[idx] = o;
+            m_source.insert(QLatin1String("options"), opts);
+            attached = true;
+        }
+    }
+    if (attached) {
+        showAssembly();
+        m_status->setText(QStringLiteral("Recorte aplicado na barra %1").arg(memberId));
+    } else {
+        m_status->setText(QStringLiteral("⊘ adicione primeiro uma chapa na barra %1 antes do recorte").arg(memberId));
+    }
+}
+
+void CbfemMainWindow::openEditBoltsDialog()
+{
+    if (m_chosen.isEmpty() && m_manualOptions.isEmpty()) {
+        m_status->setText(QStringLiteral("⊘ nenhuma operação no nó para editar parafusos"));
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Editar parafusos do nó"));
+    auto *form = new QFormLayout(&dlg);
+    auto *dbSpin = new QDoubleSpinBox; dbSpin->setRange(8.0, 48.0); dbSpin->setValue(20.0); dbSpin->setSuffix(QStringLiteral(" mm"));
+    auto *fubSpin = new QDoubleSpinBox; fubSpin->setRange(400.0, 1200.0); fubSpin->setValue(800.0); fubSpin->setSuffix(QStringLiteral(" MPa"));
+    auto *rowsSpin = new QSpinBox; rowsSpin->setRange(2, 12); rowsSpin->setValue(3);
+    auto *colsSpin = new QSpinBox; colsSpin->setRange(1, 6); colsSpin->setValue(2);
+    auto *pitchSpin = new QDoubleSpinBox; pitchSpin->setRange(25.0, 300.0); pitchSpin->setValue(70.0); pitchSpin->setSuffix(QStringLiteral(" mm"));
+    auto *gaugeSpin = new QDoubleSpinBox; gaugeSpin->setRange(40.0, 400.0); gaugeSpin->setValue(90.0); gaugeSpin->setSuffix(QStringLiteral(" mm"));
+    form->addRow(QStringLiteral("Diâmetro (db):"), dbSpin);
+    form->addRow(QStringLiteral("Resistência (fub):"), fubSpin);
+    form->addRow(QStringLiteral("Linhas:"), rowsSpin);
+    form->addRow(QStringLiteral("Colunas:"), colsSpin);
+    form->addRow(QStringLiteral("Passo vertical:"), pitchSpin);
+    form->addRow(QStringLiteral("Gabarito (gauge):"), gaugeSpin);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto applyBolts = [&](QJsonObject &o) {
+        QJsonObject v = o.value(QLatin1String("values")).toObject();
+        v.insert(QLatin1String("db"), dbSpin->value());
+        v.insert(QLatin1String("boltFub"), fubSpin->value());
+        v.insert(QLatin1String("rows"), rowsSpin->value());
+        v.insert(QLatin1String("cols"), colsSpin->value());
+        v.insert(QLatin1String("pitch"), pitchSpin->value());
+        v.insert(QLatin1String("gauge"), gaugeSpin->value());
+        o.insert(QLatin1String("values"), v);
+    };
+    QJsonArray opts = m_source.value(QLatin1String("options")).toArray();
+    for (const int idx : std::as_const(m_chosen)) {
+        if (idx >= 0 && idx < opts.size()) {
+            QJsonObject o = opts[idx].toObject();
+            applyBolts(o);
+            opts[idx] = o;
+        }
+    }
+    m_source.insert(QLatin1String("options"), opts);
+    for (int i = 0; i < m_manualOptions.size(); ++i) {
+        QJsonObject o = m_manualOptions[i].toObject();
+        applyBolts(o);
+        m_manualOptions[i] = o;
+    }
+    showAssembly();
+    m_status->setText(QStringLiteral("Parafusos atualizados: M%1 (fub = %2 MPa)").arg(dbSpin->value(), 0, 'f', 0).arg(fubSpin->value(), 0, 'f', 0));
+}
+
+void CbfemMainWindow::openEditWeldDialog()
+{
+    if (m_chosen.isEmpty() && m_manualOptions.isEmpty()) {
+        m_status->setText(QStringLiteral("⊘ nenhuma operação no nó para editar soldas"));
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Editar soldas do nó"));
+    auto *form = new QFormLayout(&dlg);
+    auto *legSpin = new QDoubleSpinBox; legSpin->setRange(3.0, 30.0); legSpin->setValue(8.0); legSpin->setSuffix(QStringLiteral(" mm"));
+    auto *fwSpin = new QDoubleSpinBox; fwSpin->setRange(300.0, 700.0); fwSpin->setValue(485.0); fwSpin->setSuffix(QStringLiteral(" MPa"));
+    form->addRow(QStringLiteral("Perna do filete:"), legSpin);
+    form->addRow(QStringLiteral("Resistência do eletrodo (fw):"), fwSpin);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const auto applyWeld = [&](QJsonObject &o) {
+        QJsonObject v = o.value(QLatin1String("values")).toObject();
+        v.insert(QLatin1String("weldLeg"), legSpin->value());
+        v.insert(QLatin1String("weldW"), legSpin->value());
+        v.insert(QLatin1String("weldFw"), fwSpin->value());
+        o.insert(QLatin1String("values"), v);
+    };
+    QJsonArray opts = m_source.value(QLatin1String("options")).toArray();
+    for (const int idx : std::as_const(m_chosen)) {
+        if (idx >= 0 && idx < opts.size()) {
+            QJsonObject o = opts[idx].toObject();
+            applyWeld(o);
+            opts[idx] = o;
+        }
+    }
+    m_source.insert(QLatin1String("options"), opts);
+    for (int i = 0; i < m_manualOptions.size(); ++i) {
+        QJsonObject o = m_manualOptions[i].toObject();
+        applyWeld(o);
+        m_manualOptions[i] = o;
+    }
+    showAssembly();
+    m_status->setText(QStringLiteral("Soldas atualizadas: perna %1 mm, fw = %2 MPa").arg(legSpin->value(), 0, 'f', 1).arg(fwSpin->value(), 0, 'f', 0));
+}
+
+void CbfemMainWindow::openAddBasePlateDialog()
+{
+    const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+    if (members.isEmpty()) {
+        return;
+    }
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Adicionar placa de base e chumbadores"));
+    auto *form = new QFormLayout(&dlg);
+    auto *barBox = new QComboBox;
+    for (const QJsonValue &mv : members) {
+        const QJsonObject m = mv.toObject();
+        const int id = m.value(QLatin1String("memberId")).toInt();
+        barBox->addItem(QStringLiteral("Barra %1 (%2)").arg(id).arg(m.value(QLatin1String("section")).toString()), id);
+    }
+    auto *tSpin = new QDoubleSpinBox; tSpin->setRange(8.0, 100.0); tSpin->setValue(22.0); tSpin->setSuffix(QStringLiteral(" mm"));
+    auto *wSpin = new QDoubleSpinBox; wSpin->setRange(150.0, 1500.0); wSpin->setValue(360.0); wSpin->setSuffix(QStringLiteral(" mm"));
+    auto *hSpin = new QDoubleSpinBox; hSpin->setRange(150.0, 1500.0); hSpin->setValue(360.0); hSpin->setSuffix(QStringLiteral(" mm"));
+    auto *dSpin = new QDoubleSpinBox; dSpin->setRange(12.0, 48.0); dSpin->setValue(20.0); dSpin->setSuffix(QStringLiteral(" mm"));
+    auto *fubSpin = new QDoubleSpinBox; fubSpin->setRange(400.0, 1000.0); fubSpin->setValue(500.0); fubSpin->setSuffix(QStringLiteral(" MPa"));
+    auto *fjdSpin = new QDoubleSpinBox; fjdSpin->setRange(5.0, 60.0); fjdSpin->setValue(15.0); fjdSpin->setSuffix(QStringLiteral(" MPa"));
+    form->addRow(QStringLiteral("Pilar:"), barBox);
+    form->addRow(QStringLiteral("Espessura da placa:"), tSpin);
+    form->addRow(QStringLiteral("Largura (B):"), wSpin);
+    form->addRow(QStringLiteral("Comprimento (N):"), hSpin);
+    form->addRow(QStringLiteral("Chumbador (d):"), dSpin);
+    form->addRow(QStringLiteral("fub do chumbador:"), fubSpin);
+    form->addRow(QStringLiteral("fjd do concreto:"), fjdSpin);
+    auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    form->addRow(bb);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    const int memberId = barBox->currentData().toInt();
+    QJsonObject op {{"connectionId", 0}, {"memberId", memberId}, {"atEnd", false}, {"type", 4}, {"baseType", 4},
+                    {"typeName", QStringLiteral("Placa de base com chumbadores")}, {"group", QStringLiteral("Base")}, {"manual", true},
+                    {"values", QJsonObject {{"plateT", tSpin->value()}, {"plateW", wSpin->value()}, {"plateH", hSpin->value()},
+                                            {"anchorD", dSpin->value()}, {"anchorFub", fubSpin->value()}, {"fjd", fjdSpin->value()}}},
+                    {"parts", QJsonArray {QStringLiteral("Placa %1 x %2 x %3 mm · 4 x Ø%4 mm · fjd = %5 MPa")
+                        .arg(tSpin->value(), 0, 'f', 1).arg(wSpin->value(), 0, 'f', 0).arg(hSpin->value(), 0, 'f', 0)
+                        .arg(dSpin->value(), 0, 'f', 0).arg(fjdSpin->value(), 0, 'f', 1)}}};
+    m_manualOptions.append(op);
+    showAssembly();
+    m_status->setText(QStringLiteral("Placa de base adicionada na barra %1").arg(memberId));
 }
 
 bool CbfemMainWindow::openResultFolder(const QString &folder)
@@ -974,8 +1648,16 @@ void CbfemMainWindow::showDetails(const ResultData &result)
     const QString absent = QStringLiteral("⊘");
     const auto percent = [&absent](std::optional<double> v) { return v ? comma(100.0 * *v, 1) + QStringLiteral(" %") : absent; };
     if (result.valid && result.status == QLatin1String("ok")) {
-        // o result.json so informa a chapa quando ela governa
-        if (result.governing.startsWith(QLatin1String("plate:"))) {
+        if (!result.plateItems.empty()) {
+            for (const PlateItemData &p : result.plateItems) {
+                const bool isGov = result.governing == QStringLiteral("plate:") + p.id;
+                const double ratio = std::max(p.strainRatio, p.stressRatio);
+                const QString obs = QStringLiteral("σvm = %1 MPa · εpl = %2 %%%3")
+                                        .arg(comma(p.maxEquivalentStress, 1), comma(100.0 * p.maxPlasticStrain, 3),
+                                             isGov ? QStringLiteral(" · governante") : QString());
+                add(0, {p.id, percent(ratio), obs});
+            }
+        } else if (result.governing.startsWith(QLatin1String("plate:"))) {
             add(0, {result.governing.mid(6), percent(result.utilization), QStringLiteral("chapa governante, caso ") + result.governingCase});
         }
         for (const CaseData &c : result.cases) {
@@ -984,8 +1666,16 @@ void CbfemMainWindow::showDetails(const ResultData &result)
             }
         }
         for (std::size_t i = 0; i < result.weldIds.size(); ++i) {
+            const double wRatio = (i < result.welds.size() && result.welds[i].stressRatio > 0.0)
+                                      ? result.welds[i].stressRatio
+                                      : (result.strainLimit > 0.0 ? result.weldStrains[i] / result.strainLimit : -1.0);
             add(2, {result.weldIds[i], comma(result.weldStrains[i], 5),
-                    percent(result.strainLimit > 0.0 ? std::optional<double>(result.weldStrains[i] / result.strainLimit) : std::nullopt)});
+                    wRatio >= 0.0 ? percent(wRatio) : absent});
+        }
+        if (result.concrete && result.concrete->bearingRatio > 0.0) {
+            add(3, {QStringLiteral("Bloco de concreto: σmédia = %1 MPa · pico = %2 MPa · aproveitamento = %3")
+                        .arg(comma(result.concrete->maxStress, 2), comma(result.concrete->peakStress, 2),
+                             percent(result.concrete->bearingRatio))});
         }
     }
     if (table(0)->rowCount() == 0) {
@@ -997,7 +1687,9 @@ void CbfemMainWindow::showDetails(const ResultData &result)
     if (table(2)->rowCount() == 0) {
         add(2, {absent + QStringLiteral(" sem soldas no resultado")});
     }
-    add(3, {absent + QStringLiteral(" o result.json não traz dados de contato; ver os campos no visualizador")});
+    if (table(3)->rowCount() == 0) {
+        add(3, {absent + QStringLiteral(" sem bloco de concreto no resultado; ver contato aço-aço nos campos 3D")});
+    }
 }
 
 bool CbfemMainWindow::exportRigidityCsv(const QString &path) const
@@ -1086,10 +1778,10 @@ bool CbfemMainWindow::openModel(const QString &path)
         m_source = source;
         m_sourcePath = path;
         m_sourceText = describeSource(source);
+        m_calculate->setEnabled(false);   // sem modelo gerado ainda; showNode() libera se gerar automaticamente
+        m_calculate->setToolTip(QStringLiteral("gere o modelo da ligação (painel Propriedades) antes de calcular"));
         showNode();
         m_modelInfo->setToolTip(m_sourceText);
-        m_calculate->setEnabled(false);   // o arquivo do projeto nao tem chapas: primeiro gerar o modelo
-        m_calculate->setToolTip(QStringLiteral("gere o modelo da ligação (painel Propriedades) antes de calcular"));
         m_tabs->setCurrentIndex(1);
         return true;
     }
@@ -1154,7 +1846,13 @@ bool CbfemMainWindow::calculate()
         m_status->setText(HostRunner::outcomeText(HostRunner::Outcome::StartFailed));
         return false;
     }
-    m_progress->setProgress(0, 0.0);
+    const int nPlates = model.value(QLatin1String("plates")).toArray().size();
+    const int nBolts = model.value(QLatin1String("boltGroups")).toArray().size();
+    const int nWelds = model.value(QLatin1String("welds")).toArray().size();
+    m_progress->reset(QStringLiteral("Iniciando cbfem_host (%1 chapa(s), %2 grupo(s) de parafusos, %3 solda(s))…")
+                          .arg(nPlates)
+                          .arg(nBolts)
+                          .arg(nWelds));
     m_progress->show();
     return true;
 }

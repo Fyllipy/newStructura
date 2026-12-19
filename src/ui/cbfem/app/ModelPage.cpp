@@ -19,7 +19,7 @@ namespace Structura::Cbfem {
 namespace {
 
 /// Roda o gerador sem shell e devolve a saida; vazio se nao terminar.
-QByteArray run(const QString &program, const QStringList &arguments, int *exitCode)
+QByteArray run(const QString &program, const QStringList &arguments, int *exitCode, QByteArray *stderrOut = nullptr)
 {
     QProcess process;
     process.start(program, arguments);
@@ -30,6 +30,9 @@ QByteArray run(const QString &program, const QStringList &arguments, int *exitCo
     }
     if (exitCode) {
         *exitCode = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
+    }
+    if (stderrOut) {
+        *stderrOut = process.readAllStandardError();
     }
     return process.readAllStandardOutput();
 }
@@ -145,6 +148,11 @@ ModelPage::ModelPage(QWidget *parent)
     m_preview->setMinimumHeight(150);
     layout->addWidget(m_preview);
     connect(m_templates, &QComboBox::currentIndexChanged, this, &ModelPage::showFields);
+}
+
+bool ModelPage::hasGenerator() const
+{
+    return !m_executable.isEmpty() && QFileInfo::exists(m_executable);
 }
 
 bool ModelPage::setGeneratorExecutable(const QString &path)
@@ -338,7 +346,7 @@ void ModelPage::setWholeNode(int connections, const QJsonArray &options)
     m_templates->setVisible(false);
 
     const auto isSupportedBaseType = [](int baseType) {
-        return baseType == 0 || baseType == 1 || baseType == 2 || baseType == 7;
+        return baseType == 0 || baseType == 1 || baseType == 2 || baseType == 3 || baseType == 4 || baseType == 7 || baseType == 100;
     };
 
     const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
@@ -417,7 +425,18 @@ void ModelPage::setWholeNode(int connections, const QJsonArray &options)
             }
         }
         if (arrivingCount == 0) {
-            reasons.append(QStringLiteral("sem barra chegando na barra de apoio"));
+            bool hasBasePlate = false;
+            for (const QJsonObject &op : optionsByMember.value(bearingId)) {
+                const int bt = op.value(QLatin1String("baseType")).toInt(op.value(QLatin1String("type")).toInt(-1));
+                if (bt == 4) {
+                    hasBasePlate = true;
+                } else if (!isSupportedBaseType(bt)) {
+                    reasons.append(QStringLiteral("barra %1: tipologia ainda sem cálculo").arg(bearingId));
+                }
+            }
+            if (!hasBasePlate) {
+                reasons.append(QStringLiteral("sem barra chegando na barra de apoio"));
+            }
         }
     }
 
@@ -435,12 +454,28 @@ void ModelPage::setWholeNode(int connections, const QJsonArray &options)
     m_problems->setVisible(true);
 }
 
+void ModelPage::setBlankNode()
+{
+    m_option = {};
+    m_nodeOptions = {};
+    m_wholeNodeMode = false;
+    m_fields->setVisible(false);
+    m_templates->setVisible(false);
+    m_mode->setVisible(true);
+    m_analysisType->setVisible(true);
+    m_generate->setEnabled(false);
+    m_problems->setPlainText(QStringLiteral("Ligação em branco: apenas as barras que chegam ao nó. Escolha uma tipologia no cardápio ou adicione operações de fabricação para modelar do zero."));
+    m_problems->setVisible(true);
+}
+
 void ModelPage::setNodeData(const QJsonObject &source, const QString &combination)
 {
     if (source != m_source) {
         m_option = {};
         m_nodeOptions = {};
         m_wholeNodeMode = false;
+        m_plateFy.reset();
+        m_plateFu.reset();
         m_generate->setEnabled(true);
         m_fields->setVisible(true);
         m_templates->setVisible(true);
@@ -516,6 +551,29 @@ void ModelPage::prefill()
 
 bool ModelPage::useMemberSteel()
 {
+    if (m_wholeNodeMode || m_fields->isHidden()) {
+        const QJsonArray members = m_source.value(QLatin1String("members")).toArray();
+        QJsonObject chosen;
+        for (const QJsonValue &mv : members) {
+            const QJsonObject m = mv.toObject();
+            if (m.value(QLatin1String("fy")).toDouble() > 0.0) {
+                chosen = m;
+                if (!m.value(QLatin1String("bearing")).toBool(false)) {
+                    break;
+                }
+            }
+        }
+        if (chosen.isEmpty()) {
+            return false;
+        }
+        m_plateFy = chosen.value(QLatin1String("fy")).toDouble();
+        if (chosen.value(QLatin1String("fu")).toDouble() > 0.0) {
+            m_plateFu = chosen.value(QLatin1String("fu")).toDouble();
+        } else {
+            m_plateFu.reset();
+        }
+        return true;
+    }
     const QJsonObject member = mainMember(m_source, m_templates->currentData().toString());
     const QJsonObject any = member.isEmpty() ? m_source.value(QLatin1String("members")).toArray().first().toObject() : member;
     bool used = false;
@@ -554,9 +612,25 @@ QString ModelPage::generate(const QString &folder)
     const bool eps = m_analysisType->currentData().toBool();
     QJsonObject request;
     if (m_wholeNodeMode) {
+        // Remove malhas 3D de exibicao (mesh) e opcoes duplicadas de source para manter request.json enxuto
+        QJsonObject sourceSlim = m_source;
+        sourceSlim.remove(QLatin1String("options"));
+        QJsonArray optionsSlim;
+        for (const QJsonValue &ov : m_nodeOptions) {
+            QJsonObject o = ov.toObject();
+            o.remove(QLatin1String("mesh"));
+            optionsSlim.append(o);
+        }
+        QJsonObject nodeParams;
+        if (m_plateFy && *m_plateFy > 0.0) {
+            nodeParams.insert(QLatin1String("plateFy"), *m_plateFy);
+        }
+        if (m_plateFu && *m_plateFu > 0.0) {
+            nodeParams.insert(QLatin1String("plateFu"), *m_plateFu);
+        }
         request = QJsonObject {{"template", QStringLiteral("node")}, {"mode", m_mode->currentData().toString()},
-                               {"stopAtUnitLoad", eps}, {"parameters", QJsonObject()}, {"source", m_source},
-                               {"options", m_nodeOptions}, {"combination", m_combination}};
+                               {"stopAtUnitLoad", eps}, {"parameters", nodeParams}, {"source", sourceSlim},
+                               {"options", optionsSlim}, {"combination", m_combination}};
     } else {
         request = QJsonObject {{"template", m_templates->currentData().toString()}, {"mode", m_mode->currentData().toString()},
                                {"stopAtUnitLoad", eps}, {"parameters", parameters}};
@@ -570,17 +644,26 @@ QString ModelPage::generate(const QString &folder)
     QFile::remove(dir.filePath(QStringLiteral("input.json")));
     QFile::remove(dir.filePath(QStringLiteral("problems.json")));
     int code = -1;
-    run(m_executable, {QDir::toNativeSeparators(folder)}, &code);
+    QByteArray stderrOut;
+    run(m_executable, {QDir::toNativeSeparators(folder)}, &code, &stderrOut);
     const QString input = dir.filePath(QStringLiteral("input.json"));
     if (code != 0 || !QFileInfo::exists(input)) {
         QStringList problems;
         for (const QJsonValue &p : readObject(dir.filePath(QStringLiteral("problems.json"))).value(QLatin1String("problems")).toArray()) {
             problems.append(p.toString());
         }
-        m_problems->setPlainText(problems.isEmpty() ? QStringLiteral("⊘ o gerador não respondeu") : problems.join(QLatin1Char('\n')));
+        const QString errText = QString::fromUtf8(stderrOut).trimmed();
+        m_problems->setPlainText(!problems.isEmpty() ? problems.join(QLatin1Char('\n'))
+                                 : !errText.isEmpty() ? QStringLiteral("⊘ gerador: ") + errText
+                                                      : QStringLiteral("⊘ o gerador não respondeu"));
         return {};
     }
-    m_problems->clear();
+    if (m_wholeNodeMode) {
+        m_problems->setPlainText(QStringLiteral("Nó inteiro automático: modelo 3D pronto para calcular."));
+        m_problems->setVisible(true);
+    } else {
+        m_problems->clear();
+    }
     m_preview->setModel(readObject(input));
     emit generated(input);
     return input;

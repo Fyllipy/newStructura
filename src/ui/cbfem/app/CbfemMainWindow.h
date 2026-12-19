@@ -13,32 +13,45 @@
 #include <QMap>
 #include <QComboBox>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QLabel>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QToolButton>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTreeWidget>
 
 namespace Structura::Cbfem {
 
-/// Janela de progresso do calculo: passo, fator de carga e Cancelar (encerra o host na hora).
+/// Janela de progresso do calculo: porcentagem, etapa atual, registro detalhado e Cancelar (encerra o host na hora).
 class ProgressDialog final : public QDialog
 {
     Q_OBJECT
 public:
     explicit ProgressDialog(QWidget *parent = nullptr);
+    void reset(const QString &initialDetail = {});
     void setProgress(int step, double loadFactor);
+    void updateStatus(int percent, const QString &stage, const QString &detail);
     [[nodiscard]] QPushButton *cancelButton() const { return m_cancel; }
     [[nodiscard]] QString text() const { return m_text->text(); }
+    [[nodiscard]] int percent() const { return m_bar->value(); }
+    [[nodiscard]] QString details() const { return m_log->toPlainText(); }
 
 private:
+    void refreshElapsed();
+
     QLabel *m_text;
+    QLabel *m_percentLabel;
+    QLabel *m_elapsedLabel;
     QProgressBar *m_bar;
+    QPlainTextEdit *m_log;
     QPushButton *m_cancel;
+    QElapsedTimer m_elapsed;
+    QTimer *m_clock;
 };
 
 class CbfemMainWindow final : public QMainWindow
@@ -66,7 +79,7 @@ public:
     [[nodiscard]] QTabWidget *detailTabs() const { return m_details; }
     [[nodiscard]] QTableWidget *rigidityTable() const { return m_rigidityTable; }
     [[nodiscard]] QPushButton *calculateButton() const { return m_calculate; }
-    [[nodiscard]] QPushButton *dxfButton() const { return m_dxf; }
+    [[nodiscard]] QToolButton *dxfButton() const { return m_dxf; }
     [[nodiscard]] ReportPage *report() const { return m_report; }
     [[nodiscard]] ModelPage *modelPage() const { return m_modelPage; }
     [[nodiscard]] QLabel *banner() const { return m_banner; }
@@ -74,7 +87,7 @@ public:
     [[nodiscard]] QLabel *statusLine() const { return m_status; }
     [[nodiscard]] HostRunner *runner() const { return m_runner; }
     [[nodiscard]] ProgressDialog *progressDialog() const { return m_progress; }
-    [[nodiscard]] QList<QPushButton *> fieldButtons() const { return m_fieldButtons; }
+    [[nodiscard]] QList<QToolButton *> fieldButtons() const { return m_fieldButtons; }
     [[nodiscard]] QString modelPath() const { return m_modelPath; }
     [[nodiscard]] bool readOnly() const { return !m_license.canCalculate(); }
     [[nodiscard]] FieldMapView *fieldMap() const { return m_map; }
@@ -94,10 +107,24 @@ private:
     void buildReport();
     void showNode();
 public:
-    /// Galeria das tipologias do no (a do projeto primeiro) e escolha de uma delas.
+    /// Galeria das tipologias do no (catalogada por tipo, a do projeto primeiro), filtro por categoria e ligacao em branco.
     [[nodiscard]] QListWidget *gallery() const { return m_gallery; }
+    [[nodiscard]] QListWidget *galleryCategories() const { return m_galleryCategories; }
+    [[nodiscard]] QPushButton *blankNodeButton() const { return m_blankNodeButton; }
+    void filterGalleryByCategory(const QString &category);
     void chooseTypology(int index);   ///< troca a ligacao da barra dessa opcao; as das outras barras ficam
+    void chooseBlankNode();           ///< abre o no em branco, mostrando apenas as barras que chegam ao no
 private:
+    void autoGenerateWholeNode();
+    void updateNodeViewLoads();
+    void updateOperationButtons();
+    void onBearingMemberChanged();
+    void openAddPlateDialog();
+    void openAddStiffenerDialog();
+    void openAddCopeDialog();
+    void openEditBoltsDialog();
+    void openEditWeldDialog();
+    void openAddBasePlateDialog();
     void clearNode();
     void showBars(const ResultData &result);
     void showRecent();
@@ -111,10 +138,11 @@ private:
     LicenseGate m_license;
     QTabWidget *m_tabs {nullptr}, *m_details {nullptr};
     QLabel *m_banner {nullptr}, *m_status {nullptr}, *m_modelInfo {nullptr}, *m_rigiditySummary {nullptr}, *m_rigidityValue {nullptr};
-    QPushButton *m_calculate {nullptr}, *m_dxf {nullptr};
+    QPushButton *m_calculate {nullptr};
+    QToolButton *m_dxf {nullptr};
     CbfemVerificationPage *m_verification {nullptr};
     QTableWidget *m_rigidityTable {nullptr};
-    QList<QPushButton *> m_fieldButtons;
+    QList<QToolButton *> m_fieldButtons;
     HostRunner *m_runner {nullptr};
     ReportPage *m_report {nullptr};
     ModelPage *m_modelPage {nullptr};
@@ -134,16 +162,23 @@ private:
     QJsonObject m_source;
     QString m_sourcePath;
     bool m_keepNode {false};
+    bool m_autoGenerating {false};
     QDialog *m_galleryDialog {nullptr};
+    QListWidget *m_galleryCategories {nullptr};
     QListWidget *m_gallery {nullptr};
+    QPushButton *m_blankNodeButton {nullptr};
+    QToolButton *m_blankRibbonButton {nullptr};
+    QList<QToolButton *> m_opButtons;
     QMap<int, int> m_chosen;   ///< por barra: indice da opcao em source.options (o no inteiro)
+    QJsonArray m_manualOptions; ///< operacoes adicionadas ou editadas manualmente na tela
     void showAssembly();
-    QPushButton *m_typologyButton {nullptr};
+    QToolButton *m_typologyButton {nullptr};
     NodeView *m_homeView {nullptr};
     QLabel *m_homeNode {nullptr};
     QTableWidget *m_homeConnections {nullptr}, *m_recent {nullptr};
     QPushButton *m_openConnection {nullptr}, *m_openNode {nullptr};
     QComboBox *m_combination {nullptr};
+    QComboBox *m_bearingCombo {nullptr};
     QTreeWidgetItem *m_modelOperation {nullptr};
     CbfemMomentRotationWidget *m_chart {nullptr};
     QString m_modelPath, m_resultFolder, m_hostExecutable;

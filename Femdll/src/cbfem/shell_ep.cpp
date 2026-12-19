@@ -229,49 +229,67 @@ fem::Mat24 shellEpGeometricStiffness(const fem::ShellFrame &f, const ShellEpSect
     return kg;
 }
 
-ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
-                                std::vector<double> *localResidualHistory)
+ShellEpCache shellEpBuildCache(const fem::ShellFrame &f, const ShellEpSection &section)
 {
-    ShellEpResponse out;
-    out.state = committed;
-    std::vector<double> zeta, weight;
-    if (!thicknessRule(section.rule, section.layers, zeta, weight) || committed.points.size() != static_cast<std::size_t>(4 * section.layers)
-        || committed.strain.size() != committed.points.size() || !(section.thickness > 0.0) || !u.allFinite()) {
-        out.converged = false;
-        out.outOfRange = !u.allFinite();
-        return out;
+    ShellEpCache c;
+    if (!thicknessRule(section.rule, section.layers, c.zeta, c.weight) || !(section.thickness > 0.0)) {
+        return c;
     }
-    const double half = 0.5 * section.thickness;
+    c.half = 0.5 * section.thickness;
     const Kin center = kinematics(f, 0.0, 0.0);
     const double g = section.material.E / (2.0 * (1.0 + section.material.nu));
     const double gt = g * section.thickness;
 
-    std::array<GaussData, 4> gauss;
-    fem::Mat24 elastic = fem::Mat24::Zero();   // cisalhamento transversal e rotacao no plano: lineares
     int index = 0;
     for (int gr = 0; gr < 2; ++gr) {
         for (int gs = 0; gs < 2; ++gs) {
             const double r = (gr == 0 ? -kGauss : kGauss), s = (gs == 0 ? -kGauss : kGauss);
             const Kin k = kinematics(f, r, s);
-            GaussData &d = gauss[index++];
+            ShellEpCache::Gauss &d = c.gauss[index++];
             d.w = k.detJ;
             d.bm = membraneB(k);
             d.bb = bendingB(k);
             d.ba = incompatibleB(center, k, r, s);
             const auto bs = shearB(f, k, r, s);
-            elastic += k.detJ * section.shearCorrection * gt * bs.transpose() * bs;
+            c.elastic += k.detJ * section.shearCorrection * gt * bs.transpose() * bs;
             Eigen::Matrix<double, 1, 24> bd = Eigen::Matrix<double, 1, 24>::Zero();
             for (int i = 0; i < 4; ++i) {
                 bd(6 * i) = 0.5 * k.dNdy[i];
                 bd(6 * i + 1) = -0.5 * k.dNdx[i];
                 bd(6 * i + 5) = k.N[i];
             }
-            elastic += k.detJ * kDrillingFactor * gt * bd.transpose() * bd;
+            c.elastic += k.detJ * kDrillingFactor * gt * bd.transpose() * bd;
         }
     }
+    c.valid = true;
+    return c;
+}
+
+ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
+                                std::vector<double> *localResidualHistory)
+{
+    return shellEpEvaluateCached(shellEpBuildCache(f, section), section, committed, u, localResidualHistory);
+}
+
+ShellEpResponse shellEpEvaluateCached(const ShellEpCache &cache, const ShellEpSection &section, const ShellEpState &committed, const fem::Vec24 &u,
+                                      std::vector<double> *localResidualHistory)
+{
+    ShellEpResponse out;
+    out.state = committed;
+    if (!cache.valid || committed.points.size() != static_cast<std::size_t>(4 * section.layers)
+        || committed.strain.size() != committed.points.size() || !u.allFinite()) {
+        out.converged = false;
+        out.outOfRange = !u.allFinite();
+        return out;
+    }
+    const double half = cache.half;
+    const auto &zeta = cache.zeta;
+    const auto &weight = cache.weight;
+    const auto &gauss = cache.gauss;
+    const fem::Mat24 &elastic = cache.elastic;
 
     // deformacao acima de 100 % esta fora da hipotese de pequenas deformacoes (so chega aqui de um passo global divergido)
-    for (const GaussData &d : gauss) {
+    for (const auto &d : gauss) {
         if ((d.bm * u).cwiseAbs().maxCoeff() > 1.0 || (half * d.bb * u).cwiseAbs().maxCoeff() > 1.0) {
             out.converged = false;
             out.outOfRange = true;
@@ -305,7 +323,7 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
         materialConverged = true;
         forceScale = 0.0;
         for (int p = 0; p < 4; ++p) {
-            const GaussData &d = gauss[p];
+            const auto &d = gauss[p];
             const Eigen::Vector3d membrane = d.bm * u + d.ba * trial;
             const Eigen::Vector3d curvature = d.bb * u;
             const double mean = 0.5 * (membrane(0) + membrane(1));
@@ -350,7 +368,7 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
     // hessiana elastica dos modos: regulariza a direcao quando a plasticidade perfeita deixa kaa (quase) singular
     Eigen::Matrix4d elasticKaa = Eigen::Matrix4d::Zero();
     const Eigen::Matrix3d membraneElasticity = section.thickness * planeStressElasticity(section.material);
-    for (const GaussData &d : gauss) {
+    for (const auto &d : gauss) {
         elasticKaa += d.w * (d.ba.transpose() * membraneElasticity * d.ba);
     }
 
@@ -424,7 +442,7 @@ ShellEpResponse shellEpEvaluate(const fem::ShellFrame &f, const ShellEpSection &
     fem::Mat24 kuu = fem::Mat24::Zero();
     Eigen::Matrix<double, 24, 4> kua = Eigen::Matrix<double, 24, 4>::Zero();
     for (int p = 0; p < 4; ++p) {
-        const GaussData &d = gauss[p];
+        const auto &d = gauss[p];
         const Resultants &r = at[p];
         fu += d.w * (d.bm.transpose() * r.n + d.bb.transpose() * r.m);
         const Eigen::Matrix<double, 3, 24> membraneRow = r.dmm * d.bm + r.dmb * d.bb;

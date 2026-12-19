@@ -8,6 +8,7 @@
 #include "joint_json.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <filesystem>
@@ -141,18 +142,53 @@ int run(const fs::path &job, bool requireEntitlement)
         std::fprintf(stderr, "nao foi possivel aplicar o limite de memoria\n");
         return Internal;
     }
-    progress({{"phase", "start"}});
+    const int totalCases = std::max(1, static_cast<int>(input.model.loadCases.size()));
+    const bool epsMode = input.model.numerics.stopAtUnitLoad;
+    {
+        char detail[256];
+        std::snprintf(detail, sizeof detail,
+                      "Modelo carregado: %zu chapa(s), %zu grupo(s) de parafusos, %zu solda(s), %d caso(s) (%s)",
+                      input.model.plates.size(), input.model.boltGroups.size(), input.model.welds.size(),
+                      totalCases, epsMode ? "EPS" : "DR");
+        progress({{"phase", "start"}, {"percent", 5}, {"stage", "Preparando modelo"}, {"detail", detail}});
+        progress({{"phase", "mesh"}, {"percent", 10}, {"stage", "Gerando malha de elementos finitos"},
+                  {"detail", "Malhando chapas, furos, soldas e montando matriz de rigidez..."}});
+    }
 
     // campos: um indice por caso (um so, "fields.pvd", quando ha um caso)
     const bool multiple = input.model.loadCases.size() > 1;
     std::vector<std::string> caseOrder;
     std::map<std::string, std::vector<cbfem::PvdEntry>> entries;
     bool fieldsFailed = false;
+    bool meshLogged = false;
     std::string stopReason;   // "timeout" | "maxSteps": o hospedeiro mandou parar (Adendo 10, 1.4)
     const auto began = std::chrono::steady_clock::now();
     cbfem::JointResult result = cbfem::analyzeJoint(input.model, [&](const cbfem::JointFe &fe, const cbfem::JointCurvePoint &point,
                                                                       const Eigen::VectorXd &u, int step) {
-        progress({{"phase", "solve"}, {"step", step}, {"loadFactor", point.loadFactor}});
+        auto posIt = std::find(caseOrder.begin(), caseOrder.end(), point.caseId);
+        const int caseIdx = posIt == caseOrder.end() ? static_cast<int>(caseOrder.size()) : static_cast<int>(posIt - caseOrder.begin());
+        if (!meshLogged) {
+            meshLogged = true;
+            char mdetail[256];
+            std::snprintf(mdetail, sizeof mdetail, "Malha pronta: %zu nos, %zu elementos de casca, %zu conectores",
+                          fe.mesh.nodes.size(), fe.shells.size(), fe.bolts.size());
+            progress({{"phase", "mesh"}, {"percent", 15}, {"stage", "Malha concluida"}, {"detail", mdetail}});
+        }
+        double caseFrac = 0.0;
+        if (epsMode) {
+            caseFrac = std::clamp(point.loadFactor, 0.0, 1.0);
+        } else if (input.maxSteps && *input.maxSteps > 0.0) {
+            caseFrac = std::clamp(static_cast<double>(step) / *input.maxSteps, 0.0, 0.98);
+        } else {
+            caseFrac = std::min(0.95, 1.0 - std::exp(-static_cast<double>(std::max(step, 1)) / 8.0));
+        }
+        const int pct = std::clamp(15 + static_cast<int>(std::round(75.0 * (static_cast<double>(caseIdx) + caseFrac) / static_cast<double>(totalCases))), 15, 90);
+        char sdetail[256];
+        std::snprintf(sdetail, sizeof sdetail,
+                      "Caso %s (%d/%d) · passo %d · fator de carga = %.4f · desloc. = %.3f mm",
+                      point.caseId.c_str(), std::min(caseIdx + 1, totalCases), totalCases, step, point.loadFactor, point.displacement);
+        progress({{"phase", "solve"}, {"step", step}, {"loadFactor", point.loadFactor}, {"percent", pct},
+                  {"stage", "Resolvendo analise nao linear"}, {"detail", sdetail}});
         if (input.timeSeconds && std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > *input.timeSeconds) {
             stopReason = "timeout";
             return false;
@@ -187,6 +223,8 @@ int run(const fs::path &job, bool requireEntitlement)
         std::fprintf(stderr, "nao foi possivel gravar os campos\n");
         return Internal;
     }
+    progress({{"phase", "write"}, {"percent", 95}, {"stage", "Gravando resultados"},
+              {"detail", "Exportando result.json e indices de campos 3D (fields.pvd)..."}});
     Json fields;
     if (!multiple && !caseOrder.empty()) {
         if (cbfem::writePvd((job / "fields.pvd").u8string(), entries[caseOrder[0]])) {
@@ -207,7 +245,9 @@ int run(const fs::path &job, bool requireEntitlement)
         std::fprintf(stderr, "nao foi possivel gravar result.json\n");
         return Internal;
     }
-    progress({{"phase", "done"}, {"status", out["status"]}});
+    progress({{"phase", "done"}, {"percent", 100}, {"stage", "Concluido"},
+              {"detail", std::string("Calculo concluido (status: ") + out.value("status", std::string("ok")) + ")"},
+              {"status", out["status"]}});
     return Done;
 }
 

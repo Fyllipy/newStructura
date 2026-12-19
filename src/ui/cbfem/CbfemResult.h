@@ -51,6 +51,11 @@ struct PlateSummaryData {
     double maxPlasticStrain {0.0}, maxEquivalentStress {0.0}, stressRatio {0.0};
 };
 
+struct PlateItemData {
+    QString id;
+    double maxEquivalentStress {0.0}, maxPlasticStrain {0.0}, stressRatio {0.0}, strainRatio {0.0};
+};
+
 struct CaseData {
     QString id, governing;
     double utilization {0.0}, loadFactorAtLimit {0.0}, equilibriumError {0.0};
@@ -68,7 +73,7 @@ struct ResultData {
     double strainLimit {0.0};
     QStringList assumptions, warnings;
     std::vector<QString> unverifiable;   ///< "caminho: mensagem"
-    std::optional<double> utilization, loadFactorAtLimit;
+    std::optional<double> utilization, loadFactorAtLimit, alphaCr;
     QString governing, governingCase;
     std::vector<CaseData> cases;
     std::vector<QString> weldIds;
@@ -76,6 +81,7 @@ struct ResultData {
     std::vector<WeldData> welds;
     std::optional<ConcreteData> concrete;
     std::optional<PlateSummaryData> plates;
+    std::vector<PlateItemData> plateItems;
     QString engine;
     QString failureCode;   ///< v3: timeout | maxSteps | noConvergence | cancelled | failed (so com status failed)
     // v3: selo de validacao (Adendo 10, 1.2)

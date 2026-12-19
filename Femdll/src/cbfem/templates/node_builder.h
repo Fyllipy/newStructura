@@ -32,7 +32,8 @@ struct MemberSpec {
     fem::Vec3 axisZ {fem::Vec3::UnitZ()};   ///< eixo de altura da alma (no plano da alma)
     double length {300.0};
     bool bearing {false};                   ///< verdadeiro = membro de apoio (engastado nas extremidades)
-    bool fixBothEnds {false};               ///< para bearing: prende inicio (U0) e fim (U1); falso = so inicio (U0)
+    bool fixBothEnds {false};               ///< para bearing continuo: prende inicio (U0) e fim (U1)
+    bool fixFarEndOnly {false};             ///< para bearing terminado no no: prende so fim (U1, longe do no), deixando U0 livre
     fem::Vec3 endForce {fem::Vec3::Zero()}; ///< esforco na extremidade livre (U1), coordenadas globais (N)
     fem::Vec3 endMoment {fem::Vec3::Zero()};///< momento na extremidade livre (U1), coordenadas globais (N mm)
     Real elementSize;
@@ -145,6 +146,23 @@ struct GussetOp {
     BoltSpec bolt;
 };
 
+/// Placa de base soldada a extremidade do pilar, com chumbadores e contato unilateral sobre bloco de concreto.
+struct BasePlateOp {
+    std::string id;
+    std::string columnMember;
+    std::string material;
+    double width {300.0};                  ///< largura ao longo da mesa (ey)
+    double height {300.0};                 ///< comprimento ao longo da altura da secao (ez)
+    double thickness {20.0};
+    double weldThroat {6.0};
+    double weldStrength {485.0};
+    WeldType weldType {WeldType::DoubleFillet};
+    double anchorLength {240.0};           ///< comprimento efetivo de alongamento do chumbador (mm)
+    double concreteBearingStrength {15.0}; ///< fjd do bloco de concreto (MPa)
+    std::vector<std::pair<double, double>> anchorPositions;   ///< (u, v) na placa de base
+    BoltSpec anchor;
+};
+
 /// Montador incremental de no inteiro sobre JointModel.
 class NodeBuilder {
 public:
@@ -161,6 +179,7 @@ public:
     void addEndPlate(const EndPlateOp &op);
     void addSplice(const SpliceOp &op);
     void addGusset(const GussetOp &op);
+    void addBasePlate(const BasePlateOp &op);
 
     /// Retorna o JointModel montado e preenche `issues` com eventuais pendencias de validacao.
     JointModel build(std::vector<Issue> &issues) const;
